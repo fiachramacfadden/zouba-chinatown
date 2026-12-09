@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { NOISE_GLSL, crumbTexture } from './crumbVolume';
 import { lin, linColor, patch } from './heroMaterial';
-import { rng } from './noise';
+import { fbm3, rng } from './noise';
 import { MM, lathe, smoothProfile, softBox, triCount } from './shapes';
 
 // The kopitiam table: a round marble top, honed dull by decades of wiping. White-grey stone with
@@ -192,5 +192,32 @@ export function tissuePackMesh(seed = 1): THREE.Mesh {
   const m = new THREE.Mesh(g, mat);
   m.position.y = 12 * MM;
   return m;
+}
+let _crumple: THREE.MeshPhysicalMaterial | null = null;
+/**
+ * A used tissue, screwed up and left by the plate: thin paper in sharp folds, light coming through
+ * the single layers. About 50 mm across; stands on y = 0. `detail` 5 for the hero level, 3 near.
+ */
+export function crumpledTissueMesh(seed = 1, detail = 5): THREE.Mesh {
+  const g = new THREE.IcosahedronGeometry(1, detail * 6);
+  g.deleteAttribute('uv');
+  const p = g.attributes.position as THREE.BufferAttribute;
+  const v = new THREE.Vector3();
+  const off = seed * 7.13;
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    // folds: ridged noise at two sizes (creases are where the noise crosses its middle), on a lumpy ball
+    const a = fbm3(v.x * 0.9 + off, v.y * 0.9, v.z * 0.9, 1, seed), b = fbm3(v.x * 2.1, v.y * 2.1 + off, v.z * 2.1, 1, seed + 5), c = fbm3(v.x * 6.0, v.y * 6.0, v.z * 6.0 + off, 2, seed + 9);
+    const fold = 1 - 0.75 * Math.pow(Math.abs(2 * a - 1), 0.7) - 0.22 * Math.pow(Math.abs(2 * b - 1), 0.8) - 0.03 * c;
+    const rr = 26 * (0.55 + 0.6 * fold);
+    v.multiplyScalar(rr);
+    v.y = v.y * 0.62 + 13;
+    if (v.y < 0.4) v.y = 0.4 + (v.y - 0.4) * 0.05; // it sits on the table
+    v.x *= 1.15;
+    p.setXYZ(i, v.x * MM, v.y * MM, v.z * MM);
+  }
+  g.computeVertexNormals();
+  _crumple ??= patch(new THREE.MeshPhysicalMaterial({ color: linColor(246, 245, 240), roughness: 0.92, sheen: 0.5, sheenRoughness: 0.8, sheenColor: linColor(255, 255, 250) }), { key: 'crumple', wrap: { amount: '0.75', tint: 'vec3(1.0, 0.98, 0.94)' } });
+  return new THREE.Mesh(g, _crumple);
 }
 export { triCount };

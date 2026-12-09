@@ -88,7 +88,21 @@ const windowSide: Rig = {
   white: k2rgb(6300),
 };
 
-export const RIGS: Record<string, Rig> = { photo, kopitiam, window: windowSide };
+/**
+ * The plate-by-a-window photograph (Kaya_toast_on_a_plate.jpg): one tall window behind and to the
+ * left, a dim room on the camera's side, so shadows under the food are deep and soft.
+ */
+const windowDeep: Rig = {
+  title: 'by a window, dim room behind the camera (phone photograph)',
+  emitters: [
+    { name: 'window', c: [-0.7, 0.75, -1.3], u: [0.75, 0, 0.3], v: [0, 0.6, 0], L: mul(k2rgb(6500), 30) },
+  ],
+  dome: (_x, y, z) => { const v = 0.75 + 0.9 * Math.max(0, y) + 1.1 * Math.max(0, -z); return [v, v, v * 1.04]; },
+  exposure: 0.25,
+  white: k2rgb(6300),
+};
+
+export const RIGS: Record<string, Rig> = { photo, kopitiam, window: windowSide, windowDeep };
 
 /** Equirectangular radiance map of a rig (for reflections): the dome, with or without the emitters drawn in. */
 export function rigEquirect(rig: Rig, withEmitters: boolean, W = 768): THREE.DataTexture {

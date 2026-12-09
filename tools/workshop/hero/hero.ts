@@ -193,7 +193,7 @@ async function main() {
   root.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.userData.ground) grounds.push(o as THREE.Mesh); });
 
   // irradiance on the table (unshadowed) -> the light it sends back up
-  const Et = new THREE.Vector3();
+  const Et = new THREE.Vector3(), EtDome = new THREE.Vector3();
   {
     const N = 4000;
     for (let i = 0; i < N; i++) {
@@ -202,6 +202,7 @@ async function main() {
       const L = rig.dome(r * Math.cos(ph), y, r * Math.sin(ph));
       Et.x += (L[0] * y * 2 * Math.PI) / N; Et.y += (L[1] * y * 2 * Math.PI) / N; Et.z += (L[2] * y * 2 * Math.PI) / N;
     }
+    EtDome.copy(Et);
     for (const e of rig.emitters) {
       const c = new THREE.Vector3(...e.c), u = new THREE.Vector3(...e.u), v = new THREE.Vector3(...e.v);
       const n = new THREE.Vector3().crossVectors(u, v).normalize();
@@ -232,6 +233,10 @@ async function main() {
     }
   });
   HERO_SHARED.uIblDiffuse.value = 0;
+  // the review renderer casts real shadows and bounces real light: the real-time stand-ins for both are off
+  HERO_SHARED.uHfOn.value = 0;
+  const rtOnly: THREE.Object3D[] = [];
+  root.traverse((o) => { if (o.userData.rtOnly) { rtOnly.push(o); o.visible = false; } });
   // a backdrop so the far field is the room, softly, not black
   const sky = new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.MeshBasicMaterial({ map: rigEquirect(rig, true, 512), side: THREE.BackSide, toneMapped: false }));
   sky.userData.noShadow = true;
@@ -342,22 +347,32 @@ async function main() {
   // at its centre, everything else from the rig as an environment map.
   if (q.get('mode') === 'rt') {
     HERO_SHARED.uIblDiffuse.value = 1;
+    HERO_SHARED.uHfOn.value = 1;
+    for (const o of rtOnly) o.visible = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const pipeline = new RenderPipeline(renderer, scene, camera, W, H);
     pipeline.setQuality('high');
     const k = gain / renderer.toneMappingExposure;
-    scene.environmentIntensity = k;
     scene.background = new THREE.Color(0.02, 0.02, 0.02);
     sky.visible = false;
     setGroup('A');
     domes.forEach((l) => (l.visible = false));
-    scene.environmentIntensity = k;
     frame = 0;
-    const one = SPP; void one;
     sampleLightsCentre();
-    spots.forEach((l) => { l.intensity *= k; l.shadow.radius = 2.5; l.shadow.bias = -0.0005; l.shadow.normalBias = 0.002; l.shadow.mapSize.set(2048, 2048); });
-    scene.environment = envFull;
-    for (const m of mirrors) { m.envMap = null; m.needsUpdate = true; m.userData.uDirectSpec.value = 0; }
+    // each lamp once, as a point at its centre: its shadow is wide and weak (a tube is 1.2 m long), so
+    // the map is small and well blurred; contact comes from the set's height map (contact.ts)
+    spots.forEach((l) => { l.intensity *= k; l.shadow.radius = 5; l.shadow.blurSamples = 16; l.shadow.bias = -0.0006; l.shadow.normalBias = 0.003; l.shadow.mapSize.set(1024, 1024); });
+    // ambient light from the room without its lamps (they are the lights above: no double count);
+    // mirror-like surfaces still see the lamps in their reflections
+    scene.environment = envDome;
+    scene.environmentIntensity = k / Math.max(rig.white[0], rig.white[1], rig.white[2]);
+    for (const m of mirrors) { m.envMap = envFull; m.envMapIntensity = k; m.needsUpdate = true; m.userData.uDirectSpec.value = 0; m.userData.uIblK.value = (EtDome.y / Et.y) / Math.max(rig.white[0], rig.white[1], rig.white[2]); }
+    // the table's bounce: its irradiance times its albedo, in the same units as the lights
+    HERO_SHARED.uTableBounce.value.set((Et.x * groundAlbedo.r * k) / rig.white[0], (Et.y * groundAlbedo.g * k) / rig.white[1], (Et.z * groundAlbedo.b * k) / rig.white[2]);
+    {
+      let best = 0;
+      rig.emitters.forEach((e) => { const p = Math.max(...e.L) * 4 * new THREE.Vector3(...e.u).length() * new THREE.Vector3(...e.v).length() / new THREE.Vector3(...e.c).sub(centre).lengthSq(); if (p > best) { best = p; HERO_SHARED.uKeyDir.value.set(...e.c).sub(centre).normalize(); } });
+    }
     camera.position.copy(pos); camera.projectionMatrix.copy(P0); camera.projectionMatrixInverse.copy(P0).invert(); camera.updateMatrixWorld(true);
     let n = 0;
     const loop = () => { renderer.shadowMap.needsUpdate = true; pipeline.render(0.37); if (++n === 4) { (window as any).__stats.renderS = 0; (window as any).__ready = true; } else requestAnimationFrame(loop); };

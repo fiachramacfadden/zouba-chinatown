@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CRUMB_GLSL, NOISE_GLSL, crumbTexture, holeDepth, poreDepth } from './crumbVolume';
 import { lin, patch } from './heroMaterial';
-import { fbm2, fbm3, rng } from './noise';
+import { fbm2, fbm3, rng, smooth } from './noise';
 
 // Toasted white bread. A slice is a volume of dough (crumbVolume.ts) with a skin: two toasted
 // faces, crust sides and cut sides. The mesh is a dense lattice over the piece's surface whose
@@ -44,8 +44,61 @@ export interface SlabSpec {
   squash?: number;
   /** leave the crust off these sides (trimmed loaf): by default every side on the slice's outline has crust */
   noCrust?: boolean;
+  /** with `noCrust`: sides [x0, x1, z0, z1] where the trimming knife missed and the crust is still on */
+  crustOn?: [boolean, boolean, boolean, boolean];
   /** a scorched crust side: which one and how much extra heat it took */
   burn?: { side: 'x0' | 'x1' | 'z0' | 'z1'; amount: number };
+  /**
+   * The outline is not a rectangle. Each side (0 x0, 1 x1, 2 z0, 3 z1) is pulled inwards by
+   * `outline(side, t)` mm at `t` mm along it: a wandering knife line, torn-off corners, bites.
+   * Default: `raggedOutline(seed)`.
+   */
+  outline?: (side: number, t: number, len: number) => number;
+  /** hollows of the toasted faces that never touched the iron (mm deep); default 0.55 */
+  relief?: number;
+  /** how far the torn crumb of a side stands back from the toasted skins (mm); default 0.9 */
+  recess?: number;
+  /** squash per side [x0, x1, z0, z1] (overrides `squash`) */
+  squashSides?: [number, number, number, number];
+  /** a twist of the slice (mm at the corners) */
+  twist?: number;
+  /**
+   * The spread side: +1 the top face, -1 the bottom face carries kaya and butter. `soak(x, z)`
+   * returns how much of each has gone into the crumb there, 0..1.
+   */
+  inner?: 1 | -1;
+  soak?: (x: number, z: number) => [number, number];
+}
+
+/**
+ * A hand-cut outline: the knife line wanders and leans, corners are torn or pressed off, and
+ * `bites` takes scalloped mouthfuls out of a side ({ side, at mm along it, r mm, n scallops }).
+ */
+export function raggedOutline(seed: number, o: { wave?: number; tear?: number; lean?: number; bites?: { side: number; at: number; r: number; n?: number }[] } = {}): (side: number, t: number, len: number) => number {
+  const r = rng(seed * 31 + 7);
+  const wave = o.wave ?? 1, tear = o.tear ?? 1, lean = o.lean ?? 1;
+  const slope = [0, 1, 2, 3].map(() => (r() - 0.5) * 0.07 * lean);
+  const base = [0, 1, 2, 3].map(() => r() * 1.2);
+  // corner k of side s: [size along, depth], most corners barely touched, one or two torn
+  const corner = [0, 1, 2, 3].map(() => [0, 1].map(() => { const u = r(); return [3 + r() * 9, tear * (0.4 + 5.5 * u * u * u)]; }));
+  return (side, t, len) => {
+    let e = base[side] + slope[side] * (t - len / 2);
+    e += (fbm2(t * 0.028 + side * 13.1, seed * 0.37, 2, seed + side) - 0.5) * 3.2 * wave;
+    e += (fbm2(t * 0.22 + side * 7.7, seed * 0.11, 3, seed + 40 + side) - 0.5) * 1.1 * wave;
+    const c0 = corner[side][0], c1 = corner[side][1];
+    e += c0[1] * Math.exp(-t / c0[0]) + c1[1] * Math.exp(-(len - t) / c1[0]);
+    for (const b of o.bites ?? []) {
+      if (b.side !== side) continue;
+      const n = b.n ?? 3;
+      for (let k = 0; k < n; k++) {
+        // scallops left by the front teeth, the middle one deepest
+        const c = b.at + (k - (n - 1) / 2) * b.r * 1.15, rr = b.r * (1 - 0.22 * Math.abs(k - (n - 1) / 2));
+        const d = Math.abs(t - c);
+        if (d < rr) e = Math.max(e, Math.sqrt(rr * rr - d * d) * 1.5 + (fbm2(t * 0.6, k + 2.5, 2, seed + 90) - 0.5) * 1.6);
+      }
+    }
+    return e;
+  };
 }
 
 export interface Slab {
@@ -63,9 +116,37 @@ export function buildSlab(s: SlabSpec): Slab {
   const resY = s.resY ?? s.res;
   const nx = Math.max(2, Math.round((s.x1 - s.x0) / s.res)), nz = Math.max(2, Math.round((s.z1 - s.z0) / s.res)), ny = Math.max(2, Math.round(s.t / resY));
   const corner = s.corner ?? 5, bow = s.bow ?? 0.8, squash = s.squash ?? 0.12;
+  // the shaping functions are smooth noise, asked for again and again along lattice lines: remember them
+  const memo1 = (f: (t: number) => number) => { const m = new Map<number, number>(); return (t: number) => { const k = Math.round(t * 256); let v = m.get(k); if (v === undefined) m.set(k, (v = f(t))); return v; }; };
+  const outline0 = s.outline ?? raggedOutline(s.seed);
+  const oL = [0, 1, 2, 3].map((sd) => memo1((t) => outline0(sd, t, sd < 2 ? s.z1 - s.z0 : s.x1 - s.x0)));
+  const outline = (sd: number, t: number, _len: number) => oL[sd](t);
+  const reliefA = s.relief ?? 0.55, recess = s.recess ?? 0.9, twist = s.twist ?? 0;
+  const sq4 = s.squashSides ?? [squash, squash, squash, squash];
+  const LX = s.x1 - s.x0, LZ = s.z1 - s.z0;
+  /** how hard the face touched the iron at a point, 0 (a hollow) to 1, and the hollow's depth (mm) */
+  const reliefMemo = new Map<number, number[]>();
+  const reliefAt = (x: number, z: number, top: boolean, out: number[]) => {
+    const key = (Math.round(x * 64) * 32768 + Math.round(z * 64)) * 2 + (top ? 1 : 0);
+    let m = reliefMemo.get(key);
+    if (!m) { m = [0, 0, 0]; reliefRaw(x, z, top, m); m[2] = (fbm2(x * 0.02, z * 0.02, 2, wseed + 5) - 0.5) * 0.7 + (fbm2(x * 0.13, z * 0.13, 2, wseed + 6) - 0.5) * 0.3; reliefMemo.set(key, m); }
+    out[0] = m[0]; out[1] = m[1]; out[2] = m[2];
+  };
+  const reliefRaw = (x: number, z: number, top: boolean, out: number[]) => {
+    const sd = wseed + (top ? 21 : 55);
+    // hollows: long shallow dents and small blisters' lee sides
+    const a = fbm2(x * 0.1 + 3.1, z * 0.14, 3, sd), b = fbm2(x * 0.3, z * 0.25 + 9.2, 2, sd + 3);
+    const dent = Math.max(smooth(0.6, 0.78, a), 0.7 * smooth(0.64, 0.8, b));
+    const fine = fbm2(x * 0.9, z * 0.9, 2, sd + 5) - 0.5;
+    out[0] = 1 - dent;
+    out[1] = dent * reliefA + fine * 0.22;
+  };
+  const rl = [0, 0, 0];
+  const sqN = [1.7, 5.3, 8.9, 3.1].map((c, i) => memo1((t) => 0.35 + 1.3 * fbm2(t * 0.055, c, 2, wseed + 11 + i)));
   const eps = 0.01;
   // which sides of the piece are crust (on the slice outline) and which are cuts
-  const crustSide = { x0: !s.noCrust && s.x0 <= -s.hx + eps, x1: !s.noCrust && s.x1 >= s.hx - eps, z0: !s.noCrust && s.z0 <= -s.hz + eps, z1: !s.noCrust && s.z1 >= s.hz - eps };
+  const co = s.crustOn ?? [false, false, false, false];
+  const crustSide = { x0: (!s.noCrust && s.x0 <= -s.hx + eps) || co[0], x1: (!s.noCrust && s.x1 >= s.hx - eps) || co[1], z0: (!s.noCrust && s.z0 <= -s.hz + eps) || co[2], z1: (!s.noCrust && s.z1 >= s.hz - eps) || co[3] };
   const R = Math.min(1.3, s.t * 0.2); // rounding of the crust edge in profile
   const wseed = Math.floor(r() * 1000);
   const gAng = s.grillAngle ?? 0, gPitch = s.grillPitch ?? 24, gPhase = r() * gPitch;
@@ -83,6 +164,14 @@ export function buildSlab(s: SlabSpec): Slab {
     side(s.z1 - z, crustSide.z1, 0, 1);
     const dFace = s.t / 2 - Math.abs(y);
     let px = x, py = y, pz = z;
+    const u = (x - s.x0) / LX, w = (z - s.z0) / LZ;
+    // the hand-cut outline: every side pulled in by its own wandering line
+    {
+      const ex0 = outline(0, z - s.z0, LZ), ex1 = outline(1, z - s.z0, LZ), ez0 = outline(2, x - s.x0, LX), ez1 = outline(3, x - s.x0, LX);
+      const k0 = crustSide.x0 ? 0 : 1, k1 = crustSide.x1 ? 0 : 1, k2 = crustSide.z0 ? 0 : 1, k3 = crustSide.z1 ? 0 : 1;
+      px = s.x0 + ex0 * k0 + u * (LX - ex0 * k0 - ex1 * k1);
+      pz = s.z0 + ez0 * k2 + w * (LZ - ez0 * k2 - ez1 * k3);
+    }
     // rounded outline of the whole slice (a squircle: corners pulled in)
     const m = Math.max(Math.abs(x) / s.hx, Math.abs(z) / s.hz);
     if (m > 0 && !s.noCrust) {
@@ -111,15 +200,44 @@ export function buildSlab(s: SlabSpec): Slab {
         py -= Math.sign(y) * (b - b * f);
       }
     }
-    // the knife squashes the slice at a cut and leaves the face slightly ragged
-    if (dCut < 90) {
-      py *= 1 - squash * Math.exp(-dCut / 7);
-      const rag = (fbm2(z * 0.21 + x * 0.21, y * 0.5, 3, wseed) - 0.5) * 1.0 * Math.exp(-dCut / 1.2) + (fbm2(z * 0.05, 2.0, 2, wseed + 3) - 0.5) * 1.6 * Math.exp(-dCut / 4);
-      if (Math.min(x - s.x0, s.x1 - x) < Math.min(z - s.z0, s.z1 - z)) px += rag; else pz += rag;
+    // the knife (and the hand holding the slice) squash the crumb: most at a cut, unevenly along
+    // it, and the squash comes from above, so the underside stays where it lies
+    const d0 = x - s.x0, d1 = s.x1 - x, d2 = z - s.z0, d3 = s.z1 - z;
+    {
+      let k = 0;
+      if (!crustSide.x0) k += sq4[0] * Math.exp(-d0 / 5) * sqN[0](z);
+      if (!crustSide.x1) k += sq4[1] * Math.exp(-d1 / 5) * sqN[1](z);
+      if (!crustSide.z0) k += sq4[2] * Math.exp(-d2 / 5) * sqN[2](x);
+      if (!crustSide.z1) k += sq4[3] * Math.exp(-d3 / 5) * sqN[3](x);
+      const thin = 1 - Math.min(0.5, Math.max(0, k));
+      py = -s.t / 2 + (py + s.t / 2) * thin;
     }
-    // drying bow, a slow wave, and whatever it lies on
-    const u = x / s.hx, w = z / s.hz;
-    py += bow * (u * u + w * w) * 0.5 + (fbm2(x * 0.03, z * 0.03, 2, wseed + 5) - 0.5) * 0.9 + (fbm2(x * 0.13, z * 0.13, 2, wseed + 6) - 0.5) * 0.3 + (s.lift ? s.lift(x, z) : 0);
+    // the toasted faces are not flat: hollows that never touched the iron
+    {
+      const yy = Math.abs(y) / (s.t / 2);
+      if (yy > 0.3) {
+        reliefAt(x, z, y > 0, rl);
+        py -= Math.sign(y) * rl[1] * smooth(0.3, 1, yy);
+      }
+    }
+    // a cut side is torn crumb between two stiff skins: the crumb stands back, lies in dragged
+    // layers, and the skins overhang it raggedly
+    if (dCut < 0.02) {
+      const yy = y / (s.t / 2), y2 = yy * yy;
+      const side = (d: number, isCrust: boolean, along: number, sd: number): number => {
+        if (isCrust || d > 0.02) return 0;
+        const rec = recess * (1 - y2 * y2) * (0.35 + 1.3 * fbm2(along * 0.11, y * 0.5 + sd, 2, wseed + sd));
+        const lay = (fbm2(along * 0.045 + sd, y * 1.5, 3, wseed + 30 + sd) - 0.5) * 1.7 * recess * (1 - y2);
+        const lip = -0.45 * (fbm2(along * 0.35, sd * 3.3, 2, wseed + 60 + sd) - 0.25) * smooth(0.8, 1, Math.abs(yy));
+        return rec + lay + lip;
+      };
+      px += side(d0, crustSide.x0, z, 1) - side(d1, crustSide.x1, z, 2);
+      pz += side(d2, crustSide.z0, x, 3) - side(d3, crustSide.z1, x, 4);
+    }
+    // drying bow, a slow wave, a twist, and whatever it lies on
+    const uu = x / s.hx, ww = z / s.hz;
+    reliefAt(x, z, true, rl);
+    py += bow * (uu * uu + ww * ww) * 0.5 + rl[2] + twist * (2 * u - 1) * (2 * w - 1) + (s.lift ? s.lift(x, z) : 0);
     out[0] = px; out[1] = py; out[2] = pz; out[3] = dFace; out[4] = dCrust; out[5] = dCut;
   };
 
@@ -139,7 +257,7 @@ export function buildSlab(s: SlabSpec): Slab {
   for (const f of faces) { vCount += (f.nu + 1) * (f.nv + 1); qCount += f.nu * f.nv; }
   const bN = 2 * (nx + nz); // bottom: a fan over the lower rim
   vCount += bN + 1;
-  const pos = new Float32Array(vCount * 3), dough = new Float32Array(vCount * 3), info = new Float32Array(vCount * 4), bake = new Float32Array(vCount * 3);
+  const pos = new Float32Array(vCount * 3), dough = new Float32Array(vCount * 3), info = new Float32Array(vCount * 4), bake = new Float32Array(vCount * 4), wet = new Float32Array(vCount * 2);
   const keys = new Int32Array(vCount), groups = new Int32Array(vCount);
   const index = new Uint32Array((qCount * 2 + bN) * 3);
   const o6 = [0, 0, 0, 0, 0, 0];
@@ -159,9 +277,16 @@ export function buildSlab(s: SlabSpec): Slab {
       const d = s.burn.side === 'x0' ? x - s.x0 : s.burn.side === 'x1' ? s.x1 - x : s.burn.side === 'z0' ? z - s.z0 : s.z1 - z;
       burn = s.burn.amount * Math.exp(-d / 5) * (0.5 + fbm2(x * 0.12 + 3, z * 0.12, 2, wseed + 9));
     }
-    bake[v * 3] = (top ? s.toastTop : s.toastBottom) + burn;
-    bake[v * 3 + 1] = (top ? s.grillTop : s.grillBottom) ?? 0;
-    bake[v * 3 + 2] = x * cg + z * sg + gPhase;
+    reliefAt(x, z, top, rl);
+    bake[v * 4] = (top ? s.toastTop : s.toastBottom) + burn;
+    bake[v * 4 + 1] = (top ? s.grillTop : s.grillBottom) ?? 0;
+    bake[v * 4 + 2] = x * cg + z * sg + gPhase;
+    bake[v * 4 + 3] = rl[0];
+    if (s.inner && s.soak) {
+      const k = s.soak(x, z), dIn = s.inner > 0 ? s.t / 2 - y : y + s.t / 2;
+      wet[v * 2] = k[0] * Math.exp(-dIn / (0.35 + 1.0 * k[0]));
+      wet[v * 2 + 1] = k[1] * Math.exp(-dIn / (0.8 + 2.4 * k[1]));
+    }
     keys[v] = key; groups[v] = group;
     return v++;
   };
@@ -243,7 +368,7 @@ export function buildSlab(s: SlabSpec): Slab {
     if (d[3] <= 0) continue;
     const pd = poreDepth(dough[i * 3], dough[i * 3 + 1], dough[i * 3 + 2]);
     const fine = (fbm3(dough[i * 3] * 1.7, dough[i * 3 + 1] * 1.7, dough[i * 3 + 2] * 1.7, 2, 3) - 0.5) * 0.25;
-    const depth = (holeDepth(pd) + fine) * d[3] * Math.min(1, 0.55 / s.res + 0.1);
+    const depth = (holeDepth(pd) * (d[3] > 0.6 ? 0.8 : 1) + fine) * d[3] * Math.min(1, 0.55 / s.res + 0.1);
     pos[i * 3] -= d[0] * depth; pos[i * 3 + 1] -= d[1] * depth; pos[i * 3 + 2] -= d[2] * depth;
   }
   for (let i = 0; i < pos.length; i++) pos[i] *= 0.001;
@@ -252,7 +377,8 @@ export function buildSlab(s: SlabSpec): Slab {
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setAttribute('aDough', new THREE.BufferAttribute(dough, 3));
   g.setAttribute('aInfo', new THREE.BufferAttribute(info, 4));
-  g.setAttribute('aBake', new THREE.BufferAttribute(bake, 3));
+  g.setAttribute('aBake', new THREE.BufferAttribute(bake, 4));
+  g.setAttribute('aWet', new THREE.BufferAttribute(wet, 2));
   g.setIndex(new THREE.BufferAttribute(index, 1));
   g.computeBoundingSphere();
   g.computeBoundingBox();
@@ -271,17 +397,18 @@ export function breadMaterial(): THREE.MeshPhysicalMaterial {
     key: 'bread',
     uniforms: { uCrumb: { value: tex } },
     extraSamplers: [tex],
-    shared: `varying vec3 vDough; varying vec4 vInfo; varying vec3 vBake;`,
-    vertexPars: `attribute vec3 aDough; attribute vec4 aInfo; attribute vec3 aBake;`,
-    vertex: `vDough = aDough; vInfo = aInfo; vBake = aBake;`,
+    shared: `varying vec3 vDough; varying vec4 vInfo; varying vec4 vBake; varying vec2 vWet;`,
+    vertexPars: `attribute vec3 aDough; attribute vec4 aInfo; attribute vec4 aBake; attribute vec2 aWet;`,
+    vertex: `vDough = aDough; vInfo = aInfo; vBake = aBake; vWet = aWet;`,
     fragPars: `uniform highp sampler3D uCrumb; ${NOISE_GLSL} uniform mat3 normalMatrix;
       ${CRUMB_GLSL}
       float breadH(vec3 p) { return holeDepth(poreDepth(p)); }
-      vec3 breadGrad; float breadPore; float breadToast; float breadCrust;`,
+      vec3 breadGrad; float breadPore; float breadToast; float breadCrust; float breadKaya; float breadFat;`,
     color: `{
       vec3 p = vDough;
       float pd0 = poreDepth(p);
-      float big = poreBig;
+      float big = poreBig; float small = poreSmall;
+      float onFace = 1.0 - smoothstep(0.4, 0.9, vInfo.z);   // a toasted face (shallow pores) rather than a torn side
       float h0 = holeDepth(pd0);
       const float E = 0.07;
       breadGrad = vec3(breadH(p + vec3(E, 0., 0.)), breadH(p + vec3(0., E, 0.)), breadH(p + vec3(0., 0., E))) - h0;
@@ -297,17 +424,23 @@ export function breadMaterial(): THREE.MeshPhysicalMaterial {
       float depth = vInfo.x + pore;
       // heat: the griddle's even heat with slow blotches; hollows of the face that never touched
       // the iron stay pale; more at the crust edges; most under a grill bar
-      float contact = smoothstep(0.25, 0.6, 0.3 * lo.a + 0.45 * mi.a + 0.4 * hi.a) * (1.0 - 0.4 * smoothstep(-0.3, 0.4, big));
-      float heat = vBake.x * (0.5 + 0.6 * lo.a + 0.45 * mi.a) * mix(0.5, 1.0, contact);
-      heat += vBake.x * 1.0 * smoothstep(9.0, 0.3, min(vInfo.y, vInfo.w) + (mi.a - 0.5) * 6.0) * (0.3 + 0.9 * lo.a);
+      // the face is browned where it touched the iron: vBake.w is the contact (hollows 0), broken
+      // further by the open cells of the face itself
+      float touch = vBake.w * (0.55 + 0.45 * smoothstep(0.3, 0.6, 0.5 * mi.a + 0.5 * hi.a)) * (1.0 - 0.25 * smoothstep(-0.3, 0.4, big));
+      float contact = smoothstep(0.18, 0.75, touch);
+      float heat = vBake.x * (0.62 + 0.42 * lo.a + 0.34 * mi.a) * mix(0.6, 1.0, contact);
+      // a darker frame along every edge, where the thin squashed rim dries first
+      heat += vBake.x * 1.15 * smoothstep(8.0, 0.3, min(vInfo.y, vInfo.w) + (mi.a - 0.5) * 7.0) * (0.25 + 1.0 * lo.a) * mix(0.5, 1.0, contact);
       float bar = abs(fract(vBake.z / 24.0) - 0.5) * 24.0;                         // mm from the bar's centre line
-      float barN = (mi.a - 0.5) * 3.2 + (hi.a - 0.5) * 2.2 + (lo.a - 0.5) * 3.0;
-      heat += vBake.y * (1.0 - smoothstep(1.2, 4.6, bar + barN)) * (0.55 + 0.75 * lo.a);
+      float barN = (mi.a - 0.5) * 3.6 + (hi.a - 0.5) * 2.6 + (lo.a - 0.5) * 3.4;
+      // a grill bar chars only what stands up to it: ridges go black, the valleys between stay pale
+      float ridge = smoothstep(0.25, 0.8, touch + (hi.a - 0.5) * 0.5);
+      heat += vBake.y * ((1.0 - smoothstep(0.6, 3.6, bar + barN)) * 0.8 + (1.0 - smoothstep(2.5, 7.5, bar + barN * 1.6)) * 0.5) * (0.3 + 0.85 * lo.a) * mix(0.1, 1.25, ridge);
       // browning sinks about a millimetre in; the walls of a pit stay pale
-      float toast = heat * exp(-vInfo.x / 0.8) * mix(1.0, 0.18, smoothstep(0.02, 0.22, pd0) * step(0.01, amp) * (1.0 - crust) * (1.0 - smoothstep(1.0, 1.6, heat)) * (0.25 + 0.75 * smoothstep(0.3, 0.62, crumbN(p, 31.0, 0.7).a)));
-      toast += ((hi.a - 0.5) * 0.34 + (crumbN(p, 0.9, 0.0).a - 0.5) * 0.3) * smoothstep(0.08, 0.45, toast);                 // speckle where it has browned
+      float toast = heat * exp(-vInfo.x / mix(0.45, 0.8, onFace)) * mix(1.0, mix(0.18, 0.5, onFace), smoothstep(0.02, 0.22, mix(pd0, small, onFace)) * step(0.01, amp) * (1.0 - crust) * (1.0 - smoothstep(1.0, 1.6, heat)) * (0.25 + 0.75 * smoothstep(0.3, 0.62, crumbN(p, 31.0, 0.7).a)));
+      toast += ((hi.a - 0.5) * 0.4 + (crumbN(p, 0.9, 0.0).a - 0.5) * 0.42 + (crumbN(p, 0.37, 0.6).a - 0.5) * 0.3) * smoothstep(0.08, 0.45, toast);                 // speckle where it has browned
       breadToast = toast;
-      vec3 c0 = ${lin(247, 233, 196)}, c1 = ${lin(236, 204, 146)}, c2 = ${lin(206, 148, 82)}, c3 = ${lin(132, 78, 38)}, c4 = ${lin(40, 27, 20)};
+      vec3 c0 = ${lin(250, 240, 212)}, c1 = ${lin(236, 204, 146)}, c2 = ${lin(206, 148, 82)}, c3 = ${lin(132, 78, 38)}, c4 = ${lin(40, 27, 20)};
       vec3 col = mix(c0, c1, smoothstep(0.0, 0.28, toast));
       col = mix(col, c2, smoothstep(0.24, 0.6, toast));
       col = mix(col, c3, smoothstep(0.6, 0.95, toast));
@@ -318,19 +451,29 @@ export function breadMaterial(): THREE.MeshPhysicalMaterial {
       col = mix(col, crustCol, crust * 0.92);
       // light caught in a pit: darker but warm, never grey
       float cav = hole * (0.35 + 0.65 * clamp(pd0, 0.0, 1.0)) * mix(0.55, 1.0, amp);
-      col *= mix(vec3(1.0), vec3(0.80, 0.70, 0.54), cav);
+      col *= mix(vec3(1.0), vec3(0.84, 0.74, 0.58), cav * mix(1.0, 0.6, onFace));
       // tears: where the knife dragged the crumb it lies in thin shadowed layers along the cut
       float tear = smoothstep(0.58, 0.72, texture(uCrumb, vec3(p.x * 0.035, p.y * 0.55, p.z * 0.035)).a) * smoothstep(0.6, 1.0, amp);
-      col *= 1.0 - 0.2 * tear;
+      col *= 1.0 - 0.12 * tear;
       col *= 0.93 + 0.14 * hi.a;
+      // dry toasted fibre: fine pale flecks standing on the browned face
+      float fleck = smoothstep(0.62, 0.8, crumbN(p * vec3(1.0, 1.0, 2.2), 1.7, 0.13).a) * smoothstep(0.2, 0.6, toast) * (1.0 - smoothstep(1.0, 1.3, toast)) * (1.0 - crust);
+      col = mix(col, c1 * 1.05, 0.35 * fleck);
+      // kaya and butter gone into the crumb: stained amber, wet, darker in the cells
+      breadKaya = clamp(vWet.x * (0.6 + 0.9 * mi.a) + (hi.a - 0.5) * 0.25 * step(0.02, vWet.x), 0.0, 1.0);
+      breadFat = clamp(vWet.y * (0.6 + 0.9 * lo.a), 0.0, 1.0);
+      col = mix(col, col * ${lin(214, 150, 58)} * 1.25, smoothstep(0.05, 0.6, breadKaya));
+      col = mix(col, ${lin(150, 92, 30)}, 0.55 * smoothstep(0.55, 1.0, breadKaya));
+      col = mix(col, col * vec3(1.0, 0.86, 0.5), 0.8 * breadFat);
       diffuseColor.rgb = col;
     }`,
-    rough: `roughnessFactor = mix(mix(0.96, 0.74, breadCrust), 0.82, smoothstep(0.9, 1.2, breadToast));`,
-    wrap: { amount: '0.45', tint: 'vec3(1.0, 0.86, 0.66)' },
+    rough: `roughnessFactor = mix(mix(0.96, 0.74, breadCrust), 0.82, smoothstep(0.9, 1.2, breadToast));
+      roughnessFactor = mix(roughnessFactor, 0.3, max(smoothstep(0.25, 0.8, breadKaya), 0.8 * smoothstep(0.3, 0.9, breadFat)));`,
+    wrap: { amount: '0.6', tint: 'vec3(1.0, 0.9, 0.74)' },
     normal: `{
       vec3 g = normalMatrix * breadGrad;
       g -= dot(g, normal) * normal;
-      float k = vInfo.z * (1.0 - breadCrust) * 1.0;
+      float k = vInfo.z * (1.0 - breadCrust) * 0.85;
       normal = normalize(normal + g * k);
     }`,
   });

@@ -78,7 +78,7 @@ export const ITEMS: Record<string, HeroItem> = {
       root.add(set.group, floor());
       root.updateMatrixWorld(true);
       const frame = new THREE.Box3();
-      set.group.traverse((c) => { if ((c as THREE.Mesh).isMesh && !c.userData.ground && !c.userData.steam && !(c as THREE.InstancedMesh).isInstancedMesh) frame.expandByObject(c, true); });
+      set.group.traverse((c) => { let p: THREE.Object3D | null = c, scatter = false; while (p) { if (p.userData.scatter) scatter = true; p = p.parent; } if ((c as THREE.Mesh).isMesh && !scatter && !c.userData.ground && !c.userData.steam && !(c as THREE.InstancedMesh).isInstancedMesh) frame.expandByObject(c, true); });
       root.userData.stats = { setTris: set.tris, lod: set.lod };
       return { root, shots: S.setting, frame, bounce: [0.66, 0.65, 0.62] };
     },
@@ -171,7 +171,7 @@ export const ITEMS: Record<string, HeroItem> = {
       const root = new THREE.Group();
       const toast = buildKayaToast({ lod: o.lod, grill: o.variant === 'grill' ? 0.8 : 0 });
       toast.group.position.y = PLATE.well * 0.0011;
-      toast.group.rotation.y = 0.3;
+      toast.group.rotation.y = 0;
       root.add(toast.group);
       toast.group.position.z = 0.0;
       const plate = new THREE.Mesh(plateGeometry().scale(1.27, 1.1, 1.27), glazeMaterial({ key: 'white', body: [244, 243, 240], foot: PLATE.footArc, wearR: 60, wear: 0.5 }));
@@ -183,7 +183,7 @@ export const ITEMS: Record<string, HeroItem> = {
       root.userData.stats = { toastTris: toast.tris };
       root.updateMatrixWorld(true);
       const frame = new THREE.Box3();
-      toast.group.traverse((c) => { if ((c as THREE.Mesh).isMesh && !(c as THREE.InstancedMesh).isInstancedMesh && !c.userData.noShadow) frame.expandByObject(c, true); });
+      toast.group.traverse((c) => { if ((c as THREE.Mesh).isMesh && !(c as THREE.InstancedMesh).isInstancedMesh && !c.userData.noShadow && !c.userData.scatter) frame.expandByObject(c, true); });
       return { root, shots: S.kaya_toast, frame, bounce: [0.78, 0.77, 0.74] };
     },
   },
