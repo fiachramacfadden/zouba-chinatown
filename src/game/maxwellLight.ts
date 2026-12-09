@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { hallAmbient, hallFrame, hallSize } from './worldAO';
+import { hallAmbient, hallFrame, hallSize, hallStall } from './worldAO';
+import { MX_FLOOR, MX_INNER_FRONT, MX_OUTER_FRONT, MX_ROW_END, MX_ROW_START, MX_SLOT_W, maxwellStallLayout } from './maxwellStalls';
 
 /**
  * Maxwell Food Centre hall lighting as one analytic field, evaluated only in the hall's own materials (no
@@ -16,6 +17,8 @@ const ROW_Y = 5.52;
 const SKY_X = [-7.75, 7.75];
 const SKY_Y = 8.8;
 const HALF_LEN = 36.6;
+/** share of a line source's point-approximated specular that is kept (see the shader) */
+const LINE_SPEC = '0.3';
 
 const U = {
   uHlInv: { value: new THREE.Matrix4() },
@@ -23,9 +26,17 @@ const U = {
   uHlTube: { value: new THREE.Vector3() },
   uHlSky: { value: new THREE.Vector3() },
   uHlDesat: { value: 0.55 },
+  uHlStall: { value: new THREE.Vector3() },
+  uHlSign: { value: new THREE.Vector3() },
+  uHlFood: { value: new THREE.Vector3() },
+  /** per unit: 1 = trading (tube and display lamps on), 0 = shuttered; [slot] = (row 0, 1, 2, 3) */
+  uHlOpen: { value: Array.from({ length: 26 }, () => new THREE.Vector4(1, 1, 1, 1)) },
 };
 const TUBE = new THREE.Color(1.0, 0.97, 0.92); // 4000 K tubes
 const SKY = new THREE.Color(0.86, 0.92, 1.0); // overcast daylight through the skylights
+const STALL = new THREE.Color(0.95, 0.98, 1.0); // the stalls' own tubes: cool white, 5000-6500 K in the photographs
+const SIGN = new THREE.Color(1.0, 0.96, 0.9); // a lightbox's mixed colours, averaged
+const FOOD = new THREE.Color(1.0, 0.78, 0.52); // warm display lamps over the food (about 3000 K)
 /**
  * Levels. No dated night photograph of the hall was found: the fittings and surfaces come from the daytime set
  * (Commons, Maxwell Food Centre 2024 (04)-(11), 2024-05-14), the night level is judged (a hawker centre at
@@ -34,6 +45,12 @@ const SKY = new THREE.Color(0.86, 0.92, 1.0); // overcast daylight through the s
  * ambDay / ambNight: the hall's bounced light (it also lights the people in it); leak: how much of the outdoor
  * ambient still counts under the roof.
  */
+/**
+ * Stalls (2024-05-14 set: every trading stall is brighter inside than the aisle, white tiled walls and steel
+ * counters lit by a ceiling tube; the lightboxes are the brightest things in the hall and light the counter
+ * fronts and the people queuing; food behind glass sits under warm lamps).
+ */
+export const stallLight = { tubeDay: 3.2, tubeNight: 4.6, signDay: 0.9, signNight: 1.6, foodDay: 0.35, foodNight: 0.5, peopleDay: 3.2, peopleNight: 5.5 };
 export const hallLight = { tubeDay: 4.5, tubeNight: 7.5, sky: 1.2, ridgeDay: 0.22, ridgeNight: 0.01, ambDay: [1.05, 1.0, 0.94], ambNight: [0.5, 0.48, 0.45], leakDay: 0.6, leakNight: 0.35 };
 const ridgeMats: THREE.MeshStandardMaterial[] = [];
 
@@ -44,6 +61,11 @@ function setNight(night: boolean) {
   const s = night ? 0 : hallLight.sky;
   U.uHlSky.value.set(SKY.r * s, SKY.g * s, SKY.b * s);
   for (const m of ridgeMats) m.emissiveIntensity = night ? hallLight.ridgeNight : hallLight.ridgeDay;
+  const v = (c: THREE.Color, k: number, out: THREE.Vector3) => out.set(c.r * k, c.g * k, c.b * k);
+  v(STALL, night ? stallLight.tubeNight : stallLight.tubeDay, U.uHlStall.value);
+  v(SIGN, night ? stallLight.signNight : stallLight.signDay, U.uHlSign.value);
+  v(FOOD, night ? stallLight.foodNight : stallLight.foodDay, U.uHlFood.value);
+  hallStall.set(night ? stallLight.peopleNight : stallLight.peopleDay, night ? stallLight.signNight : stallLight.signDay, 0, 0);
   const a = night ? hallLight.ambNight : hallLight.ambDay;
   hallAmbient.set(a[0], a[1], a[2], night ? hallLight.leakNight : hallLight.leakDay);
 }
@@ -67,8 +89,17 @@ export function applyHallLight(hall: THREE.Object3D) {
     const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
     if (m && !Array.isArray(m) && m.emissive && m.emissive.getHexString() === 'dff1ff' && !ridgeMats.includes(m)) ridgeMats.push(m);
   });
+  // which units trade (same layout the hall was built from)
+  {
+    const rowIdx = (fx: number) => (Math.abs(fx) > 7.5 ? (fx < 0 ? 0 : 1) : fx < 0 ? 2 : 3);
+    for (const L of maxwellStallLayout()) {
+      const al = Math.abs(L.lz);
+      const slot = (L.lz < 0 ? 0 : 13) + Math.min(12, Math.max(0, Math.floor((al - MX_ROW_START) / MX_SLOT_W)));
+      U.uHlOpen.value[slot].setComponent(rowIdx(L.row.frontX), L.closed ? 0 : 1);
+    }
+  }
   setNight(false);
-  (window as unknown as { __hallLight: unknown }).__hallLight = { U, hallLight, setNight };
+  (window as unknown as { __hallLight: unknown }).__hallLight = { U, hallLight, stallLight, setNight };
   if (!poll && typeof window !== 'undefined') {
     let last = '';
     poll = window.setInterval(() => {
@@ -90,7 +121,11 @@ export function applyHallLight(hall: THREE.Object3D) {
     hl.color = ${col} * (ends / (r + 0.8)) * ${col === 'uHlTube' ? 'smoothstep(-0.1, 0.9, d.y)' : '1.0'};
     hl.direction = normalize((viewMatrix * vec4(Lw, 0.0)).xyz);
     hl.visible = true;
+    // a line source's highlight is spread along its length; taken as a point at the nearest spot it would put the
+    // whole line's energy into one hot spot on the steel (and bloom it), so only part of the specular is kept
+    vec3 hlSpec = reflectedLight.directSpecular;
     RE_Direct(hl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+    reflectedLight.directSpecular = hlSpec + (reflectedLight.directSpecular - hlSpec) * ${LINE_SPEC};
   }`
       )
       .join('\n');
@@ -117,12 +152,13 @@ export function applyHallLight(hall: THREE.Object3D) {
   vHlW = (modelMatrix * hw).xyz;
 }`
         );
-        sh.fragmentShader = sh.fragmentShader
+        // the hall's own surfaces: worldAO.ts HALL leaves the stall light to this shader
+        sh.fragmentShader = '#define ZB_HALL_OWN\n' + sh.fragmentShader
           .replace(
             '#include <common>',
             `#include <common>
 varying vec3 vHlW;
-uniform mat4 uHlInv; uniform mat3 uHlRot; uniform vec3 uHlTube; uniform vec3 uHlSky; uniform float uHlDesat;`
+uniform mat4 uHlInv; uniform mat3 uHlRot; uniform vec3 uHlTube; uniform vec3 uHlSky; uniform float uHlDesat; uniform vec3 uHlStall; uniform vec3 uHlSign; uniform vec3 uHlFood; uniform vec4 uHlOpen[26];`
           )
           .replace(
             '#include <lights_fragment_end>',
@@ -132,6 +168,7 @@ uniform mat4 uHlInv; uniform mat3 uHlRot; uniform vec3 uHlTube; uniform vec3 uHl
     float ends = smoothstep(${(HALF_LEN + 0.6).toFixed(1)}, ${(HALF_LEN - 1.5).toFixed(1)}, abs(hp.z));
 ${line(ROWS_X, ROW_Y, 'uHlTube')}
 ${line(SKY_X, SKY_Y, 'uHlSky')}
+${stallGlsl()}
     // keep the orange-truss bounce subtle: partly neutralise the ambient terms under the roof
     // (irradiance and radiance are added to reflectedLight inside lights_fragment_end, just below)
     irradiance = mix(irradiance, vec3(dot(irradiance, vec3(0.2126, 0.7152, 0.0722))), uHlDesat);
@@ -148,4 +185,74 @@ ${line(SKY_X, SKY_Y, 'uHlSky')}
       m.needsUpdate = true;
     }
   });
+}
+
+/**
+ * The stalls' own light, in hall-local coordinates (hp). A unit is SLOT_W wide along z and 3 m deep across x;
+ * d is the depth from its front (+ toward the aisle, - into the unit). Three segment sources per unit, all from
+ * maxwellHall.ts / hawker/maxwellDressing.ts geometry: the ceiling tube (1.2 m, 1.2 m behind the front, y 2.88
+ * above the floor), the lightbox over the front (2.45 m wide, centre 3.91 m up, 0.29 m out, facing the aisle and
+ * tilted down) and the display lamps over the counter (0.45 m behind the front, 0.45 m over the counter top).
+ * Inside a unit only its own sources count (the side walls block the neighbours); out in the aisle the
+ * neighbours' tubes and signs add too, so the floor shows no seams at the unit edges.
+ */
+function stallGlsl(): string {
+  const F = MX_FLOOR;
+  const seg = (lx: string, ly: string, zc: string, half: string, col: string, fall: string, lobe: string) => `{
+        vec3 q = vec3(${lx}, ${ly}, clamp(hp.z, ${zc} - ${half}, ${zc} + ${half}));
+        vec3 dv = q - hp;
+        float r = max(length(dv), 0.05);
+        vec3 Lh = dv / r;
+        float k = ${fall} * ${lobe};
+        if (k > 0.0005) {
+          IncidentLight hl;
+          hl.color = ${col} * (k * ends);
+          hl.direction = normalize((viewMatrix * vec4(uHlRot * Lh, 0.0)).xyz);
+          hl.visible = true;
+          vec3 hlSpec = reflectedLight.directSpecular;
+          RE_Direct(hl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+          reflectedLight.directSpecular = hlSpec + (reflectedLight.directSpecular - hlSpec) * ${LINE_SPEC};
+        }
+      }`;
+  const tubeY = (F + 2.88).toFixed(3);
+  const signY = (F + 3.91).toFixed(3);
+  const foodY = (F + 0.99 + 0.45).toFixed(3);
+  return `
+    {
+      float sx = abs(hp.x), az = abs(hp.z);
+      bool outer = sx > 7.5;
+      float side = hp.x < 0.0 ? -1.0 : 1.0;
+      float front = side * (outer ? ${MX_OUTER_FRONT.toFixed(2)} : ${MX_INNER_FRONT.toFixed(2)});
+      float face = outer ? -side : side; // the direction the unit opens to
+      float d = (hp.x - front) * face;
+      if (d > -3.2 && d < 5.0 && az > ${(MX_ROW_START - 1.0).toFixed(2)} && az < ${(MX_ROW_END + 1.0).toFixed(2)} && hp.y < ${(F + 4.6).toFixed(2)}) {
+        int row = outer ? (side < 0.0 ? 0 : 1) : (side < 0.0 ? 2 : 3);
+        float fs = (az - ${MX_ROW_START.toFixed(3)}) / ${MX_SLOT_W.toFixed(4)};
+        int s0 = int(floor(fs));
+        float zs = sign(hp.z + 1e-4);
+        for (int o = -1; o <= 1; o++) {
+          int s = s0 + o;
+          if (s < 0 || s > 12) continue;
+          bool own = o == 0;
+          if (!own && d < 0.0) continue; // inside a unit the side walls hide the neighbours
+          float open = uHlOpen[(zs < 0.0 ? 0 : 13) + s][row];
+          float zc = zs * (${MX_ROW_START.toFixed(3)} + (float(s) + 0.5) * ${MX_SLOT_W.toFixed(4)});
+          // out in the aisle a neighbour's light comes in at a slant past the pilasters
+          float spill = own ? 1.0 : smoothstep(0.0, 1.2, d);
+          if (open > 0.0) {
+            float tx = front - face * 1.2;
+            ${seg('tx', tubeY, 'zc', '0.6', 'uHlStall', '(open * spill / (r * r + 0.9))', 'smoothstep(-0.2, 0.4, ' + tubeY + ' - hp.y)')}
+            if (own && d < 0.7) {
+              float fx = front - face * 0.45;
+              ${seg('fx', foodY, 'zc', '0.7', 'uHlFood', '(open / (r * r + 0.25)) * smoothstep(1.0, 0.4, r) * smoothstep(0.7, 0.25, d)', '1.0')}
+            }
+          }
+          if (d > -0.15) {
+            float gx = front + face * 0.29;
+            // the lightbox faces the aisle, tilted 6 degrees down: nothing behind its face is lit
+            ${seg('gx', signY, 'zc', '1.22', 'uHlSign', '(spill * (0.3 + 0.7 * open) / (r * r + 1.0))', 'max(0.0, dot(-Lh, normalize(vec3(face, -0.1, 0.0))))')}
+          }
+        }
+      }
+    }`;
 }

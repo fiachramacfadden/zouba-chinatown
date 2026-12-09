@@ -443,6 +443,10 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   const fridgeGlass = new THREE.MeshStandardMaterial({ color: '#9fd8ff', emissive: '#bfe7ff', emissiveIntensity: 0.35, roughness: 0.1 });
   const crateCols = ['#d63031', '#0984e3', '#fdcb6e', '#00b894'].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }));
   const signFrameMat = new THREE.MeshStandardMaterial({ color: '#2b2b2e', roughness: 0.4, metalness: 0.4 });
+  // each open stall's ceiling tube (the close-up dressing has the same tube at the same spot); its light is
+  // evaluated in maxwellLight.ts
+  const stallTubeMat = new THREE.MeshBasicMaterial({ color: '#f4fbff' });
+  const stallTubeGeo = new THREE.CylinderGeometry(0.013, 0.013, 1.2, 8).rotateZ(Math.PI / 2);
   const shTex = shutterTex();
   const shutterMat = new THREE.MeshStandardMaterial({ map: shTex, roughness: 0.55, metalness: 0.45 });
   // Commons photos 2024 (05) and 2025-09-12: glossy green or orange moulded table tops with the
@@ -872,6 +876,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
           continue;
         }
 
+        PL(stallTubeGeo, stallTubeMat, 0, 2.88, -1.2);
         // counter + menu board + back counter
         PL(new THREE.BoxGeometry(SLOT_W - 0.4, 0.95, 0.6), stainless, 0, 0.475, -0.45);
         PL(new THREE.BoxGeometry(SLOT_W - 0.3, 0.04, 0.7), stainless, 0, 0.97, -0.42);
