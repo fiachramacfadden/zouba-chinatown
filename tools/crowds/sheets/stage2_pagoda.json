@@ -1,0 +1,44 @@
+{
+ "title": "Crowd density, stage 2: Pagoda St at the dated photos' framing, hour and day  |  self-assessed 3/10 (was 1; gap 7; needs an independent score)",
+ "rows": [
+  {
+   "game": "off/off_ref01.png",
+   "ref": "set7/street/Pagoda_Street,_Singapore,_2025_(01).jpg",
+   "label": "BEFORE (heroCrowd off), weekday midday",
+   "count": "people in frame: 3 (counted by eye)",
+   "refLabel": "Pagoda_Street,_Singapore,_2025_(01)  2025-02-24 Mon 11:23",
+   "refCount": "people in frame: 25"
+  },
+  {
+   "game": "f/f_ref01.png",
+   "ref": "set7/street/Pagoda_Street,_Singapore,_2025_(01).jpg",
+   "label": "AFTER (?heroCrowd=1&clock=11:23, weekday)",
+   "count": "people in frame: ~22 by eye (84 full bodies + 84 far-crowd instances inside the view cone, occlusion not tested)",
+   "refLabel": "same photo",
+   "refCount": "people in frame: 25"
+  },
+  {
+   "game": "f/f_ref2026.png",
+   "ref": "set7/street/Pagoda_Street_Chinatown_Singapore.jpg",
+   "label": "AFTER (clock 13:34, Saturday)",
+   "count": "people in frame: ~20 by eye (a family with a child, bag, umbrella); the woman at right is 0.8 m from the fixed camera",
+   "refLabel": "Pagoda_Street_Chinatown_Singapore  2026-01-10 Sat 13:34",
+   "refCount": "people in frame: 33"
+  }
+ ],
+ "numbers": [
+  "Camera: (62, 293.5) looking east (heading 119), eye 1.7 m, 60 deg vertical FOV, 1280 x 800, tier high, SwiftShader. The audit's 'pagoda' camera faced west toward New Bridge Rd; the 2025 and 2026 photos face east toward the CBD, so the matched camera is new (tools/crowds/views.json).",
+  "Plan (docs/crowds/MEASURE.md): Pagoda St 5.7 people per 100 m2 at Mon 11:23 and 7.7 at Sat 13:34, from 25 and 33 people counted in the photos over a 9 x 50 m counted area. A first pass took 80 m of depth and showed about half the photo's people; corrected.",
+  "District at Mon 11:23: 575 agents (walking, browsing, queueing, talking groups, sitters, shop staff); 174 full skinned bodies bound (high tier cap 250, 110 m), 85 far-crowd instances (110-220 m), 127 kopitiam stools, 623 stop places.",
+  "Director CPU 1.9-3.9 ms per frame on this 4-core software-GL machine before the 0.2 s pick interval (now in); body spawn 0.1-8 ms per frame at 3 bodies per frame.",
+  "Saturday 13:34 frame shows ~20 against 33: the game keeps about 65% of the photo's count there (the near 10 m is the gap)."
+ ],
+ "differs": [
+  "1. Saturday count short (~20 vs 33), and nobody within the first 8-10 m in either frame where the photos have people passing right by the camera (placement and chance: no cap is reached at this view).",
+  "2. Bodies and clothes are the existing crowd catalogue (am-heroperson's area): too many smart shirts and a white suit, few shorts and tees, backpacks small; tourists' caps present but no sunglasses, no neck pillows, no lanyard cameras.",
+  "3. The talk clip's wide arm gestures read as a game NPC; real groups stand closer with small gestures. Stopped shoppers stand still with idle arms: no pointing at goods, no picking up and putting back.",
+  "4. Walking groups move in lock-step formation; real couples drift apart and back, overtake, stop short.",
+  "5. The street itself still differs (untouched by this branch): white box racks of coloured cubes instead of dense goods, stalls on both sides where the 2025 photo has the gift-shop front left, sky too saturated, no hanging decorations.",
+  "6. Far crowd beyond 110 m is the baked walk cycle of 6 looks: fine at 30 px tall, but the looks repeat if you zoom with a long lens."
+ ]
+}
