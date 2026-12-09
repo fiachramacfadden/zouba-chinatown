@@ -59,29 +59,63 @@ export const TIER_SETTINGS: Record<GfxQuality, TierSettings> = {
 };
 
 /**
- * The key light is the real Singapore sun (env/sunPosition.ts, NOAA ephemeris) on a December afternoon,
- * 14:45 SGT: azimuth ~233 deg, 53 deg up, from the south-west, which rakes the Pagoda and Temple St
- * facades and leaves the five-foot ways in shade. SUN_OFFSET is the sun's direction at shadow-camera
- * distance from its target. Shared with the directional light.
+ * The key light is the real Singapore sun (env/sunPosition.ts, NOAA ephemeris) at midday in December,
+ * 12:30 SGT (half an hour before solar noon): azimuth ~165 deg, 65 deg up, from the south-south-east.
+ * It shines down Pagoda, Temple and Smith St from their South Bridge Rd end, so about two thirds of the
+ * paving is in sun and the south-west fronts throw a 3 to 4 m shadow, as in dated midday photographs
+ * of Pagoda St (Commons, 2025-02-24 11:23 to 11:47). At 14:45, the earlier setting, the whole street
+ * floor was in building shade and read as overcast. SUN_OFFSET is the sun's direction at
+ * shadow-camera distance from its target. Shared with the directional light, the sky and the GI bake.
  */
-export const SUN_TIME = sgtDate(2026, 12, 8, 14, 45);
+export const SUN_TIME = sgtDate(2026, 12, 8, 12, 30);
 const _sun = sunPosition(SUN_TIME).direction;
 export const SUN_OFFSET = new THREE.Vector3(_sun.x, _sun.y, _sun.z).normalize().multiplyScalar(134);
 export const SUN_DIR = SUN_OFFSET.clone().normalize();
 
-// The sun in kloppenheim_03_puresky sits at u = 0.6001, 58 deg elevation.
-const HDRI_SUN_AZ = 0.6001 * Math.PI * 2 - Math.PI;
-/** Yaw added to a world direction to find its place in the HDRI, so the HDRI sun lines up with the light. */
+// The sky is Poly Haven's kloofendal_48d_partly_cloudy_puresky: clear blue with fair-weather cumulus, the
+// sky of the dated midday references. Its sun sits at u = 0.5935, 47.6 deg elevation.
+const HDRI_SUN_AZ = 0.5935 * Math.PI * 2 - Math.PI;
+const HDRI_SUN_EL = 47.64;
 /** The day sky HDRI (also read by photo mode, so the two always light the scene the same way). */
-export const DAY_HDRI_URL = '/textures/env_kloppenheim_03_1k.hdr';
+export const DAY_HDRI_URL = '/textures/env_kloofendal_48d_1k.hdr';
+const DAY_SKY_URL = '/textures/sky_kloofendal_48d_top.jpg';
+/** Yaw added to a world direction to find its place in the HDRI, so the HDRI sun lines up with the light. */
 export const SKY_YAW = HDRI_SUN_AZ - Math.atan2(SUN_OFFSET.z, SUN_OFFSET.x);
+/**
+ * The photographed sun is lower than the game's (47.6 deg against about 65): elevations are remapped
+ * so the bright patch of sky round the photo's sun sits behind the game's sun. Below the sun the sky
+ * is stretched a little, above it compressed, with the change of slope eased over +-SKY_KNEE degrees.
+ */
+const GAME_SUN_EL = (Math.asin(SUN_DIR.y) * 180) / Math.PI;
+const SKY_S0 = HDRI_SUN_EL / GAME_SUN_EL;
+const SKY_S1 = (90 - HDRI_SUN_EL) / (90 - GAME_SUN_EL);
+const SKY_KNEE = 8;
+/** Elevation in the game's sky (degrees, 0..90) -> elevation to read in the photo. */
+export function skyWarpEl(e: number): number {
+  const t = (e - GAME_SUN_EL + SKY_KNEE) / (2 * SKY_KNEE);
+  const g = t <= 0 ? 0 : t >= 1 ? t - 0.5 : t * t * t - 0.5 * t * t * t * t;
+  return Math.min(90, SKY_S0 * e + (SKY_S1 - SKY_S0) * 2 * SKY_KNEE * g);
+}
 
 /** Humid Singapore horizon haze: the fog, the sky's horizon and distant tiles all share it. */
-export const DAY_HAZE = new THREE.Color('#c9d3da');
+export const DAY_HAZE = new THREE.Color('#c3d3e0');
 export const DAY_FOG_DENSITY = 0.0011;
-export const DAY_EXPOSURE = 1.38;
+/**
+ * Day light levels, set from measured tones in dated midday photographs of Pagoda St (Commons,
+ * 2025-02-24): sunlit paving sits about seven times brighter than a cast shadow on the same paving,
+ * and the shadow is bluer than the sunlit stone by about a third. That is a clear tropical noon:
+ * direct sun four to five times the open sky on the ground.
+ */
+export const DAY_EXPOSURE = 1.2;
+/** Sky radiance scale and tint applied to the HDRI where it lights the scene (IBL and the GI bake). */
+/**
+ * How the HDRI lights the scene (IBL and the GI bake): radiance scale, how far its blue is pulled toward
+ * neutral, and the brightness of the stand-in ground below the horizon relative to the mean sky.
+ * With gain 0.46 an open, level surface gets about 0.6 from the sky against 3.3 from the sun.
+ */
+export const SKY_LIGHT = { gain: 0.46, desat: 0.3, ground: 1.4 };
 /** Visible-sky look: exposure, saturation, haze veil over the dome and horizon falloff power. */
-export const SKY_TUNE = { exposure: 1.7, sat: 0.7, veil: 0.4, horizon: 7.0 };
+export const SKY_TUNE = { exposure: 1.45, sat: 1.0, veil: 0.08, horizon: 9.0 };
 
 /** Tone curve. ACES crushes and greys high-albedo plaster; Khronos PBR Neutral keeps albedo close to true. */
 export type ToneCurve = 'aces' | 'neutral' | 'agx';
@@ -102,8 +136,8 @@ const GradeShader = {
     uCA: { value: 0.0022 },
     uVignette: { value: 0.08 },
     uGrain: { value: 0.015 },
-    uSat: { value: 1.0 },
-    uContrast: { value: 0.24 },
+    uSat: { value: 1.12 },
+    uContrast: { value: 0.36 },
     uWarm: { value: 1.0 },
     uSpeedBlur: { value: 0 },
   },
@@ -165,8 +199,8 @@ function makeFusedOutputMaterial() {
       uSharpen: { value: 0.55 },
       uVignette: { value: 0.08 },
       uGrain: { value: 0.015 },
-      uSat: { value: 1.0 },
-      uContrast: { value: 0.24 },
+      uSat: { value: 1.12 },
+      uContrast: { value: 0.36 },
       uWarm: { value: 1.0 },
       uSpeedBlur: { value: 0 },
     },
@@ -245,33 +279,39 @@ function makeFusedOutputMaterial() {
 }
 
 /**
- * The day sky HDRI as the game lights with it: rotated so its sun lines up with the key light, the
- * sun disc clamped out (the directional light carries it), the blue pulled 30% toward neutral and
- * the lower hemisphere replaced by warm sunlit ground. Shared by the IBL and the GI bake (giBake.ts).
+ * The day sky HDRI as the game lights with it: rotated so its sun lines up with the key light and
+ * remapped in elevation (skyWarpEl), the sun disc clamped out (the directional light carries it), the
+ * sky scaled and tinted by SKY_LIGHT, and the lower hemisphere replaced by warm sunlit ground. Shared
+ * by the IBL, the GI bake (giBake.ts) and photo mode.
  */
 export function processDayHdr(data: Float32Array, W: number, H: number): Float32Array {
-  // Rotate so the HDRI sun lines up with the directional light, and clamp the sun disc.
   const shift = Math.round((SKY_YAW / (Math.PI * 2)) * W);
   const out = new Float32Array(data.length);
-  const MAX = 5.0;
-  // Average sky luminance (upper hemisphere) sets the strength of the warm ground bounce.
-  let skyL = 0;
-  for (let y = 0; y < H / 2; y++) for (let x = 0; x < W; x++) {
-    const i = (y * W + x) * 4;
-    skyL += Math.min(MAX, 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]);
+  const MAX = 4.0;
+  // Average sky luminance (upper hemisphere, solid-angle weighted) sets the strength of the ground bounce.
+  let skyL = 0, wsum = 0;
+  for (let y = 0; y < H / 2; y++) {
+    const w = Math.sin(((y + 0.5) / H) * Math.PI);
+    for (let x = 0; x < W; x += 2) {
+      const i = (y * W + x) * 4;
+      skyL += w * Math.min(MAX, 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]);
+      wsum += w;
+    }
   }
-  skyL /= (W * H) / 2;
-  // Singapore shade is lit by warm paving and walls, not only blue sky: the lower hemisphere
-  // becomes sunlit warm-grey ground, and the sky's blue is pulled 30% toward neutral so
-  // white walls in shade read off-white rather than lavender. (Lighting only; the visible
-  // sky is the separate LDR texture below.)
-  const GROUND = [0.43, 0.37, 0.3];
+  skyL = (skyL / wsum) * SKY_LIGHT.gain;
+  // Shade in a Singapore street is lit from below as much as from above: sunlit paving and walls are
+  // about as bright as the sky. The lower hemisphere stands for that ground (the GI bake traces the
+  // real one where a volume covers the street).
+  const GROUND = [0.44, 0.38, 0.32];
   const gL = 0.2126 * GROUND[0] + 0.7152 * GROUND[1] + 0.0722 * GROUND[2];
-  const bounce = (skyL * 0.42) / gL;
+  const bounce = (skyL * SKY_LIGHT.ground) / gL;
   for (let y = 0; y < H; y++) {
+    const elOut = 90 - ((y + 0.5) / H) * 180; // degrees above the horizon
+    // row of the photo to read for this elevation (the lower hemisphere is replaced anyway)
+    const sy = elOut > 0 ? Math.min(H - 1, Math.max(0, Math.round(((90 - skyWarpEl(elOut)) / 180) * H - 0.5))) : y;
     for (let x = 0; x < W; x++) {
       const sx = (((x + shift) % W) + W) % W;
-      const si = (y * W + sx) * 4;
+      const si = (sy * W + sx) * 4;
       const di = (y * W + x) * 4;
       let r = data[si], g = data[si + 1], b = data[si + 2];
       const m = Math.max(r, g, b);
@@ -279,11 +319,12 @@ export function processDayHdr(data: Float32Array, W: number, H: number): Float32
         const k = MAX / m;
         r *= k; g *= k; b *= k;
       }
-      const el = 0.5 - (y + 0.5) / H; // +0.5 zenith .. -0.5 nadir
       const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      r += (l - r) * 0.3; g += (l - g) * 0.3; b += (l - b) * 0.3;
+      r = (r + (l - r) * SKY_LIGHT.desat) * SKY_LIGHT.gain;
+      g = (g + (l - g) * SKY_LIGHT.desat) * SKY_LIGHT.gain;
+      b = (b + (l - b) * SKY_LIGHT.desat) * SKY_LIGHT.gain;
       // Blend into the ground over the last few degrees above the horizon.
-      const k = Math.min(1, Math.max(0, (0.03 - el) / 0.06));
+      const k = Math.min(1, Math.max(0, (5.4 - elOut) / 10.8));
       r += (GROUND[0] * bounce - r) * k; g += (GROUND[1] * bounce - g) * k; b += (GROUND[2] * bounce - b) * k;
       out[di] = r; out[di + 1] = g; out[di + 2] = b; out[di + 3] = 1;
     }
@@ -304,6 +345,13 @@ export class RenderPipeline {
   quality: GfxQuality = 'medium';
   tone: ToneCurve = 'neutral';
   private baseExposure = DAY_EXPOSURE;
+  /** Eye adaptation: exposure multiplier while the camera is under a roof by day (1 in the open and at night). */
+  private adapt = 1;
+  setAdapt(a: number) {
+    if (Math.abs(a - this.adapt) < 0.002) return;
+    this.adapt = a;
+    this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[this.tone] * this.adapt;
+  }
   /** Set when the adaptive-resolution system is under pressure: AO is dropped until it recovers. */
   private aoSuspended = false;
   private night = false;
@@ -367,7 +415,7 @@ export class RenderPipeline {
     delete fm.defines.AGX_TONE_MAPPING;
     fm.defines[t === 'neutral' ? 'NEUTRAL_TONE_MAPPING' : t === 'agx' ? 'AGX_TONE_MAPPING' : 'ACES_FILMIC_TONE_MAPPING'] = '';
     fm.needsUpdate = true;
-    this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[t];
+    this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[t] * this.adapt;
   }
 
   setQuality(q: GfxQuality) {
@@ -430,24 +478,29 @@ export class RenderPipeline {
     (this.fusedPass.uniforms.uTexel.value as THREE.Vector2).set(1 / (w * pr), 1 / (h * pr));
   }
 
-  setNight(night: boolean) {
+  /** `dusk`: night's chain under a sky that is still bright (less bloom and vignette, so the sky does not flare). */
+  setNight(night: boolean, dusk = false) {
     this.night = night;
     const u = this.gradePass.uniforms;
     // Neon and lanterns glow at night; daytime bloom only catches chrome and the sun.
-    this.bloomPass.strength = night ? 0.42 : 0.16;
+    this.bloomPass.strength = night ? (dusk ? 0.3 : 0.42) : 0.16;
     this.bloomPass.radius = night ? 0.6 : 0.45;
-    this.bloomPass.threshold = night ? 0.7 : 0.9;
+    this.bloomPass.threshold = night ? (dusk ? 0.86 : 0.7) : 0.9;
     u.uWarm.value = night ? 0.4 : 1.0;
-    u.uVignette.value = night ? 0.2 : 0.08;
+    u.uVignette.value = night ? (dusk ? 0.12 : 0.2) : 0.08;
     u.uGrain.value = night ? 0.025 : 0.015;
-    u.uSat.value = night ? 0.95 : 1.0;
+    // Day: a little more contrast and colour than the neutral curve gives, as a camera's own picture
+    // profile does (painted fronts in sun are strongly coloured in every dated photograph).
+    u.uSat.value = night ? 0.95 : 1.12;
+    u.uContrast.value = night ? 0.24 : 0.36;
     const f = this.fusedPass.uniforms;
     f.uWarm.value = u.uWarm.value;
     f.uVignette.value = u.uVignette.value;
     f.uGrain.value = u.uGrain.value;
     f.uSat.value = u.uSat.value;
+    f.uContrast.value = u.uContrast.value;
     this.baseExposure = night ? 1.0 : DAY_EXPOSURE;
-    this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[this.tone];
+    this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[this.tone] * this.adapt;
     this.aoPass.configuration.intensity = night ? 2.4 : 3.2;
     if (this.skyMesh) this.skyMesh.visible = !night;
     this.applyPassToggles();
@@ -486,10 +539,10 @@ export class RenderPipeline {
   }
 
   /**
-   * Loads the Poly Haven sky (kloppenheim_03: bright sun through thin high cloud, the humid
-   * equatorial look): the 1K HDR becomes the PMREM environment (sun clamped out, since the
-   * directional light already carries it) and a 4K LDR copy of the upper hemisphere becomes
-   * the visible sky, desaturated, veiled in haze and blended into the fog colour at the horizon.
+   * Loads the Poly Haven sky (kloofendal_48d: blue with fair-weather cumulus, a clear tropical
+   * midday): the 1K HDR becomes the PMREM environment (sun clamped out, since the directional light
+   * already carries it) and a 4K LDR copy of the upper hemisphere becomes the visible sky, lightly
+   * veiled in haze and blended into the fog colour at the horizon.
    */
   loadDaySky(onReady: (envTex: THREE.Texture) => void, onError: () => void) {
     const rgbe = new RGBELoader();
@@ -513,7 +566,7 @@ export class RenderPipeline {
       onError
     );
 
-    new THREE.TextureLoader().load('/textures/sky_kloppenheim_03_top.jpg', (tex) => {
+    new THREE.TextureLoader().load(DAY_SKY_URL, (tex) => {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.wrapS = THREE.RepeatWrapping;
       // No mips: the atan() seam would otherwise pick the smallest mip and draw a line.
@@ -533,6 +586,7 @@ export class RenderPipeline {
           uSat: { value: SKY_TUNE.sat },
           uVeil: { value: SKY_TUNE.veil },
           uHorizon: { value: SKY_TUNE.horizon },
+          uWarp: { value: new THREE.Vector4(GAME_SUN_EL, SKY_S0, SKY_S1, SKY_KNEE) },
         },
         vertexShader: /* glsl */ `
           varying vec3 vDir;
@@ -544,12 +598,17 @@ export class RenderPipeline {
         fragmentShader: /* glsl */ `
           uniform sampler2D uSky; uniform vec3 uHaze; uniform float uYaw; uniform float uExposure; uniform vec3 uSunDir;
           uniform float uSat, uVeil, uHorizon;
+          uniform vec4 uWarp;
           varying vec3 vDir;
           void main() {
             vec3 d = normalize(vDir);
             float el = max(d.y, 0.0);
             float u = fract((atan(d.z, d.x) + uYaw) / 6.2831853 + 0.5);
-            float v = asin(clamp(el, 0.0, 1.0)) / 1.5707963;
+            // elevation remap (skyWarpEl): the photo's sun patch sits behind the game's sun
+            float eo = asin(clamp(el, 0.0, 1.0)) * 57.29578;
+            float wt = (eo - uWarp.x + uWarp.w) / (2.0 * uWarp.w);
+            float wg = wt <= 0.0 ? 0.0 : (wt >= 1.0 ? wt - 0.5 : wt * wt * wt - 0.5 * wt * wt * wt * wt);
+            float v = min(90.0, uWarp.y * eo + (uWarp.z - uWarp.y) * 2.0 * uWarp.w * wg) / 90.0;
             vec3 sky = texture2D(uSky, vec2(u, max(v, 0.004))).rgb * uExposure;
             // Humid equatorial sky: the blue gaps are milky, never postcard blue.
             float sl = dot(sky, vec3(0.2126, 0.7152, 0.0722));
