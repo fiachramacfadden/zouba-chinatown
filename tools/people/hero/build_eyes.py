@@ -64,7 +64,7 @@ def sclera(n, age, rng):
     x, y = np.meshgrid(g, -g)
     r = np.hypot(x, y)
     yel = np.clip((age - 30) / 50, 0, 1)
-    base = np.array([0.80, 0.78, 0.74]) * (1 - yel * np.array([0.02, 0.05, 0.16]))
+    base = np.array([0.66, 0.63, 0.59]) * (1 - yel * np.array([0.02, 0.05, 0.16]))
     col = np.broadcast_to(base, (n, n, 3)).copy()
     # yellower and pinker toward the corners (where the eye is open to light and dust), greyer under the lids
     side = bake.smooth(np.abs(x), 0.45, 0.95)

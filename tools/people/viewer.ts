@@ -247,6 +247,7 @@ async function shot(s: ShotSpec) {
   h.setExpression(s.expr ?? {});
   if (s.look && h.eyes) h.eyes.look(s.look[0], s.look[1], s.look[2] ?? 0);
   (h as any).applyShot?.(s);
+  h.update(0); // life stands her on her soles and settles what she carries
   if (s.life && h.life) { const n = Math.round(s.life * 60); for (let i = 0; i < n; i++) h.update(1 / 60); }
   h.group.traverse((o) => { if (s.hide) o.visible = !s.hide.some((n) => o.name.includes(n)) || !(o as THREE.Mesh).isMesh; });
   // flags.xray: draw the parts whose name contains this string in red over everything (to find buried geometry)
@@ -263,6 +264,7 @@ async function shot(s: ShotSpec) {
   const tgt = new THREE.Vector3(...s.cam.target).add(off);
   camera.lookAt(tgt);
   camera.updateProjectionMatrix();
+  pipeline.setQuality(((s.flags?.quality as string) ?? 'high') as 'high');
   setLight(s.light ?? 'studio', new THREE.Vector3(off.x, tgt.y, off.z), inStreet ? 9 : 1.3);
   if (inStreet) { ceiling.visible = backWall.visible = false; }
   if (controls) controls.target.copy(tgt);

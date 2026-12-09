@@ -568,6 +568,15 @@ def hero_parts(name, b, v, Wm, expr, lod=0, extra=None):
         w = np.zeros(b.n)
         w[np.unique(b.faces[fm])] = 1
         extra["r_" + r] = w
+    # skin that the clothes cover completely is left out (needs a finished clothes build; without one it all stays)
+    try:
+        import build_clothes
+        cf = build_clothes.covered_faces(b, v, name)
+        cv = np.ones(b.n)
+        cv[np.unique(b.faces[~cf])] = 0
+        extra["under_cloth"] = cv
+    except Exception as e:  # noqa: BLE001
+        print(f"  (no clothes rule yet: the whole body is kept) {type(e).__name__}")
     body = surface(b, v, Wm, expr, lb, extra=extra, sculpt=sc, uvset=U)
     head = surface(b, v, Wm, expr, lh, extra=extra, sculpt=sc, uvset=U)
     # the seam: subdivided vertices used by both head and body faces
@@ -604,7 +613,10 @@ def hero_parts(name, b, v, Wm, expr, lod=0, extra=None):
     fade = np.clip(dist / 0.018, 0, 1)
     fade = (fade * fade * (3 - 2 * fade))[:, None]
     head["expr"] = {k: (dp * fade, dn * fade) for k, (dp, dn) in head["expr"].items()}
-    return {"head": cut(head, head["is_head"]), "body": cut(body, ~body["is_head"])}, head, body
+    keep = ~body["is_head"]
+    if "under_cloth" in body["extra"]:
+        keep &= ~(body["extra"]["under_cloth"][body["tris"]] > 0.999).all(axis=1)
+    return {"head": cut(head, head["is_head"]), "body": cut(body, keep)}, head, body
 
 
 def cut(s, tri_mask):

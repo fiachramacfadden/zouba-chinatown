@@ -41,8 +41,8 @@ def scalp_mask(P, L):
     eye_y = L["eye_l"][1]
     az = np.degrees(np.arctan2(np.abs(P[:, 0]), P[:, 2] - 0.045))
     ear = L["ear_l"][1]
-    hl = np.interp(az, [0, 35, 60, 78, 95, 120, 180], [L["hairline"][1], L["hairline"][1] - 0.006 * u, L["hairline"][1] - 0.030 * u, ear + 0.030 * u, ear + 0.022 * u, ear - 0.030 * u, ear - 0.050 * u])
-    return P[:, 1] - hl
+    hl = np.interp(az, [0, 35, 60, 78, 95, 120, 180], [L["hairline"][1], L["hairline"][1] - 0.008 * u, L["hairline"][1] - 0.046 * u, ear + 0.016 * u, ear + 0.014 * u, ear - 0.030 * u, ear - 0.050 * u])
+    return P[:, 1] - hl + bake.noise3(P, 7, 91, 2) * 0.004
 
 
 def strand_atlas(n=1024, seed=3):
@@ -108,10 +108,11 @@ def grow(char, head, L, hero=True):
     # shorter at the nape and over the ears, and a short fringe
     h_in = scalp_mask(roots, L)
     az = np.degrees(np.arctan2(np.abs(roots[:, 0]), roots[:, 2] - 0.045))
-    edge = np.clip(h_in / 0.03, 0.35, 1)
+    edge = np.clip(h_in / 0.03, 0.6, 1)
     length *= np.where(az < 50, 1 - k["fringe"] * 0.5 * (1 - np.clip(h_in / 0.05, 0, 1)), edge)
     layer = rng.random(n_l)  # 0 close to the scalp .. 1 outermost
     rmax = (k["curl_r"][0] + (k["curl_r"][1] - k["curl_r"][0]) * (0.25 + 0.75 * layer) * rng.uniform(0.7, 1.1, n_l))
+    rmax *= np.clip(h_in / 0.03, 0.45, 1) ** 0.6  # tighter, flatter curls at the edge of the hair
     pitch = rng.uniform(*k["pitch"], n_l)
     hand = np.where(bake.noise3(roots, 22, 31, 1) > 0, 1.0, -1.0)
     # every lock starts on the scalp side of its curl (phase pi), so hair leaves the head along it, not straight out

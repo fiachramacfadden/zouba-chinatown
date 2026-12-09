@@ -250,5 +250,74 @@
    "clothes": false,
    "xray": "_lashes"
   }
+ },
+ "aoHigh": {
+  "cam": {
+   "pos": [
+    0.25,
+    1.47,
+    1.1
+   ],
+   "target": [
+    0,
+    1.42,
+    0
+   ],
+   "fov": 16
+  },
+  "light": "studio",
+  "yaw": 15,
+  "clip": "idle",
+  "t": 1.0,
+  "w": 600,
+  "h": 700
+ },
+ "aoLow": {
+  "cam": {
+   "pos": [
+    0.25,
+    1.47,
+    1.1
+   ],
+   "target": [
+    0,
+    1.42,
+    0
+   ],
+   "fov": 16
+  },
+  "light": "studio",
+  "yaw": 15,
+  "clip": "idle",
+  "t": 1.0,
+  "w": 600,
+  "h": 700,
+  "flags": {
+   "quality": "low"
+  }
+ },
+ "aoMed": {
+  "cam": {
+   "pos": [
+    0.25,
+    1.47,
+    1.1
+   ],
+   "target": [
+    0,
+    1.42,
+    0
+   ],
+   "fov": 16
+  },
+  "light": "studio",
+  "yaw": 15,
+  "clip": "idle",
+  "t": 1.0,
+  "w": 600,
+  "h": 700,
+  "flags": {
+   "quality": "medium"
+  }
  }
 }

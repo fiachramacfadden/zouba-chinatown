@@ -56,7 +56,7 @@ float skToksvig = 0.0;
 vec3 skLightRaw = vec3( 0.0 );
 vec3 skShadowTint( float s ) {
 	// the edge of a shadow on skin is red: red light bleeds furthest sideways under the surface
-	return pow( vec3( s ), vec3( 0.62, 1.08, 1.32 ) );
+	return pow( vec3( s ), vec3( 0.80, 1.04, 1.14 ) );
 }
 `;
 
@@ -170,7 +170,7 @@ export function makeSkinMaterial(maps: SkinMaps, o: SkinOptions = {}): THREE.Mes
       .replace(/(RE_Direct\( directLight)/g, '$1')
       .replace('vec3 geometryNormal = normal;', 'vec3 geometryNormal = normal;\nmaterial.roughness = min( 1.0, sqrt( material.roughness * material.roughness + skToksvig ) );\nskThin = texture2D( roughnessMap, vRoughnessMapUv ).b;');
     const maps2 = C.lights_fragment_maps.replace('getIBLIrradiance( geometryNormal )', 'getIBLIrradiance( skNg )');
-    const ao = C.aomap_fragment.replace('reflectedLight.indirectDiffuse *= ambientOcclusion;', 'reflectedLight.indirectDiffuse *= pow( vec3( ambientOcclusion ), vec3( 0.62, 0.98, 1.16 ) );');
+    const ao = C.aomap_fragment.replace('reflectedLight.indirectDiffuse *= ambientOcclusion;', 'reflectedLight.indirectDiffuse *= pow( vec3( ambientOcclusion ), vec3( 0.82, 1.0, 1.08 ) );');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\n' + PARS)
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + DIRECT)
@@ -184,12 +184,13 @@ export function makeSkinMaterial(maps: SkinMaps, o: SkinOptions = {}): THREE.Mes
 }
 
 /** The maps of one skinned part of a character, e.g. loadSkinMaps('auntie', 'head'). */
-export async function loadSkinMaps(name: string, part: string): Promise<SkinMaps> {
+export async function loadSkinMaps(name: string, part: string, lod = 0): Promise<SkinMaps> {
   const base = `/textures/hero/${name}_${part}`;
+  const tier = lod <= 0 ? '' : `_lod${Math.min(lod, 2)}`; // half and quarter size cuts (tools/people/hero/build_lods.py)
   const [albedo, normal, packed, detail] = await Promise.all([
-    loadSkinTexture(`${base}_albedo.webp`, true),
-    loadSkinTexture(`${base}_normal.webp`, false),
-    loadSkinTexture(`${base}_packed.webp`, false),
+    loadSkinTexture(`${base}_albedo${tier}.webp`, true),
+    loadSkinTexture(`${base}_normal${tier}.webp`, false),
+    loadSkinTexture(`${base}_packed${tier}.webp`, false),
     loadSkinTexture('/textures/hero/skin_detail.webp', false, true),
   ]);
   return { albedo, normal, packed, detail };

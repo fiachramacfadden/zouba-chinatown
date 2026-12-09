@@ -45,7 +45,7 @@ export class HeroPerson {
   private morphed: THREE.SkinnedMesh[] = [];
   eyes: HeroEyes | null = null;
   /** Numbers written by the asset build (eye radius, stature). */
-  info: { eyeRadius: number; stature: number; lids?: number[]; rest?: Record<string, number> } = { eyeRadius: 0.0137, stature: 1.55 };
+  info: { eyeRadius: number; stature: number; lids?: number[]; rest?: Record<string, number>; soleLift?: number } = { eyeRadius: 0.0137, stature: 1.55 };
   /** Hip height of her bind pose over the clips' own (the clips' root motion is scaled by this). */
   hipScale = 1;
   time = 0;
@@ -194,9 +194,9 @@ export async function loadHero(opts: HeroOptions = {}): Promise<HeroPerson> {
   const clay = opts.clay ? new THREE.MeshStandardMaterial({ color: '#a8a49c', roughness: 0.66, metalness: 0 }) : null;
   if (clay) for (const m of hero.meshes) m.material = clay;
   else {
-    const headMaps = await loadSkinMaps(name, 'head');
+    const headMaps = await loadSkinMaps(name, 'head', lod);
     const headSkin = makeSkinMaterial(headMaps);
-    const bodySkin = makeSkinMaterial(await loadSkinMaps(name, 'body'));
+    const bodySkin = makeSkinMaterial(await loadSkinMaps(name, 'body', lod));
     for (const m of hero.meshes) {
       if (m.name.endsWith('_head')) m.material = headSkin;
       else if (m.name.endsWith('_body')) m.material = bodySkin;
@@ -240,5 +240,7 @@ export async function loadHero(opts: HeroOptions = {}): Promise<HeroPerson> {
     if (opts.props !== false) await addProps(hero);
   }
   hero.life = new HeroLife(hero);
+  hero.life.gait.sole = hero.info.soleLift ?? 0;
+  hero.update(0);
   return hero;
 }

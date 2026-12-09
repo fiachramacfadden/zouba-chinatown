@@ -63,7 +63,7 @@ void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 geometryP
 	float s1 = pow( sqrt( max( 0.0, 1.0 - a1 * a1 ) ), 110.0 );
 	float s2 = pow( sqrt( max( 0.0, 1.0 - a2 * a2 ) ), 22.0 );
 	float lit = saturate( dot( geometryNormal, L ) * 1.2 + 0.25 ) * hairOcc;
-	reflectedLight.directSpecular += directLight.color * lit * hairGloss * ( s1 * 0.30 * vec3( 1.0 ) + s2 * 0.6 * ( hairTint * 2.2 + 0.02 ) );
+	reflectedLight.directSpecular += directLight.color * lit * hairGloss * ( s1 * 0.14 * vec3( 1.0 ) + s2 * 0.28 * ( hairTint * 2.2 + 0.02 ) );
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Hair
