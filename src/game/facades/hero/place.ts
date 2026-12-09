@@ -98,6 +98,10 @@ export function registerHeroFront(f: HeroFront) {
   units.push({ f, small, u: null, row: '', conf: '', m: mat, flip: mat.determinant() < 0, lv: [null, null, null, null], busy: [false, false, false, false], failed: [0, 0, 0, 0], shown: -1, d: 1e9 });
 }
 
+/** For gates (tools/gates/floating.mjs): every registered hero front with the eave its unit will have. */
+(globalThis as unknown as { __heroFronts: () => unknown[] }).__heroFronts = () =>
+  units.map((u) => ({ x: u.f.x, z: u.f.z, nx: u.f.nx, nz: u.f.nz, rx: u.f.rx, rz: u.f.rz, width: u.f.width, eave: heroEaveAt(u.f.x, u.f.z, u.f.nx, u.f.nz) }));
+
 export function resetHeroUnits() {
   for (const u of units) for (const l of u.lv) if (l?.group) { l.group.removeFromParent(); disposeGroup(l.group); }
   mods = null;
