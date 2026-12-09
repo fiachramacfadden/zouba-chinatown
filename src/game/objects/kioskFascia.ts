@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ObjectLod, type DetailObject } from './kit';
+import { releaseAfterUpload } from '../gpuMemory';
 import { addLit, KIOSK, KIOSK_SIGN, lit, signLit } from './kiosk';
 
 /**
@@ -128,6 +129,7 @@ export function kioskFasciaTexture(): THREE.Texture {
   });
   tex = new THREE.CanvasTexture(c);
   tex.generateMipmaps = true;
+  releaseAfterUpload(tex);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   return tex;

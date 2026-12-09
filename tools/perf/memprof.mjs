@@ -107,6 +107,9 @@ await ev(`window.__skipTitle && window.__skipTitle()`);
 await waitFor(`!!document.getElementById('opening-card')`, 90000);
 await p.keyboard.press('Enter');
 await waitFor(`!!window.__zb.gpuReady`, 60000);
+// WAIT_WORLD=1: wait for the whole world (buildings, people, cars, batching) as tools/audit/capture.mjs
+// does; on SwiftShader that is about five minutes, and sampling earlier misses most of the city
+if (process.env.WAIT_WORLD) await waitFor(`(() => { const m = window.__zb.loadMarks; return m && m.world && m.batched && m.cars && m.people; })()`, 900000);
 await W(8000);
 if (process.env.VIEW) {
   // pinned hero view, as the WebGPU comparison: [x, z, heading deg, eye m], quality frozen at the tier

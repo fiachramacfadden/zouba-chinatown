@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { lathe, Mesher, ObjectLod, rbox, RT, T, type DetailObject, type Rect } from './kit';
 import { rng, tube } from './kitExtra';
 import { KIOSK } from './kiosk';
+import { releaseAfterUpload } from '../gpuMemory';
 
 /**
  * What stands round a Pagoda St kiosk besides its stock, from the 2025-02-24 photographs (01, 02,
@@ -127,6 +128,7 @@ export function dressTexture(): THREE.Texture {
   tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
+  releaseAfterUpload(tex);
   return tex;
 }
 

@@ -1,0 +1,118 @@
+{
+ "title": "Hero objects wired into the game behind ?heroObjects=1: real game frames beside dated photographs (SwiftShader, high tier, no 3D tiles)",
+ "subtitle": [
+  "Game frames taken with ?heroObjects=1&season=cny&fair=0: the dated photographs are from 2025-02-24, 26 days after New Year, inside the game's New Year window. Kumquats and barrel lanterns appear only in that window; on ordinary days the old plant card stays and no barrel lantern is hung.",
+  "Photographs are look-only crops from refs-lookonly (Wikimedia Commons, credits on each crop); no photo file is in the repo."
+ ],
+ "rows": [
+  {
+   "label": "Red barrel lanterns: two strings of five on the one shophouse photographed with them (north side, Pagoda St at the MRT canopy, New Bridge Rd end)",
+   "cells": [
+    {
+     "img": "out/cap/cny2/c_lanterns.png",
+     "cap": "game, day"
+    },
+    {
+     "img": "lamp_post/lamp_post_4.jpg",
+     "ref": true,
+     "crop": [
+      0,
+      330,
+      1300,
+      1300
+     ],
+     "cap": "Pagoda Street entrance, Chinatown MRT, 2025-02-24, Bahnfrend, CC BY-SA 4.0"
+    },
+    {
+     "img": "out/cap/cny2/c_lanternsNight.png",
+     "cap": "game, night (lanterns lit, no photo at night)"
+    }
+   ]
+  },
+  {
+   "label": "Kiosks on the street (switch on, ordinary day) and a potted kumquat at a five-foot-way door (New Year)",
+   "cells": [
+    {
+     "img": "out/cap/after2/a_stalls.png",
+     "cap": "game: kiosks, dressing, fascias"
+    },
+    {
+     "img": "out/cap/cny2/c_kumquat.png",
+     "cap": "game: kumquat replaces the flat plant card"
+    },
+    {
+     "img": "lamp_post/lamp_post_2.jpg",
+     "ref": true,
+     "crop": [
+      1500,
+      860,
+      1920,
+      1175
+     ],
+     "cap": "kumquat at a door, Pagoda St 2025-02-24 (02), Bahnfrend, CC BY-SA 4.0"
+    }
+   ]
+  },
+  {
+   "label": "Steel bollards (sheet turned to the kerb), bus-stop kit, and an A-frame menu stand",
+   "cells": [
+    {
+     "img": "out/cap/cny2/c_bollard.png",
+     "cap": "game: steel bollards (no bollard photo in the set)"
+    },
+    {
+     "img": "out/cap/cny2/c_busstop.png",
+     "cap": "game: shelter, totem, faces (Aft Kreta Ayer Rd)"
+    },
+    {
+     "img": "set3/bus_stop_sg/bus_stop_sg_01.jpg",
+     "ref": true,
+     "cap": "the kit's reference: SG bus stop, set3 bus_stop_sg_01 (not the same stop)"
+    }
+   ]
+  },
+  {
+   "label": "A-frame in a real frame (it replaces the flat menu card at restaurant fronts), and the old frame for comparison",
+   "cells": [
+    {
+     "img": "out/cap/cny2/c_aframe.png",
+     "cap": "game: A-frame (aluminium snap frame) by the column line"
+    },
+    {
+     "img": "out/cap/before/b_stalls.png",
+     "cap": "before (switch off): ledger stalls frame"
+    },
+    {
+     "img": "set7/street/Pagoda_Street,_Singapore,_2025_(03).jpg",
+     "ref": true,
+     "crop": [
+      640,
+      500,
+      960,
+      740
+     ],
+     "cap": "A-frames, Pagoda St 2025-02-24 (03), Bahnfrend, CC BY-SA 4.0"
+    }
+   ]
+  }
+ ],
+ "text": [
+  {
+   "head": "Counts in the built game (window.__heroShopObjects, window.__heroKiosks)",
+   "lines": [
+    "Kiosks 66 (Pagoda St). A-frames 419 (every menu card of the district). Kumquats 92 at New Year, 0 otherwise. Barrel lanterns 10 + 2 tassels at New Year on one front, placed 11.3 m from the photographed spot (nearest north-side unit). Bollards: every surveyed one the engine keeps. Bus stops: all 8.",
+    "Not wired: the hanging sign (one baked invented name would replace 91 real blade-sign names), tactile tiles, kerb units, gullies and covers (they z-fight with the road mesh's own kerb and the civic tactile boxes until those are removed). Details: docs/objects/notes/wiring.md."
+   ]
+  },
+  {
+   "head": "Still differs (worst first)",
+   "lines": [
+    "1. The lantern strings hang from a fixed 7.0 m, not from this shophouse's own eave, and sit on the unit 11 m from the photographed spot; the photo's black banner sign under them is not built.",
+    "2. A-frame frame shows only its leg and menu (the camera stood behind a column): a clean A-frame frame is on docs/objects/shots/shopSigns.jpg. A-frames are not yet knockable props.",
+    "3. Bus stop: compare at the same framing is still to do (the game camera stood in the road); the old pad and the bin are kept.",
+    "4. Kumquat: the photographed pot stands beside a restaurant door; the game puts it where the plant card was (cafes, hotels).",
+    "5. Everything else in these frames (facades, paving, people, sky) is untouched and is scored in the ledger on its own rows."
+   ]
+  }
+ ]
+}
