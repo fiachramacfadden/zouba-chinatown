@@ -50,9 +50,17 @@ export interface BuiltSign {
   depth: number;
   /** geometry of a level of detail (0 close-up, 1 street distance, 2 far), built on first use and kept */
   lod(q: Q): SignGeo;
+  /** drops the near levels' geometry (it is rebuilt if the sign comes near again) */
+  free(): void;
 }
 
-const lazy = (build: (q: Q) => SignGeo) => { const c: (SignGeo | undefined)[] = []; return (q: Q) => (c[q] ??= build(q)); };
+const lazy = (build: (q: Q) => SignGeo) => {
+  const c: (SignGeo | undefined)[] = [];
+  return {
+    lod: (q: Q) => (c[q] ??= build(q)),
+    free: () => { for (const q of [0, 1]) { const g = c[q]; g?.face?.dispose(); g?.hw?.dispose(); g?.lamp?.dispose(); c[q] = undefined; } },
+  };
+};
 const FACE: Rect = [0, 0, 1, 1 - SWATCH];
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -101,6 +109,16 @@ function mitredFrame(m: Mesher, w: number, h: number, prof: readonly (readonly [
   });
 }
 
+/** the far level's box: front and four sides, no back, no rounding (10 triangles), centred like rbox */
+function farBox(m: Mesher, w: number, h: number, d: number, rect: Rect, m4: THREE.Matrix4) {
+  const from = m.vertexCount, x = w / 2, y = h / 2, z = d / 2;
+  m.quad(V(-x, -y, z), V(x, -y, z), V(x, y, z), V(-x, y, z), rect);
+  m.quad(V(x, -y, z), V(x, -y, -z), V(x, y, -z), V(x, y, z), rect);
+  m.quad(V(-x, -y, -z), V(-x, -y, z), V(-x, y, z), V(-x, y, -z), rect);
+  m.quad(V(-x, y, z), V(x, y, z), V(x, y, -z), V(-x, y, -z), rect);
+  m.quad(V(-x, -y, -z), V(x, -y, -z), V(x, -y, z), V(-x, -y, z), rect);
+  m.transform(from, m4);
+}
 /** a straight round or square bar from a to b */
 function rod(m: Mesher, a: THREE.Vector3, b: THREE.Vector3, r: number, rect: Rect, seg = 8, square = false) {
   const from = m.vertexCount;
@@ -159,7 +177,7 @@ function carved(s: SignSpec, w: number, h: number): BuiltSign {
     facePlane(f, fw, fh, 0, 0, thick);
     if (q === 2) {
       // far: the board as a box, the frame as its rim
-      rbox(m, w, h, thick - 0.004, 0.002, KIT.lacq, T(0, 0, (thick - 0.004) / 2), { seg: 1 });
+      farBox(m, w, h, thick - 0.004, KIT.lacq, T(0, 0, (thick - 0.004) / 2));
     } else {
       // frame: flat fillet, ogee rising to a bead, square outer edge, down the side to the back
       const prof: [number, number][] = q === 0
@@ -195,7 +213,7 @@ function carved(s: SignSpec, w: number, h: number): BuiltSign {
     if (s.lamp && q < 2) batten(m, lm, w * 0.8, topY + 0.16, topZ + thick + 0.16, q);
     return { face: f.finish(), hw: done(m), lamp: done(lm) };
   };
-  return { spec: s, faceW: fw, faceH: fh, depth: foot + thick + Math.sin(tilt) * h + 0.03, lod: lazy(build) };
+  return { spec: s, faceW: fw, faceH: fh, depth: foot + thick + Math.sin(tilt) * h + 0.03, ...lazy(build) };
 }
 
 // ---- 2. painted fascia board ---------------------------------------------------------------------
@@ -210,7 +228,7 @@ function fascia(s: SignSpec, w: number, h: number): BuiltSign {
     const f = new FaceMesher(), m = new Mesher(1024), lm = new Mesher(1024);
     facePlane(f, fw, fh, 0, 0, d);
     const rect = s.variant === 'vinyl' ? KIT.alu : KIT.black;
-    if (q === 2) rbox(m, w, h, d - 0.003, 0.001, KIT.box, T(0, 0, (d - 0.003) / 2), { seg: 1 });
+    if (q === 2) farBox(m, w, h, d - 0.003, KIT.box, T(0, 0, (d - 0.003) / 2));
     else {
       mitredFrame(m, fw, fh, q === 0 ? [[0, 0], [0, 0.003], [0.002, 0.005], [trim - 0.002, 0.005], [trim, 0.003], [trim, -d]] : [[0, 0.004], [trim, 0.004], [trim, -d]], rect, d);
       for (const x of [-w * 0.36, w * 0.36]) {
@@ -222,7 +240,7 @@ function fascia(s: SignSpec, w: number, h: number): BuiltSign {
     if (s.lamp && q < 2) batten(m, lm, w * 0.5, h / 2 + 0.2, d + 0.2, q);
     return { face: f.finish(), hw: done(m), lamp: done(lm) };
   };
-  return { spec: s, faceW: fw, faceH: fh, depth: d + 0.01, lod: lazy(build) };
+  return { spec: s, faceW: fw, faceH: fh, depth: d + 0.01, ...lazy(build) };
 }
 
 // ---- 3. internally lit light box -------------------------------------------------------------------
@@ -236,7 +254,8 @@ function lightbox(s: SignSpec, w: number, h: number): BuiltSign {
   const build = (q: Q): SignGeo => {
     const f = new FaceMesher(), m = new Mesher(1024);
     facePlane(f, fw, fh, 0, 0, d - 0.004);
-    rbox(m, w - 0.004, h - 0.004, d - 0.012, 0.002, KIT.box, T(0, 0, (d - 0.012) / 2), { seg: 1 });
+    if (q === 2) farBox(m, w, h, d - 0.006, KIT.box, T(0, 0, (d - 0.006) / 2));
+    else rbox(m, w - 0.004, h - 0.004, d - 0.012, 0.002, KIT.box, T(0, 0, (d - 0.012) / 2), { seg: 1 });
     if (q < 2) {
       // face frame: retaining lip over the sheet, flat, radiused outer corner, return
       mitredFrame(m, fw, fh, q === 0 ? [[0, -0.004], [0, 0.002], [0.003, 0.004], [fr - 0.004, 0.004], [fr - 0.001, 0.002], [fr, -0.002], [fr, -0.03]] : [[0, 0.004], [fr, 0.004], [fr, -0.03]], KIT.alu, d - 0.004);
@@ -255,7 +274,7 @@ function lightbox(s: SignSpec, w: number, h: number): BuiltSign {
     }
     return { face: f.finish(), hw: done(m), lamp: null };
   };
-  return { spec: s, faceW: fw, faceH: fh, depth: d + 0.02, lod: lazy(build) };
+  return { spec: s, faceW: fw, faceH: fh, depth: d + 0.02, ...lazy(build) };
 }
 
 // ---- 4. individual raised letters ------------------------------------------------------------------
@@ -277,7 +296,7 @@ function letters(s: SignSpec, w: number, h: number): BuiltSign {
     const f = new FaceMesher(), m = new Mesher(1024);
     facePlane(f, fw, fh, 0, 0, panel);
     if (!plaster) {
-      if (q === 2) rbox(m, w, h, panel - 0.003, 0.001, KIT.box, T(0, 0, (panel - 0.003) / 2), { seg: 1 });
+      if (q === 2) farBox(m, w, h, panel - 0.003, KIT.box, T(0, 0, (panel - 0.003) / 2));
       else mitredFrame(m, fw, fh, [[0, 0.003], [trim, 0.003], [trim, -panel]], KIT.alu, panel);
     }
     if (q < 2) {
@@ -322,7 +341,7 @@ function letters(s: SignSpec, w: number, h: number): BuiltSign {
     }
     return { face: f.finish(), hw: done(m), lamp: null };
   };
-  return { spec: s, faceW: fw, faceH: fh, depth: panel + off + depth, lod: lazy(build) };
+  return { spec: s, faceW: fw, faceH: fh, depth: panel + off + depth, ...lazy(build) };
 }
 function areaSign(p: [number, number][]): number {
   let a = 0;
@@ -352,7 +371,8 @@ function vertical(s: SignSpec, w: number, h: number): BuiltSign {
       f.transform(from, R4);
       m.transform(mf, R4);
     }
-    if (box || q === 2) rbox(m, th - 0.01, h - 0.004, w - 0.004, 0.002, KIT.box, T(0, 0, zc), { seg: 1 });
+    if (q === 2) farBox(m, w, h, th - 0.01, KIT.box, RT(0, 0, zc, 0, Math.PI / 2, 0));
+    else if (box) rbox(m, th - 0.01, h - 0.004, w - 0.004, 0.002, KIT.box, T(0, 0, zc), { seg: 1 });
     if (q < 2) {
       if (box) {
         rbox(m, th + 0.03, 0.003, w + 0.03, 0.001, KIT.alu, T(0, h / 2 + 0.002, zc), { seg: 1 });
@@ -378,7 +398,7 @@ function vertical(s: SignSpec, w: number, h: number): BuiltSign {
     }
     return { face: f.finish(), hw: done(m), lamp: null };
   };
-  return { spec: s, faceW: fw, faceH: fh, depth: off + w + 0.05, lod: lazy(build) };
+  return { spec: s, faceW: fw, faceH: fh, depth: off + w + 0.05, ...lazy(build) };
 }
 
 // ---- 6. pillar signs -------------------------------------------------------------------------------
@@ -410,7 +430,7 @@ function pillar(s: SignSpec, w: number, h: number): BuiltSign {
     }
     return { face: f.finish(), hw: done(m), lamp: null };
   };
-  return { spec: s, faceW: w, faceH: h, depth: 0.025, lod: lazy(build) };
+  return { spec: s, faceW: w, faceH: h, depth: 0.025, ...lazy(build) };
 }
 
 // ---- 7. awning valance and banners -----------------------------------------------------------------
@@ -461,7 +481,7 @@ function cloth(s: SignSpec, w: number, h: number): BuiltSign {
     }
     return { face: f.finish(), hw: done(m), lamp: null };
   };
-  return { spec: s, faceW: w, faceH: h, depth: banner ? 0.09 : 0.03, lod: lazy(build) };
+  return { spec: s, faceW: w, faceH: h, depth: banner ? 0.09 : 0.03, ...lazy(build) };
 }
 
 // ---- 8. temporary and small signs ------------------------------------------------------------------
@@ -493,7 +513,7 @@ function small(s: SignSpec, w: number, h: number): BuiltSign {
     }
     return { face: f.finish(), hw: done(m), lamp: null };
   };
-  return { spec: s, faceW: w, faceH: h, depth: 0.02, lod: lazy(build) };
+  return { spec: s, faceW: w, faceH: h, depth: 0.02, ...lazy(build) };
 }
 
 /** Builds a sign of the spec's type at overall size w x h metres. */

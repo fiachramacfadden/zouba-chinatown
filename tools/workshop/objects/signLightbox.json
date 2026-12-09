@@ -177,7 +177,7 @@
    "note": "printed boxes and boards on Mosque St: heavy sans characters, red and white"
   },
   {
-   "page": "https://commons.wikimedia.org/wiki/File:Sign_Fragrance.JPG",
+   "page": "refs-lookonly set4/shop_signs/shop_signs_06.jpg (a Wikimedia Commons photograph of a bak kwa shop's vertical sign; its page is in that branch's set4/REFS.md)",
    "date": "2005",
    "licence": "CC BY-SA 4.0",
    "note": "frame and face of a red light box close up"
@@ -194,5 +194,6 @@
   "The lamp pattern is painted into the face (bright along each tube, dim ends, a failing tube on old boxes); the box does not light the pavement or the wall.",
   "Yellowing, dirt under the flashing and insects along the bottom are a painted layer; the acrylic has no real thickness, reflection of the tubes or sag between joints.",
   "Lettering is printed in Noto Sans SC Black or Noto Serif SC Black; real boxes often use commercial sign faces that cannot be bundled."
- ]
+ ],
+ "refsDoc": "docs/signs/REFS.md"
 }

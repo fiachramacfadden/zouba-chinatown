@@ -135,7 +135,7 @@
    ]
   },
   {
-   "label": "NIGHT (halo behind the brass letters) and the typeface comparison",
+   "label": "NIGHT (spot-lamp wash on the metal letters) and the typeface comparison",
    "items": [
     {
      "file": "after-lod0-context-night.png",
@@ -191,9 +191,10 @@
  ],
  "fallsShort": [
   "The letters are solids built from the outline of the painted lettering (face plus returns), so they stand off the panel and shadow it; fixings behind them (studs, raceways, cables) are not modelled.",
-  "The photographed channel letters carry exposed neon tube on their faces; here the night state is a halo painted on the panel, with no tube.",
+  "The photographed channel letters carry exposed neon tube on their faces; here the night state is a wash as from a spot lamp on the canopy edge plus a faint halo painted on the panel, with no tube. Flat-cut acrylic letters light their faces.",
   "Outlines are traced from the typeface at about 1 mm tolerance: sharp close up, but returns are faceted and the brass shows no seams, rivets or dents.",
   "The characters on plaster are a brush typeface (Yuji Syuku or Zen Antique), not the hand of the calligrapher who wrote the real shop's name.",
   "At the far level the letters are painted flat into the face."
- ]
+ ],
+ "refsDoc": "docs/signs/REFS.md"
 }

@@ -12,10 +12,11 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const [, , prefix, viewsFile = path.join(here, 'row.views.json')] = process.argv;
 const views = JSON.parse(fs.readFileSync(viewsFile, 'utf8'));
 const W = Number(process.env.ROW_W || 1600), H = Number(process.env.ROW_H || 900);
-const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--mute-audio', '--no-sandbox', ...ANGLE, '--enable-gpu', '--ignore-gpu-blocklist', `--window-size=${W},${H}`] });
+const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', protocolTimeout: 1200000, args: ['--mute-audio', '--no-sandbox', ...ANGLE, '--enable-gpu', '--ignore-gpu-blocklist', `--window-size=${W},${H}`] });
 const p = await b.newPage();
 await p.setViewport({ width: W, height: H });
 const logs = [];
+p.on('error', (e) => console.log('PAGE CRASH', String(e).slice(0, 300)));
 p.on('pageerror', (e) => logs.push('PAGEERR: ' + e.message.slice(0, 300)));
 p.on('console', (m) => { const t = m.text(); if (m.type() === 'error' || /\[signs\]|\[shader\]/.test(t)) logs.push(m.type() + ': ' + t.slice(0, 300)); });
 await p.goto(url(`skipTitle&gfx=${process.env.GFX || 'high'}`), { waitUntil: 'domcontentloaded' });
@@ -39,7 +40,9 @@ for (const v of views) {
       z.updateSunShadowFollow && z.updateSunShadowFollow();
     };
   }, v);
-  // wait until the near signs in view have been painted (new build), then a little longer
+  // new build: paint the far atlas and the near signs for this camera now rather than over the next frames
+  await new Promise((r) => setTimeout(r, 3000));
+  await p.evaluate((v) => window.__signLayer && window.__signLayer.flush(v.x, v.z), v);
   await new Promise((r) => setTimeout(r, v.wait ?? 15000));
   await p.evaluate(`[...document.querySelectorAll('div')].forEach(d=>{d.querySelector('canvas')||d.style.setProperty('visibility','hidden')})`);
   await p.screenshot({ path: `${prefix}_${v.n}.png` });

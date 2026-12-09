@@ -9,4 +9,4 @@ node tools/workshop/capture.mjs "$id" --variant after --lods 1,2 --shots context
 node tools/workshop/capture.mjs "$id" --variant after --lods 0 --shots context,threeq --night 1 --tag night
 node tools/workshop/capture.mjs "$id" --variant after --lods 0 --shots threeq
 node tools/signs/proof.mjs "${2:-set=strip}" "$out/strip.png" 1580
-python3 tools/workshop/sheet.py "$id" "docs/signs/shots/$id.jpg"
+ZB_SHEET_KB=575 python3 tools/workshop/sheet.py "$id" "docs/signs/shots/$id.jpg"

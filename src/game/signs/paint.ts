@@ -337,7 +337,7 @@ export function layoutFace(s: SignSpec, w: number, h: number): Layout {
       runs.push(fit({ text: line, face: s.enFace, em: h * 0.17, x: w / 2, y: h * 0.79, layer: 1, track: trackCaps + 0.04 }, iw));
     }
   } else {
-    const eh = english(runs, en, s.enFace, h * (sub ? 0.4 : 0.46), w / 2, sub ? h * 0.42 : h * 0.5, iw, 0, s.type === 'letters' ? trackCaps + 0.05 : trackCaps, h * 0.3);
+    const eh = english(runs, en, s.enFace, h * (sub ? 0.42 : 0.52), w / 2, sub ? h * 0.42 : h * 0.5, iw, 0, s.type === 'letters' ? trackCaps + 0.05 : trackCaps, h * 0.3);
     if (sub) runs.push(fit({ text: subUp, face: s.enFace === 'didot' || s.enFace === 'script' || s.enFace === 'script2' ? 'serif' : s.enFace, em: h * 0.13, x: w / 2, y: h * 0.42 + eh / 2 + h * 0.17, layer: 1, track: 0.16 }, iw));
   }
   // cut letters: the English is cut out too; only a small trade line is painted on the panel
