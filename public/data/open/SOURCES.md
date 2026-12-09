@@ -385,3 +385,7 @@ Used only for the English lettering of the street-name signs. The choice and the
 ## Maxwell Food Centre hall (src/game/hawker/hallFloor.ts, stallBay.ts, hallRoof.ts, hallFixtures.ts)
 
 No third-party assets. Floor tiles, decals, stall-name and price-label atlases, printed cards, hall signs, lantern paper and wall tiles are painted in code when the hall is built. Drink labels, payment cards, QR patterns and notices are invented. Reference photographs (links only) are listed in `docs/objects/REFS.md`, section 12.
+
+## Chinatown Food Street, dated state 2014-2021 (src/game/foodStreetHero.ts, opt-in)
+
+No third-party assets. `public/textures/objects/fstreet_*.webp` are painted in code by `tools/workshop/bake/recipes/fstreet.ts`; stall signboards and menu strips are painted at run time (dish pictures from `hawkerArt.ts`). Stall names are invented. Facts used: closure on 2021-10-22 and the 24 hawker stalls of the 2014 revamp (Mothership, October 2021; Time Out Singapore, 2021-10-27; NLB Infopedia; Street Directory), all read 2026-12-09. Layout and colours from the Commons photographs "Smith Street, Singapore, 2018 (01)" to "(05)" (taken 2018-10-05, CC BY-SA 4.0; author as on each Commons file page) and "Smith Street, Singapore, 2014" (2014-07-25, CC BY-SA 4.0), look-only: measured, not copied.
