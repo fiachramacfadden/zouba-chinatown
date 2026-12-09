@@ -147,6 +147,9 @@ stalls 67, Buddha Tooth Relic Temple 49-50, landmarks 27, Maxwell hall 24, shrub
 | Item | Size | What is known |
 |---|---|---|
 | GPU working set while frames are drawn | Chrome 0.52-0.70 GB, WebKit 0.22 GB | It is "Owned physical footprint (unmapped)" and goes the moment the frame loop stops. About 0.15 GB of it is the presented canvas itself (the floor row already counts that once). It is NOT uploads (texSubImage2D traffic is 28 KB a render call) and NOT the number of draw calls (4,000 extra draws a frame on the synthetic page add nothing to the GPU process). Not yet tested: the post-processing chain, the shadow pass, and the per-frame world-AO and GI updates |
+| Working set, narrowed (Chrome medium, after the cuts above; "Owned physical footprint (unmapped)" of the GPU process, 515-560 MB while drawing) | | Unchanged by: skipping the shadow pass (518), drawing the scene straight to the canvas without the post chain (544), stopping every 2D canvas draw (554), hiding every other mesh (552). Hiding the whole scene while the post chain still runs: 264. Stopping frames: 3. So about 0.29 GB goes with drawing scene meshes at all but not in proportion to how many are drawn (a pool sized by the peak, kept while frames continue), and about 0.26 GB is there even for an empty scene through the post chain (the presented canvas's ~0.15 GB is part of it). Neither is held by the page: it is the browser's own per-frame pools (ANGLE on Metal). Not cut |
+| Shader programs | 572 programs, ~0.23 GB | 326 are three's own variants of plain materials (172, plus 154 with the sight-fade patch). Materials whose shader bakes constants into its source and so has its own program per value: facade kit 30, civic grime 22, bus fill 16, others under 10. Turning those constants into uniforms would save about 60 programs, ~25 MB: not done |
+| Compressed texture copies still in the page | Chrome high 117 MB | People's body maps 36-60 MB (kept on purpose: the close-up swap falls back to them); 45 MB files with one texture drawn and a sibling with its own sampling not drawn yet; 11 MB files with no texture drawn yet (the hawker dishes atlas 5.4 MB). Releasing the last two needs a trigger when the undrawn texture is first bound; not done |
 | GPU process remainder | 0.1-0.4 GB | Partly allocator retention: after the context is lost and the page has gone, Chrome's GPU process still holds about 0.22 GB over an empty page's |
 | WebKit page, over Chrome's for the same content | about 1.2-1.6 GB after collection | Accounted: the workers (0.33-0.37). Measured but not attributed: "Untagged (graphics)" 0.27-0.28. The rest is "WebKit Malloc" being 0.7-1.0 GB larger than Chrome's V8 + Blink + malloc for the same objects. In one run, leaving the page (after a collection) still left 0.93 GB in the WebContent process against 0.013 GB for an empty page: memory WebKit had freed but not returned to the system. That retention, set by the peak during loading, is the likely bulk of it; it was seen once and not isolated further |
 | Run-to-run spread | +-0.5 GB free-running, +-0.1 GB after collection | collector timing |
@@ -170,3 +173,34 @@ Each row: the same view, same script, before and after, MB after forced collecti
 | | Chrome | 0 | 0 | 0 | ladder: ending them frees nothing measurable |
 | Vertex and index arrays dropped after upload everywhere nothing rewrites them; a reader gets them read back from the GPU (`gpuMemory.ts`). Page arrays held 521 -> 195 (medium), 820 -> 414 (high: the rest is shop rooms built but not yet drawn) | Chrome | not run | page 1880 -> 1240 (free-running 2080 -> 1429) | page 2001 -> 1668 (free-running 2287 -> 1792) | 0 read-backs at rest; gates boot, openA-D, jack_all, first10 pass |
 | | WebKit | not run | page 2617 -> 2277 (free-running 4000 -> 2550), on top of the worker cut | not run | same |
+| KTX2 compressed textures (merge of the texture branch; no canvas bake yet) | Chrome | total 4358 after (page 1039 + GPU 3319) | GPU 4427 -> 3916; page 1240 -> 1425 (compressed copies and transcoder heaps still held at 35 s); total 5667 -> 5341 | not run | gates pass; same view |
+| | WebKit | not run | GPU 4428 -> 3756; page 2277 -> 2835 (transcoder workers); total 6705 -> 6591 | not run | same |
+| Vehicle liveries, coach atlas, bus interior atlases released after upload; two static buildings no longer treated as dynamic; idle KTX2 transcoder workers end | Chrome | not run | measured together with the next row | measured together with the next row | gates boot, openA-D, jack_all, first10, bus_ride pass |
+| Shop rooms: 16-bit normals and colours; rooms past the main range + 16 m keep only their flat layer (rebuilt within + 9 m) | Chrome | not run | not run | shop-room vertex arrays 268 -> 23 MB; page 1759 -> 1413, total 5741 -> 5408 (both rows). Close to a shop (`-53.9, 214.8`): page 2126 -> 1507 | close-up: mean pixel difference 0.99/255, none above 24 (`?roomsplain=1` before) |
+| Room normals padded to four 16-bit values, colours back to floats (a 6-byte stride is copied to an aligned buffer by ANGLE on Metal) | Chrome | not run | not run | shop close-up total 5426 -> 5383 (noise) | mean pixel difference 1.0/255 |
+| Canvas atlases baked to KTX2 (`npm run textures:bake`: shopfronts, shop signs, upper floors, details, blades) | both | see the totals below (measured together with every cut above) | | | same view; gates pass |
+| Painted-once canvases: carriageway mask (36 MB) and room floors (36 MB) released after upload; one blob-shadow texture per opacity instead of 138 | Chrome | not run | not run | live canvases 397 -> 223 (170 -> 125 MB); GPU IOSurface 198 -> 150; total 5408 -> 5289 (page 1413 -> 1487 is collector noise: JS heap 618 -> 629) | same view, differences are people and traffic only; gates pass |
+
+## Totals after the cuts (page + GPU process, MB)
+
+Same view and script as the baseline at the top, on the build with every cut above and the canvas bake.
+
+| Engine | Tier | Free-running (budget figure) | After forced collection | Baseline free-running / after collection | Budget | Still over by (free-running) |
+|---|---|---|---|---|---|---|
+| Chrome | low | 2257 + 3000 = **5257** | 1083 + 2891 = 3974 | 6459 / 5213 | 1229 | 4028 |
+| Chrome | medium | 3129 + 3595 = **6724** | 1428 + 3519 = 4947 | 6721 / 6383 | 2560 | 4164 |
+| Chrome | high | 1654 + 3800 = **5454** | 1503 + 3743 = 5246 | 7213 / 6842 | 4096 | 1358 |
+| WebKit | low | 1801 + 2566 = **4367** | 1528 + 2552 = 4080 | 7368 / 6554 | 1229 | 3138 |
+| WebKit | medium | 3376 + 3101 = **6477** | 2551 + 3107 = 5658 | 8945 / 7585 | 2560 | 3917 |
+| WebKit | high | 3447 + 3460 = **6907** | 2149 + 3333 = 5482 | 10337 / 8756 | 4096 | 2811 |
+
+After a collection every tier is 1.2 to 3.3 GB lower than the baseline. The free-running figure now
+swings far more with collector timing than with any cut (Chrome medium's page is 1428 MB after a
+collection and 3129 MB just before it), which is the case for judging cuts on the collected figure.
+
+What is left, Chrome medium after a collection (in-page counts): textures 1022 MB on the GPU (people
+about 0.25 GB of it, compressed everywhere it can be), geometry about 0.6 GB on the GPU with 160 MB of
+arrays still in the page (people, knockable clutter, shop rooms near the camera), the browser's
+per-frame pools about 0.55 GB, about 570 shader programs 0.23 GB, live canvases 105 MB (the minimap's
+18 MB base among them), the browser floor 0.23 GB, and the JavaScript heap. Low is not within reach of
+1.2 GB by releasing copies: the GPU side alone (2.9 GB) needs fewer and smaller things drawn on that tier.
