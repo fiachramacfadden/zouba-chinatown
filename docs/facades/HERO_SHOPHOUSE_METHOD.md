@@ -35,7 +35,7 @@ leaves out its own front for each plot listed in `HERO_SITES` (`place.ts`) and t
 there at all four levels (about 17 s more loading for one unit: see "Costs"). `updateHeroUnits()` picks
 the level each frame: hero to 15 m, near to 40 m, mid to 110 m, far beyond.
 
-Not yet verified in the running game: see "Open".
+Seen working in the running game; what is still wrong there is under "Open".
 
 ## Building a unit in few passes
 
@@ -173,11 +173,12 @@ versions beside the photograph, written to `out/facades/`).
 
 ## Open
 
-- **The switch has not been seen running in the game.** It compiles and the default path is untouched,
-  but the hero unit in its real row (heights against the kit neighbours, the kit's piers and roof at the
-  same plot, light count) is unchecked. The kit's storeys are 4.2 m and 3.6 m; this unit's measured
-  levels are 3.26 m and 6.80 m, so its cornices will not line up with kit neighbours until they are
-  converted too.
+- **The switch works in the running game** (`shots/hero/hero_in_street.jpg`): the kit unit is left out and
+  the hero unit stands in its plot at the right level of detail. It does not yet sit well in its row: the
+  kit's storeys are 4.2 m and 3.6 m and this unit's measured levels are 3.26 m and 6.80 m, so cornices
+  and eaves do not line up with kit neighbours until they are converted too; the kit's piers overlap
+  the hero's; the two plaster shaders differ in tone; and building four levels on the main thread holds
+  the loading screen.
 - The hero level falls well short of a photograph at 40 cm (see `hero_materials` and `hero_beside_photo`):
   surfaces are procedural noise, carved ornament is schematic, light in the walkway has no bounce.
 - Only the upper two storeys of this unit are measured. A photograph of its ground floor, walkway and
