@@ -6,7 +6,7 @@
 // player walks up to the cab. Every timing is short (about 2 s in, 3 s with a jack, 1.5 s out).
 import * as THREE from 'three';
 import { splitDoor, doorEase, type DoorRig, type DoorSpec } from './doorRig';
-import { applySeatPose, reachFor, seatBones, type SeatStyle } from './seatPose';
+import { applySeatPose, poseAtWheel, reachFor, seatBones, type SeatStyle } from './seatPose';
 import { ensureStandPose } from './jackedDriver';
 import { doorGlazing, type ModelStyle } from '../carModels';
 import { LORRY_CAB_Z } from '../lorry';
@@ -616,7 +616,8 @@ export class EntryDirector {
     const m = this.host.playerModel();
     const s = this.seated;
     if (s && m && !this.seq) {
-      applySeatPose(m, s.inst.vehicleState!.group.getWorldQuaternion(this._q), s.style, 1);
+      if (s.style === 'bike') applySeatPose(m, s.inst.vehicleState!.group.getWorldQuaternion(this._q), s.style, 1);
+      else poseAtWheel(m, s.inst.vehicleState!.group, 1, s.style);
       return;
     }
     const e = this.seq;
@@ -628,7 +629,8 @@ export class EntryDirector {
     let k: number;
     if (e.dir === 'in') k = e.kind === 'bus' ? smooth((t - e.tClimb) / 0.7) : smooth((t - e.tClimb - 0.15) / 0.55);
     else k = e.kind === 'bus' ? 1 - smooth((t - e.tClimb) / 0.5) : 1 - smooth((t - e.tClimb) / 0.55);
-    applySeatPose(m, q, style, k);
+    if (style === 'bike') applySeatPose(m, q, style, k);
+    else poseAtWheel(m, g, k, style);
     if (e.kind === 'car' && e.door) {
       // hand on the handle while the door swings: open on the way in, pull shut from inside / outside
       const handle = this._v.set(0, (e.door.spec.y0 + e.door.spec.y1) * 0.48, -(e.door.spec.hingeZ - e.door.spec.rearZ) + 0.18);
@@ -660,7 +662,8 @@ export class EntryDirector {
     // the driver being hauled: legs come out of the seated pose
     if (e.driver && !e.yanked) {
       const pk = e.pullFrom ? 1 - Math.min(0.75, (t - e.tOpen - 0.75) / 0.7) : 1;
-      applySeatPose(e.driver.model, e.pullFrom ? e.driver.model.getWorldQuaternion(this._q) : q, e.kind === 'bus' ? 'bus-wheel' : 'wheel', Math.max(0.25, pk));
+      if (e.pullFrom) applySeatPose(e.driver.model, e.driver.model.getWorldQuaternion(this._q), e.kind === 'bus' ? 'bus-wheel' : 'wheel', Math.max(0.25, pk));
+      else poseAtWheel(e.driver.model, g, 1, e.kind === 'bus' ? 'bus-wheel' : 'wheel');
     }
   }
 

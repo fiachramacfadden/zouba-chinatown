@@ -8,8 +8,11 @@
 import * as THREE from 'three';
 import { BUS_DIMS, busPlan, floorAt, lowerFloorAt, type BusPlan, type BusSeat, type BusType } from './busSpec';
 import { busGrips, type BusDoors, type BusScreens } from './busInterior';
-import { applySeatPose, armReach, armsUp, reachFor, reachIK, seatBones } from '../vehicles/seatPose';
+import { applySeatPose, armReach, armsUp, handsOnLap, poseAtWheel, reachFor, reachIK, seatBones } from '../vehicles/seatPose';
 import { ensureStandPose, type JackedDrivers } from '../vehicles/jackedDriver';
+
+/** Bus captains' uniform shirt: the muted mauve short-sleeved shirt seen at the wheel in the reference photographs. */
+const CAPTAIN_SHIRT = '#7c6aa6';
 
 export interface RideBus {
   group: THREE.Group;
@@ -39,7 +42,8 @@ export interface BusHost {
   mixerUpdate(dt: number): void;
   keys: Set<string>;
   camOffsets(): { yaw: number; pitch: number };
-  makeHuman(female: boolean, variant: number): Human | null;
+  /** `uniform`: a plain uniform shirt of this colour (bus captains). */
+  makeHuman(female: boolean, variant: number, uniform?: string): Human | null;
   floorY(x: number, z: number): number;
   blocked(x: number, z: number, pad: number): boolean;
   jack: JackedDrivers;
@@ -154,6 +158,9 @@ export class BusSystem {
   private crews = new Map<RideBus, Crew>();
   private hijacked: Hijacked | null = null;
   private humanPool: Human[] = [];
+  /** Captains are their own pool: they are the ones in uniform. */
+  private captainPool: Human[] = [];
+  private captains = new WeakSet<Human>();
   private humanSerial = 0;
   private hipH = new WeakMap<THREE.Object3D, number>();
   private doorK = new WeakMap<RideBus, number>();
@@ -366,9 +373,13 @@ export class BusSystem {
       if (info) {
         // the cabin (seats, poles, linings: ~130k vertices) only near the camera
         if (info.inner === undefined) info.inner = b.group.getObjectByName('busInterior') ?? null;
-        if (info.inner) {
+        {
+          // level of detail: the cabin and every fitting near, the large shapes to 120 m, a coarse hull beyond
           const cam = this.host.camera.position;
-          info.inner.visible = this.ride?.bus === b || Math.hypot(b.group.position.x - cam.x, b.group.position.z - cam.z) < 45;
+          const d = Math.hypot(b.group.position.x - cam.x, b.group.position.z - cam.z);
+          const setLod = (info as { setLod?: (l: 0 | 1 | 2) => void }).setLod;
+          if (setLod) setLod(this.ride?.bus === b || d < 45 ? 0 : d < 120 ? 1 : 2);
+          else if (info.inner) info.inner.visible = this.ride?.bus === b || d < 45;
         }
         info.doors.set(0, k);
         info.doors.set(1, k);
@@ -740,10 +751,11 @@ export class BusSystem {
 
   // ------------------------------------------------------------ crews
 
-  private takeHuman(): Human | null {
-    const free = this.humanPool.pop();
+  private takeHuman(captain = false): Human | null {
+    const free = (captain ? this.captainPool : this.humanPool).pop();
     if (free) return free;
-    const h = this.host.makeHuman(this.humanSerial % 3 !== 0, 70 + this.humanSerial * 3);
+    const h = captain ? this.host.makeHuman(this.humanSerial % 4 === 3, 70 + this.humanSerial * 3, CAPTAIN_SHIRT) : this.host.makeHuman(this.humanSerial % 3 !== 0, 70 + this.humanSerial * 3);
+    if (h && captain) this.captains.add(h);
     this.humanSerial++;
     if (!h) return null;
     h.model.traverse((o: any) => {
@@ -756,7 +768,7 @@ export class BusSystem {
 
   private giveBack(h: Human) {
     h.model.removeFromParent();
-    this.humanPool.push(h);
+    (this.captains.has(h) ? this.captainPool : this.humanPool).push(h);
   }
 
   /** Standing hip height of a model (to sit it on a cushion). */
@@ -783,7 +795,7 @@ export class BusSystem {
     }
     const plan = busPlan(b.type);
     if (!c.captain) {
-      const h = this.takeHuman();
+      const h = this.takeHuman(true);
       if (h) {
         c.captain = h;
         const s = plan.driverSeat;
@@ -854,7 +866,7 @@ export class BusSystem {
       if (tick) c.acc = 0;
       if (c.captain && tick) {
         c.captain.mixer.update(sdt);
-        applySeatPose(c.captain.model, q, 'bus-wheel', 1);
+        poseAtWheel(c.captain.model, c.bus.group, 1, 'bus-wheel');
       }
       for (const p of c.passengers) {
         if (p.state === 'out') continue;
@@ -862,6 +874,7 @@ export class BusSystem {
         p.h.mixer.update(p.state === 'seated' ? sdt : dt);
         if (p.state === 'seated') {
           applySeatPose(p.h.model, q, 'bench', 1);
+          handsOnLap(p.h.model, q, 1);
           if (p.scare > 0) {
             p.scare -= dt;
             armsUp(p.h.model, c.bus.group.rotation.y, now, Math.min(1, p.scare));
@@ -932,7 +945,10 @@ export class BusSystem {
     if (!r || !m) return;
     const q = r.bus.group.getWorldQuaternion(this._q);
     this.holdOn(r, m, dt);
-    if (r.state === 'seated') applySeatPose(m, q, 'bench', 1);
+    if (r.state === 'seated') {
+      applySeatPose(m, q, 'bench', 1);
+      if (!r.hold) handsOnLap(m, q, 1);
+    }
     else if (r.state === 'sitting') applySeatPose(m, q, 'bench', smooth(r.t / 0.6));
     else if (r.state === 'standing') applySeatPose(m, q, 'bench', 1 - smooth(r.t / 0.5));
     else if (r.state === 'hijack' && r.captain) {
@@ -942,7 +958,7 @@ export class BusSystem {
         reachFor(m, true, at, 1);
         reachFor(m, false, at, 1);
       }
-    } else if (r.state === 'hijack' && !r.path.length && r.pullT > 1.35) applySeatPose(m, q, 'bus-wheel', smooth((r.pullT - 1.35) / 0.7));
+    } else if (r.state === 'hijack' && !r.path.length && r.pullT > 1.35) poseAtWheel(m, r.bus.group, smooth((r.pullT - 1.35) / 0.7), 'bus-wheel');
     void now;
   }
 

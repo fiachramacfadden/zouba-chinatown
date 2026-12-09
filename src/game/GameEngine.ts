@@ -51,7 +51,7 @@ import { releaseFollower, startFollower, updateFollower, type FollowState } from
 import { Crowd, ShovePose } from './body/crowd';
 import type { CarBox, RagdollWorld } from './body/ragdoll';
 import { buildSedan, fleetEntry, setCarLamps, sgPlate } from './sedan';
-import { driverDoorSpan as modelDoorSpan, getBodyMaterial, glassMaterial } from './carModels';
+import { driverDoorSpan as modelDoorSpan, driverSeatOrigin, getBodyMaterial, glassMaterial } from './carModels';
 import { LORRY_CAB_Z } from './lorry';
 import { buildSgBus, stopsAlongLane, CHINATOWN_ROUTES, type BusType } from './transit';
 import { pedAspect, pedCrossingsFor, projectOnLane, stopPointsFor, vehicleAspect } from './trafficSignals';
@@ -80,6 +80,7 @@ import { interiors } from '../interiors';
 import type { RoomPeopleApi } from './shopRooms/types';
 import { shopRooms } from './shopRooms/system';
 import { EntryDirector } from './vehicles/entry';
+import { poseAtWheel } from './vehicles/seatPose';
 import { JackedDrivers, type Reaction } from './vehicles/jackedDriver';
 import { parkedRegistry, type ParkedEntry } from './vehicles/parkedRegistry';
 import { BusSystem, type RideBus } from './bus/busRide';
@@ -525,7 +526,7 @@ export class GameEngine {
   private carLods: { group: THREE.Object3D; detail: THREE.Object3D[]; small: THREE.Object3D[]; near: THREE.Object3D[]; far: THREE.Mesh[]; level: number }[] = [];
   /** The Rocketbox avatars police officers wear have loaded (see loadHumanAndVehicleAssets). */
   private policeRigReady = false;
-  private makeHumanFn: ((female: boolean, variant: number, role?: LookRole) => { model: THREE.Object3D; mixer: THREE.AnimationMixer; clips: any }) | null = null;
+  private makeHumanFn: ((female: boolean, variant: number, role?: LookRole, forced?: Look, mo?: RbMakeOpts) => { model: THREE.Object3D; mixer: THREE.AnimationMixer; clips: any }) | null = null;
   private driverPool: CarDriver[] = [];
   private driverSerial = 0;
   private lastDriverAssign = 0;
@@ -3516,7 +3517,7 @@ export class GameEngine {
       // Police body: door proxy in its white paint, sized from the wheel track.
       let wx = 0.83;
       for (const w of got.wheels) wx = Math.max(wx, Math.abs(w.position.x));
-      g.userData.zbDoorInfo = { halfW: wx + 0.12, mat: new THREE.MeshStandardMaterial({ color: '#f4f6f8', roughness: 0.3, metalness: 0.1 }), y0: 0.3, y1: 0.92, roof: 1.38 };
+      g.userData.zbDoorInfo = { halfW: wx + 0.12, mat: new THREE.MeshStandardMaterial({ color: '#f4f6f8', roughness: 0.3, metalness: 0.1 }), y0: 0.3, y1: 0.92, roof: 1.38, seat: driverSeatOrigin('sedan') };
     }
     this.chaos.addStars(1, 'You stole a police car!');
     const inst: LiveSpotInstance = {
@@ -3601,18 +3602,10 @@ export class GameEngine {
   private _drvA = new THREE.Vector3();
   private _drvB = new THREE.Vector3();
 
-  /** Seated pose on top of the mixer: thighs forward, shins down, hands toward the wheel. */
-  private poseDriver(d: CarDriver, yaw: number) {
-    const fx = Math.sin(yaw), fz = Math.cos(yaw);
-    const b = d.bones;
-    this.aimBone(b.thighL, this._drvA.set(fx, -0.12, fz).normalize());
-    this.aimBone(b.thighR, this._drvA);
-    this.aimBone(b.shinL, this._drvB.set(fx * 0.3, -1, fz * 0.3).normalize());
-    this.aimBone(b.shinR, this._drvB);
-    this.aimBone(b.armL, this._drvA.set(fx * 0.55, -0.8, fz * 0.55).normalize());
-    this.aimBone(b.armR, this._drvA);
-    this.aimBone(b.foreL, this._drvB.set(fx, 0.15, fz).normalize());
-    this.aimBone(b.foreR, this._drvB);
+  /** Seated at the wheel on top of the mixer: hands closed on the rim, feet on the pedals (vehicles/seatPose.ts). */
+  private poseDriver(d: CarDriver, _yaw: number) {
+    if (d.car) poseAtWheel(d.model, d.car.group, 1);
+    else if (d.model.parent) poseAtWheel(d.model, d.model.parent, 1);
   }
 
   private updateDrivers(dt: number, nowMs: number) {
@@ -4395,7 +4388,8 @@ export class GameEngine {
       stops: () => this.busStopDists ?? [],
       keys: this.keys,
       camOffsets: () => ({ yaw: this.camYawOffset, pitch: this.camPitchOffset }),
-      makeHuman: (female, variant) => this.makeHumanFn?.(female, variant) ?? null,
+      // bus captains wear a plain uniform shirt (the attire system's uniform bodies), not street or office clothes
+      makeHuman: (female, variant, uniform) => (uniform ? this.makeHumanFn?.(female, variant, 'cook', undefined, { attire: { shirt: uniform } }) : this.makeHumanFn?.(female, variant)) ?? null,
       jack: this.jack,
       bubble: (f, text, ms) => this.bubbleOver(f, text, ms),
       speak: (text) => this.speakLine(text),

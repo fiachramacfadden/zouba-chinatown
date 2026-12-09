@@ -6,7 +6,8 @@
 // the (cheap) tray mesh.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PAL, getBodyMaterial, getStyle, glassMaterial, lodShadowBody, paletteMaterial, part, wheelGeometry } from './carModels';
+import { addCockpit } from './vehicles/cockpit';
+import { PAL, cockpitSpec, driverSeatOrigin, getBodyMaterial, getStyle, glassMaterial, lodShadowBody, paletteMaterial, part, wheelGeometry } from './carModels';
 
 export type LorryBody = 'aluminium' | 'green' | 'blue' | 'box';
 export type LorryCargo = 'none' | 'pipes' | 'crates' | 'cartons' | 'tarp';
@@ -332,7 +333,9 @@ export function buildLorry(o: LorryOptions): LorryParts {
     wheels.push(d);
   }
   // Driver's door (right-hand drive) for the engine's entry sequence: the cab door above the wheel.
-  group.userData.zbDoorInfo = { halfW: 0.95, mat: new THREE.MeshStandardMaterial({ color, roughness: 0.4 }), y0: 0.55, y1: 1.4, roof: 2.1 };
+  group.userData.zbDoorInfo = { halfW: 0.95, mat: new THREE.MeshStandardMaterial({ color, roughness: 0.4 }), y0: 0.55, y1: 1.4, roof: 2.1, seat: driverSeatOrigin('cab').add(new THREE.Vector3(0, 0, CAB_Z)) };
+  addCockpit(group, cockpitSpec('cab'), cab, new THREE.Vector3(0, 0, CAB_Z));
+  near.push(cab.getObjectByName('zbSteeringColumn')!);
   group.userData.halfLen = LORRY_HALF_LEN;
   return { group, wheels, detail: [], small: [], taxi: false, near, far };
 }

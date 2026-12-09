@@ -215,7 +215,7 @@ function trimWheelGeometry(style: CarStyle) {
   };
   const spec = SPECS[style];
   const wg = wheelGeometry(spec.wheelR, STYLE_CFG[style].wheel, true, STYLE_CFG[style].rim);
-  const parts = [keep(getStyle(style).trim)];
+  const parts = [keep(getStyle(style).trim), keep(getStyle(style).steer)];
   for (const z of spec.axles) {
     for (const sx of [-1, 1]) {
       const w = keep(wg);
@@ -328,7 +328,7 @@ export function buildParkedFleet(scene: THREE.Scene, spots: ParkedSpot[], o: { n
     pg.setAttribute('zbRow', b.row);
     b.near = [
       addIm(st.near, getFleetBodyMaterial(b.style, false), n, 'parkedFleetNear', false),
-      addIm(st.glass, glassMaterial(), n, 'parkedFleetNear', false),
+      addIm(st.glass, st.glassMat ?? glassMaterial(), n, 'parkedFleetNear', false),
       addIm(trimWheelGeometry(b.style), paletteMaterial(), n, 'parkedFleetNear', false),
       addIm(pg, plateAtlasMaterial(), n, 'parkedFleetNear', false),
     ];

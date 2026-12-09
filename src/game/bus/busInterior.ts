@@ -2,8 +2,8 @@
 // LTA fleet. Double-deckers follow a Tower Transit Enviro500: yellow poles and ceiling rails, the LTA
 // pale-blue moquette with raspberry priority seats, light grey speckled vinyl with yellow-and-black
 // sawtooth edges, the straight offside staircase behind the cab, an amber LED next-stop board upstairs.
-// Single-deckers follow an SMRT MAN A22: polished stainless poles with strap grips, solid blue / mauve
-// / red seats, dark flecked vinyl with yellow nosings. Both: low floor to the exit door and two steps up
+// Single-deckers follow an SMRT MAN A22: polished stainless poles with strap grips, the same pale-blue
+// moquette and red priority seats as the double-decker (owner's decision), dark flecked vinyl with yellow nosings. Both: low floor to the exit door and two steps up
 // to the rear saloon, charcoal seat shells with black hoop handles, yellow STOP boxes with red pushes on
 // poles and pillars, light grey linings with charcoal pillars, LED strips and slot vents along the
 // ceiling coves, CCTV domes, the wheelchair bay opposite the exit door, teal SimplyGo readers, the
@@ -12,7 +12,10 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BUS_DIMS, CAB_FLOOR, CORNER, FLOOR, LAYOUT, busPlan, domeDeform, lowerFloorAt, windowPanes, type BusType } from './busSpec';
+import { addCockpit, cockpitStaticGeometry } from '../vehicles/cockpit';
+import { paletteMaterial } from '../carModels';
+import { ddSeatPadGeometry, ddSeatShellGeometry } from './busSeatsDouble';
+import { BUS_DIMS, CAB_FLOOR, FLOOR, LAYOUT, ROOF_R, busPlan, domeDeform, lowerFloorAt, sideSpan, windowPanes, type BusType } from './busSpec';
 
 type G = THREE.BufferGeometry;
 
@@ -41,12 +44,12 @@ function prepI(g: G, color: string, keepUv = false) {
 }
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string) => prep(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
 const rbox = (w: number, h: number, d: number, r: number, x: number, y: number, z: number, color: string, seg = 1) => prep(new RoundedBoxGeometry(w, h, d, seg, r).translate(x, y, z), color);
-const cyl = (r: number, h: number, x: number, y: number, z: number, color: string, seg = 12) => prep(new THREE.CylinderGeometry(r, r, h, seg).translate(x, y, z), color);
+const cyl = (r: number, h: number, x: number, y: number, z: number, color: string, seg = 8) => prep(new THREE.CylinderGeometry(r, r, h, seg).translate(x, y, z), color);
 /** Tubes along z / x (rails). */
-const railZ = (r: number, len: number, x: number, y: number, z: number, color: string) => prep(new THREE.CylinderGeometry(r, r, len, 12).rotateX(Math.PI / 2).translate(x, y, z), color);
-const railX = (r: number, len: number, x: number, y: number, z: number, color: string) => prep(new THREE.CylinderGeometry(r, r, len, 12).rotateZ(Math.PI / 2).translate(x, y, z), color);
+const railZ = (r: number, len: number, x: number, y: number, z: number, color: string) => prep(new THREE.CylinderGeometry(r, r, len, 8).rotateX(Math.PI / 2).translate(x, y, z), color);
+const railX = (r: number, len: number, x: number, y: number, z: number, color: string) => prep(new THREE.CylinderGeometry(r, r, len, 8).rotateZ(Math.PI / 2).translate(x, y, z), color);
 const tube = (pts: [number, number, number][], r: number, color: string, seg = 16) =>
-  prep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'centripetal'), seg, r, 8), color);
+  prep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'centripetal'), Math.max(4, Math.round(seg * 0.6)), r, 6), color);
 
 /** Per-type look, read off photographs (see the header). */
 interface Scheme {
@@ -66,16 +69,21 @@ interface Scheme {
   /** Triangular strap grips along the ceiling rails everywhere (A22), or only by the doors. */
   gripsEverywhere: boolean;
 }
+/** Owner's decision: both bus types carry the same seat fabric (pale blue LTA moquette, red priority seats). */
+const MOQ = { moq: ['#9db9d6'], moqPrio: '#9b3a4d', pattern: 'lta' as const };
 const SCHEMES: Record<BusType, Scheme> = {
   double: {
     pole: '#e8cb3e', poleMetal: 0.05, poleRough: 0.38, grip: '#e8cb3e',
-    moq: ['#9db9d6'], moqPrio: '#9b3a4d', pattern: 'lta',
+    // owner's decision (docs/vehicles/REFS.md, "Owner decisions"): the pale blue patterned moquette with red
+    // priority seats, charcoal shells and the light flecked floor. Not to be changed from reference photographs.
+    ...MOQ,
     floor: '#bdbcb3', flecks: [['#f1f0ea', 5200], ['#5c5d5c', 2600], ['#e2c23a', 900], ['#8c8c86', 3000]],
     sawtooth: true, gripsEverywhere: false,
   },
   single: {
     pole: '#d9dde0', poleMetal: 0.85, poleRough: 0.22, grip: '#7a7d80',
-    moq: ['#4a5a95', '#9a6e9e'], moqPrio: '#b8293f', pattern: 'weave',
+    // owner's decision: the double-decker's seat fabric (the older blue / mauve / red scheme is retired)
+    ...MOQ,
     floor: '#5e5f62', flecks: [['#a99b80', 1500], ['#3c3d3f', 3600], ['#77787a', 3000], ['#8d8170', 700]],
     sawtooth: false, gripsEverywhere: true,
   },
@@ -632,50 +640,6 @@ function riser(out: G[], x0: number, x1: number, z: number, y0: number, y1: numb
   out.push(prep(g, col, true));
 }
 
-/** Rake a seat back (built upright about its centre) and bow it for the lumbar. */
-function bendBack(g: G, h: number) {
-  const p = g.getAttribute('position') as THREE.BufferAttribute;
-  for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i);
-    const t = y / h + 0.5; // 0 bottom .. 1 top
-    p.setZ(i, p.getZ(i) - y * 0.22 + 0.025 * Math.sin(Math.PI * Math.min(1, Math.max(0, t * 1.25 - 0.1))));
-  }
-  g.computeVertexNormals();
-}
-
-/**
- * One seat (LTA low-back), 0.43 m wide at the origin (cushion centre z = 0, the floor under it y = 0):
- * the moquette cushion and back pad (white: the instance colour is the fabric) ...
- */
-let padGeo: G | null = null;
-function seatPadGeometry() {
-  if (padGeo) return padGeo;
-  const sw = 0.4;
-  const back = new RoundedBoxGeometry(sw - 0.02, 0.5, 0.07, 2, 0.03);
-  bendBack(back, 0.5);
-  padGeo = mergeGeometries([
-    prepI(new RoundedBoxGeometry(sw, 0.1, 0.42, 1, 0.04).rotateX(0.07).translate(0, 0.425, 0.03), '#ffffff', true),
-    prepI(back.translate(0, 0.76, -0.2), '#ffffff', true),
-  ])!;
-  return padGeo;
-}
-/** ... and the charcoal shell behind the pad and under the cushion, with the black rubber hoop across the top. */
-let shellGeo: G | null = null;
-function seatShellGeometry() {
-  if (shellGeo) return shellGeo;
-  const sw = 0.4;
-  const shell = new RoundedBoxGeometry(sw + 0.01, 0.62, 0.05, 2, 0.022);
-  bendBack(shell, 0.62);
-  const yT = 1.04, zT = -0.31, hw = sw / 2 - 0.025;
-  const hoop = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(([[-hw, yT - 0.02, zT + 0.01], [-hw + 0.01, yT + 0.08, zT], [-hw + 0.06, yT + 0.11, zT - 0.005], [hw - 0.06, yT + 0.11, zT - 0.005], [hw - 0.01, yT + 0.08, zT], [hw, yT - 0.02, zT + 0.01]] as [number, number, number][]).map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'centripetal'), 18, 0.0125, 7);
-  shellGeo = mergeGeometries([
-    prepI(shell.translate(0, 0.73, -0.245), SHELL),
-    prepI(new RoundedBoxGeometry(sw, 0.06, 0.4, 1, 0.02).translate(0, 0.355, 0.02), SHELL),
-    prepI(hoop, HANDLE),
-  ])!;
-  return shellGeo;
-}
-
 /** Place a seat: an instance of the pad and shell, and (on the aisle side) its pedestal into `hard`. */
 function seatUnit(inst: SeatInst[], hard: G[], x: number, fy: number, floorY: number, z: number, col: string, aisleSide: number, leg: boolean, w = 0.43) {
   inst.push({ x, y: fy, z, sx: w / 0.43, col });
@@ -729,7 +693,7 @@ function cabinGeometry(type: BusType): CabinGeos {
   const RISE = plan.rear.rise;
   const deckFloor = (di: number, z: number) => (di === 0 ? floor0(z) : lay.decks[di].floor);
   const kerbDoors = plan.doors.map((d) => [d.z0 - 0.04, d.z1 + 0.04] as [number, number]);
-  const zA = -L / 2 + CORNER, zB = zf - CORNER;
+  const [zA, zB] = sideSpan(type);
   /** Edge trim: sawtooth tape (double) or a yellow nosing strip (single), along x at (y, z) facing +z. */
   const edgeX = (x0: number, x1: number, y: number, z: number) => {
     lin.push(box(x1 - x0, 0.012, 0.04, (x0 + x1) / 2, y + 0.006, z - 0.02, S.sawtooth ? ALU : NOSING));
@@ -850,9 +814,16 @@ function cabinGeometry(type: BusType): CabinGeos {
       // the glazing seen from outside); an angled inner face carries the LED diffuser
       const dx0 = W / 2 - 0.04, dx1 = W / 2 - 0.4, yb = ceil - 0.15;
       const zl = z1 - z0 - 0.1, zc = (z0 + z1) / 2;
-      const top = di === 0 && st ? ceil + 0.02 : ceil + 0.35;
+      // (kept under the roof's radiused edge, or it shows on top of the bus)
+      const top = di === 0 && st ? ceil + 0.02 : Math.min(ceil + 0.35, BUS_DIMS[type].H - ROOF_R[type] - 0.035);
       cei.push(box(dx0 - dx1, top - yb, zl, sx * (dx0 + dx1) / 2, (top + yb) / 2, zc, COVE));
-      glo.push(prep(new THREE.PlaneGeometry(zl - 0.3, 0.075).rotateY((sx * Math.PI) / 2).rotateZ(sx * 0.35).translate(sx * (dx1 - 0.004), yb + 0.08, zc), '#f6f7f4'));
+      // (the double-decker's is a broad continuous diffuser, as photographed)
+      // (the single-decker's likewise, in a slim aluminium frame with a joint every bay)
+      glo.push(prep(new THREE.PlaneGeometry(zl - 0.3, type === 'double' ? 0.125 : 0.115).rotateY((sx * Math.PI) / 2).rotateZ(sx * 0.35).translate(sx * (dx1 - 0.004), yb + (type === 'double' ? 0.075 : 0.078), zc), '#f6f7f4'));
+      if (type === 'single') {
+        for (const e of [-1, 1]) lin.push(prep(new THREE.BoxGeometry(0.006, 0.012, zl - 0.28).rotateZ(sx * 0.35).translate(sx * (dx1 - 0.006) + sx * e * 0.0215, yb + 0.078 + e * 0.059, zc), ALU));
+        for (let z = z0 + 1.3; z < z1 - 0.6; z += 1.3) lin.push(prep(new THREE.BoxGeometry(0.006, 0.125, 0.012).rotateZ(sx * 0.35).translate(sx * (dx1 - 0.006), yb + 0.078, z), ALU));
+      }
       glo.push(box(0.03, 0.008, zl - 0.3, sx * (dx1 + 0.02), yb - 0.003, zc, '#eef0ee'));
       // a slot vent per seat pitch and paired eyeball vents every other, on the cove underside
       let k = 0;
@@ -861,7 +832,7 @@ function cabinGeometry(type: BusType): CabinGeos {
         lin.push(box(0.03, 0.006, 0.12, sx * (W / 2 - 0.12), yb - 0.003, z, VENT));
         if (type === 'double' && k % 2 === 0) {
           lin.push(box(0.08, 0.012, 0.2, sx * (W / 2 - 0.26), yb - 0.006, z + 0.3, VENT));
-          for (const dz of [-0.045, 0.045]) lin.push(prep(new THREE.SphereGeometry(0.026, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).translate(sx * (W / 2 - 0.26), yb - 0.012, z + 0.3 + dz), '#2c2e30'));
+          for (const dz of [-0.045, 0.045]) lin.push(prep(new THREE.SphereGeometry(0.026, 7, 3, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).translate(sx * (W / 2 - 0.26), yb - 0.012, z + 0.3 + dz), '#2c2e30'));
         }
       }
       // the ceiling rail over the seats' aisle edge, on drop brackets, with strap grips
@@ -904,16 +875,40 @@ function cabinGeometry(type: BusType): CabinGeos {
     const fx0 = -iw / 2, fx1 = iw / 2;
     const zA2 = -L / 2 + 0.2, zB2 = zf - 0.2;
     const { z: rz, run } = plan.rear;
+    // the lower floor stops at the wheel housings (only the gangway runs between them)
+    const lowFloor = (x0: number, x1: number, z0: number, z1: number, y: number) => {
+      const cuts = [...new Set(plan.arches.map((a) => `${a.z0},${a.z1}`))].map((k) => k.split(',').map(Number)).sort((p, q) => p[0] - q[0]);
+      let at = z0;
+      for (const [a0, a1] of cuts) {
+        const c0 = Math.max(z0, a0), c1 = Math.min(z1, a1);
+        if (c1 <= c0) continue;
+        if (c0 > at) floorQuad(flo, x0, x1, at, c0, y);
+        floorQuad(flo, -0.37, 0.37, c0, c1, y);
+        at = c1;
+      }
+      if (z1 > at) floorQuad(flo, x0, x1, at, z1, y);
+    };
     if (RISE > 0) {
-      floorQuad(flo, fx0, fx1, rz, zB2, FLOOR + 0.004);
-      floorQuad(flo, fx0, fx1, rz - run, rz, FLOOR + RISE / 2 + 0.004);
-      floorQuad(flo, fx0, fx1, zA2, rz - run, FLOOR + RISE + 0.004);
+      lowFloor(fx0, fx1, rz, zB2, FLOOR + 0.004);
+      lowFloor(fx0, fx1, rz - run, rz, FLOOR + RISE / 2 + 0.004);
+      lowFloor(fx0, fx1, zA2, rz - run, FLOOR + RISE + 0.004);
       riser(flo, fx0, fx1, rz, FLOOR, FLOOR + RISE / 2 + 0.004, '#8a8b88');
       riser(flo, fx0, fx1, rz - run, FLOOR + RISE / 2, FLOOR + RISE + 0.004, '#8a8b88');
       edgeX(fx0 + 0.01, fx1 - 0.01, FLOOR + RISE / 2, rz);
       edgeX(fx0 + 0.01, fx1 - 0.01, FLOOR + RISE, rz - run);
       dec.push(decal('nostand', 0.34, 0.057, 0, FLOOR + RISE * 0.75, rz - run + 0.004, 0, 1));
-    } else floorQuad(flo, fx0, fx1, zA2, zB2, FLOOR + 0.004);
+    } else lowFloor(fx0, fx1, zA2, zB2, FLOOR + 0.004);
+    if (type === 'single') {
+      // inspection covers let into the gangway floor: a slim aluminium frame, two lift rings
+      for (const hz of [zf - 3.4, zf - 5.4]) {
+        const y = lowerFloorAt(plan, hz) + 0.0055;
+        for (const e of [-1, 1]) {
+          lin.push(box(0.5, 0.003, 0.012, 0, y, hz + e * 0.3, ALU));
+          lin.push(box(0.012, 0.003, 0.612, e * 0.25, y, hz, ALU));
+          lin.push(cyl(0.014, 0.003, e * 0.17, y, hz - 0.22, '#8c8f90', 8));
+        }
+      }
+    }
     if (st) {
       const y = lay.decks[1].floor + 0.004;
       const hx0 = st.x0 - 0.04, hx1 = st.x1 + 0.04, hz0 = st.zTop - 0.05, hz1 = st.zBottom + 0.05;
@@ -926,7 +921,14 @@ function cabinGeometry(type: BusType): CabinGeos {
   // wheel-arch casings: dark grey, the seats on top; their gangway edges trimmed
   for (const a of plan.arches) {
     const h = a.y1 - a.y0;
-    lin.push(rbox(a.x1 - a.x0, h, a.z1 - a.z0, 0.03, (a.x0 + a.x1) / 2, a.y0 + h / 2, (a.z0 + a.z1) / 2, '#5d6064'));
+    {
+      // open toward the wheel: from outside, the arch shows the tyre in its dark tub (bus/busExterior.ts), not a lid
+      const bg = new THREE.BoxGeometry(a.x1 - a.x0, h, a.z1 - a.z0);
+      const idx = Array.from(bg.index!.array as ArrayLike<number>);
+      idx.splice(a.x0 < 0 ? 6 : 0, 6); // BoxGeometry faces: +x, -x, +y, -y, +z, -z
+      bg.setIndex(idx);
+      lin.push(prep(bg.translate((a.x0 + a.x1) / 2, a.y0 + h / 2, (a.z0 + a.z1) / 2), '#5d6064'));
+    }
     const ex = a.x0 < 0 ? a.x1 : a.x0, nx = a.x0 < 0 ? 1 : -1;
     lin.push(box(0.04, 0.012, a.z1 - a.z0 - 0.02, ex + nx * 0.02, a.y1 + 0.006, (a.z0 + a.z1) / 2, S.sawtooth ? ALU : NOSING));
     if (S.sawtooth) dec.push(...tape(a.z1 - a.z0 - 0.04, 0.045, ex + nx * 0.004, a.y1 - 0.03, (a.z0 + a.z1) / 2, nx, 0));
@@ -937,15 +939,36 @@ function cabinGeometry(type: BusType): CabinGeos {
   const stopBox = (x: number, y: number, z: number, faceX: number, faceZ: number, wc = false) => {
     // box clamped round the pole / on the wall, red push on its aisle face
     const w = faceX !== 0 ? 0.045 : 0.06, d = faceX !== 0 ? 0.06 : 0.045;
-    pol.push(rbox(w, 0.13, d, 0.012, x, y, z, wc ? '#0b5cad' : STOP_BOX));
+    // (an eight-sided prism reads as the rounded moulding at a tenth of the triangles)
+    pol.push(prep(new THREE.CylinderGeometry(0.5412, 0.5412, 0.13, 8).rotateY(Math.PI / 8).scale(w, 1, d).translate(x, y, z), wc ? '#0b5cad' : STOP_BOX));
+    if (type !== 'double') {
+      // the single-decker's: a raised lip round the push's face, a cable gland under it and a small
+      // "bus stopping" lamp on top
+      const fw = faceX !== 0 ? 0.008 : 0.052, fd = faceX !== 0 ? 0.052 : 0.008;
+      const lip = wc ? '#084a8c' : '#d9b82c';
+      for (const e of [-1, 1]) {
+        pol.push(box(fw, 0.008, fd, x + faceX * (w / 2 + 0.001), y + e * 0.057, z + faceZ * (d / 2 + 0.001), lip));
+        pol.push(box(faceX !== 0 ? 0.008 : 0.006, 0.116, faceX !== 0 ? 0.006 : 0.008, x + faceX * (w / 2 + 0.001) + (faceX !== 0 ? 0 : e * 0.027), y, z + faceZ * (d / 2 + 0.001) + (faceX !== 0 ? e * 0.027 : 0), lip));
+      }
+      pol.push(cyl(0.008, 0.02, x, y - 0.074, z, POLE_FOOT, 6));
+      pol.push(prep(new THREE.SphereGeometry(0.009, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2).translate(x, y + 0.065, z), '#b01e2a'));
+    }
     dec.push(decal(wc ? 'stopwc' : 'stop', 0.06, 0.12, x + faceX * (w / 2 + 0.002), y, z + faceZ * (d / 2 + 0.002), faceX, faceZ));
   };
   for (const p of plan.poles) {
     const deck = lay.decks[p.deck];
     const fy = deckFloor(p.deck, p.z);
-    pol.push(cyl(0.0175, deck.ceil - fy, p.x, (deck.ceil + fy) / 2, p.z, S.pole, 14));
+    if (type === 'double' && Math.abs(p.x) < 0.3) {
+      // the gangway poles sweep outward at the head into the ceiling rail (as photographed), a clamp where they meet
+      const sgn = p.x < 0 ? -1 : 1, yr = deck.ceil - 0.2, yk = deck.ceil - 0.5;
+      pol.push(cyl(0.0175, yk - fy, p.x, (yk + fy) / 2, p.z, S.pole, 10));
+      pol.push(tube([[p.x, yk - 0.02, p.z], [p.x, yk + 0.1, p.z], [p.x + sgn * 0.05, yk + 0.21, p.z], [sgn * 0.42 - sgn * 0.07, yr - 0.02, p.z], [sgn * 0.42, yr, p.z]], 0.0175, S.pole, 14));
+      pol.push(prep(new THREE.CylinderGeometry(0.026, 0.026, 0.05, 8).rotateX(Math.PI / 2).translate(sgn * 0.42, yr, p.z), POLE_FOOT));
+    } else {
+      pol.push(cyl(0.0175, deck.ceil - fy, p.x, (deck.ceil + fy) / 2, p.z, S.pole, 14));
+      pol.push(cyl(0.028, 0.03, p.x, deck.ceil - 0.015, p.z, POLE_FOOT, 12));
+    }
     pol.push(cyl(0.03, 0.04, p.x, fy + 0.02, p.z, POLE_FOOT, 12));
-    pol.push(cyl(0.028, 0.03, p.x, deck.ceil - 0.015, p.z, POLE_FOOT, 12));
     if (p.bell) {
       const wc = p.deck === 0 && Math.abs(p.z - plan.bay.z1) < 0.01 && p.x < 0;
       stopBox(p.x, fy + (wc ? 0.9 : 1.38), p.z + (wc ? 0 : 0.03), 0, wc ? 1 : -1, wc);
@@ -1016,11 +1039,65 @@ function cabinGeometry(type: BusType): CabinGeos {
     lin.push(rbox(W - 0.24, dashTop - f, 0.46, 0.05, 0, (dashTop + f) / 2, zf - 0.28, DASH));
     lin.push(rbox(0.74, 0.18, 0.4, 0.05, -0.55, dashTop + 0.04, zf - 0.46, '#24282c'));
     glo.push(box(0.42, 0.11, 0.01, -0.55, dashTop + 0.1, zf - 0.666, '#123247'));
-    lin.push(prep(new THREE.TorusGeometry(0.25, 0.02, 10, 32).rotateX(-1.05).translate(-0.5, CAB_FLOOR + 0.92, zf - 0.74), '#121315'));
-    lin.push(prep(new THREE.CylinderGeometry(0.035, 0.05, 0.52, 10).rotateX(-1.05 + Math.PI / 2).translate(-0.5, CAB_FLOOR + 0.78, zf - 0.57), '#121315'));
-    lin.push(rbox(0.5, 0.12, 0.5, 0.04, -0.5, CAB_FLOOR + 0.48, zf - 1.3, '#25292e', 3));
-    lin.push(prep(new RoundedBoxGeometry(0.48, 0.8, 0.12, 3, 0.05).rotateX(-0.15).translate(-0.5, CAB_FLOOR + 0.94, zf - 1.57), '#25292e'));
-    lin.push(box(0.16, 0.4, 0.16, -0.5, CAB_FLOOR + 0.22, zf - 1.3, '#3a3d40'));
+    // The wheel, column, stalks and pedals are the shared cockpit (vehicles/cockpit.ts, added in addBusInterior):
+    // a bus wheel sits low and nearly flat over the captain's lap, on a column raked back from the floor.
+    {
+      // the captain's air-suspension seat: pedestal with a rubber gaiter, cushion with raised bolsters, a tall
+      // back with side wings and a headrest, the fold-up armrest on the gangway side
+      const sx = plan.driverSeat.x, sy = plan.driverSeat.y, sz = plan.driverSeat.z;
+      const cloth = '#23272c', frame = '#15171a';
+      lin.push(box(0.34, 0.06, 0.4, sx, CAB_FLOOR + 0.03, sz - 0.02, frame));
+      for (let k = 0; k < 4; k++) lin.push(rbox(0.3 - (k % 2) * 0.03, 0.055, 0.36 - (k % 2) * 0.03, 0.02, sx, CAB_FLOOR + 0.09 + k * 0.055, sz - 0.02, '#0e0f10'));
+      lin.push(rbox(0.46, 0.05, 0.46, 0.02, sx, sy - 0.1, sz - 0.01, frame));
+      lin.push(rbox(0.47, 0.1, 0.47, 0.045, sx, sy - 0.03, sz, cloth, 3));
+      for (const k of [-1, 1]) lin.push(rbox(0.07, 0.07, 0.4, 0.03, sx + k * 0.215, sy + 0.01, sz + 0.01, cloth, 2));
+      lin.push(prep(new RoundedBoxGeometry(0.46, 0.62, 0.1, 3, 0.045).rotateX(-0.12).translate(sx, sy + 0.36, sz - 0.275), cloth));
+      for (const k of [-1, 1]) lin.push(prep(new RoundedBoxGeometry(0.07, 0.5, 0.12, 2, 0.03).rotateX(-0.12).translate(sx + k * 0.215, sy + 0.34, sz - 0.25), cloth));
+      lin.push(prep(new RoundedBoxGeometry(0.26, 0.2, 0.09, 3, 0.04).rotateX(-0.08).translate(sx, sy + 0.79, sz - 0.335), cloth));
+      for (const k of [-1, 1]) lin.push(cyl(0.008, 0.1, sx + k * 0.07, sy + 0.68, sz - 0.325, '#9aa0a6', 6));
+      lin.push(rbox(0.055, 0.045, 0.3, 0.02, sx + 0.27, sy + 0.2, sz - 0.08, frame, 2));
+      lin.push(box(0.46, 0.03, 0.03, sx, sy - 0.11, sz + 0.23, '#2f3338'));
+      // seat-belt reel on the offside pillar and the buckle stalk
+      lin.push(box(0.05, 0.09, 0.07, sx - 0.3, sy + 0.02, sz - 0.2, '#101112'));
+      lin.push(box(0.03, 0.12, 0.02, sx + 0.25, sy + 0.0, sz - 0.14, '#b0201f'));
+    }
+    {
+      // instrument binnacle behind the wheel: hooded cluster with two round dials and a centre display, switch
+      // banks either side angled at the captain, the ticket machine / driver's display unit on an arm, a
+      // handbrake valve and door buttons on the offside console
+      const bx = plan.driverSeat.x, by = dashTop + 0.02, bz = zf - 0.62;
+      lin.push(prep(new RoundedBoxGeometry(0.56, 0.2, 0.24, 2, 0.04).rotateX(0.5).translate(bx, by + 0.1, bz), '#191b1e'));
+      lin.push(prep(new RoundedBoxGeometry(0.6, 0.03, 0.2, 2, 0.012).rotateX(0.12).translate(bx, by + 0.215, bz - 0.03), '#101113'));
+      for (const k of [-1, 1]) {
+        lin.push(prep(new THREE.CylinderGeometry(0.062, 0.062, 0.012, 24).rotateX(Math.PI / 2 + 0.5).translate(bx + k * 0.15, by + 0.115, bz - 0.125), '#07080a'));
+        lin.push(prep(new THREE.TorusGeometry(0.063, 0.005, 6, 24).rotateX(0.5).translate(bx + k * 0.15, by + 0.118, bz - 0.131), '#8b9198'));
+        glo.push(prep(new THREE.BoxGeometry(0.004, 0.05, 0.002).translate(0, 0.02, 0).rotateZ(k * 0.9).rotateX(0.5).translate(bx + k * 0.15, by + 0.118, bz - 0.134), '#ff5a2a'));
+        lin.push(prep(new RoundedBoxGeometry(0.2, 0.16, 0.2, 2, 0.03).rotateX(0.45).rotateY(-k * 0.5).translate(bx + k * 0.4, by + 0.07, bz + 0.02), '#1d2023'));
+        for (let r = 0; r < 2; r++) for (let q = 0; q < 4; q++) {
+          const sw = prep(new THREE.BoxGeometry(0.03, 0.022, 0.012).translate(-0.06 + q * 0.04, 0.03 - r * 0.045, -0.106).rotateX(0.45).rotateY(-k * 0.5).translate(bx + k * 0.4, by + 0.07, bz + 0.02), (r + q + (k > 0 ? 1 : 0)) % 5 === 0 ? '#c9302c' : (r + q) % 3 === 0 ? '#d9a521' : '#3b4046');
+          lin.push(sw);
+        }
+      }
+      glo.push(prep(new THREE.PlaneGeometry(0.1, 0.07).rotateY(Math.PI).rotateX(0.5).translate(bx, by + 0.118, bz - 0.133), '#16425c'));
+      // driver's display unit (ticketing): screen on a stalk to the left of the binnacle, facing the captain
+      const tx = bx + 0.47, ty = by + 0.3, tz = zf - 0.5;
+      pol.push(cyl(0.014, 0.26, tx, by + 0.15, tz + 0.03, POLE_FOOT, 8));
+      lin.push(prep(new RoundedBoxGeometry(0.24, 0.17, 0.045, 2, 0.015).rotateX(0.2).rotateY(-0.45).translate(tx, ty, tz), '#16181b'));
+      glo.push(prep(new THREE.PlaneGeometry(0.2, 0.13).rotateY(Math.PI).translate(0, 0, -0.024).rotateX(0.2).rotateY(-0.45).translate(tx, ty, tz), '#1d5f86'));
+      // offside console under the driver's window: park-brake valve, door buttons, the microphone
+      const ox = -W / 2 + 0.2;
+      lin.push(rbox(0.22, 0.5, 0.95, 0.03, ox, CAB_FLOOR + 0.25, zf - 1.15, '#2a2d31', 2));
+      lin.push(rbox(0.2, 0.03, 0.9, 0.012, ox, CAB_FLOOR + 0.51, zf - 1.15, '#17191b', 2));
+      lin.push(cyl(0.012, 0.09, ox, CAB_FLOOR + 0.57, zf - 0.95, '#1a1a1a', 8));
+      lin.push(prep(new THREE.SphereGeometry(0.026, 12, 8).translate(ox, CAB_FLOOR + 0.63, zf - 0.95), '#d2a41c'));
+      for (let q = 0; q < 3; q++) {
+        lin.push(cyl(0.019, 0.02, ox, CAB_FLOOR + 0.535, zf - 1.12 - q * 0.07, '#111213', 12));
+        glo.push(prep(new THREE.CylinderGeometry(0.014, 0.014, 0.008, 12).translate(ox, CAB_FLOOR + 0.548, zf - 1.12 - q * 0.07), q === 2 ? '#d63a2f' : '#33b35a'));
+      }
+      // sun visor blind rolled at the head of the screen, and the interior mirror for the saloon
+      lin.push(railX(0.03, 1.0, bx + 0.05, lay.screens[0][1] - 0.06, zf - 0.2, '#1a1b1d'));
+      lin.push(prep(new RoundedBoxGeometry(0.34, 0.14, 0.025, 2, 0.01).rotateX(-0.25).translate(bx + 0.42, lay.screens[0][1] - 0.2, zf - 0.34), '#111214'));
+    }
     // partition along the gangway: solid lower panel, clear screen above, framed in tube to the ceiling
     const px = c.x1 - 0.02, pz0 = c.z0 + 0.04, pz1 = zf - 0.55;
     const yGlass = f + 0.95, yTop = lay.decks[0].ceil - 0.03;
@@ -1080,10 +1157,24 @@ function cabinGeometry(type: BusType): CabinGeos {
     lin.push(prep(soffit, LINING));
     // the enclosure on the gangway side, stepped to follow the flight up to the deck
     const ex = st.x1 + 0.09;
-    for (let k = 0; k < 8; k++) {
-      const za = st.zTop + (zl * k) / 8, zb = st.zTop + (zl * (k + 1)) / 8;
-      const yTop = Math.min(lay.decks[0].ceil, f0 + (f1 - f0) * ((st.zBottom - zb) / zl) + 0.95);
-      lin.push(box(0.04, yTop - f0, zb - za, ex, (yTop + f0) / 2, (za + zb) / 2, CAB_GREY));
+    {
+      // one moulded panel whose top edge runs up with the flight to the ceiling, its edge rounded over
+      const c0 = lay.decks[0].ceil;
+      const top = (z: number) => Math.min(c0, f0 + (f1 - f0) * ((st.zBottom - z) / zl) + 0.95);
+      const zKnee = st.zBottom - (zl * (c0 - f0 - 0.95)) / (f1 - f0);
+      const sh = new THREE.Shape();
+      sh.moveTo(st.zTop, f0);
+      sh.lineTo(st.zBottom - 0.06, f0);
+      sh.lineTo(st.zBottom, f0 + 0.06);
+      sh.lineTo(st.zBottom, top(st.zBottom) - 0.05);
+      sh.quadraticCurveTo(st.zBottom, top(st.zBottom), st.zBottom - 0.08, top(st.zBottom - 0.08));
+      sh.lineTo(zKnee, c0);
+      sh.lineTo(st.zTop, c0);
+      sh.closePath();
+      const panel = new THREE.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2, curveSegments: 6 });
+      // the shape is drawn in (z, y): turn it to stand along the bus
+      panel.rotateY(-Math.PI / 2).translate(ex + 0.02, 0, 0);
+      lin.push(prep(panel, CAB_GREY));
     }
     lin.push(box(sw + 0.24, lay.decks[0].ceil - f0, 0.04, scx + 0.06, (lay.decks[0].ceil + f0) / 2, st.zTop - 0.06, CAB_GREY));
     // the offside glazing beside the flight is window: an inner sill rail runs up with it
@@ -1108,7 +1199,7 @@ function cabinGeometry(type: BusType): CabinGeos {
     lin.push(prep(new THREE.SphereGeometry(0.05, 14, 7, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).translate(scx, lay.decks[1].ceil - 0.02, st.zTop - 0.3), '#16181a'));
     // upper front: the ledge under the panoramic window, the guard bar on stubs, the front centre pole
     const uf = f1;
-    lin.push(rbox(W - 0.3, 0.42, 0.26, 0.05, 0, uf + 0.21, zf - 0.21, '#d0d2ce'));
+    lin.push(rbox(W - 0.3, 0.42, 0.26, 0.05, 0, uf + 0.21, zf - 0.21, type === 'double' ? '#26282b' : '#d0d2ce'));
     pol.push(railX(0.018, W - 0.34, 0, uf + 0.76, zf - 0.34, S.pole));
     for (const x of [-0.85, -0.3, 0.3, 0.85]) pol.push(cyl(0.014, 0.34, x, uf + 0.59, zf - 0.34, S.pole, 10));
     pol.push(cyl(0.0175, lay.decks[1].ceil - uf, 0, (lay.decks[1].ceil + uf) / 2, zf - 0.36, S.pole, 14));
@@ -1140,12 +1231,12 @@ function cabinGeometry(type: BusType): CabinGeos {
     }
   }
   // the back of the destination box over the windscreen
-  lin.push(box(1.5, 0.3, 0.12, 0.1, lay.decks[0].ceil - 0.12, zf - 0.28, '#d0d2ce'));
+  lin.push(box(1.5, 0.3, 0.12, 0.1, lay.decks[0].ceil - 0.12, zf - 0.28, type === 'double' ? '#26282b' : '#d0d2ce'));
   lin.push(...hard);
 
   const merge = (parts: G[]) => {
     const g = mergeGeometries(parts)!;
-    domeDeform(g, type);
+    domeDeform(g, type, 0.035);
     return g;
   };
   const out: CabinGeos = {
@@ -1231,8 +1322,11 @@ export function addBusInterior(group: THREE.Group, type: BusType, route: { no: s
   add(geo.seats, m.seats, 'busSeatsFolded');
   // the seats: one instanced pad (the moquette colour per instance) and one instanced shell
   const si = seatInstances(type, geo.seatInst);
-  const pads = new THREE.InstancedMesh(seatPadGeometry(), m.seats, si.n);
-  const shells = new THREE.InstancedMesh(seatShellGeometry(), m.lining, si.n);
+  // both types carry the moulded seat shaped from photographs (bus/busSeatsDouble.ts): one-piece shell with
+  // a recessed back panel, waisted back pad, dished cushion, the broad handle across the head; each type
+  // keeps its own moquette and colours (per instance)
+  const pads = new THREE.InstancedMesh(ddSeatPadGeometry(), m.seats, si.n);
+  const shells = new THREE.InstancedMesh(ddSeatShellGeometry(SHELL, HANDLE), m.lining, si.n);
   pads.instanceMatrix = si.matrix;
   pads.instanceColor = si.color;
   shells.instanceMatrix = si.matrix;
@@ -1245,6 +1339,13 @@ export function addBusInterior(group: THREE.Group, type: BusType, route: { no: s
   add(geo.decals, m.decals, 'busSigns');
   add(geo.glow, m.glow, 'busLights');
   add(geo.glass, m.glass, 'busCabGlass').renderOrder = 1;
+  // the driving position: static column, stalks and pedals; the wheel is its own node and turns
+  {
+    const plan = busPlan(type);
+    const spec = { kind: 'bus' as const, hip: new THREE.Vector3(plan.driverSeat.x, plan.driverSeat.y + 0.06, plan.driverSeat.z), floorY: CAB_FLOOR };
+    add(cockpitStaticGeometry(spec, 'bus-' + type), paletteMaterial(), 'busCockpit');
+    addCockpit(group, spec, inner);
+  }
   // the destination box's back carries a small amber repeater of the route, facing the passengers
   const lay = LAYOUT[type];
   const { L } = BUS_DIMS[type];
@@ -1404,11 +1505,15 @@ export interface BusDoors {
 
 let leafFrameMat: THREE.MeshStandardMaterial | null = null;
 let leafGlassMat: THREE.MeshPhysicalMaterial | null = null;
+let leafGlassDark: THREE.MeshPhysicalMaterial | null = null;
 export function addBusDoors(group: THREE.Group, type: BusType): BusDoors {
   const { L, W } = BUS_DIMS[type];
   const lay = LAYOUT[type];
   leafFrameMat ??= new THREE.MeshStandardMaterial({ color: '#141618', roughness: 0.5, metalness: 0.3 });
-  leafGlassMat ??= new THREE.MeshPhysicalMaterial({ color: '#2a3842', roughness: 0.04, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide });
+  leafGlassMat ??= new THREE.MeshPhysicalMaterial({ color: '#10161a', roughness: 0.03, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, clearcoat: 1 });
+  // the door glass carries the same dark tint as the saloon glazing (as photographed on both types)
+  leafGlassDark ??= new THREE.MeshPhysicalMaterial({ color: '#0a0e11', roughness: 0.03, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, clearcoat: 1 });
+  const leafGlass = leafGlassDark;
   const y0 = 0.3, y1 = lay.doorTop - 0.02;
   const leaves: { g: THREE.Group; dir: number; w: number }[][] = [];
   lay.doors.forEach(([d0, d1]) => {
@@ -1418,7 +1523,8 @@ export function addBusDoors(group: THREE.Group, type: BusType): BusDoors {
     for (const dir of [1, -1]) {
       const g = new THREE.Group();
       const frame = new THREE.Mesh(leafFrameGeometry(w, y1 - y0), leafFrameMat!);
-      const glass = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.14, y1 - y0 - 0.5).rotateY(Math.PI / 2).translate(0, 0.08, 0), leafGlassMat!);
+      // glazed nearly full height, as on the photographed fleet: slim rails, a low kick rail
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.1, y1 - y0 - 0.22).rotateY(Math.PI / 2).translate(0, 0.05, 0), leafGlass);
       glass.renderOrder = 1;
       frame.castShadow = true;
       g.add(frame, glass);
@@ -1456,12 +1562,15 @@ function leafFrameGeometry(w: number, h: number) {
   if (g) return g;
   const t = 0.04;
   const parts = [
-    new THREE.BoxGeometry(t, 0.07, w).translate(0, h / 2 - 0.035, 0),
-    new THREE.BoxGeometry(t, 0.42, w).translate(0, -h / 2 + 0.21, 0),
-    new THREE.BoxGeometry(t, h, 0.07).translate(0, 0, w / 2 - 0.035),
-    new THREE.BoxGeometry(t, h, 0.07).translate(0, 0, -w / 2 + 0.035),
-    new THREE.BoxGeometry(0.035, 0.05, w).translate(0, -h / 2 + 0.47, 0),
-    new THREE.CylinderGeometry(0.014, 0.014, h * 0.55, 8).translate(-0.04, 0.05, 0),
+    new THREE.BoxGeometry(t, 0.06, w).translate(0, h / 2 - 0.03, 0),
+    new THREE.BoxGeometry(t, 0.16, w).translate(0, -h / 2 + 0.08, 0),
+    new THREE.BoxGeometry(t, h, 0.05).translate(0, 0, w / 2 - 0.025),
+    new THREE.BoxGeometry(t, h, 0.05).translate(0, 0, -w / 2 + 0.025),
+    // rubber meeting edge and the inside grab bar on its two stand-offs
+    new THREE.BoxGeometry(t + 0.012, h - 0.02, 0.016).translate(0, 0, w / 2 - 0.004),
+    new THREE.CylinderGeometry(0.014, 0.014, h * 0.6, 8).translate(-0.05, 0.02, 0),
+    new THREE.CylinderGeometry(0.008, 0.008, 0.05, 6).rotateZ(Math.PI / 2).translate(-0.025, 0.02 + h * 0.28, 0),
+    new THREE.CylinderGeometry(0.008, 0.008, 0.05, 6).rotateZ(Math.PI / 2).translate(-0.025, 0.02 - h * 0.28, 0),
   ].map((p) => p.toNonIndexed());
   g = mergeGeometries(parts)!;
   leafGeos.set(key, g);

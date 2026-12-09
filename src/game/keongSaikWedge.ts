@@ -1270,10 +1270,10 @@ export function buildKeongSaikWedge(scene: THREE.Scene, ring: Ring, collide?: (r
   g.name = 'keong-saik-wedge';
   const skinT = skinTextures(L, wins.map((w) => ({ s0: w.s - w.ww / 2, s1: w.s + w.ww / 2, y0: w.w[0], y1: w.v[1] })));
   const plasterOpts = { detail: 0.7, streaks: 0, base: 0.9, floor0: L1[1], storey: L2[1] - L1[1], scale: 2.2 };
-  const skinMat = plasterize(new THREE.MeshStandardMaterial({ map: skinT.map, normalMap: skinT.normalMap, roughnessMap: skinT.roughnessMap, roughness: 1, metalness: 0 }), plasterOpts);
+  const skinMat = plasterize(new THREE.MeshStandardMaterial({ map: skinT.map, normalMap: skinT.normalMap, roughness: 0.92, metalness: 0 }), plasterOpts);
   skinMat.normalScale.set(1.1, 1.1);
   const wp = paintTextures(false);
-  const whiteMat = plasterize(new THREE.MeshStandardMaterial({ map: wp.map, normalMap: wp.normalMap, roughnessMap: wp.roughnessMap, vertexColors: true, roughness: 1, metalness: 0 }), { ...plasterOpts, detail: 0.5 });
+  const whiteMat = plasterize(new THREE.MeshStandardMaterial({ map: wp.map, normalMap: wp.normalMap, vertexColors: true, roughness: 0.92, metalness: 0 }), { ...plasterOpts, detail: 0.5 });
   const rp = paintTextures(true);
   const redMat = new THREE.MeshStandardMaterial({ map: rp.map, normalMap: rp.normalMap, roughnessMap: rp.roughnessMap, roughness: 0.75, metalness: 0 });
   const da = detailAtlas({ cn: recE?.cn, en: recE?.en, sub: recE?.sub });
