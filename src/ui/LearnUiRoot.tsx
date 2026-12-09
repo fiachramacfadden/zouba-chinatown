@@ -106,6 +106,27 @@ const SubtitleView: React.FC = () => {
   );
 };
 
+/** On-screen boxes of the action prompts (what E, F or G does here): hints keep off them. */
+function promptRects() {
+  const out: { x0: number; y0: number; x1: number; y1: number }[] = [];
+  document.querySelectorAll('#context-bubble, #vehicle-prompt, #hud-head-prompt').forEach((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden') out.push({ x0: r.left, y0: r.top, x1: r.right, y1: r.bottom });
+  });
+  return out;
+}
+
+/** On-screen boxes of HUD pieces a docked card must not sit on. */
+const HUD_AVOID = '#class-hud, #hud-notify, #hud-top-right, #hud-cash, #hud-map, #hud-corner';
+function hudRects() {
+  const out: { x0: number; y0: number; x1: number; y1: number }[] = [];
+  document.querySelectorAll(HUD_AVOID).forEach((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) out.push({ x0: r.left, y0: r.top, x1: r.right, y1: r.bottom });
+  });
+  return out;
+}
+
 // ---------------------------------------------------------------- word card
 const WordCardView: React.FC<{ elRef: React.RefObject<HTMLDivElement | null> }> = ({ elRef }) => {
   const c = wordCard.current();
@@ -336,7 +357,9 @@ export const LearnUiRoot: React.FC<{ engine: GameEngine | null }> = ({ engine })
           const clear = keep && keep.length && keep.every((q) => q.visible)
             ? { x0: Math.min(...keep.map((q) => q.x)), y0: Math.min(...keep.map((q) => q.y)), x1: Math.max(...keep.map((q) => q.x)), y1: Math.max(...keep.map((q) => q.y)) }
             : null;
-          const pl = clear ? placeClear(clear, w, h, W, H, T.edge, avoid) : placeCard(sp.x, sp.y, w, h, W, H, T.edge, avoid, own);
+          // docked cards also keep off the HUD that shares the top of the screen (the class bar, notices)
+          const hudBoxes = clear ? hudRects() : [];
+          const pl = clear ? placeClear(clear, w, h, W, H, T.edge, [...avoid, ...hudBoxes]) : placeCard(sp.x, sp.y, w, h, W, H, T.edge, avoid, own);
           const left = pl.left;
           const top = pl.top;
           const side = pl.side;
@@ -376,10 +399,13 @@ export const LearnUiRoot: React.FC<{ engine: GameEngine | null }> = ({ engine })
         .sort((a, b) => a.d - b.d);
       let shown = 0;
       const on = new Set<string>();
+      // an action prompt on screen (E Talk, F Get in…) owns its patch: a hint never sits on its text
+      const prompts = list.length && !c && !driving ? promptRects() : [];
       for (const o of list) {
         if (c || driving || shown >= 3) break;
         const sp = project(engine, o.wp!);
         if (!sp.visible || sp.x < T.edge || sp.x > W - T.edge || sp.y < T.edge) continue;
+        if (prompts.some((b) => sp.x > b.x0 - 30 && sp.x < b.x1 + 12 && sp.y > b.y0 - 8 && sp.y < b.y1 + 30)) continue;
         const el2 = hintEls.current.get(o.h.id);
         if (!el2) continue;
         on.add(o.h.id);
