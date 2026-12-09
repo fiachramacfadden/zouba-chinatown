@@ -636,5 +636,6 @@ the next district: build to it in one pass, then check the sheet against it.
 - People's Park Complex is red and white.
 - Taxi and bus liveries stay real; the story company keeps its name.
 - Seasonal decor only in season.
+- Hyper-realism is the minimum (owner, 2026-12-09): "Don't downplay the hyper, and don't downplay the realistic." An element is done only when its render and a dated photo at the same framing cannot be told apart. Close-range items (food, drinks, cutlery, hands, faces) each get a hero run.
 - Ambition (2026-12-09): the latest GTA is the floor, not the target; aim 100x past it everywhere. The default build method for anything often seen is one hero asset per run, built to photograph level beside dated photos, with a written method so the rest follow in few passes.
 - Litter bin: the real Singapore public bin is a round drum; the square hooded bin was a guess and is replaced.
