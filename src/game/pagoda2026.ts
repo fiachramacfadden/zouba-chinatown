@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeCanvas, tex } from './procTex';
 import { drawDishPhoto, onDishPhotos } from './hawker/dishPhotos';
-import { addABoard, addAirconUnit, addCanvasAwning, addHangingMenus, addDownpipe, addFiveFootClutter, addHangingMedallion, addLanternString, addLedSign, addMural, addPavilionBooth, addScaffoldNet, addStandee, addWeatherStain } from './chinatownKit';
+import { addABoard, addAirconUnit, addCanvasAwning, addTiledStall, addHangingMenus, addDownpipe, addFiveFootClutter, addHangingMedallion, addLanternString, addLedSign, addMural, addPavilionBooth, addScaffoldNet, addStandee, addWeatherStain } from './chinatownKit';
 
 export function pagoda2026On(): boolean {
   try {
@@ -66,7 +66,7 @@ export function pagoda2026Trees(): [number, number, number, number | null, strin
 export function pagoda2026SkipKiosk(x: number, z: number): boolean {
   if (!pagoda2026On()) return false;
   const [s, t] = ST(x, z);
-  if (t > 0 && s > -4 && s < 12) return true; // the cup and its deck
+  if (t > 0 && s > -4 && s < 15.2) return true; // the cup and its deck, and the tiled stall behind it
   if (t < 0 && s > -3 && s < 23.5) return true; // the terrace
   if (TREES.some(([a, b]) => Math.hypot(s - a, t - b) < 2.6)) return true; // a planter tree
   return false;
@@ -449,6 +449,12 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
     addPavilionBooth(root, { x: bx, z: bz, yaw: face });
     const [cx, cz] = W(11.2, 5.2);
     addABoard(root, { x: cx, z: cz, yaw: yawOf(-1, -0.25), colour: '#f2c230', title: 'Traditional massage' });
+    // the open stall under a clay-tile pent roof on timber posts (photo: px 215-385, rows 380-470), where the
+    // street's other stretches have a white kiosk
+    {
+      const [x, z] = W(13.3, 5.55);
+      addTiledStall(root, { x, z, yaw: yawOf(0, -1), w: 3.3, d: 1.9, h: 2.75, y: Y0, seed: 7 });
+    }
     const [dx, dz] = W(13.4, 4.9);
     addLedSign(root, { x: dx, y: 2.65, z: dz, yaw: yawOf(-1, 0), glyph: '$', colour: '#3b7bff', size: 0.62 });
     addFiveFootClutter(root, { a: W(13.5, 7.6), b: W(22, 7.6), depth: 1.2, seed: 11, y: Y0 + 0.03 });

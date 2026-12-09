@@ -1156,3 +1156,95 @@ export function addCanvasAwning(parent: THREE.Object3D, o: { a: V2; b: V2; y: nu
   parent.add(grp);
   return grp;
 }
+
+// ------------------------------------------------------------------ open stall under a clay-tile pent roof
+
+function clayTileTexture(): THREE.Texture {
+  return once('tex:clayTiles', () => {
+    const W = 256, H = 256;
+    const { c, g } = makeCanvas(W, H);
+    g.fillStyle = '#7a4a33';
+    g.fillRect(0, 0, W, H);
+    // barrel tiles in columns (light crest, dark trough) and courses every 32 px with a shadowed lap
+    for (let x = 0; x < W; x += 16) {
+      const gr = g.createLinearGradient(x, 0, x + 16, 0);
+      gr.addColorStop(0, 'rgba(30,14,8,0.55)');
+      gr.addColorStop(0.45, 'rgba(255,200,160,0.18)');
+      gr.addColorStop(1, 'rgba(30,14,8,0.55)');
+      g.fillStyle = gr;
+      g.fillRect(x, 0, 16, H);
+    }
+    for (let y = 0; y < H; y += 32) {
+      g.fillStyle = 'rgba(20,10,6,0.5)';
+      g.fillRect(0, y + 28, W, 4);
+    }
+    // tile to tile tone, moss and soot in the troughs, rain streaks down the fall
+    const id = g.getImageData(0, 0, W, H);
+    const d = id.data;
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 4;
+        const tile = kitHash(Math.floor(x / 16) * 7.1 + Math.floor(y / 32) * 13.3);
+        const k = (0.82 + 0.3 * tile) * (1 + (kitHash(x * 5.3 + y * 1.7) - 0.5) * 0.12) * (1 - 0.25 * Math.max(0, Math.sin(x * 0.4 + y * 0.01)) ** 8);
+        d[i] = Math.min(255, d[i] * k);
+        d[i + 1] = Math.min(255, d[i + 1] * k * (tile > 0.9 ? 1.08 : 1));
+        d[i + 2] = Math.min(255, d[i + 2] * k);
+      }
+    g.putImageData(id, 0, 0);
+    return tex(c, true);
+  });
+}
+
+/**
+ * An open market stall (any street): four timber posts, a counter across the front, a back board papered with
+ * notices, under a clay-tile pent roof that falls towards the street. (x, z) is its centre on the ground, local +z
+ * (yaw) faces the street.
+ *   addTiledStall(parent, { x: 43.4, z: 287.6, yaw: 2.1, w: 3.2, d: 2.0, h: 2.6, seed: 5 })
+ */
+export function addTiledStall(parent: THREE.Object3D, o: { x: number; z: number; yaw: number; w?: number; d?: number; h?: number; y?: number; seed?: number }) {
+  const w = o.w ?? 3.2, d = o.d ?? 2.0, h = o.h ?? 2.6, y0 = o.y ?? 0.1, seed = o.seed ?? 1;
+  const grp = new THREE.Group();
+  grp.name = 'kit:tiledStall';
+  const timber = once('mat:stallTimber', () => new THREE.MeshStandardMaterial({ color: '#4b3020', roughness: 0.7 }));
+  const dark = once('mat:stallDark', () => new THREE.MeshStandardMaterial({ color: '#2a211b', roughness: 0.85 }));
+  const box = (bw: number, bh: number, bd: number, x: number, y: number, z: number, m: THREE.Material) => {
+    const mm = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), m);
+    mm.position.set(x, y, z);
+    mm.castShadow = mm.receiveShadow = true;
+    grp.add(mm);
+    return mm;
+  };
+  const back = h + 0.45, front = h; // eave heights: the roof falls to the street
+  for (const [px, pz] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]] as const) box(0.1, (pz < 0 ? back : front) - y0, 0.1, px, (y0 + (pz < 0 ? back : front)) / 2, pz, timber);
+  box(w, 0.92, 0.45, 0, y0 + 0.46, d / 2 - 0.2, timber); // counter
+  box(w, 0.04, 0.55, 0, y0 + 0.94, d / 2 - 0.2, dark); // counter top
+  // back board: painted plywood, sun-faded (a dark one read as a black wall from the street)
+  box(w + 0.1, back - y0 - 0.1, 0.05, 0, (y0 + back) / 2, -d / 2, once('mat:stallBoard', () => new THREE.MeshStandardMaterial({ color: '#c9bfa8', roughness: 0.85 })));
+  // the roof: tiles over a dark underside, oversailing 0.35 m all round, with a timber fascia at the front
+  const rl = Math.hypot(d + 0.7, back - front);
+  const roof = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.7, rl), once('mat:clayTiles', () => new THREE.MeshStandardMaterial({ map: clayTileTexture(), roughness: 0.8 })));
+  const t = clayTileTexture();
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  (roof.material as THREE.MeshStandardMaterial).map!.repeat.set((w + 0.7) / 1.0, rl / 1.0);
+  const pitch = Math.atan2(back - front, d + 0.7);
+  roof.rotation.order = 'YXZ';
+  roof.rotation.x = -Math.PI / 2 + pitch;
+  roof.position.set(0, (back + front) / 2 + 0.08, 0);
+  roof.castShadow = true;
+  grp.add(roof);
+  const under = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.7, rl), dark);
+  under.rotation.order = 'YXZ';
+  under.rotation.x = Math.PI / 2 + pitch;
+  under.position.set(0, (back + front) / 2 + 0.05, 0);
+  grp.add(under);
+  box(w + 0.75, 0.2, 0.05, 0, front - 0.05, d / 2 + 0.37, timber); // fascia
+  grp.position.set(o.x, 0, o.z);
+  grp.rotation.y = o.yaw;
+  kitContact(grp, w, d, y0, 0.5);
+  parent.add(grp);
+  // notices on the back board, facing the street
+  const c = Math.cos(o.yaw), s = Math.sin(o.yaw);
+  const P = (lx: number, lz: number): V2 => [o.x + lx * c + lz * s, o.z - lx * s + lz * c];
+  addPosterCluster(parent, { a: P(-w / 2 + 0.1, -d / 2 + 0.04), b: P(w / 2 - 0.1, -d / 2 + 0.04), yBottom: y0 + 1.0, yTop: back - 0.25, out: 0.0, seed: seed + 3 });
+  return grp;
+}

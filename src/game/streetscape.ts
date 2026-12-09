@@ -368,7 +368,7 @@ bool inlay = false;
   // segments, and a grey granite centre, all with sunk joints
   float tq, dmin = 1e3;
   for (int i = 0; i < ${PAGODA_GREY.length}; i++) dmin = min(dmin, paveSegD(pw, uGreySeg[i], tq));
-  if (dmin < 9.0) { cPed = paveGrey(paveAtSoft(uPaveC, uvPedG, 0.0, 3.0).rgb); pedK = 1; }
+  if (dmin < 9.0) { cPed = paveGrey(paveAtSoft(uPaveC, uvPedG, 0.0, 2.0).rgb); pedK = 1; }
   float acc = 0.0;
   for (int i = 0; i < ${TRENGGANU_INLAY.length}; i++) {
     vec4 sg = uInlaySeg[i];
@@ -473,7 +473,7 @@ float zbPaveR = slab ? slabR : 0.86;
 vec3 zbPaveN = vec3(0.0, 1.0, 0.0);
 if (pk < 3) {
   vec2 puv = pk == 0 ? uvSide : pk == 1 ? uvPedG : uvPedT;
-  vec4 nr = pk == 1 ? paveAtSoft(uPaveNR, puv, 0.0, 3.0) : paveAt(uPaveNR, puv, pk == 2 ? 1.0 : 0.0);
+  vec4 nr = pk == 1 ? paveAtSoft(uPaveNR, puv, 0.0, 2.0) : paveAt(uPaveNR, puv, pk == 2 ? 1.0 : 0.0);
   vec2 nxy = nr.xy * 2.0 - 1.0;
   vec3 nm = vec3(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.0)));
   float rr = nr.b;

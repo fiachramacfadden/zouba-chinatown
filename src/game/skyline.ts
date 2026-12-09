@@ -58,18 +58,24 @@ const SPEC: Record<Style, { w: number; storeys: number; storey: number; tints: s
 // Aerial perspective for the far massing: by day the air between the street and a tower 300 m off is a veil of
 // bright, blue-white haze (the CBD towers in the dated midday photos read sRGB about 117 142 165, a third of the
 // way to the sky). Mixed in the lit colour by view distance, gone at night.
-// (frame-matched at v04, 2026-12: a tower 600 m off read sRGB 190 200 206 against the photo's 130 146 163 at
-// 0.5-1 km: slower, bluer, darker haze)
-const HAZE_DAY = new THREE.Color(0.3, 0.38, 0.5);
+// (frame-matched at v04, 2026-12: towers 300-600 m off read sRGB 171-190 grey against the photo's 116-130 blue;
+// the scene fog was the cause, so the massing now skips it and this term alone does the falloff)
+// (haze colour measured at v04 with the fog off: 0.15 0.2 0.29 gave towers 113 133 158 / 127 139 161 against the
+// photo's 116 141 164 / 130 146 163)
+const HAZE_DAY = new THREE.Color(0.16, 0.21, 0.3);
 const HAZE = { value: HAZE_DAY.clone() };
 function addAerialHaze(m: THREE.Material) {
+  // the scene's fog is tuned for the street; on the towers 300-600 m off it washed the glass to pale grey (v04
+  // trace, 2026-12: tower sRGB 171 184 191 with fog, 34 45 65 without, photo 116 141 164), so the far massing
+  // takes its aerial perspective from this term alone
+  (m as THREE.MeshStandardMaterial).fog = false;
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     prev?.call(m, sh, r);
     sh.uniforms.uZbHaze = HAZE;
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uZbHaze;')
-      .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, uZbHaze, (1.0 - exp(-length(vViewPosition) / 2600.0)) * step(0.001, dot(uZbHaze, vec3(1.0))));\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, uZbHaze, (1.0 - exp(-length(vViewPosition) / 500.0)) * step(0.001, dot(uZbHaze, vec3(1.0))));\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'zb-skyline-haze';
 }
