@@ -37,6 +37,25 @@ a private Cloud Storage bucket:
   argument `ZB_TEXPACK_BUCKET`. Baked atlases cannot be made in the deploy build at all: if the pack
   is not there, the game paints those canvases itself, as it did before.
 
+## Deploying
+
+1. Before the deploy, on the machine that built the tree: `npm run build`, the bake if anything
+   painted on canvases changed, `npm run build` again, then
+   `ZB_TEXPACK_BUCKET=<bucket> npm run textures:pack`.
+2. Once per project: grant the service account the Cloud Build runs as
+   `roles/storage.objectViewer` on the bucket (the bucket only). Which account that is:
+   `gcloud builds describe <a recent build id> --format='value(serviceAccount)'`.
+3. Deploy with the bucket name as a Docker build argument, for example
+   `gcloud builds submit` with `--build-arg ZB_TEXPACK_BUCKET=<bucket>` in the docker step of a
+   `cloudbuild.yaml` (`gcloud run deploy --source` has no way to pass one). The build reads its
+   token from the metadata server, which needs Cloud Build's default `cloudbuild` network.
+4. Check the build log for `textures: unpacked texpack-<key>.tar`. If the pack could not be
+   fetched the build still succeeds: it encodes the file textures itself (about half an hour on a
+   small builder) and logs `baked atlas ... is missing its files`, in which case the game paints
+   those canvases at run time and uses more memory.
+
+Keep the project id and bucket name out of the repo: they come from the environment.
+
 ## What happens
 
 `tools/textures/build.mjs` reads every image under `public/textures` and `public/models/rbhd`, and
