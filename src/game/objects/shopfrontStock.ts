@@ -3,6 +3,7 @@ import { lathe, Mesher, rbox, RT, T, type ProfPt, type Rect } from './kit';
 import { rng, tube } from './kitExtra';
 import { GOODS_COUNTS as NC, GS, hash, sheet, type Item } from './kioskGoods';
 import { board, KFIT_RECTS, rackFrame, spinnerStand, toteStand, tray } from './kiosk';
+import { changer, dress, hangBags, medicine, restaurant, tailor, type Ctx } from './shopfrontTrades';
 import { box, face, flat, FRIDGE, fridge, glassCounter, line, mid, roomFrame, SHUT, shelving, sub, type Meshers, type Q, type ShelfSlot, type ShopfrontSpec } from './shopfront';
 
 /**
@@ -45,13 +46,18 @@ export const SG = {
   ext: [1538, 1794, 124, 252] as Rect,
   ac: [1666, 1794, 380, 124] as Rect,
   card: [1666, 1926, 188, 120] as Rect,
+  /** cells added for the trades: a board of exchange rates, a 2 x 2 tile of herb drawers, four taped notices, four cloth prints */
+  rates: [2, 1864, 252, 180] as Rect,
+  drawer: [478, 1906, 158, 138] as Rect,
+  notice: (i: number): Rect => [642 + (i % 4) * 95 + 1, 1957, 93, 87],
+  cloth: (i: number): Rect => [1858 + (i % 2) * 94 + 1, 1927 + (Math.floor(i / 2) % 2) * 60, 92, 58],
 };
 /** swatches */
 export const SW = { white: 0, red: 1, blue: 2, yellow: 3, green: 4, black: 5, chrome: 6, steel: 7, card: 8, glassGreen: 9, glassAmber: 10, water: 11, cola: 12, tea: 13, orange: 14, cap: 15 } as const;
 export const SG_COUNTS = { label: 72, wrap: 20, carton: 4, sack: 2, menu: 4, poster: 3, sticker: 6, price: 8 };
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-const turned = (m: Mesher, M: THREE.Matrix4, pts: ProfPt[], rect: Rect, seg: number, sub2 = 1) => { const f = m.vertexCount; lathe(m, pts, rect, { seg, sub: sub2 }); m.transform(f, M); };
+export const turned = (m: Mesher, M: THREE.Matrix4, pts: ProfPt[], rect: Rect, seg: number, sub2 = 1) => { const f = m.vertexCount; lathe(m, pts, rect, { seg, sub: sub2 }); m.transform(f, M); };
 
 // ---- products -----------------------------------------------------------------------------------
 
@@ -149,11 +155,11 @@ export function caddy(g: Mesher, M: THREE.Matrix4, seed: number) {
   for (let k = 0; k < 7; k++) line(g, [V(0.02 + (hash(seed + k) - 0.5) * 0.04, 0.02, -0.11 + (hash(seed + k * 3) - 0.5) * 0.04), V(0.02 + (hash(seed + k) - 0.5) * 0.09, 0.24, -0.11 + (hash(seed + k * 3) - 0.5) * 0.09)], 0.003, SG.wood, 4, M);
 }
 /** A-frame menu board: M at the middle of its footprint, one face at +z. */
-export function aframe(g: Mesher, M: THREE.Matrix4, q: Q) {
+export function aframe(g: Mesher, M: THREE.Matrix4, q: Q, art: Rect = SG.aframe) {
   const h = 0.95, w = 0.55, lean = 0.2;
   for (const s of [1, -1]) {
     const F = M.clone().multiply(RT(0, 0, s * 0.2, s > 0 ? -lean : lean, s > 0 ? 0 : Math.PI, 0));
-    box(g, F.clone().multiply(T(0, 0.04, 0)), w, h - 0.04, 0.02, mid(SG.sw(SW.black)), { front: SG.aframe });
+    box(g, F.clone().multiply(T(0, 0.04, 0)), w, h - 0.04, 0.02, mid(SG.sw(SW.black)), { front: art });
     if (q === 0) for (const sx of [-1, 1]) box(g, F.clone().multiply(T(sx * (w / 2 + 0.012), 0, 0)), 0.024, h, 0.03, SG.wood, { noBottom: true });
   }
 }
@@ -225,7 +231,7 @@ export function fillShelf(g: Mesher, s: ShelfSlot, mix: Mix, rnd: () => number, 
   return n;
 }
 /** The far version of a stocked shelf: one picture standing at its front edge. */
-function shelfPanel(g: Mesher, s: ShelfSlot, pic: number, rnd: () => number) {
+export function shelfPanel(g: Mesher, s: ShelfSlot, pic: number, rnd: () => number) {
   const h = Math.min(s.clear, 0.24), r = SG.far(pic), u = rnd() * 0.3, v = Math.floor(rnd() * 3) / 3;
   const P = (x: number, y: number, z: number) => V(x, y, z).applyMatrix4(s.M);
   g.quad(P(0, 0, s.d - 0.02), P(s.w, 0, s.d - 0.02), P(s.w, h, s.d - 0.02), P(0, h, s.d - 0.02), sub(r, u, v, Math.min(1, u + s.w / 1.4), v + 1 / 3));
@@ -248,7 +254,10 @@ export class Plan {
   }
 }
 
-export interface StockResult { items: Item[]; plan: Plan; count: Record<string, number> }
+/** places for people, for the crowd system: staff behind a counter, a shopper looking at stock, a place in a queue, a seat */
+export type SlotKind = 'staff' | 'browse' | 'queue' | 'seat';
+export interface Slot { kind: SlotKind; x: number; z: number; ry: number }
+export interface StockResult { items: Item[]; plan: Plan; count: Record<string, number>; slots: Slot[] }
 
 // ---- the three shops ------------------------------------------------------------------------------
 
@@ -263,13 +272,15 @@ export function stockShop(ms: Meshers, K: Mesher, sp: ShopfrontSpec, q: Q): Stoc
   // floor the stock may use: the room, and the strip of five-foot way in front that leaves 1.2 m to walk
   const plan = new Plan([rf.x0, -rf.depth, rf.x1, Math.max(0, SHUT.boxZ + SHUT.boxD + spill)]);
   // the doorway stays clear: a strip through the opening
-  const doorW = Math.min(1.3, sp.w * 0.36), doorX = sp.type === 'eating' ? 0 : (hash(sp.seed * 5.3) - 0.5) * sp.w * 0.25;
+  const doorW = Math.min(1.3, sp.w * 0.36), doorX = sp.type === 'eating' || sp.type === 'restaurant' || sp.type === 'changer' ? 0 : (hash(sp.seed * 5.3) - 0.5) * sp.w * 0.25;
   plan.taken.push([doorX - doorW / 2, -1.2, doorX + doorW / 2, 2, 'way in']);
   const items: Item[] = [], count: Record<string, number> = {};
   const bump = (k: string, n = 1) => { count[k] = (count[k] ?? 0) + n; };
   let sd = sp.seed;
   const add = (f: Item['f'], d: number, M: THREE.Matrix4, extra: Partial<Item> = {}) => { items.push({ f, d, M, panel: 'none', seed: (sd += 1.618), ...extra }); bump(f, f === 'card' ? extra.n ?? 1 : 1); };
   const closed = sp.state === 'closed';
+  const slots: Slot[] = [];
+  const ctx: Ctx = { ms, K, g, sp, q, rf, rnd, plan, spill, zOut: SHUT.boxZ + SHUT.boxD, doorX, doorW, closed, bump, add, slot: (kind, x, z, ry) => { if (sp.state === 'open') slots.push({ kind, x, z, ry }); } };
   const fl = T(0, rf.floor, 0);
   const wallH = 2.1;
 
@@ -283,7 +294,11 @@ export function stockShop(ms: Meshers, K: Mesher, sp: ShopfrontSpec, q: Q): Stoc
     }
   }
 
-  if (sp.type === 'provision') {
+  if (sp.type === 'medicine') medicine(ctx);
+  else if (sp.type === 'tailor') tailor(ctx);
+  else if (sp.type === 'changer') changer(ctx);
+  else if (sp.type === 'restaurant') restaurant(ctx);
+  else if (sp.type === 'provision') {
     // steel shelving down the left wall and across the back; counter and shelves on the right; chiller by the door
     const bays = (M: THREE.Matrix4, from: number, to: number, D: number, mix: Mix[], what: string, wall: 'L' | 'R' | 'B') => {
       const n = Math.max(1, Math.round((to - from) / 1.05)), W = (to - from) / n;
@@ -324,6 +339,8 @@ export function stockShop(ms: Meshers, K: Mesher, sp: ShopfrontSpec, q: Q): Stoc
       if (q === 0) { bump('counter item', fillShelf(g, C.inside, 'herbs', rnd, q)); bump('counter item', fillShelf(g, { ...C.top, d: 0.2, w: C.top.w * 0.55 }, 'jars', rnd, q)); }
       else shelfPanel(g, C.inside, 5, rnd);
       plan.take(rf.x1 - 0.21, -(c0 + c1) / 2, 0.4, c1 - c0, 'behind the counter', 0);
+      ctx.slot('staff', rf.x1 - 0.26, -(c0 + c1) / 2 + 0.25, -Math.PI / 2);
+      ctx.slot('browse', rf.x1 - 1.5, -(c0 + c1) / 2, Math.PI / 2);
       if (q < 2) stool(g, T(rf.x1 - 0.24, rf.floor, -(c0 + c1) / 2 - 0.2), SW.red, q);
       // shallow shelves on the wall behind
       for (let k = 0; k < 4; k++) {
@@ -381,6 +398,8 @@ export function stockShop(ms: Meshers, K: Mesher, sp: ShopfrontSpec, q: Q): Stoc
       }
       if (plan.take(doorX + doorW / 2 + 0.25, -0.5, 0.36, 0.36, 'bin')) bin(g, T(doorX + doorW / 2 + 0.25, rf.floor, -0.5), q);
     }
+    ctx.slot('browse', rf.x0 + 1.15, -1.35, -Math.PI / 2);
+    ctx.slot('browse', doorX, Math.max(0.75, SHUT.boxZ + SHUT.boxD + spill + 0.35), Math.PI);
   } else if (sp.type === 'eating') {
     // drinks counter front left, tables and stools, the chiller at the back, menus on the walls
     const cw = Math.min(1.9, rf.depth - 1.2), cx = rf.x0 + 0.34;
@@ -395,10 +414,12 @@ export function stockShop(ms: Meshers, K: Mesher, sp: ShopfrontSpec, q: Q): Stoc
         for (let i = 0; i < n; i++) {
           const W = rf.left.clone().multiply(T(0.3 + cw / 2 + (i - (n - 1) / 2) * 0.62, 2.55, 0));
           wallCard(g, W, 0.56, 0.7, SG.menu(i), 0.05);
-          face(ms.L, W, -0.28, -0.7, 0.28, 0, 0.049, [0, 0, 8, 8]);
+          face(ms.L, W, -0.3, -0.37, 0.3, 0.37, 0.03, [0, 0, 8, 8]);
         }
       }
     }
+    ctx.slot('staff', cx + 0.75, -0.3 - cw / 2, -Math.PI / 2);
+    ctx.slot('queue', cx + 1.3, -0.3 - cw * 0.3, -Math.PI / 2);
     const tables: [number, number][] = [];
     const tx0 = rf.x0 + 1.75, nx = Math.max(1, Math.floor((rf.x1 - 0.7 - tx0) / 1.55) + 1);
     for (let j = 0; j < 2; j++) for (let i = 0; i < nx; i++) {
@@ -421,6 +442,7 @@ export function stockShop(ms: Meshers, K: Mesher, sp: ShopfrontSpec, q: Q): Stoc
         px = Math.max(rf.x0 + 0.2, Math.min(rf.x1 - 0.2, px));
         if (z > 0) pz = Math.max(0.6, pz); else pz = Math.min(-0.25, Math.max(-rf.depth + 0.2, pz));
         if (q < 2) { stool(g, T(px, pz > 0 ? 0 : rf.floor, pz), [SW.red, SW.blue, SW.red, SW.green][(i + k) % 4], q); bump('stool'); }
+        ctx.slot('seat', px, pz, Math.atan2(x - px, z - pz));
       }
     });
     // crates of empties and cartons by the drinks counter
@@ -522,6 +544,7 @@ export function stockShop(ms: Meshers, K: Mesher, sp: ShopfrontSpec, q: Q): Stoc
       rbox(K, 0.3, 0.085, 0.22, 0.008, R.till, M.clone().multiply(RT(-0.1, 0.87 + 0.0425, 0, 0, 0.18, 0)), { seg: q === 0 ? 2 : 1 });
       stool(g, T(rf.x1 - 0.95, rf.floor, -rf.depth + 0.28), SW.red, q);
     }
+    ctx.slot('staff', rf.x1 - 0.95, -rf.depth + 0.3, 0);
     // a table in the middle of the floor: baskets of plush, boxes along its edge
     if (q < 2 && rf.depth > 2.6) {
       const tx = (rf.x0 + rf.x1) / 2 - (doorX > 0 ? 0.6 : -0.6), tz = -rf.depth * 0.52;
@@ -542,6 +565,7 @@ export function stockShop(ms: Meshers, K: Mesher, sp: ShopfrontSpec, q: Q): Stoc
       const z = SHUT.boxZ + SHUT.boxD;
       const rackAt = (x: number, zc: number, ry: number): boolean => {
         if (!plan.take(x, zc, 1.04, 0.56, 'rack')) return false;
+        ctx.slot('browse', x, zc + 0.8, Math.PI);
         const M = RT(x, zc > 0 ? 0 : rf.floor, zc, 0, ry, 0);
         if (q < 2) rackFrame(K, q, M);
         if (q > 0) { for (let li = 0; li < 4; li++) { const S = M.clone().multiply(RT(0, 0.2 + li * 0.26, 0, 0.26, 0, 0)); const P = (px: number, py: number, pz: number) => V(px, py, pz).applyMatrix4(S); g.quad(P(-0.48, 0.02, 0.2), P(0.48, 0.02, 0.2), P(0.48, 0.2, 0.1), P(-0.48, 0.2, 0.1), sub(SG.far(2), 0, li / 4, 1, li / 4 + 0.25)); } return true; }
@@ -589,6 +613,18 @@ export function stockShop(ms: Meshers, K: Mesher, sp: ShopfrontSpec, q: Q): Stoc
         else face(g, M, -0.6, 0.45, 0.6, 1.9, 0.04, sub(SG.far(3), 0, 0, 1, 1));
       }
       if (q < 2) for (const [cx, cz] of [[rf.x0 + 0.62, -0.5], [rf.x1 - 1.55, -rf.depth + 0.72], [rf.x0 + 0.66, -rf.depth + 0.62]] as const) if (plan.take(cx, cz, 0.44, 0.34, 'cartons')) { let y = rf.floor; for (let k = 0; k < 1 + Math.floor(rnd() * 3); k++) { const h = 0.22 + rnd() * 0.08; carton(g, RT(cx, y, cz, 0, (rnd() - 0.5) * 0.3, 0), 0.4, h, 0.3, Math.floor(rnd() * 4), q); y += h; bump('carton'); } }
+      // a rail just inside the head of the opening, right across: tote bags and shirts hanging from it, plush on strings between
+      // (2025 (02): goods hang at the head of every open front)
+      if (q === 0) {
+        const y = sp.h - 0.07, zr2 = -0.2;
+        line(K, [V(-sp.w / 2 + 0.03, y, zr2), V(sp.w / 2 - 0.03, y, zr2)], 0.007, R.grid, 5);
+        for (let x = -sp.w / 2 + 0.24; x < sp.w / 2 - 0.2;) {
+          const r = rnd();
+          if (r < 0.5) { const d = Math.floor(rnd() * NC.tote); for (let k = 1; k >= 0; k--) add('tote', d, RT(x + k * 0.012, y - 0.012 - k * 0.004, zr2 + 0.01 - k * 0.012, 0, (rnd() - 0.5) * 0.25, (rnd() - 0.5) * 0.06), { n: k === 0 ? 1 : 0 }); x += 0.33; }
+          else if (r < 0.75) { add('tee', Math.floor(rnd() * NC.tee), RT(x + 0.05, y, zr2, 0, (rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.06)); x += 0.42; }
+          else { line(K, [V(x, y, zr2), V(x, y - 0.42, zr2)], 0.0015, R.grid, 3); for (let k = 0; k < 3; k++) add('plush', Math.floor(rnd() * NC.plush), RT(x, y - 0.16 - k * 0.13, zr2, 0, rnd() * 6, 0), { s: 0.8, n: 1 }); x += 0.2; }
+        }
+      } else if (q === 1) face(g, null, -sp.w / 2 + 0.05, sp.h - 0.5, sp.w / 2 - 0.05, sp.h - 0.06, -0.2, sub(SG.far(3), 0, 0.5, 1, 1));
       // along the head of the opening: paper lanterns with knot charms between
       if (q === 0) {
         const n = Math.floor((sp.w - 0.5) / 0.45);
@@ -597,6 +633,9 @@ export function stockShop(ms: Meshers, K: Mesher, sp: ShopfrontSpec, q: Q): Stoc
     }
     void GS;
   }
-  return { items, plan, count };
+  dress(ctx);
+  // a place to stand that a fitting has since taken, or that fell outside a small unit, is not offered
+  const free = slots.filter((p) => p.x > rf.x0 + 0.15 && p.x < rf.x1 - 0.15 && p.z > -rf.depth + 0.15 && p.z < sp.walk + 0.6 && (p.kind === 'staff' || p.kind === 'seat' || !plan.taken.some((t) => t[4] !== 'way in' && p.x > t[0] + 0.05 && p.x < t[2] - 0.05 && p.z > t[1] + 0.05 && p.z < t[3] - 0.05)));
+  return { items, plan, count, slots: free };
 }
 void tube;

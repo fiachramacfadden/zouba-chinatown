@@ -18,7 +18,7 @@ import { tube } from './kitExtra';
  * look-only sets shows (the shutter's section, bolts and coil) is built to the common 75 mm
  * curved-lath shutter and is listed there as unverified.
  */
-export type ShopType = 'souvenir' | 'provision' | 'eating';
+export type ShopType = 'souvenir' | 'provision' | 'eating' | 'restaurant' | 'medicine' | 'tailor' | 'changer';
 export type ShutterState = 'open' | 'half' | 'closed';
 export type Q = 0 | 1 | 2;
 
@@ -40,6 +40,9 @@ export interface ShopfrontSpec {
   boxed?: boolean;
   /** paint of the shutter (multiplies the baked light grey): linear RGB; from the seed if not given */
   tint?: [number, number, number];
+  /** x of the two columns of the bay on the column line (the unit's boundaries), for the light the shop throws on them at night */
+  colL?: number;
+  colR?: number;
 }
 
 export const ROOM_MAX = 3.2;

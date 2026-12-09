@@ -39,6 +39,7 @@
     "test:word-budget": "tsx scripts/test-word-budget.ts",
     "test:table-layout": "tsx scripts/test-table-layout.ts",
     "table:budget": "tsx scripts/table-budget.ts",
+    "test:shopfront-plan": "tsx scripts/test-shopfront-plan.ts",
     "test:hero-food": "tsx scripts/test-hero-food.ts",
     "gate:lanegraph": "tsx tools/traffic/lanegraph.ts",
     "sim:traffic": "tsx tools/traffic/sim.ts"

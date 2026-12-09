@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { textureLoader } from './ktx';
 import { buildStreetLanterns } from './streetLanterns';
 import { ffwLights } from './shophouses';
+import { heroShopfrontColliders } from './shopfrontHero';
 import { addContactShadows } from './contactShadows';
 import { addHallShafts } from './hallShafts';
 import { SUN_OFFSET } from './renderPipeline';
@@ -1436,6 +1437,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         for (let i = buildingPolys.length - 1; i >= 0; i--) if (src.has(buildingPolys[i].p)) buildingPolys.splice(i, 1);
         polyGridDirty = true;
         for (const ring of shopLayer.colliders) registerBuildingPoly(ring, 'shophouse');
+        // what the open hero shop fronts stand on the five-foot way (shopfrontHero.ts; nothing when the switch is off)
+        heroShopfrontColliders((ring) => { registerBuildingPoly(ring, 'heroShopfront'); return buildingPolys[buildingPolys.length - 1]; });
       }
       // Every other low-rise block in the play area (markets, clan halls, institutional blocks,
       // podiums) is rebuilt procedurally as well: up close their photogrammetry is a melted shell.

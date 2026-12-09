@@ -3,14 +3,15 @@ import type { BuildOpts } from '../registry';
 
 // The hero shop front in a stub of shophouse (piers, five-foot way, columns, the wall over it: plain
 // scenery, not part of the object). The shot's name picks the shop and the shutter:
-//   prov*, eat*  the provision shop / the eating house (default: the souvenir shop)
+//   prov*, eat*, med*, tail*, chg*, rest*  the provision shop / the eating house / the medicine hall / the tailor /
+//   the money changer / the restaurant (default: the souvenir shop)
 //   *Closed, *Half  the shutter down / at one metre
 // `?sfw=<metres>` changes the width of the opening.
 export const SHOP_W = 4.4, SHOP_H = 2.99, WALK = 2.4;
 export default async function build(o: BuildOpts): Promise<THREE.Object3D> {
   const B = await import('../../../src/game/objects/shopfrontBuild');
   const qs = new URLSearchParams(location.search), shot = qs.get('shot') ?? '';
-  const type = shot.startsWith('prov') ? 'provision' : shot.startsWith('eat') ? 'eating' : 'souvenir';
+  const type = shot.startsWith('prov') ? 'provision' : shot.startsWith('eat') ? 'eating' : shot.startsWith('med') ? 'medicine' : shot.startsWith('tail') ? 'tailor' : shot.startsWith('chg') ? 'changer' : shot.startsWith('rest') ? 'restaurant' : 'souvenir';
   const state = /Closed/.test(shot) ? 'closed' : /Half/.test(shot) ? 'half' : 'open';
   const w = Number(qs.get('sfw') || SHOP_W);
   const sp = { w, h: SHOP_H, walk: WALK, depth: 3.2, padL: 0.16, padR: 0.16, type, state, seed: Number(qs.get('seed') || (type === 'souvenir' ? 3.1 : type === 'provision' ? 5.2 : 8.4)), boxed: qs.get('coil') ? false : type !== 'eating' } as const;
@@ -40,6 +41,6 @@ export default async function build(o: BuildOpts): Promise<THREE.Object3D> {
   g.position.y = 0.14;
   const parts: Record<string, number> = {};
   for (const p of geo.parts) parts[p.name] = (p.geometry.index ? p.geometry.index.count : p.geometry.attributes.position.count) / 3;
-  g.userData.stats = { type, state, w, buildMs: Math.round(ms), unitTris: geo.tris, parts, drawCalls: geo.parts.length, count: geo.count, itemsPlaced: Object.values(geo.count).reduce((a, b) => a + b, 0), refused: geo.plan.refused, floorRects: geo.plan.taken.map((t) => t[4]) };
+  g.userData.stats = { type, state, w, buildMs: Math.round(ms), unitTris: geo.tris, parts, drawCalls: geo.parts.length, count: geo.count, itemsPlaced: Object.values(geo.count).reduce((a, b) => a + b, 0), refused: geo.plan.refused, slots: geo.slots.length, floorRects: geo.plan.taken.map((t) => t[4]) };
   return g;
 }

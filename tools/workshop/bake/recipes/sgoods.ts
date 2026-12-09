@@ -320,6 +320,74 @@ export function drawShopGoods(): HTMLCanvasElement {
   cell(g, SG.ac, (g2, w, h) => { g2.fillStyle = '#e9e8e2'; g2.fillRect(0, 0, w, h); g2.fillStyle = 'rgba(0,0,0,0.07)'; for (let k = 0; k < 9; k++) g2.fillRect(w * 0.03, h * (0.1 + k * 0.055), w * 0.94, 1.5); g2.fillStyle = '#2a2c2e'; g2.fillRect(w * 0.04, h * 0.76, w * 0.92, h * 0.12); g2.fillStyle = '#9fa3a4'; g2.font = `700 9px ${SANS}`; g2.textAlign = 'left'; g2.textBaseline = 'middle'; g2.fillText('HORNBILL inverter', w * 0.05, h * 0.67); g2.fillStyle = '#58e06a'; g2.fillRect(w * 0.9, h * 0.65, 5, 4); g2.fillStyle = 'rgba(110,100,70,0.2)'; g2.fillRect(0, h * 0.9, w, h * 0.1); });
   cell(g, SG.card, (g2, w, h) => { g2.fillStyle = '#b08a5a'; g2.fillRect(0, 0, w, h); const r = rng(41); for (let k = 0; k < 300; k++) { g2.fillStyle = `rgba(60,40,20,${0.04 + r() * 0.05})`; g2.fillRect(r() * w, r() * h, 1 + r() * 12, 1); } });
 
+  // ---- cells of the trades (shopfrontTrades.ts) ----
+  // the money changer's board: currency codes with buy and sell rates in amber on black (invented figures)
+  cell(g, SG.rates, (g2, w, h) => {
+    g2.fillStyle = '#0c0c0e'; g2.fillRect(0, 0, w, h);
+    g2.fillStyle = '#b3161c'; g2.fillRect(0, 0, w, h * 0.13);
+    g2.fillStyle = '#fff'; g2.textAlign = 'center'; g2.textBaseline = 'middle';
+    g2.font = `700 13px ${COND}`; g2.fillText('WE BUY          RATES TODAY          WE SELL', w / 2, h * 0.07);
+    const cur: [string, string, number][] = [['USD', '美元', 1.342], ['EUR', '欧元', 1.455], ['GBP', '英镑', 1.698], ['AUD', '澳元', 0.871], ['JPY 100', '日元', 0.892], ['MYR', '马币', 0.301], ['CNY', '人民币', 0.185], ['HKD', '港币', 0.172], ['THB 100', '泰铢', 3.87], ['IDR 1000', '印尼盾', 0.083]];
+    cur.forEach(([c, zh, v], k) => {
+      const y = h * (0.2 + k * 0.08);
+      g2.fillStyle = k % 2 ? '#141417' : '#1b1b20'; g2.fillRect(0, y - h * 0.04, w, h * 0.08);
+      g2.textAlign = 'left'; g2.fillStyle = '#f4f2ea'; g2.font = `700 11px ${COND}`; g2.fillText(c, w * 0.04, y);
+      g2.font = `700 10px ${CJK}`; g2.fillStyle = '#b9b6ac'; g2.fillText(zh, w * 0.27, y);
+      g2.font = `700 12px "DejaVu Sans Mono", monospace`; g2.fillStyle = '#ffb02e'; g2.textAlign = 'right';
+      g2.fillText((v * 0.994).toFixed(v < 1 ? 4 : 3), w * 0.7, y); g2.fillStyle = '#ff5a36'; g2.fillText((v * 1.006).toFixed(v < 1 ? 4 : 3), w * 0.96, y);
+    });
+  });
+  // a 2 x 2 tile of herb drawers: dark timber fronts, a brass ring, a paper label with two herbs
+  cell(g, SG.drawer, (g2, w, h) => {
+    const HERBS = ['当归', '黄芪', '枸杞', '陈皮', '甘草', '党参', '茯苓', '白术'];
+    g2.fillStyle = '#3d2414'; g2.fillRect(0, 0, w, h);
+    const r = rng(77);
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+      const x = i * w / 2, y = j * h / 2, dw = w / 2, dh = h / 2;
+      const gr = g2.createLinearGradient(x, y, x, y + dh); gr.addColorStop(0, '#7a4a26'); gr.addColorStop(1, '#5c3519'); g2.fillStyle = gr; g2.fillRect(x + 3, y + 3, dw - 6, dh - 6);
+      for (let k = 0; k < 26; k++) { g2.fillStyle = `rgba(${r() < 0.5 ? '30,16,6' : '170,120,70'},${0.05 + r() * 0.1})`; g2.fillRect(x + 3, y + 3 + r() * (dh - 6), dw - 6, 1); }
+      g2.strokeStyle = 'rgba(20,10,4,0.7)'; g2.lineWidth = 2; g2.strokeRect(x + 3, y + 3, dw - 6, dh - 6);
+      // worn round the pull
+      g2.fillStyle = 'rgba(190,150,100,0.18)'; g2.beginPath(); g2.ellipse(x + dw / 2, y + dh * 0.52, dw * 0.2, dh * 0.2, 0, 0, 7); g2.fill();
+      g2.strokeStyle = '#c9a24a'; g2.lineWidth = 2.5; g2.beginPath(); g2.arc(x + dw / 2, y + dh * 0.56, 5, 0, 7); g2.stroke();
+      g2.fillStyle = '#c9a24a'; g2.beginPath(); g2.arc(x + dw / 2, y + dh * 0.47, 2.5, 0, 7); g2.fill();
+      for (const sx of [0.24, 0.76]) { g2.fillStyle = '#e9dfc4'; g2.fillRect(x + dw * sx - 8, y + dh * 0.2, 16, dh * 0.6); g2.fillStyle = '#2b1a10'; g2.font = `700 12px ${CJK}`; g2.textAlign = 'center'; g2.textBaseline = 'middle'; const t = HERBS[(i * 2 + j * 4 + (sx > 0.5 ? 1 : 0)) % 8]; g2.fillText(t[0], x + dw * sx, y + dh * 0.36); g2.fillText(t[1], x + dw * sx, y + dh * 0.63); }
+    }
+  }, 0);
+  // notices taped up: hand-written or laser-printed on A4, creased, one yellowed
+  for (let i = 0; i < 4; i++) cell(g, SG.notice(i), (g2, w, h) => {
+    g2.fillStyle = ['#f3f1ea', '#f6efd2', '#f3f1ea', '#ffe9a8'][i]; g2.fillRect(0, 0, w, h);
+    g2.fillStyle = 'rgba(0,0,0,0.06)'; g2.fillRect(0, h * 0.5, w, 1); g2.fillRect(w * 0.5, 0, 1, h);
+    g2.textAlign = 'center'; g2.textBaseline = 'middle';
+    if (i === 0) { g2.fillStyle = '#c8202a'; g2.font = `700 15px ${CJK}`; g2.fillText('请勿拍照', w / 2, h * 0.24); g2.fillStyle = '#1b1b1b'; g2.font = `700 11px ${SANS}`; g2.fillText('NO PHOTOS', w / 2, h * 0.5); g2.font = `400 8px ${SANS}`; g2.fillText('Please ask first', w / 2, h * 0.72); g2.strokeStyle = '#c8202a'; g2.lineWidth = 2; g2.strokeRect(5, 5, w - 10, h - 10); }
+    else if (i === 1) { g2.fillStyle = '#1b1b1b'; g2.font = `700 10px ${SANS}`; g2.fillText('STAFF ONLY', w / 2, h * 0.2); g2.font = `700 15px ${CJK}`; g2.fillText('闲人免进', w / 2, h * 0.48); g2.font = `400 7px ${SANS}`; g2.fillText('Deliveries: ring bell', w / 2, h * 0.78); }
+    else if (i === 2) { g2.save(); g2.translate(w / 2, h / 2); g2.rotate(-0.05); g2.fillStyle = '#1f3fa8'; g2.font = `italic 700 13px ${SERIF}`; g2.fillText('Cash only', 0, -h * 0.24); g2.fillStyle = '#c8202a'; g2.font = `700 14px ${CJK}`; g2.fillText('只收现金', 0, 0); g2.fillStyle = '#1f3fa8'; g2.font = `italic 400 9px ${SERIF}`; g2.fillText('below $10 — thank you', 0, h * 0.27); g2.restore(); }
+    else { g2.fillStyle = '#1b1b1b'; g2.font = `700 12px ${CJK}`; g2.fillText('休息时间', w / 2, h * 0.18); g2.font = `700 9px ${SANS}`; g2.fillText('Back in 10 min', w / 2, h * 0.4); g2.font = `400 7px ${SANS}`; ['Mon–Sat 10–9', 'Sun 11–8', 'CNY eve till 5'].forEach((t, k) => g2.fillText(t, w / 2, h * (0.58 + k * 0.13))); }
+    // a torn corner and a stain
+    g2.fillStyle = 'rgba(120,90,40,0.12)'; g2.beginPath(); g2.arc(w * (0.2 + i * 0.2), h * 0.8, 9 + i * 2, 0, 7); g2.fill();
+  }, 1);
+  // cloth prints: a floral, a batik-like diamond, a check, a stripe
+  for (let i = 0; i < 4; i++) cell(g, SG.cloth(i), (g2, w, h) => {
+    const P = PAL[[0, 6, 2, 9][i]], r = rng(200 + i);
+    g2.fillStyle = P[0]; g2.fillRect(0, 0, w, h);
+    if (i === 0) for (let k = 0; k < 40; k++) { const x = r() * w, y = r() * h; g2.fillStyle = k % 3 ? P[1] : P[2]; for (let a = 0; a < 5; a++) { g2.beginPath(); g2.ellipse(x + Math.cos(a * 1.257) * 4, y + Math.sin(a * 1.257) * 4, 3, 2, a * 1.257, 0, 7); g2.fill(); } g2.fillStyle = P[3]; g2.beginPath(); g2.arc(x, y, 1.5, 0, 7); g2.fill(); }
+    else if (i === 1) { g2.strokeStyle = P[1]; g2.lineWidth = 1.5; for (let y = -8; y < h + 8; y += 12) for (let x = -8; x < w + 8; x += 12) { g2.beginPath(); g2.moveTo(x, y + 6); g2.lineTo(x + 6, y); g2.lineTo(x + 12, y + 6); g2.lineTo(x + 6, y + 12); g2.closePath(); g2.stroke(); g2.fillStyle = P[2]; g2.fillRect(x + 5, y + 5, 2, 2); } }
+    else if (i === 2) { for (let x = 0; x < w; x += 10) { g2.fillStyle = 'rgba(255,255,255,0.28)'; g2.fillRect(x, 0, 4, h); } for (let y = 0; y < h; y += 10) { g2.fillStyle = 'rgba(0,0,0,0.25)'; g2.fillRect(0, y, w, 4); } }
+    else for (let x = 0; x < w;) { const sw2 = 2 + Math.floor(r() * 7); g2.fillStyle = [P[1], P[2], P[3], P[0]][Math.floor(r() * 4)]; g2.fillRect(x, 0, sw2, h); x += sw2; }
+  }, 0);
+  // cellophane and foil: a slanting sheen across every bag, a softer one on the boxes that are shrink-wrapped
+  for (let i = 0; i < 72; i++) {
+    const r = SG.label(i), fam = Math.floor(i / 12);
+    if (fam !== 4 && i % 3) continue;
+    g.save(); g.beginPath(); g.rect(r[0], r[1], r[2], r[3]); g.clip();
+    const x0 = r[0] + r[2] * (0.15 + 0.5 * ((i * 37) % 10) / 10), gr = g.createLinearGradient(x0 - 30, r[1], x0 + 30, r[1] + 22);
+    const a = fam === 4 ? 0.34 : 0.16;
+    gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.45, `rgba(255,255,255,${a})`); gr.addColorStop(0.55, `rgba(255,255,255,${a * 0.5})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(r[0], r[1], r[2], r[3]);
+    if (fam === 4) { g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(r[0], r[1], r[2], 5); g.fillRect(r[0], r[1] + r[3] - 6, r[2], 6); for (let x = r[0]; x < r[0] + r[2]; x += 3) { g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(x, r[1], 1, 5); g.fillRect(x, r[1] + r[3] - 6, 1, 6); } }
+    g.restore();
+  }
+
   // far pictures, drawn from the same artwork in miniature (three rows each)
   const K = drawGoods(), S = drawSoft();
   const blit = (src: HTMLCanvasElement, r: Rect, x: number, y: number, w: number, h: number) => g.drawImage(src, r[0] + 1, r[1] + 1, r[2] - 2, r[3] - 2, x, y, w, h);
@@ -346,7 +414,7 @@ export function drawShopGoods(): HTMLCanvasElement {
 
 const inR = (r: Rect, x: number, y: number) => x >= r[0] - 8 && x < r[0] + r[2] + 8 && y >= r[1] - 8 && y < r[1] + r[3] + 8;
 export function shopSurf(x: number, y: number): Surf {
-  if (y < 960) return x < 1536 ? (y < 320 || y >= 800 ? { emboss: 0.12, wrinkle: 0.08, fuzz: 0, rough: 0.42, metal: 0 } : y < 640 ? { emboss: 0.1, wrinkle: 0, fuzz: 0, rough: 0.3, metal: 0 } : { emboss: 0.2, wrinkle: 1.6, fuzz: 0, rough: 0.22, metal: 0.1 }) : { emboss: 0.08, wrinkle: 0.25, fuzz: 0, rough: 0.2, metal: 0 };
+  if (y < 960) return x < 1536 ? (y < 320 || y >= 800 ? { emboss: 0.12, wrinkle: 0.08, fuzz: 0, rough: 0.42, metal: 0 } : y < 640 ? { emboss: 0.1, wrinkle: 0, fuzz: 0, rough: 0.3, metal: 0 } : { emboss: 0.2, wrinkle: 2.2, fuzz: 0, rough: 0.16, metal: 0.42 }) : { emboss: 0.08, wrinkle: 0.25, fuzz: 0, rough: 0.2, metal: 0 };
   if (y < 1216) return x < 1024 ? { emboss: 0.15, wrinkle: 0.3, fuzz: 0.25, rough: 0.86, metal: 0 } : x < 1536 ? { emboss: 0.2, wrinkle: 0.9, fuzz: 0.5, rough: 0.72, metal: 0 } : { emboss: 0.8, wrinkle: 0, fuzz: 0, rough: 0.38, metal: 0 };
   if (y < 1536) return { emboss: 0.05, wrinkle: 0.1, fuzz: 0, rough: x >= 1760 && y >= 1376 ? 0.25 : 0.45, metal: 0 };
   if (y < 1792) {
@@ -363,6 +431,10 @@ export function shopSurf(x: number, y: number): Surf {
     if (i === SW.card) return { emboss: 0, wrinkle: 0.2, fuzz: 0.3, rough: 0.85, metal: 0 };
     return { emboss: 0, wrinkle: 0, fuzz: 0.05, rough: 0.36, metal: 0 };
   }
+  if (inR(SG.rates, x, y)) return { emboss: 0.02, wrinkle: 0, fuzz: 0, rough: 0.18, metal: 0 };
+  if (inR(SG.drawer, x, y)) return { emboss: 0.7, wrinkle: 0, fuzz: 0, rough: 0.5, metal: 0 };
+  if (y >= 1954 && x >= 640 && x < 1024) return { emboss: 0.02, wrinkle: 0.5, fuzz: 0.2, rough: 0.8, metal: 0 };
+  if (y >= 1924 && x >= 1856) return { emboss: 0.05, wrinkle: 0.3, fuzz: 0.7, rough: 0.85, metal: 0 };
   if (inR(SG.caddy(1), x, y)) return { emboss: 0.2, wrinkle: 0, fuzz: 0, rough: 0.3, metal: 1 };
   if (inR(SG.card, x, y)) return { emboss: 0.1, wrinkle: 0.2, fuzz: 0.3, rough: 0.85, metal: 0 };
   return { emboss: 0.1, wrinkle: 0, fuzz: 0.05, rough: 0.45, metal: 0 };

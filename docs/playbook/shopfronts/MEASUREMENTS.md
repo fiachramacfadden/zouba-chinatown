@@ -25,6 +25,22 @@ M = estimated from one, L = not in any photograph of the set (generic; to verify
 | Floor tiles | 300 mm, grouted | no photograph | L |
 | Chiller | 0.64 x 0.62 x 1.98 m, five shelves | common single-door display chiller | L |
 | Crate, carton, sack | 0.40 x 0.30 x 0.26 m; 0.40 to 0.46 x 0.30 x 0.24 to 0.30 m; 0.44 x 0.68 x 0.13 m | common sizes | L |
+| Trade of each unit | from the game's shop records (front kind and trade); "retail" spread over souvenir 0.40, tailor 0.22, medicine 0.20, provision 0.18 by the unit's seed | `shopfrontData.ts` records; the split of "retail" is not counted anywhere | H where the record names the trade, L for "retail" and for unnamed units |
+| Money changers on Pagoda St | six units in the records | 2019 4507: a "Money Changer" banner and a money sign on one shophouse (one photograph, one shop) | M that the trade is on the street, L for the count |
+| Opening hours by trade (`HOURS`) | coffee shop 6:30 to 22:00, provision 8 to 21:30, medicine hall 9 to 20:30, money changer 9:30 to 21, souvenir 10 to 22, tailor 10:30 to 20:30, restaurant 11 to 22:30; each unit +/- 30 min | **no dated morning or evening photograph of these fronts**; general knowledge of such shops | L |
+| Mix of unnamed units on Smith, Temple, Trengganu, Sago St (`MIX`) | see `shopfrontHero.ts` | not counted in any photograph of the set | L |
+| Share open on Smith and Temple St | the Pagoda St share (0.87 / 0.04 / 0.09) | not counted; Smith St 2025 (01) shows a corner unit to let, which suggests fewer | L |
+| Light on the paving at night (`GAIN`) | the paving at the column line x 2.6 falling to x 1 at 2.8 m; the five-foot-way floor x 1.1 and the columns x 1.15 (both are already lit by the way's own lamps: more clipped them) | by eye on the game's night frames so that nothing clips; "Chinatown at night" 2016 and 2014 show lit ground in front of open fronts but at other framings and with festival lighting | L |
+| Lamp colour by trade (`LAMP`) | warm for souvenir, tailor, medicine hall, restaurant; cool white for provision, coffee shop, money changer | not measured | L |
+| Five-foot-way floor above the paving | 20 mm | the game's own levels (`shophouses.ts`: 0.14 against 0.12) | n/a |
+| Column | 0.5 m square on the unit boundary | the game's own columns (`shophouses.ts` `COL`) | n/a |
+| Herb drawers | 0.2 m wide, 0.15 m high, ten rows over a 0.62 m base, two labels and a ring pull each | no photograph of a medical hall interior in the set (asked for in `walkin_shops.md`) | L |
+| Open sack | 0.44 m across, 0.5 m high with the top rolled | common 25 to 50 kg sack; no photograph | L |
+| Bolt of cloth | 0.2 to 0.27 m wide, 50 to 80 mm thick, lying end out | no photograph | L |
+| Dress form | 1.58 m to the neck cap, 0.37 m across the shoulders | common form; no photograph | L |
+| Changer's booth | ledge at 1.06 m, glass to 2.34 m, mullions about every metre, rate board 0.86 x 0.6 m | no photograph of a booth in the set | L |
+| Restaurant table and chair | 0.7 x 1.1 m at 0.755 m; seat at 0.445 m, back to 0.9 m | Pagoda St 2025 (03) shows tables and plastic chairs outside at the east end (not these timber chairs) | L |
+
 
 Measured in the model (workshop, `out/workshop/shopfront/stats.json`; see the sheets for the figures of the
 build they were made from): triangles and items per shop at each level, build time, floor rectangles refused.
