@@ -5,7 +5,8 @@ import { REGISTRY, type Shot } from './registry';
 
 // One object, built by the game's own code, on a neutral ground under the game's sky, sun, tone
 // curve and post chain. URL: viewer.html?obj=<id>&variant=after|before&lod=0|1|2&shot=<name>
-//   &hud=0 hides the text; &night=1 switches the object's night state if it has one.
+//   &hud=0 hides the text; &night=1 switches the object's night state if it has one and
+//   lights the scene as the game's night (dark sky, moonlight levels, night bloom).
 // The page sets window.__ready when the frame is final and window.__stats with the numbers.
 
 const q = new URLSearchParams(location.search);
@@ -40,7 +41,9 @@ const pipeline = new RenderPipeline(renderer, scene, camera, W, H);
 pipeline.setQuality('high');
 scene.environmentIntensity = DAY_ENV;
 
-scene.add(new THREE.HemisphereLight(DAY_HEMI_SKY, DAY_HEMI_GROUND, DAY_HEMI));
+const hemi = new THREE.HemisphereLight(DAY_HEMI_SKY, DAY_HEMI_GROUND, DAY_HEMI);
+scene.add(hemi);
+const NIGHT = q.get('night') === '1';
 const sun = new THREE.DirectionalLight(DAY_SUN_COLOR, DAY_SUN);
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
@@ -108,6 +111,19 @@ function applyShot(s: Shot, box: THREE.Box3) {
   sc.updateProjectionMatrix();
   sun.intensity = DAY_SUN * (s.sunScale ?? 1);
   scene.environmentIntensity = DAY_ENV * (s.envScale ?? 1);
+  if (NIGHT) applyNight();
+}
+
+/** The game's night (GameEngine.toggleTimeOfDay): same sky colour, light levels, bloom and grade. */
+function applyNight() {
+  scene.background = new THREE.Color('#121826');
+  scene.environmentIntensity = 0.2;
+  pipeline.setNight(true);
+  scene.fog = new THREE.FogExp2('#26272d', 0.0018);
+  hemi.color.set('#6f80a0');
+  hemi.intensity = 0.5;
+  sun.color.set('#a9bcd8');
+  sun.intensity = 0.45;
 }
 
 function stats(root: THREE.Object3D) {
@@ -167,6 +183,7 @@ async function main() {
   await new Promise<void>((res) => pipeline.loadDaySky(() => res(), () => res()));
   // the visible sky dome arrives separately
   for (let i = 0; i < 100 && !scene.getObjectByName('photoSky'); i++) await new Promise((r) => setTimeout(r, 100));
+  if (NIGHT) { const sky = scene.getObjectByName('photoSky'); if (sky) sky.visible = false; applyNight(); }
 
   let controls: OrbitControls | null = null;
   if (q.get('orbit') === '1') {

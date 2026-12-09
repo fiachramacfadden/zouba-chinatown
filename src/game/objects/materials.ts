@@ -29,9 +29,9 @@ function load(file: string, srgb: boolean, repeat = false): THREE.Texture {
 }
 
 /** Shared micro-detail tiles: RG = normal, B = roughness offset (0.5 = none). */
-export type Finish = 'castpaint' | 'galv' | 'powder' | 'plastic' | 'concrete';
+export type Finish = 'castpaint' | 'galv' | 'powder' | 'plastic' | 'concrete' | 'cloth' | 'fur';
 /** metres per repeat of each tile */
-const FINISH_TILE: Record<Finish, number> = { castpaint: 0.09, galv: 0.16, powder: 0.06, plastic: 0.07, concrete: 0.25 };
+const FINISH_TILE: Record<Finish, number> = { castpaint: 0.09, galv: 0.16, powder: 0.06, plastic: 0.07, concrete: 0.25, cloth: 0.014, fur: 0.03 };
 
 export interface ObjectMatOpts {
   /** texture set name: <name>_a.webp, <name>_n.webp, <name>_o.webp */

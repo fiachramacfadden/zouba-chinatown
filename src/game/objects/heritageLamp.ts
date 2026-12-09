@@ -1,24 +1,29 @@
 import * as THREE from 'three';
-import { hexBolt, lathe, Mesher, ObjectLod, rbox, roundSection, RT, sweepYZ, T, type DetailObject, type Part, type ProfPt, type Rect } from './kit';
+import { barSection, hexBolt, lathe, Mesher, ObjectLod, rbox, roundSection, RT, sweepYZ, T, type DetailObject, type Part, type ProfPt, type Rect } from './kit';
 import { objectMaterial } from './materials';
 
 /**
  * Chinatown heritage lamp post (Pagoda St, Trengganu St and the other conservation side streets),
- * rebuilt from the 2025 Pagoda St photographs (docs/objects/REFS.md): a plain round tapering column
- * in olive-bronze paint about 4.2 m to the head casting, one bent tube through the casting forming
- * a high and a low swan-neck, and a four-sided clear-glazed lantern hanging from each crook (hipped
- * roof, bar frame, a small lower tier, tray and knob; inside, a white reflector, the holder and an
- * opal lamp). Under the head a short ladder-rest bar; at 2.7 m a thin outrigger rod for the festive
- * light strings; the post number is stencilled on the column at 2.05 m (one decal per figure).
+ * built from the 2025 Pagoda St photographs (docs/objects/notes/heritageLamp.md): a plain round
+ * tapering column in dark olive paint about 4.2 m to the head casting, one bent tube through the
+ * casting forming a high and a low swan-neck, and a four-sided clear-glazed lantern hanging from each
+ * crook (glossy hipped roof, bar frame, four scrolled brackets down to a finial; inside, a white
+ * lining under the roof and a flat LED module). Under the head a short ladder-rest bar; the post
+ * number is stencilled on the column at 2.05 m (one decal per figure).
+ * The festive-light fixings (outrigger rod on a clamp at 2.7 m, eye bolts, a curtain of fairy-light
+ * drops, the supply box) are a separate, optional part: buildHeritageLamp({ festive: true }) or
+ * buildLampFestive() placed on the posts that carry them.
  * The cast base below 1 m is NOT visible in any photograph (kiosks hide it) and stays as modelled
  * before: plinth, mouldings, fluted drum with a service door and its two locks, neck grub screws.
  *
  * Local frame: base centre at the origin, y up, high arm along +z, low arm along -z (twin only),
  * number facing +x.
  *
- * Triangles (twin head): LOD 0 42,940; LOD 1 8,786; LOD 2 512.
+ * Triangles (twin head): LOD 0 40,700; LOD 1 7,190; LOD 2 380 (single head 34,884 / 4,982 / 290).
+ * Festive part: 8,086 / 868 / 104 (44 emitters).
  * Textures: two baked 1024 sets (hlamp_base for the bottom metre, hlamp_top for the rest: albedo,
  * normal, ORM each), 256 pane map (colour + opacity), 512 stencil figures, shared 256 detail.
+ * At most 4 samplers of its own on any material (the panes reflect the scene's environment map).
  */
 export const HERITAGE_LAMP = { H: 4.85, reach: 0.52, lanternY: 3.9 };
 
@@ -55,6 +60,12 @@ export const HLAMP_TOP_RECTS = {
   holder: [360, 472, 80, 80],
   bolt: [444, 472, 64, 64],
   band: [512, 472, 512, 24],
+  // festive-light fixings
+  wire: [360, 500, 664, 14],
+  cable: [360, 518, 664, 14],
+  jbox: [360, 536, 260, 110],
+  collar: [624, 536, 64, 64],
+  eye: [692, 536, 332, 20],
 } satisfies Record<string, Rect>;
 
 /** pane atlas (pixels of 256): the four upper panes side by side, the four lower ones under them */
@@ -180,7 +191,8 @@ function lantern(m: Mesher, q: 0 | 1 | 2, at: [number, number, number]) {
   const f4 = { seg: 4, sub: 1, at, seam: Math.PI / 4, facets: true } as const;
   if (q === 2) {
     lathe(m, [[L.eave * SQ, -0.288, 's'], [L.eave * SQ, -0.275, 's'], [0.05 * SQ, -0.105]], R.roof, f4);
-    lathe(m, [[0.02, -0.72], [L.bot * SQ, -0.6, 's'], [L.top * SQ, -0.288]], R.tray, f4);
+    // far: the roof and the brackets' cone; the glazed body is the panes with the lit core ('bulb') inside
+    lathe(m, [[0.02, -0.74], [L.bot * SQ, -0.6]], R.frame, f4);
     return;
   }
   // coupling under the arm tip: lock nut, swivel knuckle and the threaded nipple into the roof cap
@@ -208,21 +220,30 @@ function lantern(m: Mesher, q: 0 | 1 | 2, at: [number, number, number]) {
   };
   railRing(L.top, -0.299, 0.024, 0.014);
   railRing(L.bot, -0.6, 0.018, 0.014);
-  railRing(0.058, -0.688, 0.014, 0.012);
   for (let k = 0; k < 4; k++) {
-    const out = new THREE.Vector3(Math.sin(Math.PI / 4 + (k * Math.PI) / 2), 0, Math.cos(Math.PI / 4 + (k * Math.PI) / 2));
+    const ang = Math.PI / 4 + (k * Math.PI) / 2;
+    const out = new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang));
     bar(m, corner4(k, L.top, -0.3, at), corner4(k, L.bot, -0.6, at), 0.015, 0.015, R.frame, out);
-    bar(m, corner4(k, L.bot, -0.6, at), corner4(k, 0.058, -0.688, at), 0.012, 0.012, R.frame, out);
+    // scrolled bracket from each bottom corner down to the finial boss (open: no lower panes)
+    const from = m.vertexCount;
+    const r0 = L.bot * SQ;
+    const pts: [number, number][] = [[-0.604, r0 - 0.002], [-0.626, r0 - 0.014], [-0.65, r0 - 0.052], [-0.663, r0 - 0.1], [-0.672, 0.074], [-0.69, 0.042], [-0.713, 0.02]];
+    const path = new THREE.CatmullRomCurve3(pts.map(([y, r]) => new THREE.Vector3(0, y, r)), false, 'centripetal').getSpacedPoints(q === 0 ? 14 : 5);
+    sweepYZ(m, path, q === 0 ? barSection(0.011, 0.008, 0.0012) : roundSection(0.006, 4), R.frame, { caps: false });
+    m.transform(from, T(at[0], at[1], at[2]).multiply(new THREE.Matrix4().makeRotationY(ang)));
   }
-  // tray and knob
-  lathe(m, [[0.03, -0.718, 's'], [0.07, -0.703, 's'], [0.07, -0.695]], R.tray, f4);
-  lathe(m, [[0.0006, -0.77], [0.009, -0.766], [0.018, -0.752], [0.018, -0.742], [0.01, -0.732, 's'], [0.014, -0.728], [0.03, -0.718]], R.knob, { seg: q === 0 ? 16 : 6, sub: q === 0 ? 2 : 1, at });
-  // inside: white reflector under the roof (seen from below), lamp holder
-  lathe(m, [[0.05 * SQ, -0.235], [(L.top - 0.004) * SQ, -0.292]], R.refl, f4);
-  lathe(m, [[0.023, -0.31, 's'], [0.026, -0.306], [0.026, -0.262], [0.019, -0.255, 's'], [0.019, -0.235]], R.holder, { seg: q === 0 ? 16 : 6, sub: 1, at });
+  // boss and finial
+  lathe(m, [[0.0006, -0.777], [0.009, -0.773], [0.017, -0.759], [0.017, -0.749], [0.009, -0.739, 's'], [0.012, -0.734], [0.025, -0.724], [0.025, -0.71, 's'], [0.013, -0.702], [0.0006, -0.7]], R.knob, { seg: q === 0 ? 16 : 6, sub: q === 0 ? 2 : 1, at });
+  // inside: white lining under the roof (seen from below), and the LED gear tray on its stem; the
+  // lit face of the module is the part 'bulb'
+  lathe(m, [[0.0006, -0.232], [0.05 * SQ, -0.235], [(L.top - 0.004) * SQ, -0.292]], R.refl, f4);
+  lathe(m, [[0.013, -0.292, 's'], [0.013, -0.24]], R.holder, { seg: q === 0 ? 12 : 6, sub: 1, at });
+  rbox(m, LED.half * 2 + 0.022, 0.026, LED.half * 2 + 0.022, 0.004, R.tray, T(at[0], at[1] + LED.y + 0.0145, at[2]), { seg: 1 });
 }
 
-const LANTERN = { eave: 0.26, top: 0.2, bot: 0.105 };
+const LANTERN = { eave: 0.26, top: 0.215, bot: 0.145 };
+/** the lit face of the LED module: half-width, and its height below the arm tip */
+const LED = { half: 0.058, y: -0.3195 };
 /** junction of column and arms */
 const JY = 4.15;
 /** arm centre lines as (height above the junction, distance out); the lantern hangs from the last point */
@@ -231,6 +252,14 @@ const ARM_LO: [number, number][] = [[0, -0.05], [-0.018, -0.12], [-0.012, -0.2],
 const tip = (a: [number, number][]): [number, number, number] => [0, JY + a[a.length - 1][0], a[a.length - 1][1]];
 /** where the lanterns hang (arm tips) */
 export const HLAMP_TIPS = { hi: tip(ARM_HI), lo: tip(ARM_LO) };
+const below = (t: [number, number, number], dy: number): [number, number, number] => [t[0], t[1] + dy, t[2]];
+/**
+ * Where the light comes from: the centre of each lantern's LED module (local frame, metres), its
+ * colour, and the reach of the pool the game should draw under it. `lo` exists on twin posts only.
+ */
+export const HLAMP_LIGHTS = { hi: below(tip(ARM_HI), LED.y), lo: below(tip(ARM_LO), LED.y), color: '#ffd9a6', kelvin: 3000, poolRadius: 5.5 };
+/** festive-light fixings: height of the outrigger rod, its half length, and the eye at each end (local frame) */
+export const HLAMP_FESTIVE = { y: 2.7, half: 0.4, eyes: [[0.0616, 2.7, 0.411], [0.0616, 2.7, -0.411]] as [number, number, number][] };
 /** the stencilled number: height of its centre, and the column radius there */
 export const HLAMP_NUMBER = { y: 2.05, h: 0.078, w: 0.046 };
 
@@ -274,25 +303,14 @@ function buildTop(q: 0 | 1 | 2, twin: boolean): THREE.BufferGeometry {
     // ladder rest: a short cross bar through a clamp band, 0.7 m under the head
     const ly = JY - 0.7, lr = shaftR(ly) - 0.003;
     lathe(m, [[lr, ly - 0.022, 's'], [lr + 0.005, ly - 0.02, 's'], [lr + 0.005, ly + 0.02, 's'], [lr, ly + 0.022]], R.band, { seg: q === 0 ? 32 : 12, sub: 1 });
-    let from = m.vertexCount;
-    const rodPath = (half: number, y: number) => Array.from({ length: 9 }, (_, i) => new THREE.Vector3(0, y, -half + (i / 8) * half * 2));
+    const from0 = m.vertexCount;
     sweepYZ(m, rodPath(0.27, ly), roundSection(0.0075, q === 0 ? 10 : 5), R.ladder, { capRect: R.bolt });
-    m.transform(from, new THREE.Matrix4().makeRotationY(Math.PI / 2));
-    if (q === 0) for (const s of [-1, 1]) { from = m.vertexCount; lathe(m, [[0.0005, -0.012], [0.008, -0.009], [0.0115, 0], [0.008, 0.009], [0.0005, 0.012]], R.bolt, { seg: 10, sub: 2 }); m.transform(from, RT(s * 0.27, ly, 0, 0, 0, Math.PI / 2)); }
-    // outrigger for the festive light strings: a thin rod across a banded clamp at 2.7 m
-    const oy = 2.7, or = shaftR(oy) - 0.003;
-    lathe(m, [[or, oy - 0.012, 's'], [or + 0.0022, oy - 0.011, 's'], [or + 0.0022, oy + 0.011, 's'], [or, oy + 0.012]], R.band, { seg: q === 0 ? 32 : 12, sub: 1 });
-    from = m.vertexCount;
-    sweepYZ(m, rodPath(0.37, oy), roundSection(0.005, q === 0 ? 8 : 4), R.rod, { capRect: R.bolt });
-    m.transform(from, T(or + 0.007, 0, 0));
-    if (q === 0) {
-      // the band's worm-drive screw housing and two saddle clips on the rod
-      rbox(m, 0.012, 0.013, 0.026, 0.002, R.bolt, RT(-(or + 0.007), oy, 0));
-      for (const z of [-0.022, 0.022]) rbox(m, 0.016, 0.016, 0.01, 0.002, R.bolt, RT(or + 0.007, oy, z));
-    }
+    m.transform(from0, new THREE.Matrix4().makeRotationY(Math.PI / 2));
+    if (q === 0) for (const s of [-1, 1]) { const from = m.vertexCount; lathe(m, [[0.0005, -0.012], [0.008, -0.009], [0.0115, 0], [0.008, 0.009], [0.0005, 0.012]], R.bolt, { seg: 10, sub: 2 }); m.transform(from, RT(s * 0.27, ly, 0, 0, 0, Math.PI / 2)); }
   }
   return m.build();
 }
+const rodPath = (half: number, y: number, n = 8) => Array.from({ length: n + 1 }, (_, i) => new THREE.Vector3(0, y, -half + (i / n) * half * 2));
 const sstep01 = (t: number) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 
 function mergeGeos(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
@@ -305,27 +323,141 @@ function mergeGeos(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return merged.build();
 }
 
-/** Clear panes: four tapering upper panes and four small lower ones per lantern (atlas 256). */
-function buildGlass(_q: 0 | 1 | 2, twin: boolean): THREE.BufferGeometry {
+/** Clear panes: four tapering panes and the flat bottom pane per lantern (atlas 256). */
+function buildGlass(q: 0 | 1 | 2, twin: boolean): THREE.BufferGeometry {
   const one = (at: [number, number, number]) => {
     const m = new Mesher(256);
     const f4 = { seg: 4, sub: 1, at, seam: Math.PI / 4, facets: true } as const;
     lathe(m, [[(LANTERN.bot - 0.003) * SQ, -0.6], [(LANTERN.top - 0.003) * SQ, -0.31]], HLAMP_GLASS_RECTS.pane, f4);
-    lathe(m, [[0.055 * SQ, -0.688], [(LANTERN.bot - 0.003) * SQ, -0.607]], HLAMP_GLASS_RECTS.low, f4);
+    if (q < 2) {
+      const h = LANTERN.bot - 0.006, y = at[1] - 0.603;
+      m.quad(new THREE.Vector3(at[0] - h, y, at[2] - h), new THREE.Vector3(at[0] + h, y, at[2] - h), new THREE.Vector3(at[0] + h, y, at[2] + h), new THREE.Vector3(at[0] - h, y, at[2] + h), HLAMP_GLASS_RECTS.low);
+    }
     return m.build();
   };
   return mergeGeos(twin ? [one(HLAMP_TIPS.hi), one(HLAMP_TIPS.lo)] : [one(HLAMP_TIPS.hi)]);
 }
 
-/** The lamp itself: an opal elliptical bulb hanging from the holder. */
+/**
+ * The lamp itself: the lit face of the LED module under the roof (a square diffuser with its rows
+ * of emitters showing through) and the 6 mm edge of the diffuser. uv 0..1 is the face (the shader
+ * draws the emitters from it); the edge has u > 1.
+ */
 function buildBulb(q: 0 | 1 | 2, twin: boolean): THREE.BufferGeometry {
   const one = (at: [number, number, number]) => {
     const m = new Mesher(256);
-    lathe(m, [[0.0006, -0.432], [0.016, -0.427], [0.029, -0.41], [0.0325, -0.39], [0.028, -0.358], [0.017, -0.328], [0.0135, -0.308]], [0, 0, 8, 8], { seg: q === 0 ? 20 : q === 1 ? 10 : 5, sub: q === 0 ? 3 : 1, at });
+    const h = LED.half, y = at[1] + LED.y;
+    const P = (x: number, yy: number, z: number) => new THREE.Vector3(at[0] + x, yy, at[2] + z);
+    if (q === 2) {
+      // far: a core the height of the glazing stands for the lit interior (pale by day, glowing at night)
+      const w = 0.085, yb = at[1] - 0.58;
+      m.quad(P(-w, yb, -w), P(w, yb, -w), P(w, yb, w), P(-w, yb, w), [300, 100, 8, 8]);
+      for (let k = 0; k < 4; k++) {
+        const a = corner4(k, w, 0, [0, 0, 0]), b = corner4(k + 1, w, 0, [0, 0, 0]);
+        m.quad(P(a.x, yb, a.z), P(b.x, yb, b.z), P(b.x, y + 0.02, b.z), P(a.x, y + 0.02, a.z), [300, 100, 8, 8]);
+      }
+      return m.build();
+    }
+    m.quad(P(-h, y, -h), P(h, y, -h), P(h, y, h), P(-h, y, h), [0, 0, 256, 256]);
+    if (q < 2)
+      for (let k = 0; k < 4; k++) {
+        const a = corner4(k, h, 0, [0, 0, 0]), b = corner4(k + 1, h, 0, [0, 0, 0]);
+        m.quad(P(a.x, y, a.z), P(b.x, y, b.z), P(b.x, y + 0.006, b.z), P(a.x, y + 0.006, a.z), [300, 100, 8, 8]);
+      }
     return m.build();
   };
   return mergeGeos(twin ? [one(HLAMP_TIPS.hi), one(HLAMP_TIPS.lo)] : [one(HLAMP_TIPS.hi)]);
 }
+
+// ---- festive-light fixings (optional part) -------------------------------------------------------
+/** the fairy-light drops hanging from the outrigger: position along the rod and length (m) */
+const DROPS: [number, number, number][] = [[-0.31, 0.3, 0.4], [-0.225, 0.46, 1.9], [-0.13, 0.24, 3.1], [-0.045, 0.38, 0.9], [0.05, 0.5, 2.4], [0.14, 0.28, 4.0], [0.235, 0.42, 5.2], [0.315, 0.22, 1.3]];
+const DROP_STEP = 0.06;
+const dropPoint = (d: [number, number, number], t: number, oy: number) => {
+  // hangs nearly plumb; the wire keeps a little of the kinks it was coiled with
+  const [z, len, ph] = d;
+  return new THREE.Vector3(0, oy - 0.016 - t * len, z + 0.011 * Math.sin(t * 3.1 + ph) * t + 0.0016 * Math.sin(t * 13 + ph * 3));
+};
+
+/**
+ * Outrigger for the festive lights as photographed on Pagoda St (a thin rod across a banded clamp
+ * at 2.7 m), with what the rod is there to carry: an eye at each end for the cables that span the
+ * street, a feed cable tied along the rod, a curtain of fairy-light drops and the supply box strapped
+ * to the column. The emitters themselves are the part 'festiveLeds'.
+ */
+function buildFestive(q: 0 | 1 | 2): THREE.BufferGeometry {
+  const m = new Mesher();
+  const R = HLAMP_TOP_RECTS;
+  const oy = HLAMP_FESTIVE.y, or = shaftR(oy) - 0.003, rx = or + 0.007;
+  let from = m.vertexCount;
+  sweepYZ(m, rodPath(HLAMP_FESTIVE.half, oy, q === 0 ? 8 : 1), roundSection(0.005, q === 0 ? 8 : 4), R.rod, { capRect: R.bolt });
+  m.transform(from, T(rx, 0, 0));
+  if (q === 2) return m.build();
+  lathe(m, [[or, oy - 0.012, 's'], [or + 0.0022, oy - 0.011, 's'], [or + 0.0022, oy + 0.011, 's'], [or, oy + 0.012]], R.band, { seg: q === 0 ? 32 : 12, sub: 1 });
+  // supply box strapped to the column under the rod, its lead up to the feed cable
+  const bx = or + 0.021;
+  rbox(m, 0.04, 0.11, 0.07, 0.006, R.jbox, T(bx, 2.45, 0), { seg: q === 0 ? 2 : 1 });
+  // drops
+  for (const d of DROPS) {
+    from = m.vertexCount;
+    const n = q === 0 ? Math.max(4, Math.round(d[1] / 0.04)) : 3;
+    sweepYZ(m, Array.from({ length: n + 1 }, (_, i) => dropPoint(d, i / n, oy)), roundSection(q === 0 ? 0.0012 : 0.0018, q === 0 ? 5 : 3), R.wire, { caps: false });
+    m.transform(from, T(rx, 0, 0));
+  }
+  if (q === 0) {
+    // the band's worm-drive screw housing and two saddle clips on the rod
+    rbox(m, 0.012, 0.013, 0.026, 0.002, R.bolt, RT(-(or + 0.007), oy, 0));
+    for (const z of [-0.022, 0.022]) rbox(m, 0.016, 0.016, 0.01, 0.002, R.bolt, RT(rx, oy, z));
+    // an eye at each end of the rod (the span cables shackle on here)
+    for (const s of [-1, 1]) {
+      from = m.vertexCount;
+      const c = s * (HLAMP_FESTIVE.half + 0.011);
+      sweepYZ(m, Array.from({ length: 15 }, (_, i) => new THREE.Vector3(0, oy + Math.sin((i / 14) * Math.PI * 2) * 0.011, c - s * Math.cos((i / 14) * Math.PI * 2) * 0.011)), roundSection(0.0028, 6), R.eye, { caps: false });
+      m.transform(from, T(rx, 0, 0));
+      // lock nut behind the eye
+      hexBolt(m, 0.013, 0.006, R.bolt, RT(rx, oy, s * (HLAMP_FESTIVE.half - 0.012), (s * Math.PI) / 2, 0, 0), { washer: 0 });
+    }
+    // the tail of a span cable turned back through the +z eye and held by two rope grips
+    from = m.vertexCount;
+    sweepYZ(m, [[0.416, -0.004], [0.422, -0.014], [0.41, -0.021], [0.37, -0.022], [0.32, -0.022], [0.28, -0.021]].map(([z, dy]) => new THREE.Vector3(0, oy + dy, z)), roundSection(0.002, 5), R.eye, { capRect: R.bolt });
+    m.transform(from, T(rx, 0, 0));
+    for (const z of [0.36, 0.315]) rbox(m, 0.011, 0.012, 0.016, 0.002, R.bolt, RT(rx, oy - 0.021, z));
+    // feed cable tied under the rod, the lead from the supply box, and the nylon ties
+    from = m.vertexCount;
+    sweepYZ(m, Array.from({ length: 23 }, (_, i) => new THREE.Vector3(0, oy - 0.0085 - 0.002 * Math.abs(Math.sin((i / 22) * Math.PI * 4.5)), -0.345 + (i / 22) * 0.69)), roundSection(0.0032, 6), R.cable, { capRect: R.bolt });
+    m.transform(from, T(rx, 0, 0));
+    from = m.vertexCount;
+    sweepYZ(m, [[2.505, 0.012], [2.54, 0.016], [2.59, 0.03], [2.64, 0.036], [2.675, 0.03], [2.6915, 0.012]].map(([y, z]) => new THREE.Vector3(0, y, z)), roundSection(0.0032, 6), R.cable, { caps: false });
+    m.transform(from, T(or + 0.012, 0, 0));
+    for (const z of [-0.3, -0.17, -0.02, 0.1, 0.2, 0.265]) rbox(m, 0.014, 0.02, 0.0042, 0.0012, R.cable, RT(rx, oy - 0.004, z), { seg: 1 });
+    for (const y of [2.415, 2.487]) lathe(m, [[or + 0.0003, y - 0.0025, 's'], [or + 0.0016, y - 0.0025, 's'], [or + 0.0016, y + 0.0025, 's'], [or + 0.0003, y + 0.0025]], R.cable, { seg: 24, sub: 1 });
+    // cable gland on top of the box
+    lathe(m, [[0.008, 2.505, 's'], [0.008, 2.512, 's'], [0.0055, 2.514, 's'], [0.0055, 2.52]], R.bolt, { seg: 8, sub: 1, at: [or + 0.012, 0, 0.012] });
+    // moulded holder above each emitter
+    for (const d of DROPS)
+      for (let i = 1; i * DROP_STEP <= d[1] + 1e-6; i++) {
+        const p = dropPoint(d, (i * DROP_STEP) / d[1], oy);
+        lathe(m, [[0.0026, 0.004, 's'], [0.003, 0.006], [0.003, 0.012], [0.0018, 0.014]], R.collar, { seg: 5, sub: 1, at: [rx, p.y, p.z] });
+      }
+  }
+  return m.build();
+}
+
+/** The emitters of the fairy-light drops (one small capsule each; lit at night). */
+function buildFestiveLeds(q: 0 | 1 | 2): THREE.BufferGeometry {
+  const m = new Mesher(256);
+  const oy = HLAMP_FESTIVE.y, rx = shaftR(oy) - 0.003 + 0.007;
+  for (const d of DROPS)
+    for (let i = 1; i * DROP_STEP <= d[1] + 1e-6; i++) {
+      const p = dropPoint(d, (i * DROP_STEP) / d[1], oy);
+      if (q === 2) {
+        const s = 0.006;
+        m.quad(new THREE.Vector3(rx, p.y - s, p.z - s), new THREE.Vector3(rx, p.y - s, p.z + s), new THREE.Vector3(rx, p.y + s, p.z + s), new THREE.Vector3(rx, p.y + s, p.z - s), [0, 0, 8, 8]);
+      } else lathe(m, q === 0 ? [[0.0004, -0.0075], [0.0024, -0.006], [0.0031, -0.001], [0.0029, 0.004, 's'], [0.0004, 0.004]] : [[0.0004, -0.0075], [0.0031, -0.001], [0.0004, 0.004]], [0, 0, 8, 8], { seg: q === 0 ? 6 : 3, sub: 1, at: [rx, p.y, p.z] });
+    }
+  return m.build();
+}
+export const HLAMP_FESTIVE_LEDS = DROPS.reduce((a, d) => a + Math.floor(d[1] / DROP_STEP + 1e-6), 0);
 
 /** One stencilled figure wrapped on the column, facing +x. Figures share hlamp_digits (cells of 128 x 170 in a 512 map). */
 function buildDigit(d: number): THREE.BufferGeometry {
@@ -341,49 +473,180 @@ function buildDigit(d: number): THREE.BufferGeometry {
 export interface HeritageLampObject extends DetailObject {
   glassMaterial: THREE.MeshStandardMaterial;
 }
+export interface HeritageLampOpts {
+  twin: boolean;
+  /** include the festive-light fixings (parts hlampFestive, hlampFestiveLeds); off by default */
+  festive?: boolean;
+}
+export type HeritageLampPart = 'base' | 'top' | 'glass' | 'bulb' | 'festive' | 'festiveLeds';
 
 let glassMat: THREE.MeshStandardMaterial | null = null;
 let bulbMat: THREE.MeshStandardMaterial | null = null;
+let ledMat: THREE.MeshStandardMaterial | null = null;
 let digitMat: THREE.MeshStandardMaterial | null = null;
 const geoCache = new Map<string, THREE.BufferGeometry>();
 const cached = (k: string, f: () => THREE.BufferGeometry) => geoCache.get(k) ?? (geoCache.set(k, f()), geoCache.get(k)!);
 
 /** Geometry of one part at one level (the texture baker reads LOD 0). */
-export function heritageLampGeometry(part: 'base' | 'top' | 'glass' | 'bulb', q: 0 | 1 | 2, twin: boolean): THREE.BufferGeometry {
-  return cached(`${part}${q}${twin}`, () => (part === 'base' ? buildBase(q) : part === 'top' ? buildTop(q, twin) : part === 'glass' ? buildGlass(q, twin) : buildBulb(q, twin)));
+export function heritageLampGeometry(part: HeritageLampPart, q: 0 | 1 | 2, twin: boolean): THREE.BufferGeometry {
+  return cached(`${part}${q}${twin}`, () =>
+    part === 'base' ? buildBase(q) : part === 'top' ? buildTop(q, twin) : part === 'glass' ? buildGlass(q, twin) : part === 'bulb' ? buildBulb(q, twin) : part === 'festive' ? buildFestive(q) : buildFestiveLeds(q)
+  );
 }
 
 const PAINT = { farRoughness: 0.5, farMetalness: 0.05 };
 
-export function buildHeritageLamp(o: { twin: boolean }): HeritageLampObject {
+// ---- night state -----------------------------------------------------------------------------------
+// One switch for every post (the materials are shared). At night:
+//   the LED module's face is a hot emissive source (its emitters far above the bloom threshold);
+//   the lantern's own surfaces near a module are lit by it in the shader: a local point-light term
+//     added to the emissive of hlamp_top (inverse-square falloff from HLAMP_LIGHTS, cut off at
+//     0.4 m, no shadowing), so the lining, frame, glazing bars and brackets glow without a real
+//     light per lantern;
+//   the dust film on the panes scatters the lamp's light (emissive weighted by the film's opacity).
+// The pool on the ground and on the walls is the game's light field, placed at HLAMP_LIGHTS.
+const NIGHT = {
+  glow: { value: new THREE.Vector4(0, 0, 0, 0) },
+  lamps: { value: [new THREE.Vector3(...HLAMP_LIGHTS.hi), new THREE.Vector3(...HLAMP_LIGHTS.lo)] },
+};
+const WARM = new THREE.Color(HLAMP_LIGHTS.color);
+
+/** adds the lamp's light on the lantern's own surfaces to a material of the hlamp_top set */
+function addLampGlow(mat: THREE.MeshStandardMaterial) {
+  if (mat.userData.hlampGlow) return mat;
+  mat.userData.hlampGlow = true;
+  const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey;
+  mat.onBeforeCompile = (sh, r) => {
+    prev.call(mat, sh, r);
+    sh.uniforms.uHlGlow = NIGHT.glow;
+    sh.uniforms.uHlLamp = NIGHT.lamps;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vHlPos;\nvarying vec3 vHlNor;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHlPos = position;\nvHlNor = normal;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec4 uHlGlow;\nuniform vec3 uHlLamp[2];\nvarying vec3 vHlPos;\nvarying vec3 vHlNor;')
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+         if ( uHlGlow.a > 0.0 ) {
+           vec3 hlN = normalize( vHlNor );
+           for ( int i = 0; i < 2; i ++ ) {
+             vec3 hlD = uHlLamp[ i ] - vHlPos;
+             float hlR = length( hlD );
+             float hlNdl = clamp( dot( hlN, hlD / max( hlR, 0.001 ) ) * 0.8 + 0.2, 0.0, 1.0 );
+             float hlBelow = mix( 1.0, 0.45, smoothstep( -0.04, 0.03, vHlPos.y - uHlLamp[ i ].y ) );
+             float hlFall = ( 1.0 - smoothstep( 0.2, 0.4, hlR ) ) / ( 1.0 + hlR * hlR * 90.0 );
+             totalEmissiveRadiance += ( diffuseColor.rgb + 0.012 ) * uHlGlow.rgb * ( hlNdl * hlBelow * hlFall );
+           }
+         }`
+      );
+  };
+  mat.customProgramCacheKey = () => prevKey.call(mat) + '-hlglow';
+  return mat;
+}
+
+function makeGlass(): THREE.MeshStandardMaterial {
+  const map = new THREE.TextureLoader().load('/textures/objects/hlamp_glass_a.webp');
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  // Clear panes. The map's alpha is the film of dust and the dirt along the beads; on top of that
+  // the pane mirrors the scene's environment (the engine's map: no texture of our own) with a
+  // Fresnel term, and that reflection is NOT thinned by the pane's transparency: the shader turns
+  // "film + reflection over what is behind" into one blended colour and alpha.
+  const m = new THREE.MeshStandardMaterial({ map, color: '#dfe9e4', transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.045, metalness: 0, emissive: WARM, emissiveIntensity: 0, envMapIntensity: 1.25 });
+  m.name = 'obj:hlamp:glass';
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `{
+         // (a lamp or the sun mirrored in a pane this smooth would overflow the frame buffer: cap it)
+         vec3 gSpec = min( reflectedLight.directSpecular + reflectedLight.indirectSpecular, vec3( 24.0 ) );
+         vec3 gBody = outgoingLight - gSpec;
+         float gNv = saturate( dot( normal, normalize( vViewPosition ) ) );
+         float gFres = 0.04 + 0.96 * pow( 1.0 - gNv, 5.0 );
+         float gFilm = diffuseColor.a;
+         float gA = 1.0 - ( 1.0 - gFilm ) * ( 1.0 - gFres );
+         outgoingLight = ( gBody * gFilm + gSpec ) / max( gA, 0.001 );
+         diffuseColor.a = gA;
+       }
+       #include <opaque_fragment>`
+    );
+  };
+  m.customProgramCacheKey = () => 'hlamp-glass';
+  return m;
+}
+
+function makeBulb(): THREE.MeshStandardMaterial {
+  // off: a milky diffuser with the yellow emitters faintly showing; on: each emitter a hot spot
+  const m = new THREE.MeshStandardMaterial({ color: '#e4e2d8', emissive: WARM, emissiveIntensity: 0, roughness: 0.32, metalness: 0 });
+  m.name = 'obj:hlamp:bulb';
+  m.defines = { USE_UV: '' };
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+         vec2 ledC = fract( vUv * 6.0 ) - 0.5;
+         float ledDot = exp( - dot( ledC, ledC ) * 34.0 ) * step( vUv.x, 1.0 );
+         float ledEdge = step( 1.0, vUv.x );
+         diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.98, 0.86, 0.42 ), ledDot * 0.55 ) * mix( 1.0, 0.5, ledEdge );`
+      )
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= mix( 0.32 + 2.6 * ledDot, 0.55, ledEdge );');
+  };
+  m.customProgramCacheKey = () => 'hlamp-led';
+  return m;
+}
+
+function materials() {
   if (!glassMat) {
-    const map = new THREE.TextureLoader().load('/textures/objects/hlamp_glass_a.webp');
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.anisotropy = 4;
-    // clear panes: the map's alpha is the film of dust and the dirt along the beads
-    glassMat = new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.06, metalness: 0, emissive: '#ffd89a', emissiveIntensity: 0, envMapIntensity: 1.6 });
-    glassMat.name = 'obj:hlamp:glass';
-    bulbMat = new THREE.MeshStandardMaterial({ color: '#e9e6dc', emissive: '#ffd08a', emissiveIntensity: 0, roughness: 0.28, metalness: 0 });
-    bulbMat.name = 'obj:hlamp:bulb';
+    glassMat = makeGlass();
+    bulbMat = makeBulb();
+    ledMat = new THREE.MeshStandardMaterial({ color: '#d9d6c8', emissive: '#ffe2b0', emissiveIntensity: 0, roughness: 0.3, metalness: 0 });
+    ledMat.name = 'obj:hlamp:festiveLeds';
   }
+  return { glass: glassMat!, bulb: bulbMat!, led: ledMat! };
+}
+const topMat = (q: 0 | 1 | 2) => {
+  const m = objectMaterial({ set: 'hlamp_top', finish: 'castpaint', level: q, ...PAINT });
+  return q < 2 ? addLampGlow(m) : m;
+};
+
+function setLampNight(night: boolean) {
+  const M = materials();
+  NIGHT.glow.value.set(WARM.r * 2.4, WARM.g * 2.4, WARM.b * 2.4, night ? 1 : 0);
+  M.glass.emissiveIntensity = night ? 0.3 : 0;
+  M.bulb.emissiveIntensity = night ? 3.2 : 0;
+  M.led.emissiveIntensity = night ? 2.6 : 0;
+}
+
+const festiveParts = (q: 0 | 1 | 2): Part[] => [
+  { name: 'hlampFestive', geometry: heritageLampGeometry('festive', q, false), material: topMat(q) },
+  { name: 'hlampFestiveLeds', geometry: heritageLampGeometry('festiveLeds', q, false), material: materials().led, castShadow: false },
+];
+
+export function buildHeritageLamp(o: HeritageLampOpts): HeritageLampObject {
+  const M = materials();
   const lod = (q: 0 | 1 | 2) => {
     const parts: Part[] = [
       { name: 'hlampBase', geometry: heritageLampGeometry('base', q, o.twin), material: objectMaterial({ set: 'hlamp_base', finish: 'castpaint', level: q, ...PAINT }) },
-      { name: 'hlampTop', geometry: heritageLampGeometry('top', q, o.twin), material: objectMaterial({ set: 'hlamp_top', finish: 'castpaint', level: q, ...PAINT }) },
-      { name: 'hlampBulb', geometry: heritageLampGeometry('bulb', q, o.twin), material: bulbMat!, castShadow: false },
-      { name: 'hlampGlass', geometry: heritageLampGeometry('glass', q, o.twin), material: glassMat!, castShadow: false },
+      { name: 'hlampTop', geometry: heritageLampGeometry('top', q, o.twin), material: topMat(q) },
+      { name: 'hlampBulb', geometry: heritageLampGeometry('bulb', q, o.twin), material: M.bulb, castShadow: false },
+      { name: 'hlampGlass', geometry: heritageLampGeometry('glass', q, o.twin), material: M.glass, castShadow: false },
     ];
+    if (o.festive) parts.push(...festiveParts(q));
     return new ObjectLod(parts);
   };
-  return {
-    lods: [lod(0), lod(1), lod(2)],
-    lodDistances: [14, 45],
-    glassMaterial: glassMat!,
-    setNight(night: boolean) {
-      glassMat!.emissiveIntensity = night ? 0.25 : 0;
-      bulbMat!.emissiveIntensity = night ? 6 : 0;
-    },
-  };
+  return { lods: [lod(0), lod(1), lod(2)], lodDistances: [14, 45], glassMaterial: M.glass, setNight: setLampNight };
+}
+
+/**
+ * The festive-light fixings on their own (same local frame as the post), for the posts that carry
+ * them: place with the post's matrix. Parts: hlampFestive (rod, clamp, eyes, cables, drops, supply
+ * box; hlamp_top textures) and hlampFestiveLeds (the emitters, lit by setNight).
+ */
+export function buildLampFestive(): DetailObject {
+  const lod = (q: 0 | 1 | 2) => new ObjectLod(festiveParts(q));
+  return { lods: [lod(0), lod(1), lod(2)], lodDistances: [14, 45], setNight: setLampNight };
 }
 
 /**

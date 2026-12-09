@@ -1,164 +1,479 @@
 {
-  "title": "6. Pagoda St street-market kiosk with its goods",
-  "noBefore": true,
-  "shots": {
-    "context": {
-      "pos": [
-        3.6,
-        1.65,
-        6.2
-      ],
-      "target": [
-        0,
-        1.5,
-        0.6
-      ],
-      "fov": 50
-    },
-    "threeq": {
-      "pos": [
-        -2.6,
-        1.6,
-        3.6
-      ],
-      "target": [
-        -0.6,
-        1.1,
-        1.2
-      ],
-      "fov": 46
-    },
-    "close": {
-      "pos": [
-        -0.55,
-        1.25,
-        2.35
-      ],
-      "target": [
-        -0.75,
-        1.02,
-        1.65
-      ],
-      "fov": 46
-    },
-    "rake": {
-      "pos": [
-        -2.9,
-        0.9,
-        1.6
-      ],
-      "target": [
-        -2.1,
-        0.5,
-        1.2
-      ],
-      "fov": 46,
-      "sun": {
-        "az": 0.9,
-        "el": 0.3
-      },
-      "envScale": 0.5,
-      "sunScale": 1.3
-    },
-    "wall": {
-      "pos": [
-        0.5,
-        1.55,
-        0.4
-      ],
-      "target": [
-        0.1,
-        1.6,
-        -1.15
-      ],
-      "fov": 50
-    },
-    "cards": {
-      "pos": [
-        0.3,
-        1.7,
-        -0.62
-      ],
-      "target": [
-        0.05,
-        1.68,
-        -1.15
-      ],
-      "fov": 46
-    },
-    "sign": {
-      "pos": [
-        1.2,
-        1.6,
-        4.6
-      ],
-      "target": [
-        0.4,
-        2.75,
-        1.4
-      ],
-      "fov": 40
-    },
-    "table": {
-      "pos": [
-        1.9,
-        1.5,
-        2.5
-      ],
-      "target": [
-        1.25,
-        0.95,
-        1.55
-      ],
-      "fov": 40
-    }
+ "title": "6. Pagoda St street-market kiosk with its goods (second pass: soft stock, 190 designs, fittings, lighting, night)",
+ "noBefore": true,
+ "shots": {
+  "context": {
+   "pos": [
+    3.4,
+    1.65,
+    6.9
+   ],
+   "target": [
+    0.1,
+    1.45,
+    0.8
+   ],
+   "fov": 50
   },
-  "refs": [
+  "threeq": {
+   "pos": [
+    -2.9,
+    1.6,
+    4.5
+   ],
+   "target": [
+    -0.3,
+    1.3,
+    0.8
+   ],
+   "fov": 50
+  },
+  "close": {
+   "pos": [
+    -1.05,
+    1.62,
+    -0.52
+   ],
+   "target": [
+    -1.3,
+    1.56,
+    -1.13
+   ],
+   "fov": 46
+  },
+  "rake": {
+   "pos": [
+    -2.8,
+    0.8,
+    2.05
+   ],
+   "target": [
+    -2.1,
+    0.6,
+    1.2
+   ],
+   "fov": 40,
+   "sun": {
+    "az": -1.25,
+    "el": 0.32
+   },
+   "envScale": 0.5,
+   "sunScale": 1.3
+  },
+  "fans": {
+   "pos": [
+    0.12,
+    1.6,
+    -0.2
+   ],
+   "target": [
+    0.0,
+    1.55,
+    -1.13
+   ],
+   "fov": 50
+  },
+  "magnets": {
+   "pos": [
+    1.0,
+    1.82,
+    -0.55
+   ],
+   "target": [
+    1.12,
+    1.8,
+    -1.13
+   ],
+   "fov": 46
+  },
+  "plush": {
+   "pos": [
+    1.4,
+    1.72,
+    -0.62
+   ],
+   "target": [
+    2.03,
+    1.66,
+    -0.68
+   ],
+   "fov": 50
+  },
+  "baskets": {
+   "pos": [
+    0.7,
+    1.5,
+    2.3
+   ],
+   "target": [
+    0.85,
+    1.0,
+    1.55
+   ],
+   "fov": 46
+  },
+  "totes": {
+   "pos": [
+    -1.25,
+    1.45,
+    2.55
+   ],
+   "target": [
+    -1.42,
+    1.3,
+    1.66
+   ],
+   "fov": 50
+  },
+  "tees": {
+   "pos": [
+    -1.2,
+    1.75,
+    0.55
+   ],
+   "target": [
+    -2.04,
+    1.6,
+    0.15
+   ],
+   "fov": 50
+  },
+  "charms": {
+   "pos": [
+    0.7,
+    1.8,
+    2.62
+   ],
+   "target": [
+    0.85,
+    1.95,
+    1.88
+   ],
+   "fov": 46
+  },
+  "spinner": {
+   "pos": [
+    1.95,
+    1.5,
+    2.5
+   ],
+   "target": [
+    1.78,
+    1.35,
+    1.8
+   ],
+   "fov": 46
+  },
+  "snacks": {
+   "pos": [
+    -0.05,
+    1.4,
+    2.55
+   ],
+   "target": [
+    -0.2,
+    0.85,
+    1.7
+   ],
+   "fov": 46
+  },
+  "lanterns": {
+   "pos": [
+    -0.7,
+    1.7,
+    2.35
+   ],
+   "target": [
+    -0.3,
+    2.22,
+    1.2
+   ],
+   "fov": 46
+  },
+  "corner": {
+   "pos": [
+    -0.1,
+    1.6,
+    1.35
+   ],
+   "target": [
+    1.5,
+    1.25,
+    0.2
+   ],
+   "fov": 62
+  },
+  "tubes": {
+   "pos": [
+    0.1,
+    1.45,
+    0.7
+   ],
+   "target": [
+    1.9,
+    1.75,
+    -0.9
+   ],
+   "fov": 60
+  },
+  "designsA": {
+   "pos": [
+    0,
+    1.75,
+    6.2
+   ],
+   "target": [
+    0,
+    1.75,
+    0
+   ],
+   "fov": 46,
+   "sun": {
+    "az": 0.45,
+    "el": 0.85
+   }
+  },
+  "designsB": {
+   "pos": [
+    0,
+    1.75,
+    6.2
+   ],
+   "target": [
+    0,
+    1.75,
+    0
+   ],
+   "fov": 46,
+   "sun": {
+    "az": 0.45,
+    "el": 0.85
+   }
+  }
+ },
+ "refs": [
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(01).jpg",
+   "date": "2025-02-24",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "lamp_post/lamp_post_1.jpg: gift kiosk, left: posts, deck, leaning fascia, unit plate, card walls, white racks; right: fans, cloth on hangers, basket stand, flaking post"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(02).jpg",
+   "date": "2025-02-24",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "lamp_post/lamp_post_2.jpg: fan wall, hanging red charms, lanterns under the fascia, spinner rack, flaking posts"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Souvenir_shops_in_Chinatown_20260703_-_01.jpg",
+   "date": "2026-07-05",
+   "licence": "CC BY 4.0 (Wiki Asmah)",
+   "note": "set3/kiosk_goods/kiosk_goods_03.jpg: pegboard gondolas of bagged keyring cards, magnet board, plush on straps, price toppers"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Souvenir_shops_in_Chinatown_20260703_-_02.jpg",
+   "date": "2026-07-05",
+   "licence": "CC BY 4.0 (Wiki Asmah)",
+   "note": "set3/kiosk_goods/kiosk_goods_04.jpg: the kiosk row in 2026, racks and spinners out front"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Kaohsiung_Bear_%E9%AB%98%E9%9B%84%E7%86%8A_souvenirs_at_a_store_near_Dragon_and_Tiger_Pagodas_(2026).jpg",
+   "date": "2026-01-17",
+   "licence": "CC BY 4.0 (Chainwit.)",
+   "note": "set3/kiosk_goods/kiosk_goods_01.jpg: plush in baskets and bags, folded totes and shirts (looked at for how soft stock sits; not Singapore)"
+  }
+ ],
+ "refCrops": [
+  {
+   "file": "lamp_post/lamp_post_1.jpg",
+   "box": [
+    0,
+    380,
+    900,
+    1230
+   ],
+   "credit": "Pagoda Street, Singapore, 2025 (01), Bahnfrend, CC BY-SA 4.0"
+  },
+  {
+   "file": "set3/kiosk_goods/kiosk_goods_03.jpg",
+   "box": [
+    220,
+    290,
+    1430,
+    1010
+   ],
+   "credit": "Souvenir shops in Chinatown 20260703 - 01, Wiki Asmah, CC BY 4.0"
+  }
+ ],
+ "refBeside": [],
+ "sheetExtra": [],
+ "numbers": [
+  "designs: {after-lod0.designs.total} distinct pieces of artwork (cards {after-lod0.designs.card}, keyring pieces {after-lod0.designs.charm}, magnets {after-lod0.designs.magnet}, snack bags {after-lod0.designs.snack}, boxes {after-lod0.designs.box}, price cards {after-lod0.designs.price}, plush {after-lod0.designs.plush}, totes {after-lod0.designs.tote}, T-shirts {after-lod0.designs.tee}, fans {after-lod0.designs.fan}, charm pendants {after-lod0.designs.pendant}, lanterns {after-lod0.designs.lantern}); shapes on top of that, not counted: 8 magnet outlines, 6 keyring outlines, 6 plush species",
+  "items placed in one kiosk: {after-lod0.placedTotal} ({after-lod0.placed}; cards are counted one per card on a hook)",
+  "triangles per part, LOD 0 / 1 / 2: {after-lod0.parts}",
+  "textures (own): kiosk 3 x 1024 (frame), kfit 3 x 1024 (fittings), kgoods 1024 albedo + 512 normal + 512 ORM, ksoft the same, klod 1024 albedo with alpha (far panels); shared 256 detail tiles powder, plastic, cloth, fur. At most 4 samplers per material at LOD 0 (albedo, normal, ORM, detail), 3 at LOD 1, 1 at LOD 2 and on the far panels. Decoded, with mip chains: 5.3 MB per 1024 map, 1.3 MB per 512 map: 16 + 16 + 8 + 8 + 5.3 = 53 MB for every kiosk in the world together",
+  "night: setNight(true) raises one shared uniform (stock emits albedo x 0.46 x a per-vertex term baked from the four battens, 0.16 by day) and the tube material from 1.1 to 1.45; no light is created by the builder. lodDistances 12 m and 45 m"
+ ],
+ "fallsShort": [
+  "Artwork: the 190 designs are drawn by code. They carry ink mottle, grain, a soft edge and film glare, but beside the photographs they still read as flat-colour illustration; real souvenir prints are busier (photographic skylines, foil, glitter). At 1 texel per mm a card's small lettering is soft at 0.5 m.",
+  "Cellophane is the card's own gloss and wrinkle map, not a separate clear bag: no see-through margin, no bag standing off the card. Plush is a smooth body with a fur detail tile: no fuzzy silhouette. Cloth has folds but no thickness or seams in relief.",
+  "Runs repeat: one hook run or shelf row is one design, as in the shops, and with 24 card designs on 117 hooks the same card appears in 4 or 5 places on the wall (the keyring pieces differ).",
+  "Light: the stock is lit by a per-vertex term baked from the four battens, with no shadows from it; one kiosk is one arrangement, so every instance sells the same things in the same places (turn or mirror instances, or bake a second layout, to hide it).",
+  "Structure not changed in this pass: no glazed roof lantern or awning arms (photo 02 shows them on some kiosks); the back and the outer sides are plain sheet. The fascia and shop name are invented on purpose; PSSF-64 is the real plate in photo 01.",
+  "LOD 1 and LOD 2 show the stock as flat painted panels and cut-outs (alpha tested): correct from in front, thin from the side; the cut-outs do not show the keyring pieces' relief or the rack's depth.",
+  "Not wired into the game (see docs/objects/notes/kiosk.md): the street still uses buildPagodaStalls in greenery.ts. Not yet seen on a GPU; SwiftShader only."
+ ],
+ "sheetTop": [
+  {
+   "label": "NIGHT (the game's night scene; setNight(true) plus the two optional real lights of KIOSK_LIGHTS) and the lighting by day",
+   "items": [
     {
-      "page": "https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(01).jpg",
-      "date": "2025-02-24",
-      "licence": "CC BY-SA 4.0 (Bahnfrend)",
-      "note": "gift kiosk, left: posts, deck, fascia, unit plate, card walls, racks, table of boxes"
+     "img": "after-lod0-context-night",
+     "cap": "night, 5 m",
+     "w": "small"
     },
     {
-      "page": "https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(02).jpg",
-      "date": "2025-02-24",
-      "licence": "CC BY-SA 4.0 (Bahnfrend)",
-      "note": "kiosks both sides: fans and hanging charms, peeling posts, glass roof lantern"
-    }
-  ],
-  "refCrops": [
+     "img": "after-lod0-threeq-night",
+     "cap": "night, 2 m",
+     "w": "small"
+    },
     {
-      "file": "lamp_post/lamp_post_1.jpg",
-      "box": [
-        0,
-        380,
-        900,
-        1230
-      ],
-      "credit": "Pagoda Street, Singapore, 2025 (01), Bahnfrend, CC BY-SA 4.0"
+     "img": "after-lod0-close-night",
+     "cap": "night, 0.5 m: keyring wall",
+     "w": "small"
+    },
+    {
+     "img": "after-lod0-tubes",
+     "cap": "day: battens, fan, switch and socket",
+     "w": "small"
     }
-  ],
-  "refBeside": [
-    "threeq"
-  ],
-  "sheetExtra": [
-    "wall",
-    "cards",
-    "sign",
-    "table"
-  ],
-  "numbers": [
-    "one kiosk bay with two racks and a table: about 950 hanging cards and 600 boxes (counted from the layout: 45 x 14 and 25 x 14 hooks less sold-out gaps; two racks and a table), each its own geometry at LOD 0 and LOD 1",
-    "textures: kiosk (structure) and kgoods (64 invented packs), each albedo, normal, ORM at 1024; detail_powder and detail_plastic 256 shared; at most 4 samplers per material"
-  ],
-  "fallsShort": [
-    "The packs are flat printed faces on boxes and cards: no blister bubbles, cellophane bags, plush toys, tote bags, fans or hanging charms, which make up much of what the photographs show. The artwork is simple vector motifs; beside the photograph it reads as too clean and too evenly coloured.",
-    "Goods are in rows by design but with only 63 designs, repeats are visible at close range.",
-    "No interior lighting (the real kiosks are brightly lit inside by LED tubes), no shopkeeper stool, till, cables, air curtain, or the hanging stock along the front beam.",
-    "Structure: the photographs show a glazed roof lantern behind the fascia and awning arms on some kiosks; here the clerestory is a plain glass band. The back of the kiosk is not visible in any photograph and is a plain panel.",
-    "Fascia artwork and shop name are invented on purpose (real shops are not copied); the unit plate PSSF-64 is the real plate seen in photo 01.",
-    "Not wired into the game: the street still uses the kiosks built in greenery.ts. This object is workshop-only until its footprint and collision are matched to those.",
-    "LOD 1 is 11,040 triangles, heavy for a street level if many kiosks are close; LOD 2 shows the goods atlas as a flat wall."
-  ]
+   ]
+  }
+ ],
+ "checked": [
+  "set3/kiosk_goods/kiosk_goods_03.jpg, keyring gondola at left (photo x 230-800, y 300-900): bagged card 65 px wide x 165 px tall = 1 : 2.54 -> model 58 x 142 mm = 1 : 2.45. Hook pitch across 104 px = 1.60 card widths -> 94 mm = 1.62. Row pitch 195 px = 1.18 card heights -> 172 mm = 1.21. Split ring 31 px = 0.48 card widths -> 25 mm = 0.43. Cards on a hook: 3 to 6 visible, fanned to the right, a run of 2 to 4 hooks per card design, keyring pieces differing hook to hook -> 1 to 5 per hook (0 on 6% of hooks), runs of 1 to 3, strays of the next design 12%",
+  "same photo, colours (mean of saturated pixels in the region, the shop is lit by track spots): card border purple #462f4f and red #903d45, pegboard darkest 30% #040c09 -> card inks #6b3fa0 and #c8202b before the print pass, pegboard albedo #1b1b1d to #2b2a2c. The render is darker or lighter with its light; hues were matched, not exposure",
+  "same photo, magnet board (x 1010-1400, y 330-1440): 4 to 5 magnets across the board, about 80 px each against the 65 px card, so about 75 mm; outlines round, rounded square, fan, heart, arch, scalloped, skyline cut; pairs of one design side by side -> 86 mm, 7 across at 104 mm pitch, the same seven outlines plus a lozenge, 45% of neighbours paired, 7% gone",
+  "same photo, plush on straps (x 790-950, y 360-1150): 2 toys at each of 3 levels per strap, round bodies about 0.8 to 1 magnet wide (they hang deeper in the shop), cord loop and a swing tag -> 4 straps x 3 levels x 2, body 117 mm wide, loop and tag; 8% gone",
+  "same photo, price toppers: printed board with a leaf border, \"1 FOR $1\" / \"5 FOR $10\" lettering in red, about 4.9 card widths wide -> toppers with invented shop name \"Nanyang Gift House\", \"1 FOR $3 / 5 FOR $10\", 360 mm (6.2 card widths: wider than the photo)",
+  "lamp_post/lamp_post_2.jpg, kiosk at right (x 1260-1480, y 560-760): open fans in 4 overlapping rows on a dark ground, yellow with red flowers, pink, black, each about as wide as a third of the bay; closed fans standing in a holder below -> 14 open fans in rows of 4/3/4/3 on black cloth, 450 mm span, 12 closed in a tub",
+  "same photo (x 1490-1570, y 600-900) and lamp_post_1.jpg right edge: red knot charms hanging in a dense block from a rail, small lanterns in a row under the fascia -> 36 charms on a 3-bar hanging rack, 9 paper lanterns and 8 charms along the beam",
+  "lamp_post/lamp_post_2.jpg, post at left (x 268-300, y 560-1230): paint flaking in sheets over the lower three quarters, light 40% of pixels #7f7f7c (in shade), dark 30% #363739 -> flakes up to 1.7 m of the 2.3 m post (74%), densest below 1 m, paint albedo #c3c3ba, old coat #4d5357 to #3c4145, rust only below 0.55 m",
+  "lamp_post/lamp_post_1.jpg, kiosk at left (crop 0,380-900,1230): fascia leaning out, red ground with leaves and white italic name, red unit plate PSSF-64 on the roof edge, floodlights on arms, dark board deck one step up, white tiered racks under the canopy -> kept from the first pass; fascia lettering now at 235 px/m (two atlas rows); racks now carry bags, not only boxes",
+  "not in any photograph (built from general knowledge, generic): the counter, cash box, calculator, stool, wall fan, battens, switch, socket and cable routes; the back of the kiosk; the tote stand and T-shirt rails (photos show cloth on hangers and totes only at a distance)"
+ ],
+ "sheetWidth": 1900,
+ "parts": {
+  "goods": {
+   "title": "6. Pagoda St kiosk: the stock at arm's length (LOD 0) and one of every design. Main sheet: kiosk.jpg",
+   "topOnly": true,
+   "sheetWidth": 1900,
+   "sheetTop": [
+    {
+     "label": "camera 0.5-0.8 m from the stock: fan wall (pleated leaves on bamboo sticks); plush on hanging straps; plush in baskets, boxed sweets, price cards; tote bags on the grid stand",
+     "items": [
+      {
+       "img": "after-lod0-fans",
+       "cap": "fans",
+       "w": "small"
+      },
+      {
+       "img": "after-lod0-plush",
+       "cap": "plush, straps",
+       "w": "small"
+      },
+      {
+       "img": "after-lod0-baskets",
+       "cap": "plush, baskets",
+       "w": "small"
+      },
+      {
+       "img": "after-lod0-totes",
+       "cap": "tote bags",
+       "w": "small"
+      }
+     ]
+    },
+    {
+     "label": "T-shirts on hangers; knot charms with tassels; spinner of keyring cards; magnets of eight outlines",
+     "items": [
+      {
+       "img": "after-lod0-tees",
+       "cap": "T-shirts",
+       "w": "small"
+      },
+      {
+       "img": "after-lod0-charms",
+       "cap": "charms",
+       "w": "small"
+      },
+      {
+       "img": "after-lod0-spinner",
+       "cap": "spinner",
+       "w": "small"
+      },
+      {
+       "img": "after-lod0-magnets",
+       "cap": "magnets",
+       "w": "small"
+      }
+     ]
+    },
+    {
+     "label": "snack bags on the raked rack; lanterns and charms along the front beam; stool, counter, cash box, calculator, wall fan; keyring wall (also on the main sheet)",
+     "items": [
+      {
+       "img": "after-lod0-snacks",
+       "cap": "snack bags",
+       "w": "small"
+      },
+      {
+       "img": "after-lod0-lanterns",
+       "cap": "beam lanterns",
+       "w": "small"
+      },
+      {
+       "img": "after-lod0-corner",
+       "cap": "stool / till / fan",
+       "w": "small"
+      },
+      {
+       "img": "after-lod0-close",
+       "cap": "keyring cards",
+       "w": "small"
+      }
+     ]
+    },
+    {
+     "label": "DESIGNS 1-134, each as the 3D item the kiosk uses: 24 bagged keyring cards, 24 keyring pieces, 40 magnets, 8 boxes, 16 snack bags, 4 lanterns, 8 price cards and toppers, 10 knot charms",
+     "items": [
+      {
+       "img": "after-lod0-designsA",
+       "cap": "",
+       "w": "full"
+      }
+     ]
+    },
+    {
+     "label": "DESIGNS 135-{after-lod0.designs.total}: 16 plush toys, 12 tote bags, 12 T-shirts, 16 folding fans",
+     "items": [
+      {
+       "img": "after-lod0-designsB",
+       "cap": "",
+       "w": "full"
+      }
+     ]
+    }
+   ],
+   "numbers": [
+    "designs: {after-lod0.designs.total} = {after-lod0.designs}; counted from GOODS_COUNTS in src/game/objects/kioskGoods.ts, one atlas cell each (tools/workshop/bake/kioskArt.ts draws them)",
+    "items placed in one kiosk: {after-lod0.placedTotal} = {after-lod0.placed}"
+   ],
+   "checked": [],
+   "refs": [],
+   "fallsShort": [
+    "see the main sheet, docs/objects/shots/kiosk.jpg"
+   ]
+  }
+ }
 }

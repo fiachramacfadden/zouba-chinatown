@@ -111,6 +111,62 @@
         -0.4
       ],
       "fov": 40
+    },
+    "corner": {
+      "pos": [
+        0.62,
+        1.2,
+        0.62
+      ],
+      "target": [
+        0.36,
+        1.1,
+        0.2
+      ],
+      "fov": 26
+    },
+    "graze": {
+      "pos": [
+        1.3,
+        0.45,
+        0.3
+      ],
+      "target": [
+        0.0,
+        0.75,
+        0.1
+      ],
+      "fov": 34,
+      "sun": {
+        "az": -0.92,
+        "el": 0.47
+      }
+    },
+    "legs": {
+      "pos": [
+        0.95,
+        0.38,
+        1.05
+      ],
+      "target": [
+        0.15,
+        0.14,
+        0.1
+      ],
+      "fov": 40
+    },
+    "nightBoth": {
+      "pos": [
+        2.2,
+        1.5,
+        3.6
+      ],
+      "target": [
+        -0.7,
+        1.9,
+        -0.1
+      ],
+      "fov": 50
     }
   },
   "refs": [
@@ -131,6 +187,11 @@
       "date": "2019-11-04",
       "licence": "CC BY-SA 4.0 (Dietmar Rabich)",
       "note": "vertical blue light-box sign on a shophouse front: frame, faces, cap, fixings"
+    },
+    {
+      "page": "https://commons.wikimedia.org/wiki/File:Lanterns,_Pagoda_Street_-_panoramio.jpg",
+      "licence": "CC BY-SA 3.0",
+      "note": "looked at for the hanging sign (set2/lantern_signs/lantern_signs_04.jpg): shows a flat light box of another kind, nothing used"
     }
   ],
   "refCrops": [
@@ -169,21 +230,81 @@
     "threeq"
   ],
   "sheetExtra": [
-    "menu",
-    "back",
-    "sign",
-    "bracket"
+    "corner",
+    "graze",
+    "legs",
+    "back"
   ],
   "numbers": [
-    "A-frame: LOD 0 7,096 triangles, LOD 1 2,600, LOD 2 220; hanging sign: 3,140 / 868 / 112 (the sheet totals both plus the stand-in wall)",
-    "textures: one shared 1024 set ssigns (albedo, normal, ORM); the light-box faces reuse the albedo as their glow map; detail_powder 256 shared; at most 4 samplers per material"
+    "A-frame (measured from the workshop totals less the unchanged hanging sign and the stand-in wall): LOD 0 3,836 triangles (frame, legs and fittings 3,276; two cover sheets 560; was 7,096), LOD 1 236 (was 2,600), LOD 2 32 (was 220). Hanging sign unchanged: 3,140 / 868 / 112. lodDistances 8 m and 26 m for the A-frame",
+    "textures: one shared 1024 set ssigns (albedo, normal, ORM); detail_powder 256 for the metal, detail_plastic 256 for the cover; the light-box faces reuse the albedo as their glow map. Samplers per material: frame 4 / 3 / 1, cover 4 / 3 (the cover is not drawn at LOD 2), light-box face 2. Two draw calls for the A-frame at LOD 0 and 1 (frame, cover), one at LOD 2",
+    "the snap frame: four extruded profiles 32 mm wide and 14 mm deep (outer wall, rounded shoulder, hinge groove, sprung flap sloping to a lip on the cover), each cut to 45 degrees at both ends; joints open 0.15 to 0.3 mm, bars up to 0.35 mm out of flush, four flap ends left 0.6 to 1.4 mm proud; cover sheet bowed 4.5 mm with a 0.9 mm ripple; legs 25 mm square tube, feet 8 to 20 mm off true, three of the four kinked 0.11 to 0.22 m above the ground",
+    "CHECKED against lamp_post/lamp_post_3.jpg (Pagoda Street 2025 (03)), the two A-frames at x 1100-1320, y 860-1160, read off a four-times enlargement: both are bare frames on legs seen from the side, one silver aluminium, one black. Black stand: apex about (1215, 880), feet about (1142, 1142) and (1310, 1150), lower edge of its panel about y 1075: the panel takes 195 of 265 px of the height (74%), the legs 26%. Model: panel with its frame 0.948 m of 1.23 m up the slope (77%), legs 0.276 m (22%).",
+    "CHECKED same photo, half-angle of the open stand: half the foot spread over the height is about 84 / 265 px = 0.32 (17.6 degrees) in an oblique view; model 0.30 rad (17.2 degrees).",
+    "CHECKED same photo, the silver stand's near leg (rows 890-1010, about x 1134-1167): #727076 to #9a989b, a cool mid grey with no paint, beside sunlit paving at #c4bfb9; leg and frame edge together about 9-10 px = 41-46 mm at 4.6 mm per px (stand taken as 1.2 m tall). Model: satin-anodised aluminium (albedo 0.70-0.72, roughness about 0.4), 25 mm tube behind a 14 mm frame = 39 mm.",
+    "CHECKED same photo: a flat stay bar runs level between the two halves at about 40% of the height on both stands; bright fittings at the top corners. Model: folding flat stay at 0.62 m up the slope (50%), hinge blocks at the top.",
+    "CHECKED against lamp_post/lamp_post_1.jpg (Pagoda Street 2025 (01)), black-framed poster stand at x 1650-1830, y 1020-1435: the frame bar is about 10 px wide against a panel about 140 px across at the same depth (7%); the poster's surface shows pale veils of reflected sky across its lower half over the print. Model: bar 32 mm of 0.648 m (4.9%); cover sheet that adds a sky reflection growing towards grazing angles.",
+    "NOT visible in either photo: the section of the snap profile, the mitre joints (the frames are 10 px wide), the cover's bow, the feet. These follow the common make of such stands (32 mm snap profile, mitred corners, PVC cover sheet) and are not measured."
   ],
   "fallsShort": [
-    "A-frame: the photographed stands are aluminium snap frames with visible mitre joints, a clear cover that bows and reflects, and looser, bent legs; here the frame is a plain rounded bar with corner buttons, the cover is only a glossier surface, and nothing is bent or out of square.",
-    "The folding stays are two flat bars with rivets; the real ones could not be seen clearly enough to copy their linkage.",
-    "Menus are invented (restaurant name, dishes and prices are plausible, bilingual and correctly written, but not a real shop).",
-    "Hanging sign: one photograph of one sign. The frame profile, cap and face are from it; the two wall arms, plates, bolts and conduit are a standard fixing, since the real fixings are mostly hidden behind a downpipe. The shop name is invented.",
-    "The light box glows at night by reusing its print as the glow map; there is no visible tube pattern or uneven lighting.",
-    "LOD 1 of the A-frame is 2,600 triangles, more than it needs. Not wired into the game (the street keeps its existing boards and signs); no names changed."
+    "Both photographs show the stands at about 10 px to the frame bar: the snap section, the mitres, the bow of the cover and the feet are built as such stands are commonly made, not from a measurement. The panel's aspect (0.6 x 0.9 m poster) cannot be settled from two oblique views.",
+    "The photographed black stand's bar reads wider (about 7% of the panel) than the model's 32 mm (4.9%), and its legs join in a rail along the ground; the model follows the silver stand: bare legs on rubber feet. The stay sits at half height, the photo's at about 40%.",
+    "The cover is drawn as an added reflection (sky and sun from the scene's environment, Fresnel from the standard material): it does not reflect nearby objects (the shop front, passers-by), does not dim the print behind it, and its smears are only as fine as a 296 x 132 px cell allows. The joints are true gaps but under 0.5 mm: they show in the macro shot and vanish beyond about 1.5 m.",
+    "The bars of one frame share four strips of texture with the other frame (mirrored), so the same scuffs appear on both faces of a stand and on every stand.",
+    "Menus are invented (restaurant name, dishes and prices are plausible, bilingual and correctly written, but not a real shop); every stand shows the same two posters.",
+    "Hanging sign: unchanged. The lantern and sign photographs in set2/lantern_signs show lanterns and a flat massage-shop light box (lantern_signs_04.jpg), not this vertical box or its fixings, so nothing more could be settled: the arms, plates, bolts and conduit remain a standard fixing, and the box glows evenly at night (no tube pattern).",
+    "Not wired into the game (the five-foot way shows a flat card of a menu board, see the note). Not yet seen on a GPU."
+  ],
+  "sheetTop": [
+    {
+      "label": "A-FRAME details: mitred corner of the snap frame, the bowed cover at a grazing angle with the sun in it, legs and feet, the menu face",
+      "items": [
+        {
+          "img": "after-lod0-corner",
+          "cap": "mitre joint (macro)",
+          "w": "small"
+        },
+        {
+          "img": "after-lod0-graze",
+          "cap": "cover reflection, grazing",
+          "w": "small"
+        },
+        {
+          "img": "after-lod0-legs",
+          "cap": "legs and rubber feet",
+          "w": "small"
+        },
+        {
+          "img": "after-lod0-menu",
+          "cap": "menu face",
+          "w": "small"
+        }
+      ]
+    },
+    {
+      "label": "NIGHT (the game's night): the light-box sign lit beside the A-frame; hanging sign and its bracket by day",
+      "items": [
+        {
+          "img": "after-lod0-nightBoth-night",
+          "cap": "night: light box lit",
+          "w": "small"
+        },
+        {
+          "img": "after-lod1-nightBoth-night",
+          "cap": "night LOD 1",
+          "w": "small"
+        },
+        {
+          "img": "after-lod0-sign",
+          "cap": "hanging sign (unchanged)",
+          "w": "small"
+        },
+        {
+          "img": "after-lod0-bracket",
+          "cap": "bracket (unchanged)",
+          "w": "small"
+        }
+      ]
+    }
   ]
 }

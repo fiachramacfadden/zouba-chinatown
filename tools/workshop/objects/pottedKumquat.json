@@ -90,12 +90,12 @@
       "pos": [
         0.3,
         0.74,
-        -0.34
+        0.34
       ],
       "target": [
-        0.1,
+        0.12,
         0.68,
-        -0.12
+        0.14
       ],
       "fov": 30
     },
@@ -111,6 +111,66 @@
         0
       ],
       "fov": 20
+    },
+    "canopy": {
+      "pos": [
+        0.5,
+        0.95,
+        0.62
+      ],
+      "target": [
+        0.05,
+        0.72,
+        0.08
+      ],
+      "fov": 42
+    },
+    "backlit": {
+      "pos": [
+        0.62,
+        0.62,
+        0.78
+      ],
+      "target": [
+        0.02,
+        0.74,
+        0.02
+      ],
+      "fov": 40,
+      "sun": {
+        "az": 3.85,
+        "el": 0.45
+      }
+    },
+    "frontlit": {
+      "pos": [
+        0.62,
+        0.62,
+        0.78
+      ],
+      "target": [
+        0.02,
+        0.74,
+        0.02
+      ],
+      "fov": 40,
+      "sun": {
+        "az": 0.9,
+        "el": 0.45
+      }
+    },
+    "lods": {
+      "pos": [
+        1.9,
+        1.2,
+        2.3
+      ],
+      "target": [
+        0,
+        0.6,
+        0
+      ],
+      "fov": 30
     }
   },
   "refs": [
@@ -128,20 +188,26 @@
     "asPhoto"
   ],
   "numbers": [
-    "two parts (kumquatPot, kumquatPlant), two materials on one texture set; 2,226 leaves, 72 fruit, 231 twigs, 11 boughs, 5 bows at LOD 0; lodDistances 7 m and 24 m",
-    "textures: one 1024 set kumquat (albedo, normal, ORM), detail_plastic 256 shared; 4 samplers at close-up, 3 mid, 1 far"
+    "LOD 0 47,108 triangles (pot 2,960, plant 44,148; was 38,256: the shell of 330 leaf sprays and the under-layer are new, the leaves hidden in the core are gone); LOD 1 2,432 (pot 408, plant 2,024; was 7,680, 3.2 times cheaper); LOD 2 196 (pot 126, canopy 70; was 252). lodDistances 6 m and 22 m (were 7 and 24)",
+    "LOD 1 is built for the street: a dark leafy core (108 triangles), 495 broad folded leaves of two triangles each laid on the canopy like shingles, 40 eight-sided fruit, five simple bows. Two parts (kumquatPot, kumquatPlant), two draw calls per level",
+    "textures: one 1024 set kumquat (albedo, normal, ORM), detail_plastic 256 shared; samplers per material 4 close-up, 3 mid, 1 far (the leaf translucency uses no texture)",
+    "CHECKED against lamp_post/lamp_post_2.jpg (Pagoda Street 2025 (02)), plant at x 1716-1812, y 900-1100; scale 4.3 mm per pixel from the white menu stand's width (88 px taken as 0.38 m); the plant stands in the stand's shade, the stand's white beside it reads #777677, and surface colours below are the photo's values scaled by that white.",
+    "CHECKED canopy outline: a column with no gap from the pot rim (y 1100) up to the underside of the stand (y 925), at least 90 px = 0.39 m wide, evenly dense, darkest gaps between leaves #0c0b09 to #110f09. Model: rounded column 0.464 m across from 0.46 m up to 0.77 m, top at 1.085 m (0.785 m above the rim), with a dark core behind the leaves.",
+    "CHECKED leaf colour: shaded leaves #1b251d to #253125 (surface colour about #314735), deepest #0c120c, sky gloss on upturned leaves #364035 to #536356. Model leaf albedo #1e4424 (mature), #183a1c and #0e2612 (inner), #3c6a2a for one young leaf in six; roughness 0.27. The first pass was #1d4a1b with a #4a7a26 young leaf and brighter veins.",
+    "CHECKED fruit: 11 orange blobs on the visible 74 x 165 px (0.32 x 0.71 m = 0.23 square metres): about 50 per square metre of view; single fruit 6-8 px = 2.6-3.5 cm, the largest blob 13 x 9 px is a pair. Colour #7f3e00 to #893a0d (surface about #e8780a). Model: 60 fruit of 3.1-4.0 cm at the canopy surface, none within 5 cm of the next (about 55 per square metre seen from one side), albedo #dc6c0a to #ee8c14. Was 72 fruit, #e07a12 to #f0a020.",
+    "CHECKED pot: red above the band #391d19 / #32150d, below it #2b0f0b (surface about #70352c); band #5a4820 to #53401f (about #a88a33). Model #722f25 and #a88a33 (were #7c2a20 and #b3923c).",
+    "CHECKED bows: red cores of 13 x 8, 11 x 9, 13 x 8 and 10 x 13 px (4-6 cm) with tails to about 15 cm, all different, colour #751c0f in shade; white-and-red curled streamers beside them. Model: five bows of different size (loops 5.8-8 cm, tails to 10 cm) and droop, two streamers each.",
+    "NOT in the photo: a back-lit leaf. The translucency (a leaf lit from behind passes about twice what it reflects, yellower) is the known behaviour of citrus leaves, not a measurement."
   ],
   "fallsShort": [
-    "Only one photograph shows the plant, small (the pot is about 75 px tall) and half hidden behind a menu stand. Pot height (0.30 m), rim (0.37 m) and bush height (0.78 m above the rim) are scaled from the stand's width, taken as 0.38 m: they could be 15% out.",
-    "Side by side: the photographed pot is a darker maroon with a duller mustard band, and its foliage is darker; the render's pot, band and leaves are brighter and more saturated.",
-    "Pot material cannot be told from the photo. It is modelled as a moulded red plastic pot with a printed yellow band; it may be glazed ceramic. Foot, base, the inside and the soil are not visible in the photo and are generic.",
-    "The band's characters cannot be read (two dark brush-written figures at the edge of the visible band, bare yellow beyond). The render prints two four-character good-luck phrases in a plain sans face, not brush lettering; wording, style and position are unverified.",
-    "The real bush is denser and more even than the render: in the photo no branch or gap shows, and its top is a smooth rounded column. The render still shows open gaps and a ragged outline, with twigs visible from close up.",
-    "Leaves are flat folded blades (8 or 12 triangles), opaque, lit the same on both faces: no translucency against the sun, and the midrib and veins read a little drawn. Fruit are 10-sided.",
-    "Ribbons: the photo shows two crumpled red bows and red-and-white curly streamers; the render's five bows are tidier and all alike, and its streamers are even helices.",
-    "LOD 0 is heavy for a small prop (see numbers). LOD 1 keeps one leaf in four, drawn larger, so its texture is coarser than LOD 0; LOD 2 is a painted canopy shape and changes silhouette at the switch.",
-    "The canopy does not shade its own leaves individually (inner leaves use darker texture cells instead).",
-    "Not wired into the game (no potted plant existed there; placing them at restaurant doors is new content). Not yet seen on a GPU."
+    "Still one photograph, small (the pot is about 75 px tall) and half hidden behind a menu stand. Pot height (0.30 m), rim (0.37 m) and bush height (0.78 m above the rim) are scaled from the stand's width, taken as 0.38 m: they could be 15% out. The top of the bush and its left edge are hidden.",
+    "LOD 0 is heavier than before (47,108 triangles): acceptable only because it shows within 6 m. LOD 1 reads as the same dense column at street distance but its leaves are about twice life size and a little lighter than LOD 0 (they do not shade one another); LOD 2 is a painted canopy shape with 7 sides.",
+    "The light through the leaves falls off with the depth of canopy between the leaf and the sun, worked out for an upright column: it ignores the shadows of other objects (a plant under an awning still shows lit rims) and the pot's own shadow.",
+    "Leaves are folded blades of 8 or 12 triangles; close up their folds show as facets and fruit are 10-sided. The under-layer of broad leaves can be seen through the gaps from very close.",
+    "Pot material cannot be told from the photo (modelled as moulded red plastic with a printed band; it may be glazed ceramic). Foot, base, inside and soil are not visible and are generic.",
+    "The band's characters cannot be read (two dark brush-written figures at the edge of the visible band): the render prints two four-character good-luck phrases in a plain face; wording, style and position are unverified.",
+    "Bows: now five different sizes, but each is still a tidy two-loop bow; the photographed ones are crumpled. Streamers are even helices.",
+    "Not wired into the game (the five-foot way shows a flat card of plants at cafes and hotels, see the note). Not yet seen on a GPU."
   ],
   "refCrops": [
     {
@@ -158,5 +224,57 @@
   "refBeside": [
     "asPhoto",
     "threeq"
+  ],
+  "sheetTop": [
+    {
+      "label": "CANOPY close, and leaves with the light through them: looking toward the sun (back-lit) and with the sun behind the camera (front-lit); same camera, same exposure",
+      "items": [
+        {
+          "img": "after-lod0-canopy",
+          "cap": "canopy close",
+          "w": "small"
+        },
+        {
+          "img": "after-lod0-backlit",
+          "cap": "back-lit",
+          "w": "small"
+        },
+        {
+          "img": "after-lod0-frontlit",
+          "cap": "front-lit",
+          "w": "small"
+        },
+        {
+          "img": "after-lod0-fruit",
+          "cap": "fruit close",
+          "w": "small"
+        }
+      ]
+    },
+    {
+      "label": "LEVELS OF DETAIL side by side at 3 m (same camera): LOD 0 {after-lod0.tris} triangles, LOD 1 {after-lod1.tris}, LOD 2 {after-lod2.tris}",
+      "items": [
+        {
+          "img": "after-lod0-lods",
+          "cap": "LOD 0: {after-lod0.tris} triangles",
+          "w": "small"
+        },
+        {
+          "img": "after-lod1-lods",
+          "cap": "LOD 1: {after-lod1.tris} (was 7,680)",
+          "w": "small"
+        },
+        {
+          "img": "after-lod2-lods",
+          "cap": "LOD 2: {after-lod2.tris} (was 252)",
+          "w": "small"
+        },
+        {
+          "img": "after-lod1-context",
+          "cap": "LOD 1 at 5 m",
+          "w": "small"
+        }
+      ]
+    }
   ]
 }
