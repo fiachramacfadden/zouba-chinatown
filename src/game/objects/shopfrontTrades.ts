@@ -411,10 +411,22 @@ export function restaurant(c: Ctx) {
   // tables for four down each side, the aisle up the middle
   const tables: [number, number, boolean][] = [];
   const zs: number[] = [];
-  for (let z = -0.95; z > -rf.depth + 1.55; z -= 1.45) zs.push(z);
-  const xs = W > 6.4 ? [rf.x0 + 1.0, 0, rf.x1 - 1.0] : [rf.x0 + 1.0, rf.x1 - 1.0];
+  for (let z = -0.85; z > -rf.depth + 0.95; z -= 1.3) zs.push(z);
+  const xs = W > 5.3 ? [rf.x0 + 1.0, 0, rf.x1 - 1.0] : [rf.x0 + 1.0, rf.x1 - 1.0];
   plan.taken = plan.taken.filter((t) => t[4] !== 'way in');
   for (const z of zs) for (const x of xs) { if (x === 0 && z > -1.5) continue; if (plan.take(x, z, 1.6, 1.15, 'table', 0.02)) tables.push([x, z, false]); }
+  // a serving station against the right wall where a table did not fit: a cupboard with stacked bowls, flasks and the tea urn
+  if (q < 2) for (const z of [-rf.depth + 0.62, -2.0, -0.5]) if (plan.take(rf.x1 - 0.27, z, 0.5, 0.9, 'station', 0)) {
+    const M = RT(rf.x1 - 0.27, f, z, 0, -Math.PI / 2, 0);
+    box(K, M, 0.9, 0.9, 0.48, [606, 124, 212, 204], { top: KFIT_RECTS.table, noBottom: true });
+    if (q === 0) {
+      for (let i = 0; i < 4; i++) for (let k = 0; k < 3 + Math.floor(rnd() * 6); k++) turned(g, M.clone().multiply(T(-0.34 + i * 0.13, 0.9 + k * 0.022, -0.1)), [[0.0005, 0], [0.03, 0, 's'], [0.055, 0.035, 's'], [0.052, 0.036, 's'], [0.028, 0.006], [0.0005, 0.006]], sw(SW.white), 10, 1);
+      turned(g, M.clone().multiply(T(0.28, 0.9, 0)), [[0.0005, 0], [0.11, 0, 's'], [0.11, 0.3, 's'], [0.09, 0.33], [0.03, 0.35, 's'], [0.0005, 0.36]], sw(SW.chrome), 14, 1);
+      for (let i = 0; i < 3; i++) turned(g, M.clone().multiply(T(-0.3 + i * 0.16, 0.9, 0.12)), [[0.0005, 0], [0.045, 0, 's'], [0.05, 0.2, 's'], [0.03, 0.25], [0.025, 0.29, 's'], [0.0005, 0.29]], sw([SW.red, SW.blue, SW.green][i]), 10, 1);
+      bump('station item', 20);
+    }
+    break;
+  }
   if (spill > 0.9 && !c.closed) for (const x of [-sp.w / 2 + 0.85, sp.w / 2 - 0.85]) if (plan.take(x, zOut + 0.5, 1.5, 0.75, 'table out', 0)) tables.push([x, zOut + 0.5, true]);
   tables.forEach(([x, z, out], i) => {
     const y = out ? 0 : f, M = T(x, y, z), tw = 0.7, tl = out ? 0.7 : 1.1;

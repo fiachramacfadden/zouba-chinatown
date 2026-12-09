@@ -40,6 +40,9 @@ export interface ShopfrontSpec {
   boxed?: boolean;
   /** paint of the shutter (multiplies the baked light grey): linear RGB; from the seed if not given */
   tint?: [number, number, number];
+  /** x of the two columns of the bay on the column line (the unit's boundaries), for the light the shop throws on them at night */
+  colL?: number;
+  colR?: number;
 }
 
 export const ROOM_MAX = 3.2;

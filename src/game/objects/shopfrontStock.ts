@@ -280,7 +280,7 @@ export function stockShop(ms: Meshers, K: Mesher, sp: ShopfrontSpec, q: Q): Stoc
   const add = (f: Item['f'], d: number, M: THREE.Matrix4, extra: Partial<Item> = {}) => { items.push({ f, d, M, panel: 'none', seed: (sd += 1.618), ...extra }); bump(f, f === 'card' ? extra.n ?? 1 : 1); };
   const closed = sp.state === 'closed';
   const slots: Slot[] = [];
-  const ctx: Ctx = { ms, K, g, sp, q, rf, rnd, plan, spill, zOut: SHUT.boxZ + SHUT.boxD, doorX, doorW, closed, bump, add, slot: (kind, x, z, ry) => { if (!closed) slots.push({ kind, x, z, ry }); } };
+  const ctx: Ctx = { ms, K, g, sp, q, rf, rnd, plan, spill, zOut: SHUT.boxZ + SHUT.boxD, doorX, doorW, closed, bump, add, slot: (kind, x, z, ry) => { if (sp.state === 'open') slots.push({ kind, x, z, ry }); } };
   const fl = T(0, rf.floor, 0);
   const wallH = 2.1;
 
@@ -634,6 +634,8 @@ export function stockShop(ms: Meshers, K: Mesher, sp: ShopfrontSpec, q: Q): Stoc
     void GS;
   }
   dress(ctx);
-  return { items, plan, count, slots };
+  // a place to stand that a fitting has since taken, or that fell outside a small unit, is not offered
+  const free = slots.filter((p) => p.x > rf.x0 + 0.15 && p.x < rf.x1 - 0.15 && p.z > -rf.depth + 0.15 && p.z < sp.walk + 0.6 && (p.kind === 'staff' || p.kind === 'seat' || !plan.taken.some((t) => t[4] !== 'way in' && p.x > t[0] + 0.05 && p.x < t[2] - 0.05 && p.z > t[1] + 0.05 && p.z < t[3] - 0.05)));
+  return { items, plan, count, slots: free };
 }
 void tube;
