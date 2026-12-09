@@ -127,3 +127,13 @@ replaces the `lensMat` line.
 - The flat glass and the LED board are 3.5 mm apart: fine at the close level (the glass is only
   there), not meant for other levels.
 - Not yet run in the game on a GPU.
+
+## Third pass: mounting height measured
+
+`set3/bus_stop_sg/bus_stop_sg_01.jpg` (look-only, Singapore Flyer bus stop) shows a column of
+this kind with the round green drum bin standing at its foot (the bin is 0.97 m tall, measured
+in `bus_stop_sg_07.jpg` for item 4). In the crop x 1060-1300, y 380-960 the bin spans 103 px at
+2x, about 106 px per metre at the column; the lantern is 1,015 px above the paving: about 9.5 m
+(+-0.6 m, from the bin's height and the small difference in distance). The model's 9.6 m shaft
+with the lantern at 9.84 m agrees, so the geometry is unchanged. On the same column: a banner
+frame from about 4.2 to 6.25 m and a diamond warning sign at about 2.4-3.3 m (not built).

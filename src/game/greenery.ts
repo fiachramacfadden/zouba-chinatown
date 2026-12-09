@@ -6,8 +6,12 @@ import { addPalms, buildSpeciesTree, clippedBandSeg, leafCard, leafCardMaterial,
 import { LANDMARK_FOOTPRINTS } from './landmarks';
 import { surveyCovers } from './surveyTrees';
 import { inRing, insetRing, ringEdgeDist, type KerbIsland } from './kerbIslands';
-import { buildKiosk, KIOSK, KIOSK_FOOTPRINT } from './objects/kiosk';
+import { buildKiosk, KIOSK, KIOSK_FOOTPRINT, KIOSK_SHUT } from './objects/kiosk';
+import { buildKioskFascia, FASCIAS } from './objects/kioskFascia';
+import { buildStallDressing, DRESS_CLOSED, DRESS_KITS } from './objects/stallDressing';
 import { addInstancedLods } from './objects/lod';
+import type { DetailObject } from './objects/kit';
+import { lowTierNow } from './objects/switch';
 
 // Landmark frontages stay open (Street View: no street trees in front of these): the Buddha Tooth
 // Relic Temple forecourt, Sri Mariamman, Masjid Jamae. Axis-aligned bounds, padded at use.
@@ -1429,6 +1433,59 @@ function buildTemplePlanters(scene: THREE.Scene, o: GreeneryOpts, rings: [number
  * instanced) in bays along both shopfront sides of the pedestrian mall, leaving the middle clear.
  * Returns the kiosks' collision footprints.
  */
+/**
+ * Hero kiosks (?heroObjects=1): every kiosk is one of KIOSK_VARIANTS (stands, stock and how full
+ * it is), one of DRESS_KITS (cartons, trolley, tarps, stool, crate, the stall-holder's things; kit
+ * DRESS_CLOSED is shut with its tarp drawn), and one of FASCIAS + 1 shop names (the last keeps the
+ * kiosk's baked print). Neighbours along a side never share a variant, a kit or a name. Every set is
+ * instanced through objects/lod.ts with 6 m cells so only the kiosks next to the camera reach LOD 0.
+ * Low tier: three variants, LOD 0 only within 7 m.
+ */
+export const heroKioskStats: { kiosks: number; variants: number[]; kits: number[]; names: number[] } = { kiosks: 0, variants: [], kits: [], names: [] };
+export const heroKioskObjects: DetailObject[] = [];
+function addHeroKiosks(scene: THREE.Scene, list: { m: THREE.Matrix4; side: number }[]) {
+  if (!list.length) return;
+  const low = lowTierNow();
+  const nVar = low ? 3 : KIOSK_SHUT;
+  const byVar = new Map<number, THREE.Matrix4[]>(), byKit = new Map<number, THREE.Matrix4[]>(), byName = new Map<number, THREE.Matrix4[]>();
+  const push = (map: Map<number, THREE.Matrix4[]>, k: number, m: THREE.Matrix4) => { let l = map.get(k); if (!l) map.set(k, (l = [])); l.push(m); };
+  const nNames = FASCIAS.length + 1;
+  let pv = -1, pk = -1, pn = -1, prevSide = 0;
+  list.forEach((e, i) => {
+    if (e.side !== prevSide) { pv = pk = pn = -1; prevSide = e.side; }
+    const h = (s: number) => hash(e.m.elements[12] * 0.731 + e.m.elements[14] * 1.913 + s);
+    let v = Math.floor(h(1) * nVar) % nVar;
+    if (v === pv) v = (v + 1) % nVar;
+    // about one in twelve kiosks is shut at midday (photo 02); the rest pick a kit, never the neighbour's
+    let k = h(2) < 0.08 ? DRESS_CLOSED : Math.floor(h(3) * (DRESS_KITS - 1)) % (DRESS_KITS - 1);
+    if (k === pk) k = k === DRESS_CLOSED ? 0 : (k + 1) % (DRESS_KITS - 1);
+    let n = (i * 7 + Math.floor(h(4) * nNames)) % nNames;
+    if (n === pn) n = (n + 1) % nNames;
+    if (k === DRESS_CLOSED) v = KIOSK_SHUT;
+    pv = v; pk = k; pn = n;
+    push(byVar, v, e.m); push(byKit, k, e.m);
+    if (n < FASCIAS.length) push(byName, n, e.m);
+    heroKioskStats.variants[v] = (heroKioskStats.variants[v] ?? 0) + 1;
+    heroKioskStats.kits[k] = (heroKioskStats.kits[k] ?? 0) + 1;
+    heroKioskStats.names[n] = (heroKioskStats.names[n] ?? 0) + 1;
+  });
+  heroKioskStats.kiosks = list.length;
+  const add = (obj: DetailObject, matrices: THREE.Matrix4[], tag: string) => {
+    if (low) obj.lodDistances = [7, obj.lodDistances[1]];
+    heroKioskObjects.push(obj);
+    let night: boolean | null = null;
+    const hook = () => {
+      const n = (window as unknown as { __zb?: { timeOfDay?: string } }).__zb?.timeOfDay === 'night';
+      if (n !== night) obj.setNight((night = n));
+    };
+    addInstancedLods({ scene, obj, matrices, name: (part, lod) => part + tag + (lod === 1 ? '' : 'L' + lod), cell: 6, onBeforeRender: hook });
+  };
+  for (const [v, ms] of byVar) add(buildKiosk(v), ms, 'V' + v);
+  for (const [k, ms] of byKit) add(buildStallDressing(k), ms, 'K' + k);
+  for (const [n, ms] of byName) add(buildKioskFascia(n), ms, 'N' + n);
+  (window as unknown as { __heroKiosks?: typeof heroKioskStats }).__heroKiosks = heroKioskStats;
+}
+
 export function buildPagodaStalls(
   scene: THREE.Scene,
   roads: RoadLike[],
@@ -1439,6 +1496,7 @@ export function buildPagodaStalls(
   const others = roads.filter((r) => r.n !== 'Pagoda Street' && r.p.length >= 2);
   const stallsOut: { x: number; z: number; fx: number; fz: number }[] = [];
   const matrices: THREE.Matrix4[] = [];
+  const sides: number[] = [];
   // the kiosk as measured (4.2 m wide, 4.4 with its deck; 2.4 m deep), one every 4.5 m
   const W = KIOSK.W + 0.2, D = KIOSK.D, STEP = 4.5;
   /** paving of the mall (the kiosk's own deck stands on it) */
@@ -1459,8 +1517,9 @@ export function buildPagodaStalls(
         }
         // stalls stand out on the paving, clear of the five-foot way (~2.2 m deep)
         const off = edge - 2.5 - D / 2;
-        // keep a clear centre aisle of ~4 m (Street View: stalls on the edges only)
-        if (!edge || off < 3.1) continue;
+        // keep a clear centre aisle of ~4 m (Street View: stalls on the edges only); the hero kiosk's
+        // deck runs 0.9 m further out in front (racks and stands stand on it), so it needs 0.4 m more
+        if (!edge || off < 3.5) continue;
         const x = s.x + nx * off, z = s.z + nz * off;
         // keep junction mouths and side streets open, and the whole stall against a frontage
         // (the South Bridge Rd mouth stays open for ~10 m, V117)
@@ -1486,6 +1545,7 @@ export function buildPagodaStalls(
         const at = (a: number, f: number): [number, number] => [x + s.tx * a + fx * f, z + s.tz * a + fz * f];
         // one stock layout for every kiosk (it carries lettering, so it is never mirrored)
         matrices.push(new THREE.Matrix4().compose(new THREE.Vector3(x, FLOOR, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(1, 1, 1)));
+        sides.push(side);
         stallsOut.push({ x, z, fx, fz });
         // collide with the deck and everything on it (KIOSK_FOOTPRINT, in the kiosk frame)
         const [x0, z0, x1, z1] = KIOSK_FOOTPRINT;
@@ -1493,20 +1553,9 @@ export function buildPagodaStalls(
       }
     }
   }
-  if (matrices.length) {
-    const kiosk = buildKiosk();
-    let night: boolean | null = null;
-    const d0 = kiosk.lodDistances[0];
-    const hook = () => {
-      const zb = (window as unknown as { __zb?: { timeOfDay?: string; quality?: { tier?: string } } }).__zb;
-      const n = zb?.timeOfDay === 'night';
-      if (n !== night) kiosk.setNight((night = n));
-      // the close level is about 155,000 triangles a kiosk: on the low tier only within 7 m (it holds up at 2 m)
-      kiosk.lodDistances[0] = zb?.quality?.tier === 'low' ? 7 : d0;
-    };
-    // small cells: a cell holds one or two kiosks, so only the nearest few go to the close level
-    addInstancedLods({ scene, obj: kiosk, matrices, name: (part, lod) => part + (lod === 1 ? '' : 'L' + lod), cell: 6, onBeforeRender: hook });
-  }
+  // the stalls as a street of different kiosks (am-objects): variants, stock kits and fascia names,
+  // never the neighbour's, one in twelve shut at midday
+  addHeroKiosks(scene, matrices.map((m, i) => ({ m, side: sides[i] })));
   (window as unknown as { __pagodaStalls?: typeof stallsOut }).__pagodaStalls = stallsOut;
   return rings;
 }

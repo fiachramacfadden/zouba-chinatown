@@ -9,6 +9,8 @@ import { buildPedHead, buildPushButton, buildSignalPost, buildVehicleHead, SIGNA
 import { buildSignalLenses } from './objects/signalLens';
 import { buildHeritageLamp, buildLampDigit, buildLampFestive, HERITAGE_LAMP, HLAMP_NUMBER, lampNumberRadius } from './objects/heritageLamp';
 import { addInstancedLods } from './objects/lod';
+import { buildIslandBollard, buildSteelBollard } from './objects/groundKit';
+import { heroObjectsEnabled } from './objects/switch';
 import { buildSignAtlas, faceForSign, loadSignFonts, plateName, STREET_CN, streetNameFace, type AtlasCell, type FaceSpec } from './ltaSignFaces';
 
 // Kerbside furniture at its surveyed LTA positions (LTA DataMall / data.gov.sg layers in
@@ -1326,15 +1328,25 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
         skip(L, 'inside building');
         continue;
       }
-      list.push(mat(x, o.bollardY?.(x, z) ?? PAVE_Y, z, 0));
+      // the hero bollard's reflective sheet faces the road: turn it to the nearest kerb when one is close
+      const kf = heroObjectsEnabled() ? kerbProbe(x, z, 3) : null;
+      list.push(mat(x, o.bollardY?.(x, z) ?? PAVE_Y, z, kf ? Math.atan2(kf.ux, kf.uz) : 0));
       solidSquare(x, z, 0.09, 'lta:bollard');
       rec('bollard', x, z);
       S(L).placed++;
       if (Math.hypot(x - x0, z - z0) > 0.05) S(L).nudged++;
     }
-    const steel = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.7 });
-    addInst('ltaBollards', lowBollardGeometry(), steel, list, false);
-    addInst('ltaIslandPosts', islandPostGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.05 }), islandPosts, false);
+    if (heroObjectsEnabled()) {
+      // ?heroObjects=1: the steel and island bollards of objects/groundKit.ts at three levels; the street
+      // level keeps the old mesh names the prop system knocks over (companions L0 / L2 in propCatalog)
+      const nm = (base: string) => (_p: string, lod: number) => base + (lod === 1 ? '' : 'L' + lod);
+      meshes.push(...addInstancedLods({ scene, obj: buildSteelBollard(), matrices: list, name: nm('ltaBollards') }));
+      meshes.push(...addInstancedLods({ scene, obj: buildIslandBollard(), matrices: islandPosts, name: nm('ltaIslandPosts') }));
+    } else {
+      const steel = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.7 });
+      addInst('ltaBollards', lowBollardGeometry(), steel, list, false);
+      addInst('ltaIslandPosts', islandPostGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.05 }), islandPosts, false);
+    }
   }
 
   lap('bollards');

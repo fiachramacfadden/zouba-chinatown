@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { lathe, Mesher, ObjectLod, rbox, type DetailObject, type ProfPt, type Rect } from './kit';
-import { strip, tube } from './kitExtra';
+import { rng, strip, tube } from './kitExtra';
 import { objectMaterial } from './materials';
 
 /**
@@ -33,19 +33,35 @@ type Q = 0 | 1 | 2;
 
 const SKIN: ProfPt[] = [[0.112, 0], [0.168, 0.02], [0.206, 0.066], [0.219, 0.15], [0.222, 0.37], [0.219, 0.59], [0.206, 0.674], [0.168, 0.72], [0.112, 0.74]];
 
+/** cloth sag between two ribs, as a fraction of the radius: each panel was cut and stretched by hand */
+const panelSag = (panel: number, y: number) => {
+  const t = Math.min(1, Math.max(0, y / RLANTERN.h));
+  const h = Math.sin(panel * 12.9898 + 4.1) * 43758.5453;
+  const p = h - Math.floor(h);
+  // slacker panels sag more; every panel a little more at mid height, where the cloth is longest
+  return (0.008 + 0.009 * p) * Math.pow(Math.sin(Math.PI * t), 0.7) * (1 + 0.25 * Math.sin(t * 9 + panel * 1.7));
+};
+
 function skin(q: Q): THREE.BufferGeometry {
   const m = new Mesher();
   const N = RLANTERN.ribs, s = (Math.PI * 2) / N;
   lathe(m, q === 2 ? [SKIN[0], SKIN[2], SKIN[4], SKIN[6], SKIN[8]] : SKIN, RLANTERN_RECTS.skin, {
-    seg: q === 0 ? N * 4 : q === 1 ? N : 8,
-    sub: q === 0 ? 3 : q === 1 ? 1 : 1,
-    // the skin runs straight from rib to rib (a 16-sided section), with the wire standing a little proud
+    seg: q === 0 ? N * 6 : q === 1 ? N : 8,
+    sub: q === 0 ? 4 : q === 1 ? 1 : 1,
+    // the cloth runs from rib to rib (a 16-sided section) and sags a little between them, with the
+    // wire standing proud where it is stretched over it; a few soft ripples run across the slacker panels
     radial: q === 2 ? undefined : (a, y, r) => {
-      const d = (((a - Math.PI) % s) + s) % s - s / 2; // 0 midway between two ribs
+      const u = (((a - Math.PI) % s) + s) % s; // 0..s across one panel
+      const d = u - s / 2; // 0 midway between two ribs
+      const panel = Math.floor((((a - Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / s);
       const flat = Math.cos(Math.PI / N) / Math.cos(d);
       const full = Math.sin(Math.PI * Math.min(1, Math.max(0, y / RLANTERN.h)));
+      const dn = d / (s / 2);
       const onRib = Math.abs(Math.abs(d) - s / 2) < 1e-3 ? 0.0016 : 0;
-      return r * (1 - 0.85 * (1 - flat) * Math.pow(full, 0.3)) + onRib;
+      if (q === 1) return r * (1 - 0.85 * (1 - flat) * Math.pow(full, 0.3)) + onRib;
+      const sag = panelSag(panel, y) * (1 - dn * dn);
+      const ripple = 0.0009 * Math.sin(y * 70 + panel * 2.3 + Math.sin(dn * 2.1 + panel) * 0.8) * (1 - dn * dn) * full * (0.4 + 0.6 * (panel % 3 === 1 ? 1 : 0.3));
+      return r * (1 - 0.85 * (1 - flat) * Math.pow(full, 0.3) - sag * full) - ripple + onRib;
     },
   });
   return m.build();
@@ -94,6 +110,71 @@ function trim(q: Q): THREE.BufferGeometry {
   return m.build();
 }
 
+/**
+ * A real woven knot of round cord (the pan chang kind): four cords each way across a diamond,
+ * over and under at every crossing, turning back on themselves in loops round the edge and in
+ * three larger ears at the corners; then crumpled a little, as a knot is after a season outdoors.
+ * Centre at c, in the x-y plane, about 46 mm across the ears.
+ */
+function knot(m: Mesher, c: THREE.Vector3) {
+  const R = RLANTERN_RECTS, h = 0.0125, n = 4, rc = 0.0015, gap = (2 * h) / n;
+  const rnd = rng(31);
+  const jit = new Map<string, THREE.Vector3>();
+  // crumple: a smooth, small displacement shared by every cord passing a point
+  const crumple = (p: THREE.Vector3) => {
+    const k = `${Math.round(p.x * 400)},${Math.round(p.y * 400)}`;
+    let j = jit.get(k);
+    if (!j) jit.set(k, (j = new THREE.Vector3((rnd() - 0.5) * 0.0012, (rnd() - 0.5) * 0.0012, (rnd() - 0.5) * 0.0008)));
+    const bow = 0.0025 * (1 - (p.x * p.x + p.y * p.y) / (2.2 * h * h));
+    return p.clone().add(j).add(new THREE.Vector3(0, 0, bow + 0.0012 * Math.sin(p.x * 260 + 1) * Math.cos(p.y * 200)));
+  };
+  const rot = (u: number, v: number, z: number) => new THREE.Vector3((u - v) * Math.SQRT1_2, (u + v) * Math.SQRT1_2, z);
+  const at = (i: number) => -h + (i + 0.5) * gap;
+  // one continuous cord: up along column i, loop over to column i+1, down it, and so on
+  const run = (alongU: boolean) => {
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i < n; i++) {
+      const up = i % 2 === 0;
+      const steps = 4 * n;
+      for (let s = 0; s <= steps; s++) {
+        const t = up ? s / steps : 1 - s / steps;
+        const w = -h - 0.002 + t * (2 * h + 0.004);
+        // crossing j at the other cords' positions: over on one parity, under on the other
+        const jf = (w + h) / gap - 0.5;
+        const z = 0.0016 * Math.cos(jf * Math.PI) * ((i % 2 === 0 ? 1 : -1) * (alongU ? 1 : -1));
+        pts.push(alongU ? rot(at(i), w, z) : rot(w, at(i), z));
+      }
+      if (i < n - 1) {
+        // edge loop to the next cord: a half circle beyond the square (bigger at the corners: the ears)
+        const ear = 1;
+        const endW = up ? h + 0.002 : -h - 0.002;
+        for (let s = 1; s < 8; s++) {
+          const a = (s / 8) * Math.PI;
+          const mid = at(i) + gap / 2, rad = (gap / 2) * ear;
+          const ww = endW + (up ? 1 : -1) * Math.sin(a) * rad * 1.1, cc = mid - Math.cos(a) * rad;
+          pts.push(alongU ? rot(cc, ww, 0) : rot(ww, cc, 0));
+        }
+      }
+    }
+    return pts;
+  };
+  for (const alongU of [true, false]) {
+    const pts = run(alongU).map((p) => crumple(p).add(c));
+    tube(m, pts, rc, 6, R.cord);
+  }
+  // the three ears of the outer cord at the left, right and top corners, a little uneven
+  for (const [ex, ey, s] of [[-1, 0, 1.0], [1, 0, 0.86], [0, 1, 0.7]] as const) {
+    const pts: THREE.Vector3[] = [];
+    const cx = ex * (h * Math.SQRT2 + 0.006 * s), cy = ey * (h * Math.SQRT2 + 0.006 * s);
+    for (let i = 0; i <= 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const r = 0.0058 * s * (1 + 0.12 * Math.sin(a * 2 + s * 5));
+      pts.push(crumple(new THREE.Vector3(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 0.0006 * Math.sin(a * 3))).add(c));
+    }
+    tube(m, pts, rc * 0.95, 6, R.cord);
+  }
+}
+
 /** Knot and tassel on a cord, 0.17 m long, hanging from the origin. */
 function tassel(q: Q): THREE.BufferGeometry {
   const m = new Mesher();
@@ -105,25 +186,39 @@ function tassel(q: Q): THREE.BufferGeometry {
     return m.build();
   }
   tube(m, [V(0, 0, 0), V(0.001, -0.006, 0), V(0, -0.012, 0)], 0.0014, 5, R.cord);
-  // flat square knot set on its point, with a small ear on three corners
-  rbox(m, 0.034, 0.034, 0.009, 0.003, R.knot, new THREE.Matrix4().makeTranslation(0, -0.034, 0).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 4)), { seg: 2 });
-  for (const [ex, ey] of [[-0.027, -0.034], [0.027, -0.034], [0, -0.007]] as const) {
-    const ear: THREE.Vector3[] = [];
-    for (let i = 0; i <= 10; i++) { const a = (i / 10) * Math.PI * 2; ear.push(V(ex + Math.cos(a) * 0.005, ey + Math.sin(a) * 0.005, 0)); }
-    if (ey < -0.01) tube(m, ear, 0.0013, 4, R.cord);
-  }
-  tube(m, [V(0, -0.058, 0), V(0, -0.066, 0)], 0.0014, 5, R.cord);
+  knot(m, V(0, -0.034, 0));
+  tube(m, [V(0, -0.056, 0.0005), V(0.0004, -0.061, 0), V(0, -0.066, 0)], 0.0014, 5, R.cord);
   // bead, bound head of the tassel, and the skirt of threads
   lathe(m, [[0.0005, -0.006], [0.0045, -0.005], [0.006, 0], [0.0045, 0.005], [0.0005, 0.006]], R.bead, { seg: 10, sub: 2, at: [0, -0.066, 0] });
   lathe(m, [[0.0075, -0.092, 's'], [0.0082, -0.088], [0.0075, -0.076], [0.004, -0.072], [0.0005, -0.071]], R.bead, { seg: 12, sub: 2 });
   lathe(m, [[0.0005, -0.158], [0.0125, -0.157, 's'], [0.0118, -0.13], [0.0085, -0.092]], R.skirt, { seg: 16, sub: 2 });
-  // loose outer threads: they hang a little apart and end unevenly
-  for (let i = 0; i < 26; i++) {
-    const a = (i / 26) * Math.PI * 2 + (i % 3) * 0.07;
-    const L = 0.07 + ((i * 7) % 5) * 0.003, sw = 0.004 + ((i * 5) % 7) * 0.0012;
+  // the skirt of threads: they hang a little apart and end unevenly; some have worked loose,
+  // a few hang crooked or curl at the end, and the ends are frayed into finer fibres
+  const rnd = rng(77);
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2 + (rnd() - 0.5) * 0.12;
+    const loose = rnd() < 0.12;
+    const L = 0.064 + rnd() * 0.012 + (loose ? 0.006 : 0), sw = 0.002 + rnd() * 0.006 + (loose ? 0.006 : 0);
     const o = V(Math.sin(a), 0, Math.cos(a));
-    const path = [0, 0.35, 0.7, 1].map((t) => V(o.x * (0.0082 + sw * t * t + 0.0035 * t), -0.09 - L * t, o.z * (0.0082 + sw * t * t + 0.0035 * t)));
-    strip(m, path, () => V(o.z, 0, -o.x), 0.0022, [R.skirt[0] + ((i % 13) / 13) * R.skirt[2], R.skirt[1], R.skirt[2] / 13, R.skirt[3]]);
+    const side = V(o.z, 0, -o.x);
+    const kink = (rnd() - 0.5) * 0.006, curl = rnd() < 0.2 ? (rnd() - 0.3) * 0.01 : 0;
+    const path = [0, 0.25, 0.5, 0.75, 1].map((t) => {
+      const rr = 0.0078 + sw * t * t + 0.003 * t + curl * t * t * t * t;
+      return V(o.x * rr + side.x * kink * t * t, -0.09 - L * t + Math.abs(curl) * t * t * t * 0.6, o.z * rr + side.z * kink * t * t);
+    });
+    const col = i % 13;
+    strip(m, path, () => side, (t) => 0.0018 * (1 - 0.35 * t * t), [R.skirt[0] + (col / 13) * R.skirt[2], R.skirt[1], R.skirt[2] / 13, R.skirt[3]]);
+    // frayed end: the twist undone into two or three fibres that splay
+    if (i % 2 === 0) {
+      const e = path[path.length - 1], dir = new THREE.Vector3().subVectors(e, path[path.length - 2]).normalize();
+      for (let f = 0; f < 3; f++) {
+        const fa = (f - 1) * 0.5 + (rnd() - 0.5) * 0.4;
+        const spread = side.clone().multiplyScalar(Math.sin(fa)).addScaledVector(o, 0.4 * Math.cos(fa));
+        const fl = 0.006 + rnd() * 0.01;
+        const fp = [e.clone().addScaledVector(dir, -0.004), e.clone().addScaledVector(dir, fl * 0.5).addScaledVector(spread, fl * 0.25), e.clone().addScaledVector(dir, fl).addScaledVector(spread, fl * 0.6)];
+        strip(m, fp, () => side, 0.0006, [R.skirt[0] + (col / 13) * R.skirt[2], R.skirt[1] + R.skirt[3] * 0.85, R.skirt[2] / 13, R.skirt[3] * 0.15]);
+      }
+    }
   }
   return m.build();
 }
@@ -213,7 +308,7 @@ const SKIN_FRAG = /* glsl */ `
   }`;
 
 function skinMat(q: Q): THREE.MeshStandardMaterial {
-  const m = objectMaterial({ set: 'rlantern', finish: 'plastic', level: q, detailStrength: 0.5, detailRough: 0.3, farRoughness: 0.62 });
+  const m = objectMaterial({ set: 'rlantern', finish: 'cloth', level: q, detailStrength: 0.85, detailRough: 0.3, farRoughness: 0.72 });
   if (m.userData.lanternSkin) return m;
   m.userData.lanternSkin = true;
   const before = m.onBeforeCompile, key = m.customProgramCacheKey();

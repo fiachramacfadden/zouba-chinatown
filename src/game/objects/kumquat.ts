@@ -38,6 +38,10 @@ export const KUMQUAT_RECTS = {
   leaf3: [945, 384, 76, 200],
   blob: [0, 688, 512, 256],
   core: [516, 688, 312, 156],
+  /** an old leaf yellowing (green held along the veins) and a damaged one (spots, a miner's trail, a bite) */
+  leaf4: [832, 592, 76, 200],
+  leaf5: [911, 592, 76, 200],
+  calyx: [832, 796, 60, 60],
 } satisfies Record<string, Rect>;
 
 export const KUMQUAT = {
@@ -215,13 +219,13 @@ function grow(): Plant {
     shell.push(spray);
   }
   // ---- fruit at the surface, singly or in pairs, none nearer than 5 cm to the next ---------------
-  for (let i = 0; i < 400 && fruits.length < 60; i++) {
+  for (let i = 0; i < 700 && fruits.length < 84; i++) {
     const { o, n } = surface(0.06 + rnd() * 0.84, rnd() * Math.PI * 2, 0.004 + rnd() * 0.016);
     const r = 0.0155 + rnd() * 0.0045;
     const p = o.clone();
-    if (fruits.some((f) => f.p.distanceTo(p) < 0.052)) continue;
+    if (fruits.some((f) => f.p.distanceTo(p) < 0.046)) continue;
     fruits.push({ p, r, from: p.clone().addScaledVector(n, -0.03).add(V(0, 0.03, 0)), spin: rnd() * 6.28 });
-    if (rnd() < 0.3 && fruits.length < 60) {
+    if (rnd() < 0.3 && fruits.length < 84) {
       const p2 = p.clone().add(V((rnd() - 0.5) * 0.03, -0.012 - rnd() * 0.01, (rnd() - 0.5) * 0.03).addScaledVector(n, 0.004));
       p2.sub(p).setLength(r * 2 + 0.003).add(p);
       fruits.push({ p: p2, r: r * (0.85 + rnd() * 0.2), from: p.clone().addScaledVector(n, -0.03).add(V(0, 0.03, 0)), spin: rnd() * 6.28 });
@@ -235,17 +239,86 @@ function grow(): Plant {
   return (plantCache = { trunk, branches, twigs, leaves, shell, fruits, bows });
 }
 
+/**
+ * A citrus leaf as a curved surface rather than a folded blade: elliptic with a short point, the
+ * midrib sunk in a groove on the upper face, each half arched and its margin turned down, the
+ * whole leaf bowed along its length and a little twisted; smooth normals. `bite` takes a bite out
+ * of one margin (a caterpillar's), so the outline is not always whole. Local frame as `blade`:
+ * stalk at the origin, tip along +z, upper face +y.
+ */
+function citrusLeaf(m: Mesher, m4: THREE.Matrix4, len: number, half: (t: number) => number, rect: Rect, o: { ss: readonly number[]; ts: readonly number[]; fold: number; droop: number; curl: number; twist: number; bite?: { side: number; t: number; r: number } }) {
+  const base = m.vertexCount, A = m.atlas;
+  const nm = new THREE.Matrix3().getNormalMatrix(m4);
+  const maxHalf = Math.max(...Array.from({ length: 17 }, (_, i) => half(i / 16))) || 1e-6;
+  const P = (t: number, s: number, out: THREE.Vector3) => {
+    let h = half(t);
+    const b = o.bite;
+    if (b && Math.sign(s) === b.side) {
+      // a round bite: the margin cut back where it passes the bite's centre
+      const d = Math.abs(t - b.t) / b.r;
+      if (d < 1) h *= 1 - 0.55 * Math.sqrt(1 - d * d) * Math.min(1, Math.abs(s) * 1.5);
+    }
+    const x = h * s;
+    // groove at the midrib, the halves rising from it, arched, the margin turned down
+    const arch = o.fold * h * (Math.abs(s) - 0.85 * s * s) - o.droop * h * Math.pow(Math.abs(s), 3);
+    const groove = -0.0006 * Math.exp(-Math.pow(s * h / 0.0012, 2));
+    const y = arch + groove - o.curl * len * t * t;
+    // twist about the length
+    const tw = o.twist * t;
+    return out.set(x * Math.cos(tw) - y * Math.sin(tw), x * Math.sin(tw) + y * Math.cos(tw), t * len);
+  };
+  const p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3(), nn = new THREE.Vector3();
+  for (const t of o.ts) {
+    for (const s of o.ss) {
+      P(t, s, p);
+      const et = 0.01, es = 0.02;
+      P(Math.min(1, t + et), s, a); P(Math.max(0, t - et), s, b); a.sub(b);
+      P(t, Math.min(1, s + es), c); P(t, Math.max(-1, s - es), d); c.sub(d);
+      nn.crossVectors(a, c);
+      if (t > 0.999 || nn.lengthSq() < 1e-14) nn.set(0, 1, 0);
+      nn.normalize();
+      p.applyMatrix4(m4);
+      nn.applyMatrix3(nm).normalize();
+      m.pos.push(p.x, p.y, p.z);
+      m.nor.push(nn.x, nn.y, nn.z);
+      m.uv.push((rect[0] + (0.5 + (0.5 * half(t) * s) / maxHalf) * rect[2]) / A, 1 - (rect[1] + (1 - t) * rect[3]) / A);
+      m.duv.push(half(t) * s, t * len);
+    }
+  }
+  const w = o.ss.length;
+  for (let j = 0; j < o.ts.length - 1; j++)
+    for (let k = 0; k < w - 1; k++) {
+      const v0 = base + j * w + k, v1 = v0 + 1, v2 = v0 + w, v3 = v2 + 1;
+      m.idx.push(v0, v2, v1, v1, v2, v3);
+    }
+}
+
 const leafHalf = (w: number) => (t: number) => (t > 0.999 ? 0 : w * (0.14 + 0.86 * Math.pow(Math.sin(Math.PI * Math.pow(Math.min(1, t * 0.96 + 0.04), 0.82)), 0.62)));
 
+const SS0 = [-1, -0.45, 0, 0.45, 1] as const, SS1 = [-1, 0, 1] as const;
 function addLeaf(m: Mesher, l: Leaf, scale: number, q: Q, i: number) {
   const R = KUMQUAT_RECTS;
   const X = new THREE.Vector3().crossVectors(l.nrm, l.dir).normalize();
   const Y = new THREE.Vector3().crossVectors(l.dir, X);
   const m4 = new THREE.Matrix4().makeBasis(X, Y, l.dir).setPosition(l.p);
-  // inner leaves take the shaded variants; one outer leaf in six is young and paler
-  const rect = l.depth < 0.5 ? R.leaf3 : l.depth < 0.78 ? R.leaf2 : i % 6 === 0 ? R.leaf1 : R.leaf0;
+  // inner leaves take the shaded variants; among the outer ones one in six is young and paler,
+  // one in twenty-three old and yellowing, one in seventeen spotted or eaten
+  const h = Math.sin(i * 78.233 + 1.3) * 43758.5453, r = h - Math.floor(h);
+  const old = r < 0.022, hurt = !old && r < 0.08;
+  const rect = l.depth < 0.5 ? R.leaf3 : l.depth < 0.78 ? (old ? R.leaf4 : R.leaf2) : old ? R.leaf4 : hurt ? R.leaf5 : i % 6 === 0 ? R.leaf1 : R.leaf0;
   const len = l.len * scale;
-  blade(m, m4, len, leafHalf(len * (KUMQUAT.leafHalf / KUMQUAT.leafLen) * (1 + (scale - 1) * 0.3)), rect, q === 0 ? { nL: 3, ts: l.out ? [0, 0.2, 0.58, 1] : [0, 0.4, 1], fold: 0.22 + (i % 5) * 0.03, curl: 0.1 + (i % 7) * 0.02 } : { nL: 1, ts: [0, 0.45, 1], fold: 0.25, curl: 0.12 });
+  const half = leafHalf(len * (KUMQUAT.leafHalf / KUMQUAT.leafLen) * (1 + (scale - 1) * 0.3) * (0.88 + 0.24 * ((r * 7.3) % 1)));
+  if (q !== 0) {
+    blade(m, m4, len, half, rect, { nL: 1, ts: [0, 0.45, 1], fold: 0.25, curl: 0.12 });
+    return;
+  }
+  const r2 = (r * 13.7) % 1, r3 = (r * 31.1) % 1;
+  citrusLeaf(m, m4, len, half, rect, {
+    ss: l.out ? SS0 : SS1,
+    ts: l.out ? [0, 0.18, 0.45, 0.75, 1] : [0, 0.3, 0.65, 1],
+    fold: 0.16 + 0.18 * r2, droop: 0.12 + 0.22 * r3, curl: 0.04 + 0.16 * ((r * 5.1) % 1) + (old ? 0.1 : 0), twist: (r3 - 0.5) * 0.6,
+    bite: hurt && r2 < 0.5 ? { side: r3 < 0.5 ? -1 : 1, t: 0.35 + 0.4 * r2, r: 0.12 + 0.1 * r3 } : undefined,
+  });
 }
 
 /**
@@ -285,23 +358,35 @@ function addFruit(m: Mesher, f: Fruit, q: Q) {
   const R = KUMQUAT_RECTS;
   const from = m.vertexCount;
   const r = f.r;
-  // a calamondin is a slightly flattened sphere with a dimple at the stalk
+  // a calamondin is a slightly flattened sphere, a shallow dimple round the stalk, a tiny point opposite
   const prof: ProfPt[] = q === 0
-    ? [[0.0004, -r * 0.93], [r * 0.45, -r * 0.84], [r * 0.83, -r * 0.5], [r, 0], [r * 0.86, r * 0.47], [r * 0.48, r * 0.84], [0.0004, r * 0.87]]
+    ? [[0.0004, -r * 0.91], [r * 0.2, -r * 0.9], [r * 0.5, -r * 0.8], [r * 0.78, -r * 0.55], [r * 0.95, -r * 0.24], [r, 0.02 * r], [r * 0.94, r * 0.33], [r * 0.76, r * 0.62], [r * 0.48, r * 0.82], [r * 0.2, r * 0.86], [0.0004, r * 0.82]]
     : [[0.0004, -r * 0.93], [r * 1.04, -0.02 * r], [0.0004, r * 0.9]];
-  lathe(m, prof, R.fruit, { seg: q === 0 ? 10 : 5, sub: 1, seam: f.spin });
+  lathe(m, prof, R.fruit, { seg: q === 0 ? 16 : 5, sub: 1, seam: f.spin });
+  if (q === 0) {
+    // the calyx: a small green five-lobed button where the stalk joins, a little proud
+    lathe(m, [[0.0004, r * 0.92], [r * 0.16, r * 0.9], [r * 0.3, r * 0.84, 's']], R.calyx, { seg: 10, sub: 1, seam: f.spin, radial: (a, _y, rr) => rr * (0.8 + 0.2 * Math.cos(a * 5)) });
+  }
   m.transform(from, new THREE.Matrix4().makeTranslation(f.p.x, f.p.y, f.p.z).multiply(new THREE.Matrix4().makeRotationX(Math.sin(f.spin) * 0.35)));
-  if (q === 0) tube(m, [f.from, f.from.clone().lerp(f.p, 0.5).add(new THREE.Vector3(0, r * 0.5, 0)), f.p.clone().add(new THREE.Vector3(0, r * 0.84, 0))], 0.0011, 4, R.twig);
+  if (q === 0) {
+    const top = new THREE.Vector3(0, r * 0.9, 0).applyMatrix4(new THREE.Matrix4().makeRotationX(Math.sin(f.spin) * 0.35)).add(f.p);
+    tube(m, [f.from, f.from.clone().lerp(top, 0.5).add(new THREE.Vector3(0, r * 0.5, 0)), top], 0.0011, 4, R.twig);
+  }
 }
 
 /** A ribbon bow: two loops, two tails and the knot. Local frame at p: outward, tangent, up. */
 function addBow(m: Mesher, p: THREE.Vector3, a: number, q: Q, k: number) {
   const R = KUMQUAT_RECTS;
+  // crumple: satin ribbon that has been tied, crushed in a box and rained on does not keep a
+  // smooth curve; every point is pushed by a small smooth field, the width twists and buckles
+  const cr = (v: THREE.Vector3, amt: number) => q === 0 ? v.clone().add(new THREE.Vector3(Math.sin(v.y * 310 + k * 1.7 + v.x * 120) * amt, Math.sin(v.z * 290 + k * 2.3 + v.y * 170) * amt, Math.sin(v.x * 330 + k * 0.9 + v.z * 140) * amt)) : v;
+  const crumpled = (path: THREE.Vector3[], amt: number) => path.map((v) => cr(v, amt));
+  const buckle = (side: THREE.Vector3, i: number) => q === 0 ? side.clone().applyAxisAngle(new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), a), 0.35 * Math.sin(i * 1.9 + k * 3.1)) : side;
   const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), tan = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)), up = new THREE.Vector3(0, 1, 0);
   const at = (t: number, o: number, u: number) => p.clone().addScaledVector(tan, t).addScaledVector(out, o).addScaledVector(up, u);
   // no two bows alike: size, droop and the two loops of each differ (the photograph's bows are crumpled)
   const big = [1.0, 0.8, 0.92, 0.72, 0.86][k % 5];
-  const W = 0.026 * big, n = q === 0 ? 12 : 4;
+  const W = 0.026 * big, n = q === 0 ? 22 : 4;
   for (const s of [-1, 1]) {
     // loop: out from the knot, round, and back, lifted a little; the ribbon's width stands upright
     const tilt = 0.3 * s + (k % 3) * 0.1 - (k % 2 ? 0.25 : 0) * (s + 1);
@@ -312,17 +397,25 @@ function addBow(m: Mesher, p: THREE.Vector3, a: number, q: Q, k: number) {
       const lx = s * loop * (1 - Math.cos(u)) * 0.5 * 2, lo = 0.022 * big * Math.sin(u) * (1 + 0.3 * Math.sin(u * 2 + k)) + 0.008;
       path.push(at(lx * Math.cos(tilt), lo, Math.abs(lx) * Math.sin(Math.abs(tilt)) + 0.004));
     }
-    strip(m, path, () => up.clone().addScaledVector(tan, -0.25 * s), W, R.ribbon);
+    strip(m, crumpled(path, 0.0035), (i) => buckle(up.clone().addScaledVector(tan, -0.25 * s), i), (t) => W * (1 - 0.18 * Math.abs(Math.sin(t * 17 + k))), R.ribbon);
     // tail: down and outward, with a soft wave, cut on the slant
     const tail: THREE.Vector3[] = [];
-    const nt = q === 0 ? 8 : 2;
+    const nt = q === 0 ? 14 : 2;
     for (let i = 0; i <= nt; i++) {
       const u = i / nt;
       tail.push(at(s * (0.012 + 0.05 * big * u * (1 + 0.3 * ((k + (s > 0 ? 1 : 0)) % 2))), 0.012 + 0.012 * Math.sin(u * 5 + k), -0.105 * big * u * (0.8 + 0.25 * s * (k % 2 ? 1 : -1))));
     }
-    strip(m, tail, () => tan.clone().addScaledVector(up, 0.5 * s).addScaledVector(out, 0.2), (t) => W * (1 - 0.15 * t), R.ribbon);
+    strip(m, crumpled(tail, 0.003), (i) => buckle(tan.clone().addScaledVector(up, 0.5 * s).addScaledVector(out, 0.2), i + 3), (t) => W * (1 - 0.15 * t) * (1 - 0.15 * Math.abs(Math.sin(t * 13 + k * 2))), R.ribbon);
   }
-  if (q === 0) rbox(m, 0.016 * big, 0.02 * big, 0.012, 0.004, R.knot, new THREE.Matrix4().makeBasis(tan, up, out).setPosition(at(0, 0.012, 0.004)), { seg: 1 });
+  if (q === 0) {
+    // the knot, squeezed out of shape
+    const f0 = m.vertexCount;
+    rbox(m, 0.016 * big, 0.02 * big, 0.012, 0.004, R.knot, new THREE.Matrix4().makeBasis(tan, up, out).setPosition(at(0, 0.012, 0.004)), { seg: 3 });
+    for (let i = f0; i < m.vertexCount; i++) {
+      const v = cr(new THREE.Vector3(m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]), 0.0018);
+      m.pos[i * 3] = v.x; m.pos[i * 3 + 1] = v.y; m.pos[i * 3 + 2] = v.z;
+    }
+  }
   if (q === 0) {
     // two curly streamers: narrow striped ribbon drawn over a blade so that it springs into a helix
     for (const s of [-1, 1]) {
@@ -334,7 +427,7 @@ function addBow(m: Mesher, p: THREE.Vector3, a: number, q: Q, k: number) {
         const rr = 0.0075 * Math.min(1, u * 8);
         path.push(at(s * (0.018 + 0.02 * u) + Math.cos(ang) * rr, 0.016 + 0.01 * u + Math.sin(ang) * rr, -L * u));
       }
-      strip(m, path, () => up, 0.0055, R.streamer);
+      strip(m, crumpled(path, 0.0015), () => up, 0.0055, R.streamer);
     }
   }
 }
@@ -372,8 +465,10 @@ function plantGeometry(q: Q): THREE.BufferGeometry {
   for (const t of P.twigs) if (t[4].y < K.y0 + 0.16 || Math.hypot(t[4].x, t[4].z) > kumquatEnvelope(t[4].y) * 0.8) tube(m, [t[0], t[2], t[4]], (u) => 0.0022 - 0.001 * u, 3, R.twig);
   core(m, 20, 12);
   // leaves on the twigs (those deep inside the core are never seen and are left out), then the shell
-  P.leaves.forEach((l, i) => { if (l.depth > 0.7 || l.p.y < K.y0 + 0.14) addLeaf(m, l, 1, q, i); });
-  P.shell.forEach((sp, i) => sp.forEach((l, k) => addLeaf(m, l, 1, q, i * 4 + k)));
+  // no leaf passes through a fruit
+  const clear = (l: Leaf) => { const c = l.p.clone().addScaledVector(l.dir, l.len * 0.5); return !P.fruits.some((f) => f.p.distanceTo(c) < f.r + l.len * 0.3); };
+  P.leaves.forEach((l, i) => { if ((l.depth > 0.7 || l.p.y < K.y0 + 0.14) && clear(l)) addLeaf(m, l, 1, q, i); });
+  P.shell.forEach((sp, i) => sp.forEach((l, k) => { if (clear(l)) addLeaf(m, l, 1, q, i * 4 + k); }));
   // an under-layer of broad leaves lying on the core, so no gap between sprays shows a bare inside
   P.shell.forEach((sp, i) => addKite(m, { ...sp[0], p: sp[0].p.clone().addScaledVector(sp[0].out!, -0.024) }, i * 2.4 + 1.1, 1.75, i + 2));
   P.fruits.forEach((f) => addFruit(m, f, q));
@@ -418,8 +513,10 @@ export function kumquatGeometry(part: 'pot' | 'plant', q: Q): THREE.BufferGeomet
 // leaf to the edge of the canopy towards the sun is found in the plant's own space and the light
 // falls off along it. The under face of a leaf is paler and duller. No texture is added.
 const LEAF_U0 = (KUMQUAT_RECTS.leaf0[0] - 1) / 1024, LEAF_V0 = 1 - (KUMQUAT_RECTS.leaf0[1] + KUMQUAT_RECTS.leaf0[3] + 1) / 1024, LEAF_V1 = 1 - (KUMQUAT_RECTS.leaf0[1] - 1) / 1024;
+const LEAF2_U0 = (KUMQUAT_RECTS.leaf4[0] - 1) / 1024, LEAF2_U1 = (KUMQUAT_RECTS.leaf5[0] + KUMQUAT_RECTS.leaf5[2] + 1) / 1024, LEAF2_V0 = 1 - (KUMQUAT_RECTS.leaf4[1] + KUMQUAT_RECTS.leaf4[3] + 1) / 1024, LEAF2_V1 = 1 - (KUMQUAT_RECTS.leaf4[1] - 1) / 1024;
 const LEAF_MASK = /* glsl */ `
-  float kqLeaf = step( ${LEAF_U0.toFixed(4)}, vMapUv.x ) * step( ${LEAF_V0.toFixed(4)}, vMapUv.y ) * step( vMapUv.y, ${LEAF_V1.toFixed(4)} );
+  float kqLeaf = max( step( ${LEAF_U0.toFixed(4)}, vMapUv.x ) * step( ${LEAF_V0.toFixed(4)}, vMapUv.y ) * step( vMapUv.y, ${LEAF_V1.toFixed(4)} ),
+    step( ${LEAF2_U0.toFixed(4)}, vMapUv.x ) * step( vMapUv.x, ${LEAF2_U1.toFixed(4)} ) * step( ${LEAF2_V0.toFixed(4)}, vMapUv.y ) * step( vMapUv.y, ${LEAF2_V1.toFixed(4)} ) );
   if ( kqLeaf > 0.5 && ! gl_FrontFacing ) diffuseColor.rgb = diffuseColor.rgb * vec3( 1.3, 1.25, 1.1 ) + vec3( 0.008, 0.012, 0.004 );`;
 const LEAF_FRAG = /* glsl */ `
   #if NUM_DIR_LIGHTS > 0
@@ -462,6 +559,8 @@ function leafMaterial(q: Q): THREE.MeshStandardMaterial {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\n' + VARY)
       .replace('#include <map_fragment>', '#include <map_fragment>' + LEAF_MASK)
+      // the underside of a citrus leaf is matt and paler; the upper face waxy (from the texture)
+      .replace('float metalnessFactor = metalness * texelRoughness.b;', 'float metalnessFactor = metalness * texelRoughness.b;\n  if ( kqLeaf > 0.5 && ! gl_FrontFacing ) roughnessFactor = min( 1.0, roughnessFactor + 0.38 );')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + LEAF_FRAG);
   };
   m.customProgramCacheKey = () => `${key}-kumquatLeaf`;

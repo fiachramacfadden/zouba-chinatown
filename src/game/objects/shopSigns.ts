@@ -194,7 +194,7 @@ function aFrameCover(q: Q): THREE.BufferGeometry {
   return m.build();
 }
 
-function aFrame(q: Q): THREE.BufferGeometry {
+function aFrame(q: Q, rail = false): THREE.BufferGeometry {
   const m = new Mesher();
   const R = SHOPSIGN_RECTS, A = AFRAME;
   const H = A.leg + A.h + 0.03, top = H * Math.cos(A.spread);
@@ -245,6 +245,18 @@ function aFrame(q: Q): THREE.BufferGeometry {
     if (q === 0) rbox(m, 0.033, 0.024, 0.036, 0.005, R.foot, RT(foot.x, 0.012, foot.z, 0, wear[0] * 6, 0), { seg: 2 });
     else squareTube(m, [V3(foot.x, 0, foot.z), V3(foot.x, 0.024, foot.z)], 0.034, R.foot, V3(1, 0, 0));
   }));
+  if (rail) {
+    // the black stand of lamp_post_1.jpg: each frame's legs joined by a tube rail along the ground
+    for (const s of [1, -1]) {
+      const M = panelMatrix(s);
+      const a = new THREE.Vector3(-(ow - 0.0125), 0, -0.0135).applyMatrix4(M), b = new THREE.Vector3(ow - 0.0125, 0, -0.0135).applyMatrix4(M);
+      a.y = b.y = 0.0145;
+      if (q === 2) {
+        const up = new THREE.Vector3(0, 0.0125, 0);
+        m.quad(a.clone().sub(up), b.clone().sub(up), b.clone().add(up), a.clone().add(up), R.leg);
+      } else squareTube(m, [a, b], 0.025, R.leg, new THREE.Vector3(0, 1, 0));
+    }
+  }
   if (q < 2) {
     // hinges at the top, and a folding stay each side with its rivets
     for (const sx of [-1, 1]) {
@@ -255,7 +267,9 @@ function aFrame(q: Q): THREE.BufferGeometry {
         m.transform(f, RT(x - 0.02, top + 0.004, 0, 0, 0, -Math.PI / 2));
         rbox(m, 0.03, 0.018, 0.05, 0.003, R.hinge, T(x, top + 0.002, 0), { seg: 1 });
       }
-      const ys = top - (H - 0.62) * Math.cos(A.spread), zs = (H - 0.62) * Math.sin(A.spread) + 0.002;
+      // the stay sits at about 40 per cent of the stand's height (lamp_post_3.jpg: both stands)
+      const sl = 0.6 * H;
+      const ys = top - sl * Math.cos(A.spread), zs = sl * Math.sin(A.spread) + 0.002;
       const a = new THREE.Vector3(x + sx * 0.0145, ys, zs), b = new THREE.Vector3(x + sx * 0.0145, ys, -zs), mid = new THREE.Vector3(x + sx * 0.0145, ys + 0.012, 0);
       if (q === 0) {
         bar(m, a, mid, 0.014, 0.003, R.stay, new THREE.Vector3(sx, 0, 0));
@@ -305,7 +319,7 @@ function hangSign(q: Q): { body: THREE.BufferGeometry; faces: THREE.BufferGeomet
 
 const cache = new Map<string, unknown>();
 const memo = <X>(k: string, f: () => X): X => (cache.has(k) ? (cache.get(k) as X) : (cache.set(k, f()), cache.get(k) as X));
-export const aFrameGeometry = (q: Q) => memo('a' + q, () => aFrame(q));
+export const aFrameGeometry = (q: Q, rail = false) => memo('a' + q + rail, () => aFrame(q, rail));
 export const aFrameCoverGeometry = (q: Q) => memo('c' + q, () => aFrameCover(q));
 export const hangSignGeometry = (q: Q) => memo('h' + q, () => hangSign(q));
 
@@ -336,9 +350,10 @@ function coverMat(q: Q): THREE.MeshStandardMaterial {
   return coverMats[Math.min(1, q)];
 }
 
-export function buildAFrame(): DetailObject {
+/** `rail`: the legs of each frame joined by a rail along the ground (the black stand in lamp_post_1.jpg). */
+export function buildAFrame(o: { rail?: boolean } = {}): DetailObject {
   const lod = (q: Q) => {
-    const parts: Part[] = [{ name: 'aframe', geometry: aFrameGeometry(q), material: mat(q) }];
+    const parts: Part[] = [{ name: 'aframe', geometry: aFrameGeometry(q, !!o.rail), material: mat(q) }];
     if (q < 2) parts.push({ name: 'aframeCover', geometry: aFrameCoverGeometry(q), material: coverMat(q), castShadow: false });
     return new ObjectLod(parts);
   };
