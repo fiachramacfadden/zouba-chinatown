@@ -6,6 +6,7 @@ import { addPalms, leafCardMaterial, shrubClump } from './foliage';
 import { graniteSlabTexture } from './streetscape';
 import { queueStaticCollider } from './busStop';
 import { MEALS, MX_STOOL_COLOURS, MX_TABLE_COLOURS, layoutTable, mxStoolColour, mxTableSpec } from './hawker/tableLayout';
+import { bakeHallDecals, bakeHallFloor, floorMarkGeometry, floorMarkMaterial, floorWetMaterial, hallFloorGeometry, hallFloorMarks, hallFloorMaterial, type HallPlan } from './hawker/hallFloor';
 import { farFurniture, farSetting, farTint, type FarAdd } from './hawker/tableFar';
 import {
   canvasTex,
@@ -116,60 +117,6 @@ function corrugatedTex(): THREE.CanvasTexture {
       g.fillStyle = `rgba(90,70,50,${r() * 0.12})`;
       g.fillRect(r() * 256, r() * 64, 2 + r() * 10, 1 + r() * 3);
     }
-  });
-}
-
-function floorTileTex(base: [number, number, number], grout: string, seed: number): THREE.CanvasTexture {
-  return canvasTex(1024, 1024, (g) => {
-    g.fillStyle = grout;
-    g.fillRect(0, 0, 1024, 1024);
-    const r = rand(seed);
-    const n = 4;
-    const s = 1024 / n;
-    for (let i = 0; i < n; i++)
-      for (let j = 0; j < n; j++) {
-        const d = (r() - 0.5) * 22;
-        const x0 = i * s + 5, y0 = j * s + 5, w = s - 10;
-        g.fillStyle = `rgb(${base[0] + d},${base[1] + d},${base[2] + d})`;
-        g.fillRect(x0, y0, w, w);
-        // homogeneous porcelain: fine mineral speckle
-        for (let k = 0; k < 900; k++) {
-          const v = (r() - 0.5) * 40;
-          g.fillStyle = `rgba(${base[0] + v},${base[1] + v},${base[2] + v},0.55)`;
-          g.fillRect(x0 + r() * w, y0 + r() * w, 1 + r() * 2, 1 + r() * 2);
-        }
-        // decades of foot traffic: soft grey scuffs, dull patches, the odd chip at a corner
-        for (let k = 0; k < 4; k++) {
-          const cx = x0 + r() * w, cy = y0 + r() * w, rr = 20 + r() * 70;
-          const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rr);
-          gr.addColorStop(0, `rgba(60,50,40,${0.05 + r() * 0.08})`);
-          gr.addColorStop(1, 'rgba(60,50,40,0)');
-          g.fillStyle = gr;
-          g.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
-        }
-        g.strokeStyle = 'rgba(40,30,25,0.18)';
-        g.lineWidth = 1;
-        for (let k = 0; k < 6; k++) {
-          const sx = x0 + r() * w, sy = y0 + r() * w, a = r() * Math.PI;
-          g.beginPath();
-          g.moveTo(sx, sy);
-          g.lineTo(sx + Math.cos(a) * (8 + r() * 30), sy + Math.sin(a) * (8 + r() * 30));
-          g.stroke();
-        }
-        if (r() < 0.25) {
-          g.fillStyle = grout;
-          const cx = r() < 0.5 ? x0 : x0 + w - 10, cy = r() < 0.5 ? y0 : y0 + w - 10;
-          g.beginPath();
-          g.moveTo(cx, cy);
-          g.lineTo(cx + 6 + r() * 8, cy);
-          g.lineTo(cx, cy + 6 + r() * 8);
-          g.fill();
-        }
-        // grime settles in the grout
-        g.fillStyle = 'rgba(50,40,30,0.25)';
-        g.fillRect(x0 - 5, y0 - 5, w + 10, 3);
-        g.fillRect(x0 - 5, y0 - 5, 3, w + 10);
-      }
   });
 }
 
@@ -472,30 +419,17 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   const duckMat = new THREE.MeshStandardMaterial({ color: '#7e2a12', roughness: 0.35 });
   const wokMat = new THREE.MeshStandardMaterial({ color: '#1a1714', metalness: 0.7, roughness: 0.4 });
 
-  const beige = floorTileTex([186, 150, 112], '#6e5640', 3);
-  beige.repeat.set(39.2 / 1.2, (HALL_HALF_LEN * 2) / 1.2);
-  // terracotta quarry tiles under the table zones, beige aisles (accuracy AUDIT, Maxwell floor; Commons photos 2019-2025)
-  const terra = floorTileTex([160, 92, 64], '#5a3626', 5);
-  terra.repeat.set(5.0 / 1.2, 64 / 1.2);
-
   // ---------------- Floors ----------------
+  // 30 cm tiles on one atlas, cut on the tile grid; wear per vertex; stains, wet patches, covers
+  // and floor traps as decals (hawker/hallFloor.ts). The stalls and tables are known further down,
+  // so the marks are placed at the end of the build (floorMarks).
+  const floorPlan: HallPlan = { hx: 19.5, hz: HALL_HALF_LEN, inner: MX_INNER_FRONT, outer: MX_OUTER_FRONT, outerBack: MX_OUTER_BACK, rowStart: MX_ROW_START, rowEnd: MX_ROW_END, aisle: AISLE_CENTER };
   {
-    const fm = new THREE.MeshStandardMaterial({ map: beige, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(39.2, HALL_HALF_LEN * 2), fm);
-    f.rotation.x = -Math.PI / 2;
-    f.position.set(0, F + 0.006, 0);
+    const f = new THREE.Mesh(hallFloorGeometry(floorPlan), hallFloorMaterial(bakeHallFloor()));
+    f.position.y = F + 0.006;
     f.receiveShadow = true;
+    f.name = 'mxFloor';
     mg.add(f);
-    const tm = new THREE.MeshStandardMaterial({ map: terra, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-    for (const ac of [-AISLE_CENTER, AISLE_CENTER]) {
-      for (const half of [-1, 1]) {
-        const t = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 31.0), tm);
-        t.rotation.x = -Math.PI / 2;
-        t.position.set(ac, F + 0.01, half * (MX_ROW_START + 15.7));
-        t.receiveShadow = true;
-        mg.add(t);
-      }
-    }
   }
 
   // ---------------- Roof structure ----------------
@@ -1335,6 +1269,26 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     }
   }
 
+  // ---------------- Floor marks ----------------
+  {
+    const fry = new Set(['wok', 'oyster', 'grill', 'satay', 'prata', 'thosai']);
+    const wetK = new Set(['kopi', 'toast', 'sugarcane', 'coconut', 'fridge_drinks', 'shaved_ice', 'soup_pot', 'noodle']);
+    const marks = hallFloorMarks(
+      floorPlan,
+      layout.map((L) => ({ x: L.row.frontX, z: L.lz, facing: L.row.facing, fry: fry.has(L.def.props), wet: wetK.has(L.def.props), open: !L.closed })),
+      out.maxwellTables.map((t) => ({ x: t.lx, z: t.lz }))
+    );
+    const decals = bakeHallDecals();
+    for (const wet of [false, true]) {
+      const m = new THREE.Mesh(floorMarkGeometry(marks, wet), wet ? floorWetMaterial(decals) : floorMarkMaterial(decals));
+      m.position.y = F + 0.007;
+      m.renderOrder = wet ? 2 : 1;
+      m.name = wet ? 'mxFloorWet' : 'mxFloorMarks';
+      m.userData.noShadow = true;
+      mg.add(m);
+    }
+  }
+
   B.flush(mg);
   BL.flush(lod, false);
 }
@@ -1425,32 +1379,6 @@ function buildMaxwellExterior(
         g.rotateZ(s * 0.3);
         B.add(awnMat, g, mat4(s * 20.62, top + 0.05, (z0 + z1) / 2));
       }
-    }
-  }
-
-  // ---- terracotta walkway tiles in the perimeter corridors ----
-  {
-    const terra = canvasTex(256, 256, (g) => {
-      g.fillStyle = '#7a3a28';
-      g.fillRect(0, 0, 256, 256);
-      const rr = rand(91);
-      for (let y = 0; y < 4; y++)
-        for (let x = 0; x < 4; x++) {
-          const v = rr() * 18 - 9;
-          g.fillStyle = `rgb(${172 + v},${82 + v * 0.6},${58 + v * 0.4})`;
-          g.fillRect(x * 64 + 2, y * 64 + 2, 60, 60);
-        }
-    });
-    terra.repeat.set(1, 1);
-    const tm = new THREE.MeshStandardMaterial({ map: terra, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
-    for (const s of [-1, 1]) {
-      const w = 3.7;
-      const L = halfLen * 2;
-      const g = new THREE.PlaneGeometry(w, L);
-      const uv = g.attributes.uv as THREE.BufferAttribute;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (w / 1.2), uv.getY(i) * (L / 1.2));
-      g.rotateX(-Math.PI / 2);
-      B.add(tm, g, mat4(s * 17.75, F + 0.012, 0));
     }
   }
 

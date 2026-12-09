@@ -1,0 +1,62 @@
+# 12. Maxwell Food Centre hall (`maxwellFloor`, `maxwellStall`, `maxwellAisle`)
+
+One hall, taken in depth: the floor, one stall bay as a parametric builder applied to every stall,
+what hangs under the roof, the fixtures, and static dressing. Sheets:
+`docs/objects/shots/maxwellFloor.jpg`, `maxwellStall.jpg`, `maxwellAisle.jpg`. References:
+`docs/objects/REFS.md`, section 12.
+
+## What the real hall is made of (eight photographs, 2024-05-14)
+
+Sizes are ratios off the photographs with a stool seat (31 cm), a table (1.0 m) and a standing
+adult (1.65 to 1.75 m) as the units. "File" is the number in the Commons title, 2024 (04) to (11).
+
+| Element | In the photographs | Estimate |
+| --- | --- | --- |
+| Roof structure | Steel trusses painted orange (a red-orange, like red oxide with more yellow), not dark: flat bottom chord, pitched top chords, verticals and crossed diagonals in light angle sections, square gusset plates at every node with visible bolts; a truss at every stall division. Purlins the same orange. Files 04 to 11 | bottom chord about 4.6 to 5.0 m above the floor; trusses about 3 m apart; span about 16 m |
+| Roof covering | Grey corrugated metal sheet, seen from below between the purlins, darker than the sky; strips of translucent sheet let daylight in near the ridge and at the eaves (bright bands in files 05, 10, 11) | sheet reads mid grey (about 45 to 55 percent) in shade; never brighter than the trusses except where translucent |
+| How light enters | Open sides and ends (the far end of every aisle is blown out), translucent roof strips, and the stalls themselves: lightbox fascias, lit menu boards and tube lights under each fascia. Pendants are on by day but add little | |
+| Columns | Orange square steel columns at the stall line, one every second stall, running up to the truss; notices and a fire-alarm sounder fixed to some (files 05, 06) | about 20 cm square, about 6 m apart |
+| Floor | 30 cm glazed ochre tiles with dark joints in the seating field; red-brown tile bands along some stall fronts between single rows of pale cream tile; red-brown end bay with cream bands; a slotted drain grating at the foot of the stall fronts; one recessed access cover | see `hawker/hallFloor.ts` and the floor sheet |
+| Stall bay | Masonry cubicle open to the aisle. Beige-tiled pilasters; a roller-shutter box over the opening; the counter across about two thirds of the width | bay 2.4 to 2.9 m wide; opening to about 2.2 m; counter top 0.88 to 0.92 m; about 3 m deep |
+| Fascia | A lightbox over each opening, tilted forward, most with a segmental (curved) top and a dark returned edge, some flat rectangles, one with a border of bulbs. Chinese name large, English under it, a dish photograph at one or both ends, the unit number small at a corner. A black angled plate with the stall number at the pilaster head (file 07: "45", "46") | 2.3 to 2.6 m wide, 0.75 to 0.95 m high; bottom edge about 2.3 m above the floor; projects 0.3 to 0.5 m |
+| Menu boards | Lit boxes: a strip under the fascia across the opening, and often a tall one filling the bay beside the counter, each a grid of dish photographs with numbers and prices (file 07: about 30 dishes). Drinks stalls have printed price lists. A tube light under the fascia washes the counter | strip about 0.45 m high; side panel about 1.0 x 1.3 m |
+| Counter | Stainless, with a shelf below holding a stack of dark trays; on it stacked bowls, yellow tilt-front bins, an urn or rice cooker, a payment stand with a QR card, hand-written notices; hygiene grade card and licence on the wall; bags of takeaway boxes hanging | |
+| Behind | White or cream wall tile, a steel wall shelf, cooking kit by trade, a glass-door chiller at drinks stalls, blue drums and lidded tubs on the floor | |
+| Closed stalls | Roller shutter down in pale grey or cream slats, the fascia still in place and unlit, a lantern still hanging; about one stall in three or four at 2 pm on a Tuesday (files 05, 06, 09, 11) | |
+| Lanterns | Round red paper lanterns with gold caps and a yellow tassel, in two rows down each aisle from the bottom chords, one per truss in each row; a smaller one at each stall front under the fascia corner | aisle lanterns about 45 cm across, bottom about 3.4 m above the floor; stall lanterns about 25 cm |
+| Fans | White three-blade ceiling fans on long down-rods, two rows per aisle, staggered with the lamps; white wall fans on some trusses and columns (files 10, 11) | sweep about 1.4 m; blades about 3.3 m above the floor |
+| Lamps | Cream cylinder pendants with a small domed cap (the shape of a paper lantern shade), on short rods from the bottom chord, in two rows | about 25 cm across, 30 cm tall |
+| Hanging signs | A blue hexagonal board, "Tray Return Point" with a pictogram and an arrow; green exit signs; long printed banners hung from the trusses; a small "Dish washing room" sign on the end wall | hexagon about 0.9 m across at about 3.2 m |
+| Tables and stools | One-piece round tops, orange in seven photographs of eight with yellow stools, orange with blue stools in one aisle (files 10, 11), green with red stools in the end bay (file 04); five or six stools; each stool on its own post | see `notes/hawkerTable.md` |
+| Tray return | Brown trays stacked on a stainless shelf unit against a stall front (file 10); the hanging hexagon sign marks the station | |
+| Cleaner's trolley | Black plastic, three shelves, four castors, stacked melamine bowls on top, trays below (file 06) | about 1.0 x 0.5 x 0.95 m |
+| Bins and loose kit | Dark green wheelie bin at the end wall (file 04), black bin bags at stall sides, blue drums, stacked beer crates, a flat hand trolley, yellow and blue crates, a steel wire rack (files 07 to 11) | |
+| Signs and notices | No-smoking plates, a "camera in operation" plate, a television on the end wall (file 04); "Clear your table" posters on pilasters (file 07) | |
+
+Two things in the brief that the photographs contradict, built to the photographs: the roof
+structure is orange, not dark (the dark thing overhead is the underside of the sheeting); and the
+floor is ochre and red-brown and cream together, not one pale colour.
+
+## Item 1: the floor
+
+`src/game/hawker/hallFloor.ts`, called from `maxwellHall.ts` ("Floors" and "Floor marks").
+
+- `bakeHallFloor()` paints one 1024 atlas: three 1.2 m blocks of 4 x 4 tiles (ochre, red-brown,
+  cream) and four 1.2 m lengths of drain grating; normal and roughness at 512.
+- `floorKind(plan, x, z)` says which tile lies at a point (the layout); `floorWear()` how worn it
+  is there (walking lanes, stall fronts, kitchens). `hallFloorGeometry()` cuts the slab on the
+  30 cm grid into the fewest quads per 1.2 m block, so every joint lines up across colours.
+- `hallFloorMarks()` places grease by stall trade, spills by table, mop swirls in the lanes, wet
+  patches at drinks stalls and entrances, an access cover per quarter and floor traps;
+  `floorMarkGeometry()` merges them into two meshes (dry, wet) over one 512 decal atlas.
+- Removed: the two plain tile planes, the exterior's separate corridor planes, and the dressing's
+  per-stall grate and wet quads.
+
+Numbers (whole floor, every level of detail): 7,938 triangles, 3 draw calls, 9.8 MB of texture
+with mipmaps (before: 10 triangles, 5 draw calls, 11.2 MB).
+
+For the lighting agent: the tile material (`mxFloor`) is a MeshStandardMaterial with a roughness
+map (0.30 on clean glaze, about 0.9 in the joints); it has no environment map of its own, so it
+reflects whatever `scene.environment` or a hall probe gives it. The wet patches (`mxFloorWet`,
+roughness 0.05) are where a lamp's reflection should show. `singaporeWorld.ts` still lays its
+granite slab 6 mm below; it is hidden and could be dropped.

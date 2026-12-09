@@ -1,0 +1,59 @@
+{
+ "title": "12c. Maxwell Food Centre: 20 m of aisle",
+ "baseRef": "origin/am-integrate3",
+ "baseNote": "am-integrate3",
+ "shots": {
+  "aisle": {
+   "pos": [
+    7.5,
+    2.48,
+    25.5
+   ],
+   "target": [
+    7.5,
+    2.78,
+    5
+   ],
+   "fov": 62
+  },
+  "left": {
+   "pos": [
+    5.6,
+    2.48,
+    24.5
+   ],
+   "target": [
+    9.6,
+    2.68,
+    12
+   ],
+   "fov": 62
+  },
+  "right": {
+   "pos": [
+    9.4,
+    2.48,
+    24.5
+   ],
+   "target": [
+    4.6,
+    2.68,
+    12
+   ],
+   "fov": 62
+  },
+  "roof": {
+   "pos": [
+    7.5,
+    2.48,
+    30
+   ],
+   "target": [
+    7.6,
+    7.08,
+    14
+   ],
+   "fov": 64
+  }
+ }
+}

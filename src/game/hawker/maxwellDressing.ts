@@ -715,10 +715,11 @@ export class MaxwellDressing {
       }
 
       // drain grate along the stall front and the odd wet patch on the floor
-      S.add(grateGeo, grate, at(0, 0.008, 0.22));
+      // (the drain grating and the wet patches are part of the floor now: hallFloor.ts)
+      void grateGeo; void grate;
       if (drinks || r() < 0.3) {
         const s = 0.6 + r() * 0.9;
-        S.add(wetGeo, wet, at((r() - 0.5) * 1.6, 0.01, 0.5 + r() * 0.6, 0, r() * 6, 0, s, 1, s * (0.6 + r() * 0.6)), { renderOrder: 1 });
+        if (false as boolean) S.add(wetGeo, wet, at((r() - 0.5) * 1.6, 0.01, 0.5 + r() * 0.6, 0, r() * 6, 0, s, 1, s * (0.6 + r() * 0.6)), { renderOrder: 1 });
       }
       // flies? no. A stall-front tissue on the counter for chope is part of the table dressing.
       void halal;
