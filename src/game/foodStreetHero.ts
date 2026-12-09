@@ -388,8 +388,9 @@ function mat(finish: Finish, level: 0 | 1 | 2, o: { side?: THREE.Side } = {}) {
   return withCanopyLight(objectMaterial({ set: 'fstreet', finish, level, side: o.side, farRoughness: 0.6 }), finish);
 }
 
-function detailObject(name: string, build: (q: Q) => THREE.BufferGeometry, finish: Finish, d: [number, number], o: { side?: THREE.Side; shadow?: boolean } = {}): DetailObject {
-  const lods = ([0, 1, 2] as Q[]).map((q) => new ObjectLod([{ name, geometry: build(q), material: mat(finish, q, o), castShadow: o.shadow !== false && q < 2 }])) as DetailObject['lods'];
+/** shadow: which levels cast (default the two near levels); fewer casters = fewer shadow-pass draws */
+function detailObject(name: string, build: (q: Q) => THREE.BufferGeometry, finish: Finish, d: [number, number], o: { side?: THREE.Side; shadow?: number } = {}): DetailObject {
+  const lods = ([0, 1, 2] as Q[]).map((q) => new ObjectLod([{ name, geometry: build(q), material: mat(finish, q, o), castShadow: q < (o.shadow ?? 2) }])) as DetailObject['lods'];
   return { lods, lodDistances: lowTierNow() ? [0, d[1] * 0.7] : d, setNight() {} };
 }
 
@@ -645,13 +646,13 @@ export function buildFoodStreetHero(scene: THREE.Scene, pts: [number, number][],
 
   // ---- instanced furniture and carts
   const objs: Record<string, DetailObject> = {
-    fsChairArm: detailObject('fsChairArm', (q) => fsChairGeometry('arm', q), 'plastic', [5, 28]),
-    fsChairSide: detailObject('fsChairSide', (q) => fsChairGeometry('side', q), 'plastic', [5, 28]),
+    fsChairArm: detailObject('fsChairArm', (q) => fsChairGeometry('arm', q), 'plastic', [5, 28], { shadow: 1 }),
+    fsChairSide: detailObject('fsChairSide', (q) => fsChairGeometry('side', q), 'plastic', [5, 28], { shadow: 1 }),
     fsTableLong: detailObject('fsTableLong', (q) => fsTableGeometry('long', q), 'powder', [7, 35]),
     fsTableRound: detailObject('fsTableRound', (q) => fsTableGeometry('round', q), 'powder', [7, 35]),
     fsCartAwning: detailObject('fsCartAwning', (q) => fsCartGeometry('awning', q), 'castpaint', [9, 45], { side: THREE.DoubleSide }),
     fsCartTile: detailObject('fsCartTile', (q) => fsCartGeometry('metal', q), 'castpaint', [9, 45], { side: THREE.DoubleSide }),
-    fsTarp: detailObject('fsTarp', fsTarpGeometry, 'cloth', [9, 45], { side: THREE.DoubleSide }),
+    fsTarp: detailObject('fsTarp', fsTarpGeometry, 'cloth', [9, 45], { side: THREE.DoubleSide, shadow: 0 }),
   };
   const add = (key: string, list: THREE.Matrix4[]) => addInstancedLods({ scene: root, obj: objs[key], matrices: list, name: (p, l) => `${p}L${l}`, cell: 24 });
   const meshes: THREE.InstancedMesh[] = [];
@@ -697,7 +698,7 @@ export function buildFoodStreetHero(scene: THREE.Scene, pts: [number, number][],
       fixM.push(new THREE.Matrix4().makeTranslation(q.x + q.nx * b, soffitY(a, b) - 0.24, q.z + q.nz * b));
     }
   });
-  const fanObj = detailObject('fsFan', fsFanGeometry, 'powder', [12, 60]);
+  const fanObj = detailObject('fsFan', fsFanGeometry, 'powder', [12, 60], { shadow: 0 });
   const fanMeshes = addInstancedLods({ scene: root, obj: fanObj, matrices: fanM, name: (p, l) => `${p}L${l}`, cell: 24 });
   meshes.push(...fanMeshes);
   // turning rotors: the instance matrices are rewritten each frame (5 to 8 fans; cheap)
@@ -740,10 +741,10 @@ export function buildFoodStreetHero(scene: THREE.Scene, pts: [number, number][],
     c.width = c.height = low ? 256 : 512;
     const g = c.getContext('2d')!;
     const S = c.width;
-    g.fillStyle = '#3c3d3e';
+    g.fillStyle = '#58595a';
     g.fillRect(0, 0, S, S);
     for (let i = 0; i < S * S * 0.12; i++) {
-      const v = 40 + Math.floor(hash(i * 1.37) * 34);
+      const v = 66 + Math.floor(hash(i * 1.37) * 40);
       g.fillStyle = `rgba(${v},${v},${v + 2},0.55)`;
       g.fillRect(hash(i * 2.11) * S, hash(i * 3.71) * S, 1 + hash(i) * 1.5, 1 + hash(i * 5.3) * 1.5);
     }
@@ -769,7 +770,7 @@ export function buildFoodStreetHero(scene: THREE.Scene, pts: [number, number][],
       v.push(...a0, ...b1, ...a1, ...a0, ...b0, ...b1);
       const u0 = s / rep, u1 = (s + 1) / rep;
       uv.push(W0 / rep, u0, W1 / rep, u1, W0 / rep, u1, W0 / rep, u0, W1 / rep, u0, W1 / rep, u1);
-      const c0 = P(p0, lineN - 0.05, 0.034), d0 = P(p0, lineN + 0.05, 0.034), c1 = P(p1, lineN - 0.05, 0.034), d1 = P(p1, lineN + 0.05, 0.034);
+      const c0 = P(p0, lineN - 0.04, 0.034), d0 = P(p0, lineN + 0.04, 0.034), c1 = P(p1, lineN - 0.04, 0.034), d1 = P(p1, lineN + 0.04, 0.034);
       yl.push(...c0, ...d1, ...c1, ...c0, ...d0, ...d1);
     }
     const gg = new THREE.BufferGeometry();
@@ -784,7 +785,7 @@ export function buildFoodStreetHero(scene: THREE.Scene, pts: [number, number][],
     const lg = new THREE.BufferGeometry();
     lg.setAttribute('position', new THREE.Float32BufferAttribute(yl, 3));
     lg.computeVertexNormals();
-    const line = new THREE.Mesh(lg, withCanopyLight(new THREE.MeshStandardMaterial({ color: '#c9a227', roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }), 'line'));
+    const line = new THREE.Mesh(lg, withCanopyLight(new THREE.MeshStandardMaterial({ color: '#b8962e', roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }), 'line'));
     line.receiveShadow = true;
     line.name = 'fsYellowLine';
     root.add(line);
