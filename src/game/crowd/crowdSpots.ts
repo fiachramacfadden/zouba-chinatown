@@ -18,12 +18,14 @@ export function crowdSpots(stalls: StallFront[], blocked: (x: number, z: number,
   const spots: CrowdSpot[] = [];
   const stools: { x: number; z: number; yaw: number; colour: string }[] = [];
   const ok = (x: number, z: number, r = 0.3) => !blocked(x, z, r);
-  // Pagoda St stall bays: 2.9 x 2.3 m, centre and the front's outward normal; people stand 1.8 m out from the centre
+  // Pagoda St stall bays: 2.9 x 2.3 m, centre and the front's outward normal. The tiered racks stand on the paving
+  // up to about 1.6 m out from the centre (greenery.ts); shoppers stand at arm's length from the racks, 2.2 m out, where they are
+  // seen from the street (as in Pagoda 2025 (01) at the gift-shop racks)
   stalls.forEach((s) => {
     const l = Math.hypot(s.fx, s.fz) || 1;
     const fx = s.fx / l, fz = s.fz / l;
-    for (const along of [-0.7, 0.7]) {
-      const x = s.x + fx * 1.85 - fz * along, z = s.z + fz * 1.85 + fx * along;
+    for (const along of [-0.8, 0.8]) {
+      const x = s.x + fx * 2.2 - fz * along, z = s.z + fz * 2.2 + fx * along;
       if (ok(x, z)) spots.push({ x, z, yaw: Math.atan2(-fx, -fz), kind: 'browse' });
     }
   });

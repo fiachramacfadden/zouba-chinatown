@@ -275,7 +275,7 @@ export class CrowdDirector {
       // pedestrian streets: three lines across the paving; roads: a line on each footpath (five-foot way side)
       const offs = ped ? [-W * 0.3, 0, W * 0.3] : [-(r.w / 2 + 1.3), r.w / 2 + 1.3];
       const width = ped ? W / offs.length : 3.2;
-      const spread = ped ? Math.max(0.5, W * 0.12) : 0.55;
+      const spread = ped ? Math.max(0.5, W * 0.07) : 0.45;
       for (const off of offs) {
         const line = offsetLine(r.p, off);
         const dense: [number, number][] = [];
@@ -605,6 +605,11 @@ export class CrowdDirector {
           }
         }
         a.side += Math.max(-dt * 0.7, Math.min(dt * 0.7, a.sideHome - a.side));
+        // keep to clear paving: racks, stall goods and A-boards spill past the lane (checked for people with bodies)
+        if (a.body) {
+          sampleLane(l, a.s + a.dir * 0.8, _p);
+          if (this.host.blocked(_p.x - _p.hz * a.side, _p.z + _p.hx * a.side, 0.35)) a.sideHome = a.side * 0.5;
+        }
         a.s += a.dir * a.speed * dt;
         if (a.s > l.len - 0.5 || a.s < 0.5) this.laneEnd(a);
       }
