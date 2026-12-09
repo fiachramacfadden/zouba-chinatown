@@ -426,3 +426,11 @@ The sign faces themselves (lettering, lacquer, gilding, paint, acrylic) are pain
 | --- | --- | --- | --- |
 | `public/textures/env_kloofendal_48d_1k.hdr`, `public/textures/sky_kloofendal_48d_top.jpg` (day sky: lighting and the visible sky) | Poly Haven, Kloofendal 48d Partly Cloudy (Pure Sky), https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky, fetched 2026-12-09 (1K HDR, md5 c69498687e876bf68d2a8b8a62234eb9; tonemapped JPG, md5 3f2b19fa9c14943b34e5d4f480ba13ba, upper half resized to 4096x1024). Replaces Kloppenheim 03 (Pure Sky). | CC0 | none needed (Greg Zaal, Jarod Guest) |
 | Day light levels (sun to sky ratio, shadow tone and colour) in `src/game/renderPipeline.ts` and `GameEngine.ts` | Tones measured in Commons photographs "Pagoda Street, Singapore, 2025 (01)" to "(03)" by Bah, taken 2025-02-24 11:23 to 11:47 | CC BY-SA 4.0 (look-only: measured, not copied) | none needed |
+
+## Buddha Tooth Relic Temple hero landmark (src/game/landmarks/hero, opt-in)
+
+| What | Source | Licence | Notes |
+|---|---|---|---|
+| Geometry, lion sculpture, materials | Own code | Owned by the game | Built in code; nothing imported |
+| `textures/objects/hero_glaze*`, `hero_paint*`, `hero_gold*`, `hero_stone*`, `hero_weather.webp` | Own code (`tools/workshop/bake/recipes/heroTemple.ts`) | Owned by the game | Baked from procedural noise and drawn shapes; no photograph used |
+| Heights, materials, roof tiles (Japanese, Nara), gilt-bronze ornaments, 37.966 m height, OM end discs, door studs | `docs/landmarks/REFS.md` (temple's own site, design institute page, press) | facts only | Photographs are look-only and are not in the repository |

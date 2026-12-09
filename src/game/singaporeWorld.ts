@@ -19,6 +19,7 @@ import { buildStreetscape, createStreetGround, graniteSlabTexture, ROAD_Y, world
 import { loadLtaKerbs, loadLtaRoadData } from './ltaRoadPaint';
 import { fitRoadsToKerbs, setFittedRoads } from './kerbFit';
 import { buildBuddhaToothTemple } from './buddhaTooth';
+import { buildHeroTemple, heroTempleEnabled } from './landmarks/hero/buddhaToothHero';
 import { loadSculptLib } from './landmarkSculpt';
 import { buildPlainBuildings } from './plainBuildings';
 import { applySkylineFixes, loadSkylineBlocks, SKY_INFO } from './skylineFixes';
@@ -1379,7 +1380,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           erasePoly(ctxR, heroObj.p, 2.2);
           erasePoly(ctxB, heroObj.p, 0.5);
           // collide on the temple as built (podium, porch, steps, forecourt), not the wider OSM outline
-          const temple = buildBuddhaToothTemple(scene, heroObj.p);
+          // opt-in hero landmark (?heroTemple=1 or localStorage zb.heroTemple = '1'), same placement and footprint
+          const temple = (heroTempleEnabled() ? buildHeroTemple : buildBuddhaToothTemple)(scene, heroObj.p);
           for (const r of (temple.userData.collide as [number, number][][] | undefined) ?? [heroObj.p]) registerBuildingPoly(r, 'buddhaTooth');
         } else {
           // Keep Sri Mariamman & Jamae Mosque 100% unclipped in Google 3D Tiles!

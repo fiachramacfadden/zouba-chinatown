@@ -187,3 +187,7 @@ The sign system (sign types, lettering layout, surfaces, hardware) is the game's
 - slab: AlfaSlabOne (SIL Open Font Licence 1.1). Copyright 2016 The Alfa Slab One Project Authors (http://www.jmsole.cl | info@jmsole.cl), with Reserved Font Name "Alfa Slab".
 - script: KaushanScript (SIL Open Font Licence 1.1). Copyright (c) 2011, Pablo Impallari (www.impallari.com|impallari@gmail.com),
 - script2: Yellowtail (Apache Licence 2.0). Copyright (c) 2011 by Brian J. Bonislawsky DBA Astigmatic (AOETI)
+
+## Buddha Tooth Relic Temple hero landmark (src/game/landmarks/hero/*)
+
+Opt-in (`?heroTemple=1`). Geometry, sculpture (the lions), materials and the textures `public/textures/objects/hero_*.webp` are made in this project by code (`src/game/landmarks/hero/`, `tools/workshop/bake/recipes/heroTemple.ts`); no third-party model, texture, scan or photograph is included. The name boards are lettered at run time in the device's own Chinese face; no font is bundled. The building follows dated photographs and published facts listed in `docs/landmarks/REFS.md`; those are references only.
