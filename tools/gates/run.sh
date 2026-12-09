@@ -92,7 +92,7 @@ for g in "$@"; do case $g in
   boot)      run boot tools/gates/boot.mjs ;;
   kiosk_names) run kiosk_names tools/gates/kiosk_names.mjs ;;
   maxwell_standins) run maxwell_standins tools/gates/maxwell_standins.mjs ;;
-  maxwell_standins_sw) ZB_SOFTWARE_GL=1 run maxwell_standins_sw tools/gates/maxwell_standins.mjs ;;
+  maxwell_standins_sw) LIM=1800 ZB_SOFTWARE_GL=1 run maxwell_standins_sw tools/gates/maxwell_standins.mjs ;;
   texunits)  LIM=900 run texunits tools/gates/texunits.mjs ;;
   lessons)   tests_env "$ZB_URL/?title" lessons tests/lessons_check.mjs ;;
   radio)     tests_env "$ZB_URL/?title" radio tests/radio_check.mjs ;;

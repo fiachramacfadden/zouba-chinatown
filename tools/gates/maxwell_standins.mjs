@@ -9,9 +9,12 @@ import { CHROME, ANGLE, url } from '../lib/env.mjs';
 import puppeteer from 'puppeteer-core';
 
 const NEAR = 6; // m: nothing of the far kit may be in view nearer than this (the smallest tier's zone is 7 m)
-const tier = process.env.ZB_TIER || 'medium';
+const SW = Boolean(process.env.ZB_SOFTWARE_GL);
+// software GL renders the hall at a frame every second or two: the low tier and a coarser walk there
+const tier = process.env.ZB_TIER || (SW ? 'low' : 'medium');
+const STEP = SW ? 5 : 1;
 const W = (ms) => new Promise((r) => setTimeout(r, ms));
-const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', protocolTimeout: 240000, args: ['--mute-audio', '--window-size=1280,800', ...ANGLE] });
+const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', protocolTimeout: SW ? 1200000 : 240000, args: ['--mute-audio', '--window-size=1280,800', ...ANGLE] });
 let fail = 0;
 try {
   const p = await b.newPage();
@@ -114,23 +117,23 @@ try {
   });
   console.log('teleport:', tp);
   // the walk: from 70 m out along the hall's long axis, into the middle, then down an aisle and back (camera only)
-  const walk = await p.evaluate(async () => {
+  const walk = await p.evaluate(async (STEP, PAUSE) => {
     const z = window.__zb;
     const cx = -24.5, cz = -69.4, ry = 0.721;
     const L = (lx, lz) => [cx + Math.cos(ry) * lx + Math.sin(ry) * lz, cz - Math.sin(ry) * lx + Math.cos(ry) * lz];
     const pts = [];
-    for (let s = 70; s >= 0; s -= 1) pts.push([0, s, 0, s - 8]);
-    for (let s = 0; s <= 30; s += 1) pts.push([-11, s, -11, s + 8]);
-    for (let s = 30; s >= -30; s -= 1.5) pts.push([11, s, 11, s - 8]);
+    for (let s = 70; s >= 0; s -= STEP) pts.push([0, s, 0, s - 8]);
+    for (let s = 0; s <= 30; s += STEP) pts.push([-11, s, -11, s + 8]);
+    for (let s = 30; s >= -30; s -= 1.5 * STEP) pts.push([11, s, 11, s - 8]);
     for (const [lx, lz, tx, tz] of pts) {
       const [x, zz] = L(lx, lz);
       const [x2, z2] = L(tx, tz);
       z.debugCam([x, 1.6, zz], [x2, 1.5, z2], 60);
-      await new Promise((r) => setTimeout(r, 120));
+      await new Promise((r) => setTimeout(r, PAUSE));
     }
     z.debugCam(null);
     return pts.length;
-  });
+  }, STEP, SW ? 2500 : 120);
   await W(500);
   const res = await p.evaluate(() => ({ ...window.__standIn, bad: [...window.__standIn.bad] }));
   // the checker must see stand-ins when they are there: drop the dressing (and keep it from coming back),
