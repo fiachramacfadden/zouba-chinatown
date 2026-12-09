@@ -1813,12 +1813,12 @@ export class GameEngine {
               // the Buddha Tooth Relic Temple forecourt: three lines across it, between the steps and the footpath
               ...(() => {
                 const t = this.scene.getObjectByName('buddhaToothTemple');
-                const fc = t?.userData.forecourt as { lines: [number, number][] } | undefined;
+                const fc = t?.userData.forecourt as { lines: [number, number, number][] } | undefined;
                 if (!t || !fc) return [];
                 t.updateMatrixWorld(true);
-                return fc.lines.map(([lz, hw]) => {
+                return fc.lines.map(([lz, hw, w]) => {
                   const p = [-1, -0.5, 0, 0.5, 1].map((u) => { const v = new THREE.Vector3(u * hw, 0, lz).applyMatrix4(t.matrixWorld); return [v.x, v.z] as [number, number]; });
-                  return { k: 'hall', n: 'Buddha Tooth Relic Temple', w: 2.5, p };
+                  return { k: 'hall', n: 'Buddha Tooth Relic Temple', w, p };
                 });
               })(),
             ],

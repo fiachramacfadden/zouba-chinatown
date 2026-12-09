@@ -87,8 +87,9 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
   both.box('granite', W + 4, 0.12, 9, 0, 0, zF + 4.5, { tint: '#c9c6c0' });
   // the forecourt in the temple's frame, for the crowd's temple-goers (crowd/heroCrowd)
   // (statues, planters and the steps block most of the upper forecourt: one short line on the open strip before the
-  // steps, two along their foot and the footpath; [line, half-width])
-  group.userData.forecourt = { lines: [[zF + 5.0, 4.2], [zF + 9.6, W / 2 + 1.5], [zF + 11.2, W / 2 + 3]], halfW: W / 2 + 1.5 };
+  // steps, two along their foot and the footpath, which between them stand for the 9 m band of forecourt and footpath the
+  // photographs count; [line, half-width, width it stands for])
+  group.userData.forecourt = { lines: [[zF + 5.0, 4.2, 2.5], [zF + 9.6, W / 2 + 1.5, 4.5], [zF + 11.2, W / 2 + 3, 4.5]], halfW: W / 2 + 1.5 };
   for (let s = 0; s < 3; s++) both.box('granite', 9, P - s * 0.25, 0.42, 0, 0, zF + 6.4 + s * 0.42, { tint: '#d6d2ca' });
 
   // ---- Modelled joinery ---------------------------------------------------------------------

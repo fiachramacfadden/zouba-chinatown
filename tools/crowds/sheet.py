@@ -68,8 +68,14 @@ def main():
     y = title_h
     for r in rows:
         g = Image.open(os.path.join(R, r['game'])).convert('RGB')
-        sheet.paste(fit(g, pw, ph), (12, y))
-        if r.get('ref'):
+        if r.get('wide'):
+            # one panel across both columns (a frame strip)
+            sheet.paste(fit(g, 2 * pw + 12, ph), (12, y))
+        else:
+            sheet.paste(fit(g, pw, ph), (12, y))
+        if r.get('wide'):
+            pass
+        elif r.get('ref'):
             p = Image.open(os.path.join(P, r['ref'])).convert('RGB')
             sheet.paste(fit(p, pw, ph), (24 + pw, y))
         else:
