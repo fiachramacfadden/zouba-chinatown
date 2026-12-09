@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { rand } from '../hawkerArt';
 import { skinNormalTex } from './propGeo';
+import { useHallProbe } from '../maxwellLight';
 
 type G = CanvasRenderingContext2D;
 const owned: (THREE.Material | THREE.Texture)[] = [];
@@ -419,6 +420,8 @@ export function setPropEnv(env: THREE.Texture | null) {
   if (!mats) return;
   const list: THREE.Material[] = [mats.steel, mats.steelWet, mats.alu, mats.glassReflect, mats.glassTint, mats.canMetal, mats.labels, mats.labelsLit, mats.petClear, mats.pp, mats.ceramic, ...mats.melamine, mats.duck, mats.charSiew, mats.steelDark];
   for (const m of list) {
+    // inside the hall the probe is box-projected and not darkened by the roof's sky visibility (maxwellLight.ts)
+    if (env) useHallProbe(m as THREE.MeshStandardMaterial);
     (m as THREE.MeshStandardMaterial).envMap = env;
     m.needsUpdate = true;
   }
