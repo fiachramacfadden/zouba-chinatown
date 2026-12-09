@@ -16,6 +16,8 @@ export interface HeroPaint {
   joinery: string;
   /** shutter panels and louvre blades */
   panel: string;
+  /** capitals, archivolts and consoles where they are picked out in another colour (else trim) */
+  accent?: string;
   /** glazed casement frames and fanlight bars */
   sash: string;
   /** five-foot-way piers, where they differ from the wall */
@@ -62,7 +64,7 @@ export type ShopfrontKind = 'folding-timber' | 'roller-shutter' | 'glazed';
 export interface Fixture {
   kind:
     | 'blade-sign' | 'floodlight' | 'junction-box' | 'antenna' | 'ac-condenser' | 'conduit' | 'cctv' | 'mail-slot'
-    | 'lantern' | 'plant' | 'bicycle' | 'altar' | 'db-box' | 'cable' | 'tube-light' | 'fan' | 'stool' | 'bin' | 'meter';
+    | 'lantern' | 'plant' | 'bicycle' | 'altar' | 'db-box' | 'cable' | 'cable-bundle' | 'tube-light' | 'fan' | 'stool' | 'bin' | 'meter';
   /** position in the unit's frame */
   at: [number, number, number];
   /** size, yaw or other numbers the fixture reads */
@@ -84,6 +86,8 @@ export interface HeroUnit {
   width: number;
   depth: number;
   bays: number;
+  /** which party-line elements this unit builds (pilasters, piers, wall heads): [left, right]; a row gives each line to one unit. Default both */
+  party?: [boolean, boolean];
   bayPitch: number;
   /** ground storey: level of the five-foot-way floor, clear depth of the walkway, pier size */
   ffw: { floor: number; depth: number; pier: number; pierOut: number; beamH: number; step: number };

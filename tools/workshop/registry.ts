@@ -15,6 +15,7 @@ export interface Shot {
   sun?: { az: number; el: number };
   sunScale?: number;
   envScale?: number;
+  hemiScale?: number;
 }
 export interface BuildOpts {
   variant: 'after' | 'before';

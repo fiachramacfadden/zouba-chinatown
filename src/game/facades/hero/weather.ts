@@ -88,12 +88,20 @@ export function weatherBufs(targets: Buf[], occluders: Buf[], o: WeatherOpts, ao
         const upright = Math.abs(ny) < 0.5;
         const flatTop = ny > 0.6;
         let stain = 0, dirt = 0, algae = 0;
-        if (upright && up < 1.4) stain = 0.85 * Math.exp(-up / 0.3);
+        // the wet band right under a ledge, and the long runs that carry on down from its drip
+        if (upright && up < 3.2) stain = 0.8 * Math.exp(-up / 0.22) + 0.42 * Math.exp(-up / 1.05);
         if (upright && up === Infinity) stain = Math.max(stain, 0.03 + 0.06 * skyF); // open wall: faint streaks from the top
         dirt = Math.min(1, Math.max(0, 0.6 - ao) * 1.7);
         if (flatTop) dirt = Math.max(dirt, up < 30 ? 0.4 : 0.2);
         if (flatTop && up === Infinity) algae = py > 2.5 ? 0.42 : 0.1;
         if (upright && up < 0.12) algae = Math.max(algae, 0.25);
+        // splash-back: rain hitting a ledge spatters the face just above it, where growth takes hold
+        if (upright && up === Infinity && py > 2.5) {
+          ray.origin.set(px + nx * 0.05, py, pz + nz * 0.05);
+          ray.direction.set(0, -1, 0);
+          const down = cast(0.4);
+          if (down < 0.3) { algae = Math.max(algae, 0.34 * (1 - down / 0.3)); dirt = Math.max(dirt, 0.3 * (1 - down / 0.3)); }
+        }
         if (upright && py < 0.6 && pz > -0.4) algae = Math.max(algae, 0.32 * (1 - py / 0.6)); // splash zone at the pavement
         const age = o.age * (0.55 + 0.45 * Math.min(1, skyF * 2.2 + (up === Infinity ? 0.3 : 0)));
         w = [stain, dirt, algae, age, ao];

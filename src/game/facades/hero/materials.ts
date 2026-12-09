@@ -139,14 +139,16 @@ export const maskTile = () =>
 const plasterNormal = () =>
   memo('plasterN', () => {
     const S = sz(512);
-    const trowel = fbmTile(S, 6, 6, 5, 51), brush = fbmTile(S, 3, 96, 3, 52), pit = fbmTile(S, 96, 96, 2, 53), sand = fbmTile(S, 256, 256, 1, 54);
+    // a floated coat (broad, shallow), the brush of the limewash and paint over it (fine, upright), a little
+    // sand showing through, and the odd pit where a grain has dropped out
+    const trowel = fbmTile(S, 4, 4, 3, 51), brush = fbmTile(S, 120, 6, 2, 52), pit = fbmTile(S, 96, 96, 2, 53), sand = fbmTile(S, 256, 256, 1, 54);
     const h = new Float32Array(S * S), ro = new Float32Array(S * S);
     for (let i = 0; i < h.length; i++) {
-      const p = Math.max(0, pit[i] - 0.62) * 3.5; // pits where the sand has dropped out
-      h[i] = trowel[i] * 1.3 + brush[i] * 0.22 + sand[i] * 0.1 - p * 0.5;
-      ro[i] = 0.5 + (trowel[i] - 0.5) * 0.5 + p * 0.3;
+      const p = Math.max(0, pit[i] - 0.72) * 3.5;
+      h[i] = trowel[i] * 0.9 + brush[i] * 0.3 + sand[i] * 0.05 - p * 0.3;
+      ro[i] = 0.5 + (trowel[i] - 0.5) * 0.5 + (brush[i] - 0.5) * 0.25 + p * 0.3;
     }
-    return dataTex(normalFromHeight(h, S, 2.6, ro), S, 0.6);
+    return dataTex(normalFromHeight(h, S, 1.9, ro), S, 0.6);
   });
 /** painted timber: grain runs along v, brush marks along v. One repeat = 0.32 m. */
 const timberNormal = () =>
@@ -209,7 +211,7 @@ interface KindDef {
   k: [number, number, number, number];
 }
 const KINDS: Record<PaintedKind, KindDef> = {
-  plaster: { normal: plasterNormal, rough: 0.9, metal: 0, normalScale: 0.75, under: '#e3d9bd', bare: '#b3ada1', stain: '#8d8474', k: [1, 1, 0.3, 1] },
+  plaster: { normal: plasterNormal, rough: 0.88, metal: 0, normalScale: 0.5, under: '#e3d9bd', bare: '#b3ada1', stain: '#8d8474', k: [1, 1, 0.3, 1] },
   timber: { normal: timberNormal, rough: 0.5, metal: 0, normalScale: 0.6, under: '#b9a79a', bare: '#75675a', stain: '#8a8072', k: [0.8, 0.25, 1, 0.5] },
   clay: { normal: clayNormal, rough: 0.93, metal: 0, normalScale: 1.0, under: '#b9b39a', bare: '#8f8f80', stain: '#5a5148', k: [0.55, 0.2, 0.4, 1.3] },
   metal: { normal: metalNormal, rough: 0.42, metal: 0.0, normalScale: 0.35, under: '#8a8f92', bare: '#6b4a3a', stain: '#7f7566', k: [0.25, 0, 0.5, 0.6] },
@@ -241,6 +243,7 @@ export function paintedMaterial(kind: PaintedKind, fine = true, opts: { side?: T
     uHBare: { value: new THREE.Color(K.bare) },
     uHStain: { value: new THREE.Color(K.stain) },
     uHK: { value: new THREE.Vector4(...K.k) },
+    uHPatch: { value: kind === 'plaster' ? 1 : 0 },
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uni);
@@ -252,7 +255,7 @@ export function paintedMaterial(kind: PaintedKind, fine = true, opts: { side?: T
       '#include <common>',
       `#include <common>
 varying vec4 vAw; varying float vHAo; varying vec2 vHuv;
-uniform vec3 uHUnder; uniform vec3 uHBare; uniform vec3 uHStain; uniform vec4 uHK;
+uniform vec3 uHUnder; uniform vec3 uHBare; uniform vec3 uHStain; uniform vec4 uHK; uniform float uHPatch;
 ${fine ? 'uniform sampler2D uHM;' : ''}
 float hHeight = 0.0; float hRough = 0.0;`
     );
@@ -281,20 +284,39 @@ float hHeight = 0.0; float hRough = 0.0;`
   colr = mix( colr, uHUnder * ( 0.9 + 0.2 * mk2.a ), fl );
   colr = mix( colr, uHBare * ( 0.8 + 0.4 * mk2.a ), fl2 * 0.85 );
   // water: runs under ledges and sills
-  float st = clamp( vAw.x * ( 0.15 + 1.2 * run + 0.6 * run2 ), 0.0, 1.0 );
-  colr = mix( colr, colr * uHStain * 1.25, st * 0.62 );
+  // separate streaks, each starting at the ledge: narrow dark cores in a paler wet band
+  float streak = smoothstep( 0.3, 0.75, run * 0.75 + run2 * 0.5 );
+  float st = clamp( vAw.x * ( 0.12 + 1.25 * streak + 0.35 * run2 ) * ( 0.45 + age ), 0.0, 1.0 );
+  colr = mix( colr, colr * uHStain * 1.2, st * 0.72 );
   // black algae in the wet runs, patchy
-  float al = clamp( vAw.z * uHK.w * ( 0.12 + 1.5 * run * ( 0.4 + mk2.b ) + 0.6 * run2 * mk.b ), 0.0, 1.0 );
+  float al = clamp( vAw.z * uHK.w * ( 0.12 + 1.5 * run * ( 0.4 + mk2.b ) + 0.6 * run2 * mk.b ) * ( 0.25 + 1.1 * age ), 0.0, 1.0 );
   colr = mix( colr, vec3( 0.035, 0.04, 0.03 ), al * 0.88 );
   // dust and contact dirt in recesses
-  float du = clamp( vAw.y * ( 0.55 + 0.9 * mk2.a ), 0.0, 1.0 );
-  colr = mix( colr, colr * vec3( 0.46, 0.43, 0.39 ), du );
+  float du = clamp( vAw.y * ( 0.25 + 0.6 * mk2.a + 0.9 * mk.b * mk.b ) * ( 0.3 + 1.1 * age ), 0.0, 1.0 );
+  colr = mix( colr, colr * vec3( 0.58, 0.55, 0.5 ), du );
+  // soot: a grey veil that thickens upwards under anything that shelters the face from rain
+  float so = clamp( vAw.x * ( 1.0 - run ) * ( 0.4 + mk.b ) * age * 1.6, 0.0, 1.0 ) * uHK.y;
+  colr = mix( colr, colr * vec3( 0.7, 0.69, 0.68 ), so * 0.5 );
+  // touched-up patches: a roller of a later batch over a stain or a repair, cleaner than what is round it
+  {
+    vec2 pc = vHuv * vec2( 0.83, 0.61 ) + vec2( mk.b * 0.25, 0.0 );
+    vec2 pid = floor( pc ), pf = fract( pc );
+    float ph = fract( sin( dot( pid, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ), ph2 = fract( ph * 57.31 );
+    vec2 pcn = vec2( 0.5 ) + ( vec2( ph2, fract( ph * 13.7 ) ) - 0.5 ) * 0.3;
+    vec2 phs = vec2( 0.12 + 0.22 * ph2, 0.1 + 0.25 * fract( ph * 91.3 ) );
+    vec2 pd = abs( pf - pcn ) + ( vec2( mk2.a, mk2.b ) - 0.5 ) * 0.035;
+    float inP = ( 1.0 - smoothstep( phs.x - 0.012, phs.x, pd.x ) ) * ( 1.0 - smoothstep( phs.y - 0.012, phs.y, pd.y ) );
+    inP *= step( 0.985 - 0.5 * age, ph ) * uHPatch;
+    vec3 fresh = diffuseColor.rgb * ( 1.0 + ( ph2 - 0.4 ) * 0.09 ) * vec3( 1.0, 0.995 + ( ph2 - 0.5 ) * 0.03, 0.985 + ( ph - 0.5 ) * 0.05 );
+    colr = mix( colr, fresh * ( 0.97 + 0.06 * mk2.a ), inP * 0.85 );
+    hRough -= inP * 0.05;
+  }
   // hairline cracks
   float cr = smoothstep( 0.86, 0.98, mk.g ) * smoothstep( 0.2, 0.55, age + mk.b * 0.35 ) * uHK.y;
   float cr2 = smoothstep( 0.9, 0.99, mk2.g ) * smoothstep( 0.45, 0.8, age + mk.b * 0.3 ) * uHK.y * 0.6;
   colr *= 1.0 - 0.5 * max( cr, cr2 );
   hHeight = - fl * 0.35 - fl2 * 0.45 - max( cr, cr2 ) * 0.8;
-  hRough = st * -0.12 + al * 0.05 + fl2 * 0.1 + du * 0.08;`
+  hRough += st * -0.12 + al * 0.05 + fl2 * 0.1 + du * 0.08;`
       : `float st = clamp( vAw.x * 0.8, 0.0, 1.0 );
   colr = mix( colr, colr * uHStain * 1.25, st * 0.8 );
   colr = mix( colr, vec3( 0.035, 0.04, 0.03 ), clamp( vAw.z * uHK.w * 0.55, 0.0, 1.0 ) * 0.88 );
@@ -327,7 +349,8 @@ ${fine ? '#ifdef USE_NORMALMAP\nroughnessFactor = clamp( roughnessFactor + ( tex
       '#include <aomap_fragment>',
       `{
   float hao = clamp( vHAo, 0.0, 1.0 );
-  reflectedLight.indirectDiffuse *= hao;
+  // what the sky no longer reaches is partly made up by light bounced off the paint round it
+  reflectedLight.indirectDiffuse *= mix( vec3( hao ), vec3( 1.0 ), ( 0.22 + 0.3 * diffuseColor.rgb ) * ( 1.0 - hao ) + 0.12 );
   #if defined( USE_ENVMAP ) && defined( STANDARD )
     float haoNV = saturate( dot( geometryNormal, geometryViewDir ) );
     reflectedLight.indirectSpecular *= computeSpecularOcclusion( haoNV, hao, material.roughness );
@@ -377,7 +400,9 @@ export function interiorMaterial(): THREE.MeshStandardMaterial {
   // lamp light (warm white tubes) at night; by day the lamps are on too but daylight from the door dominates
   float hao = clamp( vHAo, 0.0, 1.0 );
   totalEmissiveRadiance += diffuseColor.rgb * hao * ( 0.35 + 0.65 * hao ) * ( vAw.x * mix( 0.3, 1.5, uHNight ) * vec3( 1.0, 0.93, 0.8 ) + vAw.y * ( 1.0 - uHNight ) * 0.55 );`
-      );
+      )
+      // the street's sun, sky and bounce never reach a room: what lights it is in the line above
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n  reflectedLight.indirectDiffuse *= 0.06; reflectedLight.directDiffuse *= 0.12; reflectedLight.directSpecular *= 0.12; reflectedLight.indirectSpecular *= 0.1;');
   };
   m.customProgramCacheKey = () => 'hero-interior';
   interiorMat = m;
@@ -597,7 +622,7 @@ export function decalMaterial(): THREE.MeshStandardMaterial {
     const width = w * (0.35 + 0.65 * sm(0, 0.25, v)) * (1 - 0.5 * v);
     return sm(width, width * 0.25, dx) * sm(len, len * 0.35, v) * sm(0, 0.03, v) * (0.45 + 0.9 * n2[i]);
   };
-  put(0, (u, v, i) => { const a = runA(u, v, i, 0.2, 0.95) * 0.9 + sm(0.09, 0.02, Math.hypot(u - 0.5, (v - 0.06) * 1.5)) * 0.7; return [0.52 + n3[i] * 0.12, 0.2 + n3[i] * 0.1, 0.06, a]; });
+  put(0, (u, v, i) => { const a = runA(u, v, i, 0.2, 0.95) * 0.9 + sm(0.09, 0.02, Math.hypot(u - 0.5, (v - 0.06) * 1.5)) * 0.7; return [0.4 + n3[i] * 0.1, 0.21 + n3[i] * 0.07, 0.1, a * 0.7]; });
   put(1, (u, v, i) => [0.09, 0.09, 0.075, runA(u, v, i, 0.16, 0.98) * 0.85]);
   put(2, (u, v, i) => [0.12, 0.115, 0.1, runA(u, v, i, 0.3, 0.6) * 0.7]);
   put(3, (u, v, i) => {

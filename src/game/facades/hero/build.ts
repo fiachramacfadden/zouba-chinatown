@@ -18,7 +18,7 @@ export interface HeroLight { x: number; y: number; z: number; color: string; pow
 export interface HeroBuilt {
   group: THREE.Group;
   lights: HeroLight[];
-  stats: { lod: HeroLod; tris: number; draws: number; byPart: Record<string, number>; weatherMs: number; buildMs: number; textureMB: number };
+  stats: { lod: HeroLod; tris: number; draws: number; byPart: Record<string, number>; weatherMs: number; buildMs: number; textureMB: number; bufferMB: number };
 }
 
 export interface Bufs { plaster: Buf; timber: Buf; metal: Buf; clay: Buf; glass: Buf; interior: Buf; glow: Buf; floor: Buf; decal: Buf }
@@ -65,7 +65,8 @@ export function buildHeroUnit(u: HeroUnit, lod: HeroLod, opts: { signs?: boolean
   for (const o of extra) group.add(o);
 
   const byPart: Record<string, number> = {};
-  let tris = 0, draws = 0;
+  let tris = 0, draws = 0, bytes = 0;
+  const seen = new Set<THREE.BufferGeometry>();
   group.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
@@ -74,6 +75,13 @@ export function buildHeroUnit(u: HeroUnit, lod: HeroLod, opts: { signs?: boolean
     byPart[m.name || 'other'] = (byPart[m.name || 'other'] ?? 0) + Math.round(n);
     tris += n;
     draws++;
+    if (!seen.has(g)) {
+      seen.add(g);
+      for (const k in g.attributes) bytes += (g.attributes[k].array as Float32Array).byteLength;
+      if (g.index) bytes += (g.index.array as Uint32Array).byteLength;
+    }
+    const im = m as unknown as THREE.InstancedMesh;
+    if (im.isInstancedMesh) bytes += im.instanceMatrix.array.byteLength + (im.instanceColor ? im.instanceColor.array.byteLength : 0);
   });
-  return { group, lights, stats: { lod, tris: Math.round(tris), draws, byPart, weatherMs, buildMs: Math.round(performance.now() - t0), textureMB: +(heroTextureBytes() / 1048576).toFixed(1) } };
+  return { group, lights, stats: { lod, tris: Math.round(tris), draws, byPart, weatherMs, buildMs: Math.round(performance.now() - t0), textureMB: +(heroTextureBytes() / 1048576).toFixed(1), bufferMB: +(bytes / 1048576).toFixed(2) } };
 }

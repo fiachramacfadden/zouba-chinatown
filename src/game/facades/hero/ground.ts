@@ -2,6 +2,7 @@ import type { Bufs, HeroLight } from './build';
 import { Buf, M, type Prof, type RGB, type V3, cyma, hash, mixc, mulc, paint, quarter, wallFace } from './geo';
 import { FLOOR_TILE } from './materials';
 import { shutterLeaf } from './joinery';
+import { partySides } from './upper';
 import type { HeroLod, HeroUnit } from './types';
 import type { JoineryOut } from './joinery';
 
@@ -58,14 +59,15 @@ export function buildGround(B: Bufs, u: HeroUnit, lod: HeroLod, lights: HeroLigh
 
   // ---- piers on the party lines
   pl.c = wall;
-  for (const sx of [-1, 1]) pier(pl, sx * hw, pcz, f.pier / 2, y0 - 0.02, yb, lod);
+  pl.w = [0, 0.14, 0, 0.1]; // hands, bags and bicycles: the piers and the walkway's walls are never clean
+  for (const sx of partySides(u)) pier(pl, sx * hw, pcz, f.pier / 2, y0 - 0.02, yb, lod);
   // ---- bressummer: soffit and back face (its front is the foot of the upper wall)
   pl.c = wall;
   const bz = pcz - f.pier / 2 + 0.06;
   grid(pl, [-hw, yb, bz], [u.width, 0, 0], [0, 0, -bz], lod === 0 ? 24 : 6, 2);
   grid(pl, [hw, yb, bz], [-u.width, 0, 0], [0, y1 - yb - 0.05, 0], lod === 0 ? 24 : 6, 2);
   // ---- party walls of the walkway: a lintel over the passage to the neighbour, a nib at the shopfront
-  for (const sx of [-1, 1]) {
+  for (const sx of partySides(u)) {
     const x = sx * (hw - 0.115), xo = sx * (hw + 0.115);
     const xa = Math.min(x, xo), xb = Math.max(x, xo);
     pl.c = wall;

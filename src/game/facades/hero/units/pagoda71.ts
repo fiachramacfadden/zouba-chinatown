@@ -47,8 +47,8 @@ export const PAGODA_71: HeroUnit = {
   entablature: { y: 6.33, architrave: 0.03, dentil: 0.1, band: 0.012, modillion: 0.08, corona: 0.11, coronaOut: 0.3, modPitch: 0.25, modW: 0.13, dentilPitch: 0.101 },
   roof: { eave: 10.0, pitch: 0.47, overhang: 0.42, run: 5.6, upstand: 0.3, tileW: 0.2, tileL: 0.24 },
   paint: {
-    wall: '#f6e9e7', wallUnder: '#e9dfc4', trim: '#f3f2ee', joinery: '#6b4235', panel: '#dbe1cf', sash: '#eef0e8',
-    pier: '#f6e9e7', fascia: '#5a3a30', gutter: '#e9e8ec', downpipe: '#ecebf0',
+    wall: '#f4e1e4', wallUnder: '#e9dfc4', trim: '#f3f2ee', joinery: '#75362c', panel: '#e6e5d2', sash: '#eef0e8',
+    pier: '#f4e1e4', fascia: '#5a3a30', gutter: '#e9e8ec', downpipe: '#ecebf0',
   },
   shopfront: {
     kind: 'folding-timber', openW: 3.3, headH: 2.45, trade: 'tea',
@@ -61,8 +61,13 @@ export const PAGODA_71: HeroUnit = {
     { kind: 'floodlight', at: [0.71, 3.2, 0.2], a: 0.95 },
     { kind: 'junction-box', at: [-2.24, 3.25, 0.15], a: 0.35, b: 0.33 },
     { kind: 'antenna', at: [-1.93, 6.1, 0.3] },
-    { kind: 'cable', at: [-2.0, 9.6, 0.25], to: [2.5, 3.4, 0.6] },
+    // photo: two thin grey drops beside the right party pilaster, a blue cable down the left edge
+    { kind: 'cable', at: [1.52, 9.9, 0.09], to: [1.5, 3.3, 0.1], text: '#b9b6b4', a: 0.0025 },
+    { kind: 'cable', at: [1.6, 9.9, 0.09], to: [1.66, 3.3, 0.1], text: '#c9c6c4', a: 0.002 },
+    { kind: 'cable', at: [-2.33, 9.9, 0.16], to: [-2.36, 3.4, 0.17], text: '#2f62c8', a: 0.006 },
     // typical of the street, not seen in a photograph of this unit
+    // cables clipped along the beam under the first floor (as on the fronts in the Smith Street photograph 4521)
+    { kind: 'cable-bundle', at: [-1.95, 3.0, 0.0], to: [2.02, 3.0, 0.0], a: 6 },
     { kind: 'ac-condenser', at: [1.25, 2.62, -1.72], a: 0 },
     { kind: 'conduit', at: [-1.95, 2.9, -1.96], to: [1.9, 2.9, -1.96] },
     { kind: 'db-box', at: [-1.86, 1.75, -1.93] },
@@ -75,8 +80,7 @@ export const PAGODA_71: HeroUnit = {
     { kind: 'plant', at: [-1.72, 0.15, -0.55], a: 0.8 },
     { kind: 'bicycle', at: [1.35, 0.15, -0.5], a: 0.12 },
     { kind: 'altar', at: [-1.55, 0.15, -1.8] },
-    { kind: 'stool', at: [0.2, 0.15, -1.3], a: 0.6 },
   ],
-  age: 0.45,
+  age: 0.55,
   seed: 71,
 };

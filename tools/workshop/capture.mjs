@@ -12,7 +12,7 @@ import { OUT, prepareBase } from './base.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 const args = process.argv.slice(2);
-const FLAGS = ['clay', 'night'];
+const FLAGS = ['clay', 'night', 'dusk'];
 const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 ? (FLAGS.includes(n) ? true : args[i + 1]) : d; };
 const objId = args.find((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--') && !FLAGS.includes(args[i - 1].slice(2))));
 const cfg = JSON.parse(fs.readFileSync(path.join(here, 'objects.json'), 'utf8'));
@@ -66,7 +66,7 @@ for (const variant of variants)
   for (const lod of variant === 'before' ? [0] : lods)
     for (const s of shots) {
       const t0 = Date.now();
-      const url = `${base}/tools/workshop/viewer.html?obj=${objId}&variant=${variant}&lod=${lod}&shot=${s}&hud=0${opt('night') ? '&night=1' : ''}${args.includes('--clay') ? '&clay=1' : ''}`;
+      const url = `${base}/tools/workshop/viewer.html?obj=${objId}&variant=${variant}&lod=${lod}&shot=${s}&hud=0${opt('night') || opt('dusk') ? '&night=1' : ''}${opt('dusk') ? '&dusk=1' : ''}${args.includes('--clay') ? '&clay=1' : ''}`;
       await page.goto(url, { waitUntil: 'load' });
       try {
         await page.waitForFunction('window.__ready || window.__error', undefined, { timeout: 300000 });

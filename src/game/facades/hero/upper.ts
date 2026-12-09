@@ -5,6 +5,8 @@ import type { HeroLod, HeroUnit, StoreySpec } from './types';
 // composite capitals modelled leaf by leaf, the entablature between the storeys built from its
 // measured profile with separate dentils and acanthus modillions, moulded archivolts, the top cornice.
 
+/** the party lines this unit builds: -1 left, 1 right */
+export const partySides = (u: HeroUnit): number[] => [-1, 1].filter((sx) => (u.party ?? [true, true])[sx < 0 ? 0 : 1]);
 export const bayX = (u: HeroUnit, i: number) => (i - (u.bays - 1) / 2) * u.bayPitch;
 
 /** entablature profile [out, up] from the measured bands (docs/facades/HERO_MEASUREMENTS.md, E1-E14) */
@@ -20,27 +22,54 @@ export function entablatureProfile(u: HeroUnit): { prof: Prof; dentY: [number, n
   return { prof, dentY: [a + 0.006, d - 0.006], dentO: [0.046, 0.098], modY: [b + 0.004, m], modO: 0.122, top: c + 0.055 };
 }
 
-/** an acanthus leaf as a creased strip: rises `h`, leans out and curls over at the tip */
+/** a smooth sheet through a grid of points (rows bottom to top, points left to right), lit from the side the rows wind counter-clockwise on; `back` adds the other side from row `back` up */
+function sheet(b: Buf, G: V3[][], back = -1) {
+  const R = G.length, C = G[0].length;
+  const N: V3[][] = G.map((row, i) => row.map((_, j) => {
+    const a = G[Math.min(R - 1, i + 1)][j], c = G[Math.max(0, i - 1)][j], d = G[i][Math.min(C - 1, j + 1)], e = G[i][Math.max(0, j - 1)];
+    const tx = a[0] - c[0], ty = a[1] - c[1], tz = a[2] - c[2], sx = d[0] - e[0], sy = d[1] - e[1], sz = d[2] - e[2];
+    const nx = sy * tz - sz * ty, ny = sz * tx - sx * tz, nz = sx * ty - sy * tx, l = Math.hypot(nx, ny, nz) || 1;
+    return [nx / l, ny / l, nz / l] as V3;
+  }));
+  const neg = (n: V3): V3 => [-n[0], -n[1], -n[2]];
+  for (let i = 0; i + 1 < R; i++)
+    for (let j = 0; j + 1 < C; j++) {
+      b.quadN(G[i][j], G[i][j + 1], G[i + 1][j + 1], G[i + 1][j], N[i][j], N[i][j + 1], N[i + 1][j + 1], N[i + 1][j]);
+      if (back >= 0 && i >= back) b.quadN(G[i][j + 1], G[i][j], G[i + 1][j], G[i + 1][j + 1], neg(N[i][j + 1]), neg(N[i][j]), neg(N[i + 1][j]), neg(N[i + 1][j + 1]));
+    }
+}
+
+/**
+ * An acanthus leaf: rises `h`, leans out and curls over at the tip; a raised midrib, the blade dished
+ * either side of it, the edge cut into lobes that stand a little proud of the eyes between them.
+ */
 function leaf(b: Buf, x: number, y: number, z: number, w: number, h: number, lean: number, segs: number, ax = 0) {
   // ax rotates the leaf about the vertical through (x, z): 0 faces +z, PI/2 faces +x
   const ca = Math.cos(ax), sa = Math.sin(ax);
   const P = (lx: number, ly: number, lz: number): V3 => [x + lx * ca + lz * sa, y + ly, z - lx * sa + lz * ca];
-  let prev: [V3, V3, V3] | null = null;
-  for (let i = 0; i <= segs; i++) {
-    const t = i / segs;
-    const curl = t > 0.72 ? (t - 0.72) / 0.28 : 0;
-    const ly = h * (t - curl * curl * 0.16);
-    const lz = lean * (t * t) + h * 0.2 * curl * curl + 0.004;
-    const lobes = 1 - 0.28 * Math.abs(Math.sin(t * Math.PI * 3));
-    const hw = (w / 2) * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.9)), 0.55) * lobes * (1 - 0.5 * curl);
-    const rib = 0.012 * (1 - t * 0.5) + w * 0.06;
-    const cur: [V3, V3, V3] = [P(-hw, ly, lz), P(0, ly, lz + rib), P(hw, ly, lz)];
-    if (prev) {
-      b.quad(prev[0], prev[1], cur[1], cur[0]);
-      b.quad(prev[1], prev[2], cur[2], cur[1]);
+  const rows = segs >= 8 ? 12 : 6, cols = segs >= 8 ? 6 : 4;
+  const G: V3[][] = [];
+  for (let i = 0; i <= rows; i++) {
+    const t = i / rows;
+    const curl = t > 0.66 ? (t - 0.66) / 0.34 : 0;
+    const ly = h * (t - curl * curl * 0.2);
+    const lz0 = lean * (t * t) + h * 0.26 * curl * curl + 0.004;
+    // outline: a pointed oval cut into three lobes a side
+    const env = Math.pow(Math.sin(Math.PI * Math.min(1, 0.1 + t * 0.9)), 0.5);
+    const lobe = 0.74 + 0.26 * Math.pow(Math.abs(Math.sin(t * Math.PI * 3.2 + 0.3)), 0.7);
+    const hw = (w / 2) * env * lobe * (1 - 0.45 * curl);
+    const row: V3[] = [];
+    for (let j = 0; j <= cols; j++) {
+      const sN = (j / cols) * 2 - 1, a = Math.abs(sN);
+      // midrib proud, the blade dished, the edge turned forward again
+      const rib = (0.011 * (1 - t * 0.6) + w * 0.05) * Math.max(0, 1 - a * 3.2);
+      const dish = -w * 0.1 * Math.sin(Math.min(1, a * 1.15) * Math.PI) * (1 - 0.5 * t);
+      const edge = w * 0.07 * a * a * (lobe - 0.74) * 3.0;
+      row.push(P(sN * hw, ly - curl * h * 0.05 * a, lz0 + rib + dish + edge));
     }
-    prev = cur;
+    G.push(row);
   }
+  sheet(b, G, Math.floor(rows * 0.55));
 }
 
 /** spiral volute as a stepped disc facing +z */
@@ -81,7 +110,7 @@ export function capital(b: Buf, cx: number, y0: number, z: number, sw: number, w
   b.quad([cx - sw / 2, yb, z], A, D, [cx - w * 0.36, yt, z]);
   b.quad(B, [cx + sw / 2, yb, z], [cx + w * 0.36, yt, z], C);
   // astragal
-  b.mould([[0, 0], [0.012, 0], ...quarter(0.012, 0, 0.024, h * 0.03, true, 2), ...quarter(0.024, h * 0.03, 0.012, h * 0.06, false, 2), [0, h * 0.06]].map(([o, y]) => [o + out, y] as [number, number]), cx - sw / 2, cx + sw / 2, y0, z, { retL: true, retR: true, seg: 9 });
+  b.mould([[0, 0], [0.008, 0], ...quarter(0.008, 0, 0.017, h * 0.025, true, 3), ...quarter(0.017, h * 0.025, 0.008, h * 0.05, false, 3), [0, h * 0.05]].map(([o, y]) => [o + out, y] as [number, number]), cx - sw / 2, cx + sw / 2, y0, z, { retL: true, retR: true, seg: 9 });
   if (lod <= 1) {
     // lower row: three leaves on the face, one on each return
     const lw = (sw / 3) * 1.25, lh = h * 0.42;
@@ -219,7 +248,7 @@ export interface UpperOut { openings: { storey: number; bay: number; cx: number;
 
 export function buildUpper(plaster: Buf, u: HeroUnit, lod: HeroLod): UpperOut {
   const hw = u.width / 2;
-  const wall = paint(u.paint.wall), trim = paint(u.paint.trim);
+  const wall = paint(u.paint.wall), trim = paint(u.paint.trim), accent = paint(u.paint.accent ?? u.paint.trim);
   const out: UpperOut = { openings: [] };
   const E = entablatureProfile(u);
   const cell = lod === 0 ? 0.085 : lod === 1 ? 0.14 : 0.35;
@@ -243,7 +272,7 @@ export function buildUpper(plaster: Buf, u: HeroUnit, lod: HeroLod): UpperOut {
   plaster.mould([[0, 0], [0.03, 0], [0.03, 0.05], ...cyma(0.03, 0.05, 0.075, 0.12, true, 3), [0.085, 0.12], [0.085, 0.17], [0.02, 0.2], [0, 0.2]], -hw, hw, s1.y0 - 0.2, 0, { seg: cell * 3 });
 
   // ---- party pilasters, both storeys
-  for (const sx of [-1, 1]) {
+  for (const sx of partySides(u)) {
     const cx = sx * hw;
     plaster.c = trim;
     // first storey: base, fluted shaft, composite capital
@@ -253,7 +282,9 @@ export function buildUpper(plaster: Buf, u: HeroUnit, lod: HeroLod): UpperOut {
     plaster.mould([[0, 0], [0.015, 0], [0.015, 0.03], [0, 0.04]].map(([o, y]) => [o + pp.out + 0.02, y] as [number, number]), cx - pp.w / 2 - 0.02, cx + pp.w / 2 + 0.02, capY + pp.capH + pp.capGap * 0.45, 0, { retL: true, retR: true, seg: 9 });
     plaster.mould(BASE.map(([o, y]) => [o + pp.out, y] as [number, number]), cx - pp.w / 2, cx + pp.w / 2, s1.y0, 0, { retL: true, retR: true, seg: 9 });
     shaft(plaster, cx, s1.y0 + 0.19, capY, 0, pp.w, pp.out, 'fluted', lod);
+    plaster.c = accent;
     capital(plaster, cx, capY, 0, pp.w, pp.capW, pp.capH, pp.out, lod);
+    plaster.c = trim;
     // entablature breaks forward over the pilaster
     plaster.mould(E.prof.map(([o, y]) => [o + pp.out * 0.9, y] as [number, number]), cx - pp.w / 2 - 0.03, cx + pp.w / 2 + 0.03, u.entablature.y, 0, { retL: true, retR: true, seg: 9 });
     // second storey: pedestal, fluted shaft, moulded cap
@@ -273,7 +304,9 @@ export function buildUpper(plaster: Buf, u: HeroUnit, lod: HeroLod): UpperOut {
     const spring = s1.y0 + s1.sill + s1.openH;
     plaster.mould(BASE.map(([o, y]) => [o * 0.7 + bp.out, y * (bp.pedestalH / 0.19)] as [number, number]), cx - bp.w / 2, cx + bp.w / 2, s1.y0, 0, { retL: true, retR: true, seg: 9 });
     shaft(plaster, cx, s1.y0 + bp.pedestalH, spring - bp.capH, 0, bp.w, bp.out, bp.kind, lod);
+    plaster.c = accent;
     capital(plaster, cx, spring - bp.capH, 0, bp.w, bp.w * 1.45, bp.capH, bp.out, lod);
+    plaster.c = trim;
     // impost block over the capital carrying the archivolts
     plaster.mould([[0, 0], [bp.out + 0.05, 0], [bp.out + 0.05, 0.04], [0, 0.05]], cx - bp.w * 0.6, cx + bp.w * 0.6, spring, 0, { retL: true, retR: true, seg: 9 });
     // second storey: splayed pedestal, fluted shaft, moulded cap
@@ -292,7 +325,7 @@ export function buildUpper(plaster: Buf, u: HeroUnit, lod: HeroLod): UpperOut {
   // ---- archivolts (first storey) and flat architraves with a hood (second)
   const ARCHIVOLT: Prof = [[0, 0], [0, 0.03], [0.03, 0.03], [0.036, 0.048], [0.07, 0.048], [0.078, 0.066], [0.112, 0.066], [0.124, 0.05], [0.14, 0.05], [0.14, 0]];
   for (const op of out.openings) {
-    plaster.c = trim;
+    plaster.c = op.arch ? accent : trim;
     if (op.arch) plaster.arcMould(ARCHIVOLT, op.cx, op.spring, op.w / 2, 0, Math.PI, 0, lod === 0 ? 28 : lod === 1 ? 16 : 8);
     else {
       const AR: Prof = [[0, 0], [0.022, 0], [0.022, 0.05], [0.036, 0.06], [0.036, 0.085], [0, 0.085]];
@@ -321,9 +354,11 @@ export function buildUpper(plaster: Buf, u: HeroUnit, lod: HeroLod): UpperOut {
       plaster.box(xa, e.y + E.dentY[0], E.dentO[0], xa + dp * 0.6, e.y + E.dentY[1], E.dentO[1], 'z-y+');
     }
     const nm = Math.round((x1 - x0) / e.modPitch), mp = (x1 - x0) / nm;
+    plaster.c = accent;
     for (let i = 0; i < nm; i++) modillion(plaster, x0 + (i + 0.5) * mp, e.y + E.modY[1], E.modO, e.modW, E.modY[1] - E.modY[0], e.coronaOut - E.modO - 0.02, lod);
     // one larger console on each pilaster break
-    for (const sx of [-1, 1]) modillion(plaster, sx * hw, e.y + E.modY[1], E.modO + pp.out * 0.9, e.modW * 1.25, E.modY[1] - E.modY[0], e.coronaOut - E.modO - 0.02, lod);
+    for (const sx of partySides(u)) modillion(plaster, sx * hw, e.y + E.modY[1], E.modO + pp.out * 0.9, e.modW * 1.25, E.modY[1] - E.modY[0], e.coronaOut - E.modO - 0.02, lod);
+    plaster.c = trim;
   }
 
   // ---- top cornice under the eave (typical of the row; outside the photograph)

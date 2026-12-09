@@ -112,6 +112,7 @@ function applyShot(s: Shot, box: THREE.Box3) {
   sc.updateProjectionMatrix();
   sun.intensity = DAY_SUN * (s.sunScale ?? 1);
   scene.environmentIntensity = DAY_ENV * (s.envScale ?? 1);
+  hemi.intensity = DAY_HEMI * (s.hemiScale ?? 1);
   if (NIGHT) applyNight();
 }
 
@@ -125,6 +126,14 @@ function applyNight() {
   hemi.intensity = 0.5;
   sun.color.set('#a9bcd8');
   sun.intensity = 0.45;
+  // &dusk=1: the blue hour, every night light on under a sky that still has light in it
+  if (q.get('dusk') === '1') {
+    scene.background = new THREE.Color('#5a6f9c');
+    scene.environmentIntensity = 0.9;
+    hemi.color.set('#8fa6d8');
+    hemi.intensity = 1.3;
+    sun.intensity = 0.12;
+  }
 }
 
 function stats(root: THREE.Object3D) {

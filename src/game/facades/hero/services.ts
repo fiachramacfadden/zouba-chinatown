@@ -28,14 +28,14 @@ function floodlight(B: Bufs, f: Fixture, lod: HeroLod, lights: HeroLight[]) {
   m.box(x - 0.06, y - 0.07, z - 0.2, x + 0.06, y + 0.07, z - 0.19 + 0.012, 'z-');
   m.tube([[x, y, z - 0.19], [x, y, z + arm * 0.55], [x, y + 0.12, z + arm]], 0.017, lod === 0 ? 8 : 5);
   // head: a trough body tilted back to wash the facade, with a glass front and cooling fins
-  m.push(M.T(x, y + 0.2, z + arm).multiply(M.RX(-0.95)));
+  m.push(M.T(x, y + 0.2, z + arm).multiply(M.RX(-2.2)));
   m.box(-0.3, -0.07, -0.1, 0.3, 0.07, 0.06, 'z+');
   if (lod === 0) for (let k = -4; k <= 4; k++) m.box(k * 0.06 - 0.004, -0.07, -0.135, k * 0.06 + 0.004, 0.07, -0.1, 'z+');
   m.box(-0.31, -0.08, 0.06, 0.31, 0.08, 0.075, 'z-z+');
   m.pop();
   B.glow.c = [1, 0.93, 0.78];
-  B.glow.w = [7, 0.25, 0, 0];
-  B.glow.push(M.T(x, y + 0.2, z + arm).multiply(M.RX(-0.95)));
+  B.glow.w = [7, 0.03, 0, 0];
+  B.glow.push(M.T(x, y + 0.2, z + arm).multiply(M.RX(-2.2)));
   B.glow.quad([-0.29, -0.065, 0.062], [0.29, -0.065, 0.062], [0.29, 0.065, 0.062], [-0.29, 0.065, 0.062]);
   B.glow.pop();
   B.glow.w = [0, 0, 0, 0];
@@ -346,11 +346,53 @@ function cable(B: Bufs, f: Fixture, lod: HeroLod) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   for (let i = 0; i <= n; i++) {
     const t = i / n;
-    pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * L * 0.035, a[2] + (b[2] - a[2]) * t]);
+    const sag = Math.sin(t * Math.PI) * L * 0.035, flat = Math.hypot(b[0] - a[0], b[2] - a[2]) / L; // a hanging run bellies sideways, not down
+    pts.push([a[0] + (b[0] - a[0]) * t + sag * (1 - flat) * 0.25, a[1] + (b[1] - a[1]) * t - sag * flat, a[2] + (b[2] - a[2]) * t]);
   }
-  B.metal.c = paint('#2b2b2c');
-  B.metal.tube(pts, 0.004, 4);
-  B.metal.tube(pts.map((p) => [p[0] + 0.012, p[1] - 0.006, p[2]] as V3), 0.003, 3);
+  B.metal.c = paint(f.text ?? '#2b2b2c');
+  B.metal.tube(pts, f.a ?? 0.004, 4);
+  if (!f.text) B.metal.tube(pts.map((p) => [p[0] + 0.012, p[1] - 0.006, p[2]] as V3), 0.003, 3);
+}
+
+/** a bundle of cables clipped along a wall from `at` to `to` (same height): each cable sags between the saddles in its own way, some leave the run early */
+function cableBundle(B: Bufs, f: Fixture, lod: HeroLod, seed: number) {
+  const a = f.at, b = f.to!, n = Math.round(f.a ?? 5), m = B.metal;
+  const L = Math.hypot(b[0] - a[0], b[2] - a[2]), dx = (b[0] - a[0]) / L, dz = (b[2] - a[2]) / L;
+  const clips = Math.max(2, Math.round(L / 0.55));
+  const cols = ['#d9d7d2', '#cfcdc8', '#e4e2dc', '#2c2c2d', '#bdbbb6', '#8d8f92', '#d6d1c4'];
+  for (let c = 0; c < n; c++) {
+    const r = 0.0035 + hash(seed + c * 3.1) * 0.003;
+    const y0 = a[1] - c * 0.0085 + (hash(seed + c * 7.7) - 0.5) * 0.004;
+    const end = c > 2 && hash(seed + c * 5.3) < 0.4 ? 0.45 + hash(seed + c) * 0.4 : 1; // a later cable that stops at its fitting
+    const pts: V3[] = [];
+    const steps = lod === 0 ? 5 : 2;
+    for (let k = 0; k < clips; k++) {
+      const sag = 0.006 + hash(seed + c * 11.3 + k * 2.9) * 0.022;
+      for (let i = 0; i < steps; i++) {
+        const t = (k + i / steps) / clips;
+        if (t > end) break;
+        const s = Math.sin((i / steps) * Math.PI);
+        pts.push([a[0] + dx * L * t, y0 - sag * s, a[2] + dz * L * t + r + 0.002 + s * 0.004 * (c % 2)]);
+      }
+    }
+    if (end === 1) pts.push([b[0], y0, b[2] + r + 0.002]);
+    else { const q = pts[pts.length - 1]; pts.push([q[0] + dx * 0.02, q[1] - 0.05, q[2]], [q[0] + dx * 0.02, q[1] - 0.12 - hash(seed + c * 2.2) * 0.2, q[2]]); }
+    m.c = paint(cols[Math.floor(hash(seed + c * 9.1) * cols.length)]);
+    m.w = [0.05, 0.35, 0, 0.4];
+    if (pts.length > 1) m.tube(pts, r, lod === 0 ? 5 : 3);
+  }
+  // saddles
+  if (lod <= 1) {
+    m.c = paint('#8f9194');
+    const hgt = n * 0.0085 + 0.012;
+    for (let k = 0; k <= clips; k++) {
+      const t = k / clips, x = a[0] + dx * L * t, z = a[2] + dz * L * t;
+      m.box(x - 0.006, a[1] - hgt + 0.008, z, x + 0.006, a[1] + 0.008, z + 0.016, 'z-');
+    }
+  }
+  m.w = [0, 0, 0, 0];
+  // the dust line that gathers on top of the run and washes down under it
+  for (let k = 0; k < clips; k += 2) decal(B, 'runShort', a[0] + dx * L * ((k + 0.5) / clips), a[1] - n * 0.0085, a[2] + 0.001, 0.3, 0.16 + hash(seed + k) * 0.14, 0, 0.35);
 }
 
 export function buildServices(B: Bufs, u: HeroUnit, lod: HeroLod, lights: HeroLight[], extra: THREE.Object3D[]) {
@@ -372,6 +414,7 @@ export function buildServices(B: Bufs, u: HeroUnit, lod: HeroLod, lights: HeroLi
       case 'stool': stool(B, f, lod); break;
       case 'bicycle': bicycle(B, f, lod); break;
       case 'cable': cable(B, f, lod); break;
+      case 'cable-bundle': if (lod <= 1) cableBundle(B, f, lod, u.seed * 3.7 + f.at[0] * 5.1); break;
       default: break; // lantern, plant and the signs are separate objects (dress.ts)
     }
   }
@@ -401,4 +444,29 @@ function placeStains(B: Bufs, u: HeroUnit) {
     decal(B, 'splash', sx * (u.shopfront.openW / 2 + 0.3), u.ffw.floor + 0.4, zs, 0.5, 0.4, 0, 0.8);
   }
   decal(B, 'patch', hw - 0.9, u.storeys[0].y0 + 2.75, 0, 0.3, 0.22, 0, 0.8);
+  // rust from the downpipe's stand-off brackets (iron straps under white paint), each a thin run down the pilaster
+  if ((u.party ?? [true, true])[0]) {
+    const px = -hw + 0.2;
+    for (const y of [u.roof.eave - 1.3, e.y + 1.6, e.y - 1.0, e.y - 2.2, 2.4, 1.2]) {
+      decal(B, 'rust', px - 0.07, y + 0.08, 0.001, 0.07 + r() * 0.03, 0.3 + r() * 0.35, 0, 0.5 + r() * 0.4);
+      decal(B, 'rust', px + 0.07, y + 0.08, 0.001, 0.06 + r() * 0.03, 0.22 + r() * 0.3, 0, 0.4 + r() * 0.4);
+    }
+  }
+  // rust weeping from the shutter pintles in each reveal: on the wall face just outside the opening, at hinge height
+  for (let si = 0; si < u.storeys.length; si++) {
+    const s = u.storeys[si];
+    for (let i = 0; i < u.bays; i++)
+      for (const sx of [-1, 1]) {
+        if (r() < 0.45) continue;
+        const hy = s.y0 + s.sill + s.openH * (r() < 0.5 ? 0.2 : 0.82);
+        decal(B, 'rust', bayX(u, i) + sx * (s.openW / 2 + 0.035), hy, 0.001, 0.05, 0.16 + r() * 0.2, 0, 0.35 + r() * 0.3);
+      }
+  }
+  // soot and grime in the lee of the string course where no rain washes: short dark runs between the modillions
+  for (let x = -hw + 0.7; x < hw - 0.6; x += 0.5 + r() * 0.7) decal(B, 'runShort', x, e.y + 0.01, 0.001, 0.2 + r() * 0.25, 0.35 + r() * 0.5, 0, 0.3 + r() * 0.3);
+  // repairs: squared patches of new render, not yet painted in, where a fixing was moved or a crack was cut out
+  decal(B, 'patch', -hw + 0.95, u.storeys[1].y0 + 1.3, 0.001, 0.26, 0.34, 0, 0.7);
+  decal(B, 'patch', 0.6, e.y - 0.25, 0.001, 0.22, 0.16, 0, 0.6);
+  decal(B, 'flake', bayX(u, 0) + 0.52, u.storeys[0].y0 + 0.5, 0.001, 0.16, 0.2, 0, 0.75);
+  decal(B, 'salt', hw - 0.75, u.storeys[0].y0 + 0.75, 0.001, 0.4, 0.45, 0, 0.5);
 }

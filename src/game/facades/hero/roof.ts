@@ -3,6 +3,7 @@ import type { Bufs } from './build';
 import { Buf, M, type V3, hash, mulc, paint } from './geo';
 import { paintedMaterial } from './materials';
 import type { HeroLod, HeroUnit } from './types';
+import { partySides } from './upper';
 
 // The roof edge as seen from the street and from above: V-profile unglazed clay tiles laid pan and
 // cover (one small geometry, instanced once per tile pair with its own tint), timber fascia and eave
@@ -123,7 +124,7 @@ export function buildRoof(B: Bufs, u: HeroUnit, lod: HeroLod, extra: THREE.Objec
   }
 
   // ---- party walls above the roof, with corbelled front ends
-  for (const sx of [-1, 1]) {
+  for (const sx of partySides(u)) {
     pl.c = paint(u.paint.trim);
     const t = 0.25, up = r.upstand + 0.12;
     pl.push(M.T(sx * hw, 0, 0).multiply(M.RY(-Math.PI / 2)));
@@ -228,7 +229,7 @@ export function buildRoof(B: Bufs, u: HeroUnit, lod: HeroLod, extra: THREE.Objec
   cl.w = [0, 0, 0, 0];
   // side (party) walls of the whole plot, so the unit is a solid from any angle
   pl.c = mulc(paint(u.paint.wall), 0.9);
-  for (const sx of [-1, 1]) {
+  for (const sx of partySides(u)) {
     const x = sx * (hw + 0.125);
     const fy = u.storeys[0].y0, fz = -u.ffw.depth;
     // below the first floor the wall starts behind the five-foot way, which runs on through

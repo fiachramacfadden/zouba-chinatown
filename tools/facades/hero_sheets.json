@@ -1,0 +1,188 @@
+{
+ "refs": {
+  "4505": {
+   "file": "set7/street/Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4505.jpg",
+   "credit": "Dietmar Rabich, \"Singapore (SG), China Town, Pagoda Street -- 2019 -- 4505\", Wikimedia Commons, 2019-11-04, CC BY-SA 4.0 (cropped; the sheet is shared under the same licence)"
+  }
+ },
+ "sheets": {
+  "hero_massing": {
+   "title": "Hero shophouse, 71 Pagoda Street: massing over the photograph",
+   "intro": "The model seen through the photograph's own camera (fitted to 14 measured points, residual 11.6 px RMS on 1280 px, about 7 cm at the wall), laid over the photograph of 2019-11-04. Overcast light as in the photograph. Nos. 73 and 75 on the right and no. 69 on the left are the same method from their own records.",
+   "rows": [
+    [{"edges": {"img": "after-lod0-photo", "ref": "4505"}, "cap": "The model's edges (red) drawn on the photograph"}, {"overlay": {"img": "after-lod0-photo", "ref": "4505"}, "cap": "Half photograph, half render"}],
+    [{"ref": "4505", "cap": "Photograph"}, {"img": "after-lod0-photo", "cap": "Render, same camera, overcast"}]
+   ],
+   "numbers": [
+    "138 measured points (docs/facades/HERO_MEASUREMENTS.md): residual against the built model RMS 9.3 cm across, 4.5 cm up; worst 65 cm (the right end of the cornice, hidden by the neighbour's pipes) and 23 cm (a second-storey pedestal skirt)",
+    "Bay pitch 1.22 m, opening 0.76 m wide, springing 5.545 m, first floor 3.26 m, second floor 6.80 m, entablature from 6.33 m, plot frontage 4.48 m",
+    "Camera: 4.8 m left of the middle bay, 4.85 m out, 2.35 m up, field of view 36.5 degrees, rolled 10 degrees"
+   ],
+   "untouched": ["The sky and the tower block behind the row in the photograph: the render has the workshop sky"],
+   "differs": [
+    "The modillions sit up to 20 cm (one pitch at the right end) off the photograph's along the string course: the measured table has the same drift (M8 to M16), a perspective reading error not yet resolved by a second photograph",
+    "The second-storey pedestals are 16 to 23 cm low at their skirts",
+    "The blade sign is the sign system's vertical light box: its frame is dark where the photograph's is bright aluminium with a black cap, and its English runs across the foot, not down the side",
+    "The right party pilaster's capital and the cornice return are 15 to 30 cm right of the photograph's",
+    "No. 73's capitals, archivolts and string-course ornaments are one accent colour: the photograph has green and red picked out on the modillions and striped pilaster shafts",
+    "The photograph's floodlights are larger and hooded; ours are plain troughs on the right arms"
+   ]
+  },
+  "hero_beside_photo": {
+   "title": "Hero shophouse, 71 Pagoda Street: beside the photograph",
+   "intro": "The same framing, focal length and light: photograph crop on the left, render on the right.",
+   "rows": [
+    [{"ref": "4505", "cap": "Photograph, 2019-11-04, overcast"}, {"img": "after-lod0-photo", "cap": "Render through the fitted camera, overcast ({after-lod0.hero.tris} triangles in the unit)"}],
+    [{"ref": "4505", "crop": [80, 150, 800, 560], "cap": "String course, archivolts, fanlights"}, {"img": "after-lod0-photo", "crop": [0.0625, 0.1758, 0.625, 0.6565], "cap": "Render, same crop"}],
+    [{"ref": "4505", "crop": [150, 380, 790, 853], "cap": "Leaves, balustrade, light box, floodlights"}, {"img": "after-lod0-photo", "crop": [0.1172, 0.4455, 0.6172, 1.0], "cap": "Render, same crop"}]
+   ],
+   "untouched": ["Sky and distant tower: workshop sky"],
+   "differs": [
+    "Told apart at a glance. The photograph's plaster has a soft, slightly uneven sheen and brush-marked paint on every moulding; the render's mouldings are cleaner and harder-edged, and its shading is that of a software renderer without bounced light between the shutters and the wall",
+    "Capitals: the photograph's are crisp cast composite capitals with deep undercut leaves and a rosette; ours are flatter, with fewer and broader leaves",
+    "Modillions: the photograph's are leaf-carved scrolls with a drop; ours are plain scrolls with one leaf on the underside",
+    "Archivolts: three bands and a bead in the photograph; ours has the bands but reads thinner, and its outer edge does not die into the neighbouring arch as the real ones do",
+    "Louvres: the photograph's stand at mixed tilt with a rod in front of the blades and visible sag; ours are all at one angle",
+    "Inner casements: cream frames with dark glass and a mid rail in the photograph; ours are close in colour but the glass does not reflect the sky",
+    "Light box: frame, cap, face layout (see hero_massing)",
+    "Wires and pipes: the photograph has more of them (pipes of no. 73 crossing the pilaster, thin drops, a blue cable); ours has the drops and the blue cable only",
+    "Weathering: the 2019 coat is nearly new; the render is aged a little further (rain streaks under the string course) on purpose, from the older street photographs"
+   ]
+  },
+  "hero_upper": {
+   "title": "Hero shophouse, 71 Pagoda Street: upper facade",
+   "intro": "Plaster with real openings and reveals, composite capitals, a dentil and modillion string course from its measured profile, moulded archivolts, louvred leaves blade by blade hung at their own angles, fanlights, inner glazed doors, turned balusters, clay tiles, gutter and swan-necked downpipe.",
+   "rows": [
+    [{"img": "after-lod0-front", "cap": "Front, midday sun"}, {"img": "after-lod0-upper", "cap": "From the street, 1.7 m eye height"}],
+    [{"img": "after-lod0-mat_capital", "cap": "Bay pilaster capital at 0.5 m"}, {"img": "after-lod0-mat_cornice", "cap": "Dentils and modillions at 0.6 m"}, {"ref": "4505", "crop": [100, 280, 420, 480], "cap": "Photograph: party capital and string course"}],
+    [{"img": "after-lod0-aerial", "cap": "From above: tiles, party wall heads, airwell roofs"}, {"img": "after-lod0-threeq", "cap": "Three-quarter view"}]
+   ],
+   "numbers": [
+    "Unit at the hero level: {after-lod0.hero.tris} triangles in {after-lod0.hero.draws} draw calls; plaster {after-lod0.hero.byPart.hero:plaster}, timber {after-lod0.hero.byPart.hero:timber}, roof tiles {after-lod0.hero.byPart.hero:tiles} (instanced), metal {after-lod0.hero.byPart.hero:metal}",
+    "15 louvre blades per leaf at 45 mm pitch, 6 leaves per storey; 16 modillions at 0.25 m; dentils at 0.101 m; leaf stile 64 mm, rails 85 mm",
+    "Built in {after-lod0.hero.buildMs} ms, of which the occlusion and weathering ray pass {after-lod0.hero.weatherMs} ms (software renderer)"
+   ],
+   "untouched": ["The neighbours are the same method at the near level, from records that copy no. 71's measurements"],
+   "differs": [
+    "Capitals and modillions are simpler than the cast ornaments in the photograph (see hero_beside_photo)",
+    "The second storey above its sills, the top cornice and the eave are outside the photograph: built to the row's type, unverified",
+    "Roof tiles are one size and colour family with no slipped or replaced tiles, no moss line, no mortar bedding at the party wall heads",
+    "Glass does not mirror the sky convincingly at this angle; the old-glass waviness is a normal map only",
+    "Balusters are turned to a generic profile, not measured (they are half hidden in the photograph)",
+    "Plaster edges are perfectly straight: real arrises are slightly rounded by coats of paint and chipped"
+   ]
+  },
+  "hero_shopfront": {
+   "title": "Hero shophouse, 71 Pagoda Street: shopfront",
+   "intro": "Typical, not this unit: no photograph shows no. 71's ground storey, which stands behind market kiosks. Built as the row's old type: folding timber doors with louvred heads, a carved timber signboard from the sign system over them, a tea merchant's shop with depth behind.",
+   "rows": [
+    [{"img": "after-lod0-shopfront", "cap": "Midday"}, {"img": "after-lod0-shopfront-dusk", "cap": "Dusk"}],
+    [{"img": "after-lod0-shopfront-night", "cap": "Night, shop lit"}, {"img": "after-lod0-svc_db", "cap": "Shopfront wall: distribution board, meter, altar"}]
+   ],
+   "numbers": [
+    "Shop and rooms: {after-lod0.hero.byPart.hero:interior} triangles, lit by their own tubes; the street's sun does not enter",
+    "Signboard: sign system 'carved' type, 1.9 x 0.62 m"
+   ],
+   "untouched": [],
+   "differs": [
+    "Unverified against any photograph of this unit",
+    "The shop's contents are simple boxes, tins and drawers with flat colour: at 3 m they read as models, not as goods",
+    "The signboard is small and dark against a dark soffit by day",
+    "The folding doors are plain panels: no ironmongery beyond hinges, no worn threshold, no chalked or stuck notices",
+    "No roller shutter, awning or blind: the other shopfront kinds are not built",
+    "The floor inside the shop is a flat colour"
+   ]
+  },
+  "hero_ffw": {
+   "title": "Hero shophouse, 71 Pagoda Street: five-foot way",
+   "intro": "Typical, not this unit (see hero_shopfront). Piers with moulded bases and capitals, joisted ceiling, cement tiles in a four-tile repeat with chips, cracks, grout and a replaced tile, granite kerb, step and drain cover, baked occlusion.",
+   "rows": [
+    [{"img": "after-lod0-ffw", "cap": "Along the walkway"}, {"img": "after-lod0-ffw2", "cap": "From the other end"}],
+    [{"img": "after-lod0-ffw_ceiling", "cap": "Ceiling: joists, tube light, conduit, condenser"}, {"img": "after-lod0-mat_floor", "cap": "Floor tiles at 0.45 m, low light"}, {"img": "after-lod0-ffw-night", "cap": "Night"}]
+   ],
+   "numbers": ["Walkway 2.0 m clear, piers 0.46 m, floor 0.15 m above the street, tiles 200 mm", "Floor: {after-lod0.hero.byPart.hero:floor} triangles, three textures (pattern, normal, roughness) at 1024"],
+   "untouched": [],
+   "differs": [
+    "The tile pattern is our own drawing in the colours such floors carry, not a pattern recorded from this address",
+    "Walls of the walkway are clean plaster: the photographs of real walkways show hand-height scuffs, taped notices, cable clips and patched holes",
+    "The ceiling joists are uniform and freshly painted; no boarding joints, no stains from the floor above",
+    "Light in the walkway comes from baked occlusion and the game's sky: there is no light bounced up from the sunlit floor",
+    "Bicycle, stool and altar are simple"
+   ]
+  },
+  "hero_materials": {
+   "title": "Hero shophouse, 71 Pagoda Street: materials at 40 cm",
+   "intro": "Close-ups with the camera 0.4 to 0.6 m from the surface under low raking light. Paint is a vertex colour; weathering comes from four weights per vertex and shared tiling textures; nothing is authored per unit.",
+   "rows": [
+    [{"img": "after-lod0-mat_plaster", "cap": "Lime plaster under the string course: rain streaks, soot"}, {"img": "after-lod0-mat_timber", "cap": "Shut leaf: louvre blades, rod, stile"}, {"img": "after-lod0-mat_capital", "cap": "Capital"}],
+    [{"img": "after-lod0-mat_pier", "cap": "Pier base: splash dirt, salts"}, {"img": "after-lod0-mat_roof", "cap": "Clay tiles at the eave"}, {"img": "after-lod0-mat_floor", "cap": "Cement tiles: chips, cracks, grout"}]
+   ],
+   "numbers": ["Shared textures, whole district: {after-lod0.hero.textureMB} MB with mips at full size", "Painted materials use 2 of our own samplers (normal tile, weathering mask), the floor 3, glass 1, decals 1"],
+   "untouched": [],
+   "differs": [
+    "Not photographic at 40 cm. Real painted plaster shows brush and roller texture, drips, hair cracks that follow the joints behind, and paint bridging the arrises; ours is a tiling normal map and a tiling crack mask, and both repeat",
+    "Timber has no end grain, no open joints at the rails, no paint build-up in the corners; blades are perfect slabs",
+    "Stains are soft: real streaks have hard tide lines and a darker edge",
+    "Rust is a decal under each fixing; the fixing itself is not rusted",
+    "Clay tiles have no lichen, no broken corners, no mortar",
+    "Edges are knife-sharp everywhere"
+   ]
+  },
+  "hero_services": {
+   "title": "Hero shophouse, 71 Pagoda Street: services and life",
+   "intro": "Seen in the photograph: two floodlights on arms, the junction box, the antenna unit, the downpipe with its collars and brackets, wire drops and a blue cable, the tenant's light box. Typical of the street: condenser on a bracket with its drip stain, conduit, distribution board and meter, CCTV, mail slot, tube light, lanterns, a potted kumquat, a bicycle, a stool, the earth god's altar at the door.",
+   "rows": [
+    [{"img": "after-lod0-svc_box", "cap": "Junction box, downpipe, rust under the brackets"}, {"img": "after-lod0-svc_flood", "cap": "Floodlight on its arm"}, {"ref": "4505", "crop": [150, 690, 560, 853], "cap": "Photograph: box, pipe, floodlight"}],
+    [{"img": "after-lod0-svc_ac", "cap": "Condenser on its bracket, drip stain"}, {"img": "after-lod0-svc_db", "cap": "Distribution board, meter, altar"}, {"img": "after-lod0-shopfront", "cap": "Lanterns, kumquat, stool, bicycle", "crop": [0.0, 0.1, 1.0, 0.95]}]
+   ],
+   "numbers": ["Metal fixtures and pipes: {after-lod0.hero.byPart.hero:metal} triangles; decals: {after-lod0.hero.byPart.hero:decal} triangles on one 1024 x 512 atlas of eight stains"],
+   "untouched": [],
+   "differs": [
+    "The photograph's floodlights are hooded trapezoid bodies on a yoke; ours are plain troughs",
+    "The real front carries more: the neighbour's twin pipes with strap brackets, bundles of pale cable clipped along the first-floor beam (as on the Smith Street photograph 4521), a bracket and cap on the light box",
+    "The condenser, board and meter are generic models with no maker's plate, no hose, no isolator",
+    "The bicycle is a silhouette of tubes with no chain, cables or wear",
+    "No laundry poles (none in the photograph), no CCTV cable"
+   ]
+  },
+  "hero_lighting": {
+   "title": "Hero shophouse, 71 Pagoda Street: midday, dusk, night",
+   "intro": "The game's sun, sky, tone curve and post chain. At dusk and at night the shop's tubes, the floodlights, the light box and the lanterns are on.",
+   "rows": [
+    [{"img": "after-lod0-street", "cap": "Midday"}, {"img": "after-lod0-street-dusk", "cap": "Dusk (blue hour)"}, {"img": "after-lod0-street-night", "cap": "Night"}],
+    [{"img": "after-lod0-front", "cap": "Midday"}, {"img": "after-lod0-front-dusk", "cap": "Dusk"}, {"img": "after-lod0-front-night", "cap": "Night"}],
+    [{"img": "after-lod0-upper-night", "cap": "Night: floodlights wash the first storey"}, {"img": "after-lod0-ffw", "cap": "Walkway by day: baked occlusion under the joists and behind the piers"}, {"img": "after-lod0-shopfront-night", "cap": "Shop lit"}]
+   ],
+   "numbers": ["Occlusion: 14 rays per vertex at the hero level, reach 1.8 m; real lights at night: the strongest four of the unit's lamps while the hero level shows"],
+   "untouched": ["The street is the workshop's plain ground; no kiosks, people or street lamps"],
+   "differs": [
+    "The floodlights are emissive panels plus point lights: the wash on the wall has no beam shape and does not cast the shutters' shadows upward",
+    "Rooms behind the shutters are evenly lit boxes; no curtains, furniture silhouettes or ceiling fans",
+    "By day the walkway has no bounce from the sunlit floor and street",
+    "Dusk in the workshop is an approximation of the game's blue hour (sky colour and light levels copied, no sky dome glow)",
+    "Glass shows no reflections of lit signs opposite"
+   ]
+  },
+  "hero_lods": {
+   "title": "Hero shophouse, 71 Pagoda Street: levels of detail",
+   "intro": "Four levels switched by distance in the game (15, 40, 110 m, 1.5 m dead band). Each row is one level; the last column is the level seen from where it is shown.",
+   "rows": [
+    [{"img": "after-lod0-front", "cap": "0 hero (within 15 m): {after-lod0.hero.tris} triangles, {after-lod0.hero.draws} draws, built in {after-lod0.hero.buildMs} ms"}, {"img": "after-lod1-front", "cap": "1 near (15 to 40 m): {after-lod1.hero.tris} triangles, {after-lod1.hero.draws} draws, {after-lod1.hero.buildMs} ms"}],
+    [{"img": "after-lod2-front", "cap": "2 mid (40 to 110 m): {after-lod2.hero.tris} triangles, {after-lod2.hero.draws} draws, {after-lod2.hero.buildMs} ms"}, {"img": "after-lod3-front", "cap": "3 far (beyond 110 m): {after-lod3.hero.tris} triangles, {after-lod3.hero.draws} draws, {after-lod3.hero.buildMs} ms"}],
+    [{"img": "after-lod0-upper", "crop": [0.2, 0.2, 0.8, 0.95], "cap": "Level 0 close"}, {"img": "after-lod1-upper", "crop": [0.2, 0.2, 0.8, 0.95], "cap": "Level 1 at the same place"}, {"img": "after-lod2-upper", "crop": [0.2, 0.2, 0.8, 0.95], "cap": "Level 2 at the same place (never shown this close)"}]
+   ],
+   "numbers": [
+    "Shared textures for the whole district: 23 MB with mips at full size, 6 MB on the low tier; none per unit except sign faces",
+    "Memory budgets: low 1.2 GB, medium 2.5 GB, high 4 GB. See docs/facades/HERO_SHOPHOUSE_METHOD.md for the per-level buffer sizes and what instancing by record still has to save"
+   ],
+   "untouched": [],
+   "differs": [
+    "Geometry is not yet instanced across units: every unit owns its buffers at every level",
+    "Level 2 is still heavy for a level shown at 40 to 110 m",
+    "The switch between levels 1 and 2 changes the louvres from blades to a painted slab: visible as a pop at 40 m",
+    "Level 3 drops the roof tiles' relief and all fixtures: the silhouette holds, the colour of the roof shifts slightly",
+    "The ray pass runs on the main thread at build time"
+   ]
+  }
+ }
+}
