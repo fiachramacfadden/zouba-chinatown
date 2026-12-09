@@ -23,17 +23,19 @@ def views(path):
 
 
 def strip(renders, prefix, view, n, box, out):
-    """The hand-off strip: the same crop from n frames side by side, 2x."""
+    """The hand-off strip: the same crop from n frames in a 2-row grid, 2x, numbered."""
+    from PIL import ImageDraw
     tiles = []
     for k in range(1, n + 1):
         im = Image.open(os.path.join(renders, f'{prefix}_{view}_s{k}.png')).convert('RGB').crop(box)
-        tiles.append(im.resize((im.width * 2, im.height * 2), Image.LANCZOS))
-    w = sum(t.width for t in tiles) + 6 * (len(tiles) - 1)
-    s = Image.new('RGB', (w, tiles[0].height), (22, 22, 24))
-    x = 0
-    for t in tiles:
-        s.paste(t, (x, 0))
-        x += t.width + 6
+        im = im.resize((im.width * 2, im.height * 2), Image.LANCZOS)
+        ImageDraw.Draw(im).text((8, 6), f'frame {k}', fill=(255, 230, 120))
+        tiles.append(im)
+    cols = (len(tiles) + 1) // 2
+    tw, th = tiles[0].size
+    s = Image.new('RGB', (cols * tw + 6 * (cols - 1), 2 * th + 6), (22, 22, 24))
+    for i, t in enumerate(tiles):
+        s.paste(t, ((i % cols) * (tw + 6), (i // cols) * (th + 6)))
     s.save(os.path.join(renders, out))
     return out
 

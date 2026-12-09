@@ -76,7 +76,7 @@ for (const v of views) {
     const tick = () => { const n = performance.now(); ts.push(n - last); last = n; if (ts.length < N) requestAnimationFrame(tick); else res(ts); };
     requestAnimationFrame(tick);
   }), Number(process.env.ZB_FRAMES || 60));
-  const st = await p.evaluate(() => {
+  const st = await p.evaluate((FR) => {
     const c = window.__crowd; const z = window.__zb; const cam = z.camera;
     const V = new cam.position.constructor();
     const inFrame = (x, y, zz) => { V.set(x, y, zz).project(cam); return V.z < 1 && V.z > -1 && Math.abs(V.x) < 1 && Math.abs(V.y) < 1; };
@@ -123,9 +123,9 @@ for (const v of views) {
     }
     const info = z.renderer ? z.renderer.info : null;
     const nFr = Math.max(1, info ? info.render.frame : 1);
-    return { crowd: c ? c.stats() : null, inFrame: { bodies: engine, far }, visible, calls: info ? Math.round(info.render.calls / nFr) : null, tris: info ? Math.round(info.render.triangles / nFr) : null,
+    return { crowd: c ? c.stats() : null, inFrame: { bodies: engine, far }, visible, calls: info ? Math.round(info.render.calls / FR) : null, tris: info ? Math.round(info.render.triangles / FR) : null, renderPasses: info ? +(nFr / FR).toFixed(1) : null,
       mem: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null };
-  });
+  }, Number(process.env.ZB_FRAMES || 60));
   st.rssMB = rss(b);
   st.three = await p.evaluate(() => { const i = window.__zb.renderer.info; return { geometries: i.memory.geometries, textures: i.memory.textures, programs: (i.programs || []).length }; });
   const sorted = [...frame].sort((a, b) => a - b);

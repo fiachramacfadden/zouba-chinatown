@@ -51,3 +51,21 @@ CROWD_RENDERS=out/crowds CROWD_REFS=<refs checkout> python3 tools/crowds/sheet.p
   reaches the crowd bodies, they appear here without change.
 - Hands, props held in a hand and finger poses: the existing `PeopleLife` layer (`peopleLook.ts`), unchanged.
 - Pagoda St stalls (`am-objects`): stall-holders inside the kiosks are theirs; shoppers in front are here.
+
+## Stage 2 (2026-12-09): where it stands
+
+Sheets: `docs/playbook/shots/crowds/crowds_stage2_matched.jpg` (game beside the dated photo at the same hour and day),
+`crowds_stage2_life.jpg` (behaviours, the hand-off band, lunch at Maxwell), `crowds_stage2_tiers.jpg` (memory, draw
+calls and crowd CPU per tier, crowd on and off). Notes and counts behind them: `stage2_notes.json`. Built and judged on
+the combined build (am-integrate4 with the am-objects stalls merged in).
+
+| View (medium) | Game, by eye | Photo | Share |
+|---|---|---|---|
+| Pagoda St, Mon 11:23 | 15 | 25 | 60% |
+| Smith St at Trengganu St, Mon 11:50 | 18 | 18 | 100% |
+| Maxwell, Tue 14:07 | about 30 | 45 | 67% |
+| Buddha Tooth Relic Temple forecourt, Sun 10:12 | about 4 | 16 | 25% |
+
+Score 3/10 (builder's estimate, was 1/10); gap to 10: 7. Crowd cost at the Pagoda camera, on minus off (SwiftShader
+renderer + GPU RSS): low +389 MB, medium +586 MB, high +726 MB, over the 120 / 300 / 600 MB share on every tier; cuts
+are listed on the tier sheet. Still differs, worst first, is on each sheet.

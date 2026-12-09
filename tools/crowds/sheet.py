@@ -49,7 +49,7 @@ def main():
     ph = int(pw * 0.62)
     title_h = 56
     rows = spec['rows']
-    lab_h = 76
+    lab_h = 112
     f_t, f_l, f_s, f_b = font(26, True), font(19, True), font(16), font(17, True)
 
     def wrapped(lines, width_chars):
@@ -64,13 +64,16 @@ def main():
     H = title_h + len(rows) * (ph + lab_h + 12) + text_h
     sheet = Image.new('RGB', (W, H), (22, 22, 24))
     d = ImageDraw.Draw(sheet)
-    d.text((12, 14), spec['title'], font=f_t, fill=(240, 240, 240))
+    d.text((12, 14), textwrap.shorten(spec['title'], 130, placeholder='...'), font=f_t, fill=(240, 240, 240))
     y = title_h
     for r in rows:
         g = Image.open(os.path.join(R, r['game'])).convert('RGB')
         if r.get('wide'):
             # one panel across both columns (a frame strip)
-            sheet.paste(fit(g, 2 * pw + 12, ph), (12, y))
+            # contain, not crop: a strip is read edge to edge
+            k = min((2 * pw + 12) / g.width, ph / g.height)
+            g2 = g.resize((int(g.width * k), int(g.height * k)), Image.LANCZOS)
+            sheet.paste(g2, (12 + (2 * pw + 12 - g2.width) // 2, y + (ph - g2.height) // 2))
         else:
             sheet.paste(fit(g, pw, ph), (12, y))
         if r.get('wide'):
@@ -81,12 +84,15 @@ def main():
         else:
             d.rectangle((24 + pw, y, 24 + 2 * pw, y + ph), fill=(60, 30, 30))
             d.text((44 + pw, y + ph // 2 - 12), r.get('refNote', 'no reference photo at this framing in the sets'), font=f_l, fill=(240, 220, 220))
-        d.text((12, y + ph + 6), r['label'], font=f_l, fill=(255, 210, 120))
-        d.text((12, y + ph + 32), r.get('count', ''), font=f_s, fill=(220, 220, 220))
+        col_chars = 2 * 104 if r.get('wide') else 104
+        d.text((12, y + ph + 6), textwrap.shorten(r['label'], col_chars - 14, placeholder='...'), font=f_l, fill=(255, 210, 120))
+        for k, ln in enumerate(textwrap.wrap(r.get('count', ''), col_chars)[:3]):
+            d.text((12, y + ph + 32 + 22 * k), ln, font=f_s, fill=(220, 220, 220))
         if r.get('refLabel'):
-            d.text((24 + pw, y + ph + 6), r['refLabel'], font=f_l, fill=(160, 200, 255))
+            d.text((24 + pw, y + ph + 6), textwrap.shorten(r['refLabel'], 90, placeholder='...'), font=f_l, fill=(160, 200, 255))
         if r.get('refCount'):
-            d.text((24 + pw, y + ph + 32), r['refCount'], font=f_s, fill=(220, 220, 220))
+            for k, ln in enumerate(textwrap.wrap(r['refCount'], 104)[:3]):
+                d.text((24 + pw, y + ph + 32 + 22 * k), ln, font=f_s, fill=(220, 220, 220))
         y += ph + lab_h + 12
     d.text((12, y + 4), 'Numbers', font=f_b, fill=(255, 210, 120))
     y += 30

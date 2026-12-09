@@ -593,19 +593,21 @@
    "id": "density",
    "group": "people",
    "cls": "Crowd density and behaviour",
-   "score": 1,
-   "owner": "",
+   "score": 3,
+   "owner": "am-crowds",
    "st": 5,
    "cl": 3,
    "render": "a/a_pagoda.png",
    "ref": "set7/street/Pagoda_Street,_Singapore,_2025_(01).jpg",
    "gaps": [
-    "Pagoda St at midday shows 3 people in frame; the 2025 photo at the same framing shows about 25",
-    "No groups stopping at stalls, no queues, no people sitting in five-foot ways",
-    "Nobody shops, eats, smokes, phones",
-    "Time-of-day density curve not visible"
+    "Pagoda St at 11:23 shows 15 people by eye where the 2025 photo shows 25; the crowd spreads evenly instead of bunching at stall racks",
+    "Maxwell at 14:07: about 30 against 45 (fewer table columns in the hall than in the photo)",
+    "Few verbs: no picking up goods, paying, photo-taking pose, trays, guide's flag",
+    "Crowd memory over its tier share"
    ],
-   "missing": ""
+   "missing": "",
+   "sheet": "shots/crowds/crowds_stage2_matched.jpg",
+   "scoreNote": "builder's estimate 2026-12-09, stage 2; to be re-judged by someone who did not build it"
   },
   {
    "id": "player",
