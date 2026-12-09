@@ -283,6 +283,8 @@ export function createStreetGround(scene: THREE.Scene): StreetGround {
     uPlazaAng: { value: [0, 0, 0, 0] },
   };
   const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0 });
+  // the paving's colour is made in the shader: this is what the GI bake should take as its mean albedo
+  mat.userData.giAlbedo = new THREE.Color().setRGB(0.29, 0.28, 0.265);
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
@@ -296,6 +298,12 @@ varying vec3 vPaveW;
 uniform sampler2D uMask; uniform vec3 uMB;
 uniform sampler2D uPlaza;
 uniform sampler2D uPaveC; uniform sampler2D uPaveNR;
+// The scan's grey is a dark, slightly blue concrete (albedo 0.18). Pagoda St's blocks are a light, faintly
+// warm grey: in the dated midday photographs (Commons, 2025-02-24) the sunlit paving is brighter than the
+// sunlit cream walls beside it, which puts its albedo near 0.3.
+const vec3 PAVE_GREY_GAIN = vec3(1.66, 1.6, 1.5);
+// ...and its joints and block-to-block variation are stronger than the flat scan shows once lifted
+vec3 paveGrey(vec3 c) { return max(vec3(0.185) + (c - vec3(0.185)) * 1.7, vec3(0.02)) * PAVE_GREY_GAIN; }
 /** sample one half of a paver atlas with its own wrap (set 0 grey, 1 terracotta); explicit gradients keep the
  * wrap seams out of the mip selection */
 vec4 paveAt(sampler2D t, vec2 uv, float set) {
@@ -331,13 +339,13 @@ float dd = (1.0 - mk.g) * ${RAMP.toFixed(1)};
 // streets, both laid at 45 degrees to the street grid there
 const vec2 GREY_SZ = vec2(3.5, 3.5);
 vec2 uvSide = pw / GREY_SZ;
-vec3 cSide = paveAt(uPaveC, uvSide, 0.0).rgb * vec3(1.12, 1.1, 1.06);
+vec3 cSide = paveGrey(paveAt(uPaveC, uvSide, 0.0).rgb);
 vec2 pr = vec2(pw.x + pw.y, pw.y - pw.x) * 0.70710678;
 vec2 uvPedG = pr / GREY_SZ + vec2(0.37, 0.21);
 vec2 uvPedT = pr / 1.6;
 vec3 cPed = paveAt(uPaveC, uvPedT, 1.0).rgb;
 // weathered terracotta in the photos is a muted brown-red, not the scan's fresh orange
-cPed = mix(vec3(dot(cPed, vec3(0.3, 0.59, 0.11))), cPed, 0.7) * vec3(0.86, 0.8, 0.8);
+cPed = mix(vec3(dot(cPed, vec3(0.3, 0.59, 0.11))), cPed, 0.7) * vec3(1.12, 1.04, 1.04);
 int pedK = 2;
 bool inlay = false;
 {
@@ -346,7 +354,7 @@ bool inlay = false;
   // segments, and a grey granite centre, all with sunk joints
   float tq, dmin = 1e3;
   for (int i = 0; i < ${PAGODA_GREY.length}; i++) dmin = min(dmin, paveSegD(pw, uGreySeg[i], tq));
-  if (dmin < 9.0) { cPed = paveAt(uPaveC, uvPedG, 0.0).rgb * vec3(1.12, 1.1, 1.06); pedK = 1; }
+  if (dmin < 9.0) { cPed = paveGrey(paveAt(uPaveC, uvPedG, 0.0).rgb); pedK = 1; }
   float acc = 0.0;
   for (int i = 0; i < ${TRENGGANU_INLAY.length}; i++) {
     vec4 sg = uInlaySeg[i];

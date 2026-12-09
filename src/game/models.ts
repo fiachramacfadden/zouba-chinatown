@@ -232,6 +232,9 @@ export function createSkyDome(): {
     uSunDir: { value: THREE.Vector3 };
     uSunColor: { value: THREE.Color };
     uNightFactor: { value: number };
+    /** Dusk (0..1): the horizon turns to uHorizonSun toward the set sun and thin cloud catches its light. */
+    uDusk: { value: number };
+    uHorizonSun: { value: THREE.Color };
   };
 } {
   const uniforms = {
@@ -240,6 +243,8 @@ export function createSkyDome(): {
     uSunDir: { value: new THREE.Vector3(0.55, 0.42, 0.45).normalize() },
     uSunColor: { value: new THREE.Color('#fff7ed') },
     uNightFactor: { value: 0.0 },
+    uDusk: { value: 0.0 },
+    uHorizonSun: { value: new THREE.Color('#f0a26c') },
   };
 
   const mat = new THREE.ShaderMaterial({
@@ -260,6 +265,8 @@ export function createSkyDome(): {
       uniform vec3 uSunDir;
       uniform vec3 uSunColor;
       uniform float uNightFactor;
+      uniform float uDusk;
+      uniform vec3 uHorizonSun;
       varying vec3 vWorldPos;
 
       float hash(vec2 p) {
@@ -270,11 +277,35 @@ export function createSkyDome(): {
         vec3 dir = normalize(vWorldPos);
         float h = clamp(dir.y, 0.0, 1.0);
         vec3 col = mix(uHorizonColor, uTopColor, pow(h, 0.55));
-
-        // Warm golden-hour sun halo & disc
         float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-        col += uSunColor * pow(sunDot, 16.0) * 0.45 * (1.0 - uNightFactor * 0.85);
-        col += uSunColor * smoothstep(0.996, 0.999, sunDot) * (1.0 - uNightFactor);
+        if (uDusk > 0.0) {
+          // Blue hour. The twilight arch: the horizon under the set sun is peach, passing through a pale
+          // band into the blue; the far side of the sky is the earth's shadow, a dull violet-blue.
+          vec2 sa = normalize(uSunDir.xz);
+          float toward = dot(normalize(dir.xz + vec2(1e-5)), sa) * 0.5 + 0.5;
+          float arch = pow(toward, 1.5);
+          vec3 hz = mix(uHorizonColor, uHorizonSun, arch);
+          vec3 mid = mix(uTopColor * 1.25, vec3(0.62, 0.70, 0.86), arch * 0.8);
+          vec3 dk = h < 0.16 ? mix(hz, mid, smoothstep(0.0, 0.16, h)) : mix(mid, uTopColor, pow(smoothstep(0.16, 0.95, h), 0.7));
+          dk += uSunColor * pow(sunDot, 10.0) * 0.5 * exp(-h * 5.0);
+          // thin streaks of cloud low in the sky: dark against the bright arch, faintly pink on their lit edge
+          vec2 suv = vec2(atan(dir.z, dir.x) * 2.2, h * 26.0);
+          float cs = 0.0, ca = 0.5;
+          for (int i = 0; i < 4; i++) {
+            vec2 ip = floor(suv), fp = fract(suv);
+            fp = fp * fp * (3.0 - 2.0 * fp);
+            cs += mix(mix(hash(ip), hash(ip + vec2(1.0, 0.0)), fp.x), mix(hash(ip + vec2(0.0, 1.0)), hash(ip + vec2(1.0, 1.0)), fp.x), fp.y) * ca;
+            ca *= 0.5; suv *= vec2(2.0, 2.3);
+          }
+          float streak = smoothstep(0.5, 0.74, cs) * smoothstep(0.015, 0.07, h) * (1.0 - smoothstep(0.2, 0.42, h));
+          vec3 cc = mix(vec3(0.16, 0.19, 0.30), vec3(0.80, 0.46, 0.38), arch * smoothstep(0.62, 0.9, cs));
+          dk = mix(dk, cc, streak * 0.75);
+          col = mix(col, dk, uDusk);
+        } else {
+          // Warm golden-hour sun halo & disc
+          col += uSunColor * pow(sunDot, 16.0) * 0.45 * (1.0 - uNightFactor * 0.85);
+          col += uSunColor * smoothstep(0.996, 0.999, sunDot) * (1.0 - uNightFactor);
+        }
 
         // City-centre night: no stars through the light pollution. Instead a sodium-orange glow on the
         // horizon fading up into a dull brown-grey, and low cloud lit from below by the city.
