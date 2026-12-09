@@ -15,6 +15,9 @@ import { PAGODA_69, PAGODA_73, PAGODA_75 } from './pagodaRow';
 //      each row. Storey levels of these rows are estimates from oblique views (about 0.4 m either way).
 //   L  which plot carries which scheme inside a row, and where one row ends and the next begins: the
 //      photographs are taken along the street and do not show plot numbers.
+// Weathering is per row, from the same photographs: the street is kept up (the 2019 and 2025 coats are
+// clean, with light runs under sills and cornices only), so ages sit between 0.15 and 0.4; the pink
+// fronts at Trengganu Street and the unphotographed east end are given the most.
 // Nothing here comes from the old kit's storey heights.
 
 export const PAGODA_AXIS = { ax: 0.865, az: 0.5 };
@@ -55,11 +58,11 @@ interface Row {
 const WHITE_JOIN = { joinery: '#eef0ec', panel: '#f1f2ee', sash: '#eef0ec' };
 const ROWS: Row[] = [
   // ---- north side (even numbers), from South Bridge Road
-  { side: 'N', a0: 76, a1: 113, name: 'east end, wide plots', ref: 'no dated photograph of these fronts in the set', conf: 'L', levels: [3.3, 6.7, 9.9], heads: ['flat', 'flat'], leaf: 'louvre', balustrade: false, age: [0.3, 0.6],
+  { side: 'N', a0: 76, a1: 113, name: 'east end, wide plots', ref: 'no dated photograph of these fronts in the set', conf: 'L', levels: [3.3, 6.7, 9.9], heads: ['flat', 'flat'], leaf: 'louvre', balustrade: false, age: [0.17, 0.36],
     schemes: [{ wall: '#eeeae0', trim: '#f5f3ec', joinery: '#5c6a63', panel: '#5c6a63', sash: '#e9eae4' }, { wall: '#e9dcc0', trim: '#f3ecd8', ...WHITE_JOIN }] },
-  { side: 'N', a0: 113, a1: 136, name: 'white fronts towards Trengganu Street', ref: 'Pagoda Street, Singapore, 2025 (03), 2025-02-24, far left', conf: 'L', levels: [3.3, 6.6, 9.7], heads: ['flat', 'arch'], leaf: 'louvre', balustrade: false, age: [0.3, 0.55],
+  { side: 'N', a0: 113, a1: 136, name: 'white fronts towards Trengganu Street', ref: 'Pagoda Street, Singapore, 2025 (03), 2025-02-24, far left', conf: 'L', levels: [3.3, 6.6, 9.7], heads: ['flat', 'arch'], leaf: 'louvre', balustrade: false, age: [0.17, 0.33],
     schemes: [{ wall: '#f2f0e9', trim: '#f6f5f0', accent: '#b23a48', joinery: '#b23a48', panel: '#b23a48', sash: '#eeeee8' }, { wall: '#f1efe6', trim: '#f6f5f0', ...WHITE_JOIN }] },
-  { side: 'N', a0: 136, a1: 181, name: 'painted row by the heritage centre', ref: 'Pagoda Street 2019 4507 (2019-11-04); Pagoda Street, Singapore, 2025 (03) (2025-02-24) for the turquoise and the white-and-magenta fronts', conf: 'M', levels: [3.3, 6.6, 9.7], heads: ['flat', 'arch'], leaf: 'louvre', balustrade: false, age: [0.35, 0.65],
+  { side: 'N', a0: 136, a1: 181, name: 'painted row by the heritage centre', ref: 'Pagoda Street 2019 4507 (2019-11-04); Pagoda Street, Singapore, 2025 (03) (2025-02-24) for the turquoise and the white-and-magenta fronts', conf: 'M', levels: [3.3, 6.6, 9.7], heads: ['flat', 'arch'], leaf: 'louvre', balustrade: false, age: [0.19, 0.39],
     schemes: [
       { wall: '#1fb0bd', trim: '#18a2b0', ...WHITE_JOIN }, // 2025: turquoise, white shutters
       { wall: '#f3f1ea', trim: '#f6f5f0', accent: '#2f4fa8', joinery: '#8c2c6e', panel: '#8c2c6e', sash: '#8c2c6e' }, // 2025: white, magenta shutters, blue brackets
@@ -69,25 +72,25 @@ const ROWS: Row[] = [
       { wall: '#17a79a', trim: '#1fb3a6', ...WHITE_JOIN }, // 2019: teal, white shutters
       { wall: '#f0e6c8', trim: '#f5eed8', joinery: '#b3262b', panel: '#b3262b', sash: '#b3262b' }, // 2019: cream, red shutters
     ] },
-  { side: 'N', a0: 181, a1: 208, name: 'pale fronts east of the cream row', ref: 'Pagoda Street, Singapore, 2025 (01), 2025-02-24, beyond the cream row', conf: 'L', levels: [3.2, 6.4, 9.4], heads: ['flat', 'flat'], leaf: 'louvre', balustrade: false, age: [0.3, 0.5],
+  { side: 'N', a0: 181, a1: 208, name: 'pale fronts east of the cream row', ref: 'Pagoda Street, Singapore, 2025 (01), 2025-02-24, beyond the cream row', conf: 'L', levels: [3.2, 6.4, 9.4], heads: ['flat', 'flat'], leaf: 'louvre', balustrade: false, age: [0.17, 0.30],
     schemes: [{ wall: '#eef0f2', trim: '#f5f6f6', joinery: '#4d79b5', panel: '#eef1f2', sash: '#eef1f2' }, { wall: '#f1efe8', trim: '#f6f5f0', ...WHITE_JOIN }] },
-  { side: 'N', a0: 208, a1: 262, name: 'cream row by the station', ref: 'Pagoda Street, Singapore, 2025 (01), 2025-02-24; Pagoda Street 2019 4504', conf: 'M', levels: [3.5, 7.1, 10.5], heads: ['arch', 'arch'], leaf: 'louvre', balustrade: false, age: [0.25, 0.4], open: 0.03,
-    schemes: [{ wall: '#efe2b3', trim: '#f5edcc', ...WHITE_JOIN }] },
-  { side: 'N', a0: 262, a1: 274, name: 'green corner at New Bridge Road', ref: 'Pagoda Street, Singapore, 2025 (01), 2025-02-24, left edge', conf: 'M', levels: [3.5, 7.1, 10.5], heads: ['arch', 'arch'], leaf: 'louvre', balustrade: false, age: [0.3, 0.45],
+  { side: 'N', a0: 208, a1: 262, name: 'cream row by the station', ref: 'Pagoda Street, Singapore, 2025 (01), 2025-02-24; Pagoda Street 2019 4504', conf: 'M', levels: [3.5, 7.1, 10.5], heads: ['arch', 'arch'], leaf: 'louvre', balustrade: false, age: [0.14, 0.24], open: 0.03,
+    schemes: [{ wall: '#ede4c0', trim: '#f4eed6', ...WHITE_JOIN }] },
+  { side: 'N', a0: 262, a1: 274, name: 'green corner at New Bridge Road', ref: 'Pagoda Street, Singapore, 2025 (01), 2025-02-24, left edge', conf: 'M', levels: [3.5, 7.1, 10.5], heads: ['arch', 'arch'], leaf: 'louvre', balustrade: false, age: [0.17, 0.27],
     schemes: [{ wall: '#cfe2c4', trim: '#e3eed8', joinery: '#1f5a3e', panel: '#1f5a3e', sash: '#1f5a3e' }] },
   // ---- south side (odd numbers), from South Bridge Road
-  { side: 'S', a0: 76, a1: 116, name: 'east end beside the temple', ref: 'no dated photograph of these fronts in the set', conf: 'L', levels: [3.3, 6.7, 9.9], heads: ['flat', 'flat'], leaf: 'louvre', balustrade: false, age: [0.35, 0.6],
+  { side: 'S', a0: 76, a1: 116, name: 'east end beside the temple', ref: 'no dated photograph of these fronts in the set', conf: 'L', levels: [3.3, 6.7, 9.9], heads: ['flat', 'flat'], leaf: 'louvre', balustrade: false, age: [0.19, 0.36],
     schemes: [{ wall: '#efe9d8', trim: '#f5f2e8', joinery: '#6a4a3a', panel: '#d9d6c6', sash: '#eceade' }, { wall: '#e9e4da', trim: '#f4f2ec', ...WHITE_JOIN }] },
-  { side: 'S', a0: 116, a1: 146, name: 'pink fronts at Trengganu Street', ref: 'Pagoda Street, Singapore, 2025 (03), 2025-02-24, right', conf: 'M', levels: [3.6, 7.3, 9.6], heads: ['arch', 'flat'], leaf: 'louvre', balustrade: false, age: [0.45, 0.7],
+  { side: 'S', a0: 116, a1: 146, name: 'pink fronts at Trengganu Street', ref: 'Pagoda Street, Singapore, 2025 (03), 2025-02-24, right', conf: 'M', levels: [3.6, 7.3, 9.6], heads: ['arch', 'flat'], leaf: 'louvre', balustrade: false, age: [0.25, 0.42],
     schemes: [{ wall: '#e6b3a2', trim: '#dba392', joinery: '#3f5c4a', panel: '#3f5c4a', sash: '#3f5c4a' }] },
-  { side: 'S', a0: 146, a1: 170, name: 'cream fronts with orange pilasters', ref: 'Pagoda Street Chinatown Singapore, 2026-01-10, right', conf: 'M', levels: [3.3, 6.5, 9.3], heads: ['arch', 'arch'], leaf: 'louvre', balustrade: false, age: [0.3, 0.5],
+  { side: 'S', a0: 146, a1: 170, name: 'cream fronts with orange pilasters', ref: 'Pagoda Street Chinatown Singapore, 2026-01-10, right', conf: 'M', levels: [3.3, 6.5, 9.3], heads: ['arch', 'arch'], leaf: 'louvre', balustrade: false, age: [0.17, 0.30],
     schemes: [{ wall: '#f0e6c6', trim: '#e2743c', accent: '#e2743c', joinery: '#e7da98', panel: '#e7da98', sash: '#e7da98' }] },
-  { side: 'S', a0: 170, a1: 196, name: 'cream Late row', ref: 'Pagoda Street, Singapore, 2025 (02), 2025-02-24, right', conf: 'M', levels: [3.4, 6.9, 10.2], heads: ['arch', 'flat'], leaf: 'panel', balustrade: true, age: [0.4, 0.6],
+  { side: 'S', a0: 170, a1: 196, name: 'cream Late row', ref: 'Pagoda Street, Singapore, 2025 (02), 2025-02-24, right', conf: 'M', levels: [3.4, 6.9, 10.2], heads: ['arch', 'flat'], leaf: 'panel', balustrade: true, age: [0.22, 0.36],
     schemes: [{ wall: '#eee4bd', trim: '#f5f1e2', joinery: '#f1efe6', panel: '#f1efe6', sash: '#eeeee8' }] },
-  { side: 'S', a0: 196, a1: 208.4, name: 'orange and red fronts', ref: 'Pagoda Street, Singapore, 2025 (02), 2025-02-24, right', conf: 'M', levels: [3.3, 6.8, 10.0], heads: ['flat', 'flat'], leaf: 'louvre', balustrade: false, age: [0.3, 0.5],
+  { side: 'S', a0: 196, a1: 208.4, name: 'orange and red fronts', ref: 'Pagoda Street, Singapore, 2025 (02), 2025-02-24, right', conf: 'M', levels: [3.3, 6.8, 10.0], heads: ['flat', 'flat'], leaf: 'louvre', balustrade: false, age: [0.17, 0.30],
     schemes: [{ wall: '#e0522b', trim: '#f4f1e8', ...WHITE_JOIN }, { wall: '#b8423d', trim: '#c24c46', ...WHITE_JOIN }] },
   // 208.4 to 229: nos. 69, 71, 73, 75 (measured): handled below
-  { side: 'S', a0: 229, a1: 274, name: 'grey fronts towards New Bridge Road', ref: 'Pagoda Street 2019 4504 (2019-11-04) and Pagoda Street, Singapore, 2025 (01), right', conf: 'L', levels: [3.3, 6.6, 9.8], heads: ['flat', 'flat'], leaf: 'louvre', balustrade: false, age: [0.4, 0.6],
+  { side: 'S', a0: 229, a1: 274, name: 'grey fronts towards New Bridge Road', ref: 'Pagoda Street 2019 4504 (2019-11-04) and Pagoda Street, Singapore, 2025 (01), right', conf: 'L', levels: [3.3, 6.6, 9.8], heads: ['flat', 'flat'], leaf: 'louvre', balustrade: false, age: [0.22, 0.36],
     schemes: [{ wall: '#b9bdbe', trim: '#d2d5d5', ...WHITE_JOIN }, { wall: '#e3a39a', trim: '#f0ece6', ...WHITE_JOIN }] },
 ];
 

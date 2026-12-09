@@ -95,7 +95,8 @@ export function tilesMesh(e: HeroExtra): THREE.InstancedMesh {
   return im;
 }
 
-export function assembleHeroUnit(d: HeroData): HeroBuilt {
+/** `lean`: the page keeps no copy of the vertex arrays once they are on the graphics card (the street; not the workshop, which reads them back) */
+export function assembleHeroUnit(d: HeroData, lean = false): HeroBuilt {
   const group = new THREE.Group();
   group.name = `hero:${d.id}:L${d.lod}`;
   const fine = d.lod <= 1;
@@ -104,7 +105,7 @@ export function assembleHeroUnit(d: HeroData): HeroBuilt {
   let tris = 0, draws = 0;
   for (const b of d.bufs) {
     const { mat, shadow, order } = heroMaterialFor(b.name, fine, d.under);
-    const m = new THREE.Mesh(geometryFromPacked(b), mat);
+    const m = new THREE.Mesh(geometryFromPacked(b, { lean }), mat);
     m.name = `hero:${b.name}`;
     m.castShadow = shadow;
     m.receiveShadow = true;

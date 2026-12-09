@@ -444,7 +444,7 @@ export const packedTransfer = (p: PackedBuf): ArrayBuffer[] => [p.pos.buffer, p.
  * A geometry over the packed arrays. `wide` gives every attribute the one layout a batch needs
  * (colour 16-bit, weights 8-bit); `flip` reverses the winding for a unit placed by a mirroring matrix.
  */
-export function geometryFromPacked(p: PackedBuf, o: { wide?: boolean; flip?: boolean } = {}): THREE.BufferGeometry {
+export function geometryFromPacked(p: PackedBuf, o: { wide?: boolean; flip?: boolean; lean?: boolean } = {}): THREE.BufferGeometry {
   let { pos, nor, uv, col, aw, ao } = p;
   if (o.wide) {
     if (col instanceof Float32Array) { const c = new Uint16Array(col.length); for (let i = 0; i < c.length; i++) c[i] = Math.max(0, Math.min(65535, Math.round(col[i] * 65535))); col = c; }
@@ -467,6 +467,11 @@ export function geometryFromPacked(p: PackedBuf, o: { wide?: boolean; flip?: boo
   g.setAttribute('ao', new THREE.BufferAttribute(ao, 1, true));
   g.computeBoundingSphere();
   g.computeBoundingBox();
+  if (o.lean) {
+    // once uploaded the arrays are dropped: no page copy of what is on the graphics card
+    const drop = function (this: THREE.BufferAttribute) { (this as unknown as { array: unknown }).array = new (this.array.constructor as Uint8ArrayConstructor)(0); };
+    for (const k in g.attributes) (g.attributes[k] as THREE.BufferAttribute).onUpload(drop);
+  }
   return g;
 }
 

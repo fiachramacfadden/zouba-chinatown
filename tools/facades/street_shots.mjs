@@ -21,6 +21,19 @@ await new Promise((r) => setTimeout(r, 16000));
 // with the hero switch on, the street is ready when the manager has stood its far level (the world loads in stages)
 if (/hero=/.test(process.env.ZB_QUERY || '')) await p.waitForFunction(`window.__heroStats && window.__heroStats().built[3] > 0`, { timeout: 300000, polling: 1000 }).catch(() => logs.push('hero units never installed'));
 await p.evaluate(`window.__skipTitle&&window.__skipTitle(); window.__prog&&window.__prog.learn&&window.__prog.learn('zou','che');`);
+// The world goes on building for minutes under software rendering (shop units, then their meshes). A
+// frame counted before that is done reads far too low, so wait until the geometry count stops moving.
+{
+  let last = -1, same = 0;
+  const t0 = Date.now();
+  while (Date.now() - t0 < +(process.env.ZB_WORLD_WAIT || 420) * 1000) {
+    const g = await p.evaluate(() => window.__zb.renderer.info.memory.geometries + (window.__shopUnits ? window.__shopUnits.length : 0));
+    same = Math.abs(g - last) <= Math.max(3, last * 0.01) ? same + 1 : 0;
+    last = g;
+    if (same >= 4 && Date.now() - t0 > 60000) break;
+    await new Promise((r) => setTimeout(r, 10000));
+  }
+}
 await p.evaluate(() => {
   const r = window.__zb.renderer;
   r.info.autoReset = false;
