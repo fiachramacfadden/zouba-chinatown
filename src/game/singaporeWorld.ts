@@ -10,6 +10,7 @@ import { buildMaxwellHall, buildMaxwellRailings, isBlockedInMaxwellHall } from '
 import { MAXWELL_HERO_STALLS } from './maxwellStalls';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildShophouseLayer } from './shophouses';
+import { loadPilotData, pilotSkipsBuilding } from './bakedPilot';
 import { interiorBlocked, interiorFloorY } from '../interiors';
 import { buildLtaBusStop, finishBusStops, resetBusStops } from './busStop';
 import { buildStreetscape, createStreetGround, graniteSlabTexture, ROAD_Y, worldUvBox } from './streetscape';
@@ -1341,6 +1342,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         erasePoly(ctxB, b.p, 0.35);
 
         paintPoly(ctxA, b.p, 3.0);
+        // the baked pilot's rows (?bakedPilot=1) collide on their own plots and walkways (bakedPilot.ts)
+        if (pilotSkipsBuilding(b.c[0], b.c[1])) continue;
         // A landmark rebuilt in landmarks.ts / civicLandmarks.ts collides on what it draws; its OSM
         // outline only keeps the build's placement passes off the site (switched off once built).
         registerBuildingPoly(b.p, isLandmarkSite(b.c[0], b.c[1]) ? 'landmarkSite' : 'osm');
@@ -1380,6 +1383,11 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
 
       await buildStep(0.15, 'Raising the shophouses');
       await foodLicences;
+      // baked pilot (?bakedPilot=1): its kiosk placements and collision rings
+      {
+        const pd = await loadPilotData();
+        if (pd) for (const r of pd.colliders) registerBuildingPoly(r, 'bakedPilot');
+      }
       // GTA-style procedural shophouses replace the soft photogrammetry for low-rise blocks.
       // Their footprints get A = mid-grey so the tile shader clips the photogrammetry underneath.
       const heroCentres = Object.values(data.heroes).map((hh) => hh.c);
@@ -1392,6 +1400,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           if (buddhaRing && pointInPoly(buddhaRing, cx, cz)) return true;
           if (isLandmarkSite(cx, cz)) return true;
           if (isKeongSaikWedge(cx, cz)) return true; // its own module (keongSaikWedge.ts)
+          if (pilotSkipsBuilding(cx, cz)) return true; // drawn by the baked pilot (bakedPilot.ts)
           return heroCentres.some(([hx, hz]) => Math.hypot(cx - hx, cz - hz) < 25);
         },
         data.roads,
@@ -1431,6 +1440,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           if (isOpenSite(b.c)) return false;
           if (isLandmarkSite(b.c[0], b.c[1])) return false;
           if (isKeongSaikWedge(b.c[0], b.c[1])) return false;
+          if (pilotSkipsBuilding(b.c[0], b.c[1])) return false; // drawn by the baked pilot (bakedPilot.ts)
           if (buddhaRing && pointInPoly(buddhaRing, b.c[0], b.c[1])) return false;
           if (keepRings.some((r) => pointInPoly(r, b.c[0], b.c[1]))) return false;
           if (b.n && /mariamman temple|jamae|chulia/i.test(b.n)) return false;

@@ -4,6 +4,7 @@ import { setLampHazeNight } from './lampHaze';
 import { bootMark } from './boot';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { bakedPilotEnabled, loadBakedPilot } from './bakedPilot';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -824,6 +825,8 @@ export class GameEngine {
     this.loadHumanAndVehicleAssets();
     this.initGoogleTiles();
     this.scheduleStaticBatching();
+    // baked pilot (?bakedPilot=1): one stretch of Pagoda St built and path-traced offline (bakedPilot.ts)
+    if (bakedPilotEnabled()) this.city.readyPromise.then(() => loadBakedPilot(this.renderer, this.scene)).catch((err) => console.warn('baked pilot skipped', err));
     this.city.readyPromise.then(() => this.markLoaded('world')).catch(() => this.markLoaded('world'));
 
     window.addEventListener('resize', this.handleResize);
@@ -2817,7 +2820,7 @@ export class GameEngine {
       this.carLods.forEach((c) => ex(c.group));
       const out: THREE.Mesh[] = [];
       for (const top of this.scene.children) {
-        if (top.name === 'shophouses' || top === this.tiles?.group || top === this.playerRoot) continue;
+        if (top.name === 'shophouses' || top.name === 'bakedPilot' || top === this.tiles?.group || top === this.playerRoot) continue;
         // Loose top-level meshes (shrub belts, lawn strips, kerb pieces...) batch too, unless something
         // tagged them (userData) or hooks their rendering.
         const tm = top as THREE.Mesh;

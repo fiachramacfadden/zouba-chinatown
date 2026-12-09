@@ -1,0 +1,105 @@
+{
+ "views": [
+  {
+   "n": "bp1_pagoda_midday_east",
+   "title": "Pagoda St at midday, looking east along the pilot stretch (eye 1.65 m, vertical field of view 65 degrees)",
+   "photo": {
+    "file": "Pagoda_Street,_Singapore,_2025_(01).jpg",
+    "path": "set7/street/Pagoda_Street,_Singapore,_2025_(01).jpg",
+    "date": "2025-02-24 11:23",
+    "licence": "CC BY-SA 4.0",
+    "author": "Bahnfrend"
+   },
+   "score_before": "3",
+   "score_after": "3.5",
+   "gap": "6.5",
+   "numbers": [
+    "Frame: before 992 draw calls, 5.87 M triangles; after 1,034 draw calls, 6.80 M triangles (the pilot adds 9 draw calls and 515 k triangles at full detail and replaces ten procedural fronts).",
+    "The stretch is t 77 to 110.6 m along the street (both rows), paving t 74 to 113 m. Everything else in the frame is the am-integrate4 game."
+   ],
+   "still_differs": [
+    "The street is empty: the photograph has dozens of people at 11:23 on a weekday; neither game frame does. Not touched by the pilot.",
+    "The kiosks are the game's real-time objects (am-objects), not baked: lit by the game's own light, flat beside the path-traced facades; every kiosk is the same shop.",
+    "The new fronts carry nothing: no shop signs, blade signs, floodlights, cables, air-conditioners, lanterns or plants. In the photograph they are covered in them. Ground floors read as dark empty openings.",
+    "Paint is too clean and too even at street distance; the baked weathering (streaks, soot, chips) is too faint to read at 10 m. Paints are the street's palette, not matched house by house.",
+    "Paving is one clean grey herringbone scan; no repairs, stains or worn paths at this distance. The pilot's paving joins the game's with a slight change of tone at t 113 m.",
+    "Light: the game's sky (a CC0 South African HDRI, processed as the game lights with it), not a measured Singapore sky; the photograph's light is whiter and harsher.",
+    "Outside the stretch: the towers, the far end, the lanterns and the tree are the integrate4 game, untouched.",
+    "Camera: no lens character, grain or motion; the game's own tone curve.",
+    "A floating learning prompt (game UI) is in the after frame; it is not part of the pilot."
+   ]
+  },
+  {
+   "n": "bp2_fivefootway",
+   "title": "The five-foot way of the south row, looking east (eye 1.5 m). Before: the game's own walkway (its south front stands 2.3 m nearer the centre line)",
+   "photo": {
+    "file": "Five_foot_way_in_Chinatown,_Singapore_-_20121017.jpg",
+    "path": "set7/street/Five_foot_way_in_Chinatown,_Singapore_-_20121017.jpg",
+    "date": "2012-10-17",
+    "licence": "CC BY 2.0",
+    "author": "Commons (see SOURCES.txt)"
+   },
+   "score_before": "2",
+   "score_after": "2",
+   "gap": "8",
+   "numbers": [
+    "Frame: before 1,013 draw calls, 5.75 M triangles; after 1,011 draw calls, 6.79 M triangles."
+   ],
+   "still_differs": [
+    "Regression to fix first: the pilot's shops are rooms with shelves of plain coloured boxes (a stand-in at arm's length, against the playbook's rule 4). The game's own shop rooms are not used inside the pilot's fronts.",
+    "Too dark: in the game the walkway gets only its baked light; the shop tube lights are emissive in the bake but no light reaches the walkway in the game frame as it does in a real arcade lit by the shops. The photograph is lit by shop interiors and spill.",
+    "The kiosk backs (game objects) are bare panels; the walkway has no goods, stools, plants, signs or people.",
+    "Floor tiles are one procedural quarry-tile pattern per unit, not the walkway's real mix of tiles, terrazzo and screed; they are clean.",
+    "The reference photograph is from 2012 and a different street: to re-check against a newer one of Pagoda St."
+   ]
+  },
+  {
+   "n": "bp3_facade_6m",
+   "title": "A south-row facade from 6 m, looking up (eye 1.65 m, pitch 26 degrees)",
+   "photo": {
+    "file": "Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4505.jpg",
+    "path": "set7/street/Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4505.jpg",
+    "date": "2019-11-04",
+    "licence": "CC BY-SA 4.0",
+    "author": "Dietmar Rabich"
+   },
+   "score_before": "2.5",
+   "score_after": "3",
+   "gap": "7",
+   "numbers": [
+    "Frame: before 1,200 draw calls, 6.31 M triangles; after 1,174 draw calls, 7.03 M triangles.",
+    "At street level a kiosk stands between the camera and every front (as on the street today), so its roof hides the first storey. View 4 shows the same facades from 6 m up."
+   ],
+   "still_differs": [
+    "The kiosk in front is the game's object and fills half the frame; its fascia and roof are lit in real time and read as CG.",
+    "The second storey reads as a clean model: even paint, sharp-looking louvres, black glass, no floodlights, cables, signs or antenna (the photograph has all of them).",
+    "Capitals and consoles are simplified masses, not the photograph's acanthus capitals.",
+    "Colours are the palette, not this house's (the photographed 71 Pagoda St is pale pink with oxblood shutters)."
+   ]
+  },
+  {
+   "n": "bp4_facade_h6",
+   "title": "The south row seen from across the street at 6 m height, slightly down (vertical field of view 50 degrees)",
+   "photo": {
+    "file": "Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4505.jpg",
+    "path": "set7/street/Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4505.jpg",
+    "date": "2019-11-04",
+    "licence": "CC BY-SA 4.0",
+    "author": "Dietmar Rabich"
+   },
+   "score_before": "2",
+   "score_after": "4",
+   "gap": "6",
+   "numbers": [
+    "Frame: before 1,617 draw calls, 6.17 M triangles; after 1,437 draw calls, 7.40 M triangles."
+   ],
+   "still_differs": [
+    "Fronts are bare: no blade signs, floodlights, cable bundles, junction boxes, antennae or AC units, which the photograph shows on every unit.",
+    "Paint too clean and uniform; weathering too faint; no touched-up patches or flaking.",
+    "Capitals, consoles and keystones are simplified masses; the fanlight and louvres are right in count but crisp.",
+    "Glass is flat black; the rooms behind the windows are dark boxes.",
+    "The sun-bounce lightmap is a repaired one (outliers replaced by their neighbourhood mean): bounce light near bright sunlit edges is smoother than the path-traced reference."
+   ]
+  }
+ ]
+}

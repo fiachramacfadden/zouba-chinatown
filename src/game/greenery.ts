@@ -1,3 +1,4 @@
+import { inPilotStreet, pilotDataSync } from './bakedPilot';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PAVE_Y, ROAD_Y, SURFACE_CAR_PARKS, islandKerbTexture, type RoadLike } from './streetscape';
@@ -1480,6 +1481,8 @@ export function buildPagodaStalls(
           if (!insideBuilding(bx, bz, 0.9) || insideBuilding(bx - nx * 2.4, bz - nz * 2.4, 0)) flush = false;
         }
         if (!flush) continue;
+        // the baked pilot's stretch places its own kiosks (below), in front of its walkways
+        if (inPilotStreet(x, z)) continue;
         // facing the walkway: local +z is the kiosk's open front
         const yaw = Math.atan2(-nx, -nz);
         const fx = -nx, fz = -nz;
@@ -1492,6 +1495,16 @@ export function buildPagodaStalls(
         rings.push([at(x0, z0), at(x1, z0), at(x1, z1), at(x0, z1)]);
       }
     }
+  }
+  // baked pilot (?bakedPilot=1): the same kiosk, placed in front of the pilot's walkways (pilot.json)
+  for (const k of pilotDataSync()?.kiosks ?? []) {
+    const yaw = Math.atan2(k.fx, k.fz);
+    matrices.push(new THREE.Matrix4().compose(new THREE.Vector3(k.x, FLOOR, k.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(1, 1, 1)));
+    stallsOut.push({ x: k.x, z: k.z, fx: k.fx, fz: k.fz });
+    const tx = k.fz, tz = -k.fx; // along the street
+    const at = (a: number, f: number): [number, number] => [k.x + tx * a + k.fx * f, k.z + tz * a + k.fz * f];
+    const [x0, z0, x1, z1] = KIOSK_FOOTPRINT;
+    rings.push([at(x0, z0), at(x1, z0), at(x1, z1), at(x0, z1)]);
   }
   if (matrices.length) {
     const kiosk = buildKiosk();

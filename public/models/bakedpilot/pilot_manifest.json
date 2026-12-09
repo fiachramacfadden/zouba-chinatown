@@ -1,0 +1,40 @@
+{
+ "files": {
+  "N_lm_sky.ktx2": 1976327,
+  "N_lm_sun.ktx2": 2048298,
+  "N_bent.ktx2": 454267,
+  "S_lm_sky.ktx2": 2040322,
+  "S_lm_sun.ktx2": 1891263,
+  "S_bent.ktx2": 473191,
+  "G_lm_sky.ktx2": 297926,
+  "G_lm_sun.ktx2": 267457,
+  "G_bent.ktx2": 113902,
+  "pagoda_pilot.glb": 41669992
+ },
+ "lods": {
+  "S": [
+   91802,
+   40322
+  ],
+  "N": [
+   67466,
+   27560
+  ],
+  "G": [
+   5868,
+   1759
+  ],
+  "Nv": [
+   143824
+  ],
+  "Sv": [
+   206396
+  ]
+ },
+ "encodings": {
+  "lightmap_format": "KTX2 UASTC + Zstandard, sampled without mips",
+  "lightmap": "rgb = sqrt(E / 8), E = irradiance in game units (DirectionalLight intensity)",
+  "lm_sun_alpha": "direct sun at the baked time, sqrt(E / 8)",
+  "bent": "rgb = world-frame bent normal * 0.5 + 0.5, a = occlusion"
+ }
+}

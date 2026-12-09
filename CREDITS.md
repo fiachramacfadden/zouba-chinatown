@@ -177,3 +177,10 @@ The sign system (sign types, lettering layout, surfaces, hardware) is the game's
 - slab: AlfaSlabOne (SIL Open Font Licence 1.1). Copyright 2016 The Alfa Slab One Project Authors (http://www.jmsole.cl | info@jmsole.cl), with Reserved Font Name "Alfa Slab".
 - script: KaushanScript (SIL Open Font Licence 1.1). Copyright (c) 2011, Pablo Impallari (www.impallari.com|impallari@gmail.com),
 - script2: Yellowtail (Apache Licence 2.0). Copyright (c) 2011 by Brian J. Bonislawsky DBA Astigmatic (AOETI)
+
+## Baked pilot, Pagoda St (public/models/bakedpilot/*, behind ?bakedPilot=1)
+
+- Geometry built by code in Blender 4.5 LTS (`bpy`, GPL-3.0-or-later; the outputs are ours) by `tools/bakedpilot/blender/*`, from the URA conserved-building plots (Singapore Open Data Licence v1.0) and the measured 71 Pagoda St record. Lighting path-traced in Cycles and denoised with OpenImageDenoise (Apache-2.0).
+- Surface textures are bakes of the CC0 scans already listed above (Poly Haven `painted_plaster_wall`, `clay_roof_tiles_02`, `kloofendal_48d_partly_cloudy_puresky`; ambientCG `PaintedPlaster017`, `Wood066`, `GlazedTerracotta001`, `Granite005A`, `PavingStones110`) with procedural weathering. Full list: `tools/bakedpilot/SOURCES.md`.
+- Compressed with KTX-Software `toktx` 4.3.2 (Apache-2.0), glTF-Transform 4.5.1 (MIT) and meshoptimizer 1.3.0 (MIT).
+- `public/basis/basis_transcoder.js`, `.wasm`: Basis Universal transcoder (Apache-2.0, Binomial LLC), as shipped with three.js r172 (`examples/jsm/libs/basis/`).

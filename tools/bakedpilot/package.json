@@ -1,0 +1,12 @@
+{
+  "name": "zouba-bakedpilot-tools",
+  "private": true,
+  "type": "module",
+  "description": "Packing tools for the baked pilot (glTF-Transform, meshoptimizer). Install here: npm install. toktx (KTX-Software 4.3) must be on PATH.",
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "meshoptimizer": "1.3.0"
+  }
+}

@@ -1,4 +1,5 @@
 // Memory breakdown of a running game tab. ENGINE=webkit|chrome ZB_URL=... DSF=2 node tools/perf/memprof.mjs [--walk] [--out f.json]
+// ZB_QUERY=k=v adds to the page query (e.g. bakedPilot=1).
 // In-page: textures (GPU estimate + CPU copy retained), geometry (CPU arrays; GPU ~ same), render targets,
 // shadow maps, renderer.info; outside: process RSS (WebKit WebContent / GPU, or Chrome renderer / GPU).
 import { CHROME, ANGLE, url, loadWebkit } from '../lib/env.mjs';
@@ -100,7 +101,7 @@ const footprints = () => {
   return out;
 };
 const BREAK = fs.readFileSync(new URL('./membreak.js', import.meta.url), 'utf8');
-await p.goto(url(`skipTitle&tier=${TIER}&gfx=${TIER}`), { waitUntil: 'domcontentloaded' });
+await p.goto(url(`skipTitle&tier=${TIER}&gfx=${TIER}${process.env.ZB_QUERY ? "&" + process.env.ZB_QUERY : ""}`), { waitUntil: 'domcontentloaded' });
 await waitFor(`!!window.__zb && !!window.__prog`, 120000);
 if (!(await ev(`navigator.webdriver === true || location.hostname === 'localhost'`))) { console.log('NOT SILENT'); await b.close(); process.exit(2); }
 await ev(`window.__skipTitle && window.__skipTitle()`);
