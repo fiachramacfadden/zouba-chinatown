@@ -188,8 +188,28 @@ boomerang tail lamps of the 2016-18 car. That is the model it most resembles and
 | File:Strides Taxi SHB5597G (Singapore Premier Taxi) 12-08-2025.jpg; File:Strides Taxi SHB5570H(Singapore Taxi) 14-05-2024.jpg | 2025-08-12; 2024-05-14 | CC BY-SA 4.0 | general proportions |
 
 The Hyundai Ioniq and Kona photographs were looked through; the game's taxi is not that shape.
-The body's length, width, height and wheelbase (4.54, 1.76, 1.47-1.49, 2.70 m) were already the Prius's
-and were left. Not measured further from photographs in this pass.
+The body's length, width, height and wheelbase (4.54, 1.76, 1.47, 2.70 m) were already the Prius's
+and were left; axles stay at z = +/-1.35 m, tyres 195/65 R15 (0.317 m radius).
+
+### Second pass (sheet `shots/taxi_pass2.jpg`)
+
+Rebuilt against the 2016-18 car, taking the front from SHB5597G (2025-08-12, the pre-facelift nose: slim lamp
+with a tick at its outer end, triangular LED pod below, slim slot under the badge, low wide intake) and the
+side, glazing, tail and wheel covers from SH9179S (2024-05-03). SHB5500K is the 2019 facelift and was used
+only for the mirror, sail and door-line positions. Read off the photographs by eye against the wheelbase and
+wheel diameter, not surveyed: roof peak over the front seats; wheel-arch radius 0.37 m; tail-lamp blade from
+the belt down to about 0.46 m; the upright glass under the spoiler from about 0.83 to 1.01 m; lower intake
+0.23-0.40 m; tyre size lettering is the published 195/65 R15 91H.
+
+Photograph against game, left as the game had it (for the owner to decide):
+
+- The photographed tailgate carries the operator's name, a phone number, a second zig tile with BOOK NOW and
+  a HYBRID script. The game's tail has only its badge and plate; nothing was added.
+- The photographed roof sign is a low rounded body-colour pod; the game's sign (LED face over the operator's
+  name) is kept.
+- The photographed car has a licence disc and fare stickers in the rear door glass; not in the game, not added.
+- The Strides cars in the set run without the wheel covers (bare alloys); the taxi here has the operator's
+  silver covers as on SH9179S.
 
 ## Other vehicles
 

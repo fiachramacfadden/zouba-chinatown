@@ -9,7 +9,7 @@ measured dimensions: `REFS.md`.
 | --- | --- | --- |
 | Double-decker | Rebuilt as the Alexander Dennis Enviro500 MMC (facelift), measured from photographs; second pass on glazing, livery, rear, detail, dirt and seats | `shots/bus-double_pass2.jpg`, `shots/bus-double_pass2-details.jpg`, `shots/bus-double_pass2-cabin.jpg` (first pass: `shots/bus-double_before-after.jpg`, `shots/bus-double_driver.jpg`) |
 | Single-decker | Rebuilt as the Mercedes-Benz Citaro (two-door rigid) from photographs | `shots/bus-single_before-after.jpg` |
-| Taxi | Small pass only: headlamps redrawn from photographs; body not rebuilt | `shots/taxi_before-after.jpg` |
+| Taxi | Rebuilt as the Toyota Prius (XW50) on a cut-panel body, from photographs | `shots/taxi_pass2.jpg` |
 | Police car, cars, van, lorry | As the first pass left them (below); not yet rebuilt against photographs | `shots/*_before-after.jpg` |
 
 ### Double-decker (Enviro500 MMC)
@@ -112,19 +112,75 @@ Still short on the single-decker:
   Not compared with the interior photographs (those in the set are other models).
 - Same texture-skin limits as the double-decker.
 
-### Taxi (Prius shape)
+### Taxi (Toyota Prius XW50)
 
-Only the headlamps changed (a slim smoked blade starting well out from the badge, instead of a chrome band
-across the nose). Livery, markings and badge untouched. Numbers as the first pass (near 48k, mid 8k, far 430).
+Sheet: `shots/taxi_pass2.jpg` (before / after / photograph: front and rear three-quarter, side, headlamp, tail,
+wheel, interior). Livery, roof sign, door markings, badges and plate are the game's, unchanged (compare the
+side row).
 
-What the photographs show that the taxi still gets wrong:
+What was built:
 
-- Tail: the real car has a second, upright glass panel in the tailgate under the spoiler, a black garnish
-  between slimmer lamps and a black lower bumper; the model's tail is a plain painted block under one glass.
-- Wheels: plain silver aero covers on the real car; five bold spokes here.
-- Front: no modelled depth in the lamps, intake or fog pockets (they are drawn on the shell).
-- Glass has no thickness; shut lines, handles' recesses and the fuel flap are drawn, not modelled.
-- Sills and lower bumpers have no black trim; no dirt or chips on car paint.
+- `carPanels.ts`, a panel cutter for the lofted bodies, usable by every body style: outlines given as distance
+  fields over the body's charts are cut into the skin as a quadtree. A window becomes a tinted pane sunk 4 mm
+  in a rubber seal, with an inner face on the door glass; a lamp becomes a clear cover over a tub; a shut line
+  becomes a 4.4 mm channel with walls. Also `drape` / `locate*` (lay a flat outline or a part on the skin),
+  `ringLettering` and `tyreGeometry` (lettered, treaded tyre) and `paneMaterial` (glass with tint and opacity
+  per vertex, reflections kept at full strength) in `carModels.ts`.
+- `vehicles/priusBody.ts`: the Prius's surfacing (bonnet creases, shoulder ledge, door sweep, arch flares) as
+  `BodySpec.relief`, and every outline once, used for the cut, for the baked artwork of the lighter levels and
+  to place the parts: slim headlamps (projector in a chrome bezel, reflector, amber strip, light guide down the
+  tick), LED pods, slot and intake with slats, tall tail lamps with light guides and a clear section, the
+  upright glass under the spoiler, plate recesses, handle scoops with grip bars, door / bonnet / tailgate /
+  bumper / fuel-flap shut lines, screen borders and pillar appliques as cut gloss black.
+- `BodySpec.fineBelt`: the belt chart and the texture's u by true arc length, so artwork on the nose and tail
+  faces is to scale and keeps its texel density (the Prius only; other styles are sampled as before).
+- Material swatches in the last rows of the baked maps (`SW`, `swatchUV`): lamp internals, trim and seals are
+  part of the body mesh and its one material, and glow with the lamps at night. No texture was added.
+- Wheels: flush silver aero cover with ten vents and a centre cap over the steel wheel's nuts and brake disc,
+  rim lip, tyre with shoulder blocks, three grooves and the size moulded in the wall (right-side wheels get a
+  mirrored copy so it reads).
+- Paint: orange peel as a procedural wobble of the lacquer normal (all car bodies); a dirt layer on the taxi
+  (film low on the body, spray behind the wheels, speckle, stone chips on the nose, rain streaks).
+- Cabin: lining with open window apertures (pale headlining, dark below), so you can see out; the Prius's
+  centre instrument strip with lit figures, upright centre screen, taxi meter with red figures, booking screen
+  on a mount, card reader and printer. The driver is the game's everyday local; hands on the rim (sheet).
+- Mirrors as rounded pods on a foot under the sail, with glass and repeater.
+
+Numbers (one taxi, no driver): near 75.7k triangles (skin, inlays and painted parts 38k; glass 9k; cabin and
+trim 10k; four wheels 15k; rest sign and plates), mid 4.8k, far 428. Draw calls near 12, mid 7, far 7.
+Textures 7, 24.9 MB, as before; no material has more of its own than it had. The near level is a little over
+the 50-70k asked for.
+
+Hooks: wheel nodes, `userData.front`, rotation order, `zbDoorInfo`, `zbCockpit`, `zbSteeringWheel` /
+`zbSteeringColumn`, `near` / `far`, `vehicleKind`, `driverDoorSpan` and `doorGlazing` are unchanged (the door
+shut lines are cut straight at the planes the door rig uses). Changed or added:
+
+- The taxi's glass mesh uses `paneMaterial()` and carries an rgba `color` attribute; `StyleAssets.glassMat`
+  says which material a style's glass wants (`sedan.ts` and the parked fleet in `vehicles.ts` read it).
+- Right-side taxi wheels use their own geometry object (mirrored lettering); `wheelGeometry` has a `mirrored`
+  argument and an `'aero'` design.
+- Prius wheel-arch radius 0.385 -> 0.368 m, nose and tail plan slightly squarer, nose bottom lower; axles,
+  wheel radius, length, width and height as they were.
+- `loftGeometry` holds the underside's texture row just past the sill for every style (same colour as before).
+
+Still short on the taxi:
+
+- The nose is still too round and soft: the real bumper has hard vertical creases at the pods, a sharper beak
+  and a longer, flatter bonnet; the tail's corners and the crease under the glass are softer than the car's.
+  Creases can only be as sharp as the 5-6 cm base grid lets them shade.
+- Tail lamps are flush lenses; the real ones stand proud as sculpted fins. The lamp's dark upper lens and
+  the exact split of red and clear are approximate.
+- Headlamp internals are simplified (one projector, a flat reflector shelf).
+- Shut lines have no rolled edge (walls are dark, 8 mm deep, no floor). Door seals are not modelled apart from
+  the window rubber. The baked artwork still draws the same lines for the lighter levels, about 3 mm a texel.
+- The wheel cover is flat with slim vents, read from a motion-blurred photograph; the vent pattern is a guess.
+  No brake dust on the wheels; dirt is the same on both sides of the car (one mirrored layer).
+- Seats, console and door cards are still soft-edged boxes; no seat-belt, no stitching. The cabin was not
+  checked against a photograph (none of a Prius taxi cabin in the set).
+- The cut body is the taxi's only: a privately painted Prius in the parked fleet gets it too, but saloons,
+  SUVs, the police car, van and lorry are as they were.
+- Not run in the full game or at night in this pass: type check, the two scripts, the build and viewer stills.
+- Near level 75.7k against the 50-70k asked.
 
 ### Driver pose, every vehicle type
 
