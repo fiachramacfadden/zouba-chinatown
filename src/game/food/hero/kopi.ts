@@ -24,16 +24,20 @@ export interface KopiCupOpts {
 
 const coffeeMats = new Map<string, THREE.MeshPhysicalMaterial>();
 /** The surface of the coffee. Vertex attribute aLiq = (depth of liquid below the point in mm, radius 0..1). */
-export function coffeeMaterial(kind: KopiKind): THREE.MeshPhysicalMaterial {
-  const had = coffeeMats.get(kind);
+export function coffeeMaterial(kind: KopiKind, vessel: 'cup' | 'glass' = 'cup'): THREE.MeshPhysicalMaterial {
+  const mkey = kind + ':' + vessel;
+  const had = coffeeMats.get(mkey);
   if (had) return had;
   const tex = crumbTexture();
   const m = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.03, ior: 1.34, clearcoat: 0, iridescence: 0.35, iridescenceIOR: 1.25, iridescenceThicknessRange: [180, 420] });
   m.userData.mirror = true;
   const milk = kind !== 'kopi-o';
-  const base = kind === 'kopi' ? lin(136, 80, 40) : kind === 'kopi-c' ? lin(158, 112, 76) : lin(16, 7, 4);
+  // in a glass no white wall lights the coffee from inside: it reads deeper and cooler than in the cup
+  const base = vessel === 'glass'
+    ? (kind === 'kopi' ? lin(92, 50, 24) : kind === 'kopi-c' ? lin(140, 96, 60) : lin(16, 7, 4))
+    : (kind === 'kopi' ? lin(136, 80, 40) : kind === 'kopi-c' ? lin(158, 112, 76) : lin(16, 7, 4));
   const out = patch(m, {
-    key: 'coffee:' + kind,
+    key: 'coffee:' + mkey,
     uniforms: { uCrumb: { value: tex } },
     extraSamplers: [tex],
     shared: 'varying vec2 vLiq; varying vec3 vObj;',
@@ -66,7 +70,7 @@ export function coffeeMaterial(kind: KopiKind): THREE.MeshPhysicalMaterial {
       // the rainbow belongs to the oil only
     #endif`,
   });
-  coffeeMats.set(kind, out);
+  coffeeMats.set(mkey, out);
   return out;
 }
 

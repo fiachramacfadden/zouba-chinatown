@@ -180,19 +180,20 @@
  },
  "kopi_glass": {
   "pair": {
-   "az": 0,
-   "el": 30,
+   "az": -4,
+   "el": 26,
    "fill": 0.88,
    "shift": [
-    0.0,
-    -0.04
+    0.09,
+    0.05
    ],
    "fovH": 50,
    "lens": 1.8,
    "rig": "kopitiam",
    "w": 1200,
    "h": 800,
-   "spp": 64
+   "spp": 64,
+   "exposure": 0.7
   },
   "sweat": {
    "az": -30,
@@ -207,7 +208,20 @@
    "rig": "kopitiam",
    "w": 1200,
    "h": 800,
-   "spp": 64
+   "spp": 64,
+   "exposure": 0.7
+  },
+  "top": {
+   "az": 20,
+   "el": 52,
+   "fill": 0.8,
+   "fovH": 45,
+   "lens": 1.8,
+   "rig": "kopitiam",
+   "w": 1200,
+   "h": 800,
+   "spp": 48,
+   "exposure": 0.7
   }
  },
  "table_top": {

@@ -11,6 +11,8 @@ export interface Hooks {
   /** after begin_vertex: `transformed` (object space) may be changed */
   vertex?: string;
   fragPars?: string;
+  /** more declarations for the fragment shader, placed after three.js's own (lights, environment map), so they may use them */
+  fragLate?: string;
   /** after color_fragment: set diffuseColor */
   color?: string;
   /** after roughness and metalness are read: roughnessFactor, metalnessFactor */
@@ -25,7 +27,7 @@ export interface Hooks {
    * Light that enters and comes back out near by (crumb, butter, egg white): how far the lit side
    * wraps round the terminator (0..1) and the tint of that light, as GLSL expressions.
    */
-  wrap?: { amount: string; tint: string };
+  wrap?: { amount: string; tint: string; /** more statements run for every light (directLight, geometryNormal are in scope) */ extra?: string };
   /** before the output is written: outgoingLight, diffuseColor.a */
   final?: string;
   uniforms?: Record<string, THREE.IUniform>;
@@ -135,6 +137,7 @@ export function patch<T extends THREE.Material>(mat: T, h: Hooks, height: Height
     v = rep(v, '#include <project_vertex>', `{\n  vec4 hfw = vec4(transformed, 1.0);\n  #ifdef USE_INSTANCING\n  hfw = instanceMatrix * hfw;\n  #endif\n  vHfW = (modelMatrix * hfw).xyz;\n}`);
     if (h.vertex) v = rep(v, '#include <begin_vertex>', h.vertex);
     f = rep(f, '#include <common>', `uniform float uIblDiffuse;\nuniform float uIblK;\nuniform float uDirectSpec;\nvarying vec3 vHfW;\nuniform vec3 uTableBounce;\n${HEIGHT_GLSL}\n${h.shared ?? ''}\n${h.fragPars ?? ''}`);
+    if (h.fragLate) f = rep(f, '#include <shadowmap_pars_fragment>', h.fragLate);
     if (h.color) f = rep(f, '#include <color_fragment>', h.color);
     if (h.rough) f = rep(f, '#include <metalnessmap_fragment>', h.rough);
     if (h.normal) f = rep(f, '#include <normal_fragment_maps>', h.normal);
@@ -170,6 +173,7 @@ export function patch<T extends THREE.Material>(mat: T, h: Hooks, height: Height
           float nl = dot(geometryNormal, directLight.direction);
           float wrapped = clamp((nl + w) / (1.0 + w), 0.0, 1.0);
           reflectedLight.directDiffuse += directLight.color * (${h.wrap.tint}) * max(0.0, wrapped - clamp(nl, 0.0, 1.0)) * BRDF_Lambert(material.diffuseColor);
+          ${h.wrap.extra ?? ''}
         }
         #undef RE_Direct
         #define RE_Direct RE_Direct_Hero`,
