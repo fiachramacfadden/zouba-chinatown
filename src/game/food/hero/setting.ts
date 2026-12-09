@@ -39,15 +39,15 @@ export interface KayaSetOpts {
 
 /** Where things stand (mm): x, z, turn (rad). One place to change the layout. */
 export const KAYA_SET_LAYOUT = {
-  toast: [105, -95, 0.35],
-  eggs: [-5, 55, 0.2],
-  drink: [-150, -30, 2.4],
-  shells: [118, 92, 0.6],
-  receipt: [-165, 150, 0.35],
-  tissue: [-45, -215, -0.2],
+  toast: [95, -95, 0.35],
+  eggs: [-30, 62, 0.2],
+  drink: [-140, -35, 2.4],
+  shells: [112, 78, 0.6],
+  receipt: [-150, 150, 0.35],
+  tissue: [-60, -215, -0.2],
 } as const;
 /** footprint radius of each (mm), for a host's placement check */
-export const KAYA_SET_FOOTPRINT = { toast: 120, eggs: 62, drink: 72, shells: 40, receipt: 66, tissue: 58 };
+export const KAYA_SET_FOOTPRINT = { toast: 124, eggs: 62, drink: 72, shells: 40, receipt: 66, tissue: 58 };
 
 export interface KayaSet {
   group: THREE.Group;
@@ -140,7 +140,8 @@ export function buildHeroKayaSet(o: KayaSetOpts = {}): KayaSet {
       const g = halfShellGeometry(3 + which + x, which);
       const m = new THREE.Mesh(g, shellMaterial());
       m.rotation.set(rx, ry, 0.2);
-      m.position.set(x * MM, 2 * MM, z * MM);
+      m.scale.setScalar(0.86);
+      m.position.set(x * 0.86 * MM, 2 * MM, z * 0.86 * MM);
       m.userData.noReceive = true;
       sh.add(m);
       tris += triCount(g);

@@ -345,18 +345,19 @@ async function main() {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const pipeline = new RenderPipeline(renderer, scene, camera, W, H);
     pipeline.setQuality('high');
-    const k = (gain / renderer.toneMappingExposure) * 0.6;
-    scene.environment = envDome;
+    const k = gain / renderer.toneMappingExposure;
     scene.environmentIntensity = k;
     scene.background = new THREE.Color(0.02, 0.02, 0.02);
     sky.visible = false;
     setGroup('A');
     domes.forEach((l) => (l.visible = false));
+    scene.environmentIntensity = k;
     frame = 0;
     const one = SPP; void one;
     sampleLightsCentre();
-    spots.forEach((l) => { l.intensity *= k; l.shadow.radius = 6; l.shadow.mapSize.set(2048, 2048); });
-    for (const m of mirrors) { m.envMapIntensity = k; m.userData.uDirectSpec.value = 0; }
+    spots.forEach((l) => { l.intensity *= k; l.shadow.radius = 2.5; l.shadow.bias = -0.0005; l.shadow.normalBias = 0.002; l.shadow.mapSize.set(2048, 2048); });
+    scene.environment = envFull;
+    for (const m of mirrors) { m.envMap = null; m.needsUpdate = true; m.userData.uDirectSpec.value = 0; }
     camera.position.copy(pos); camera.projectionMatrix.copy(P0); camera.projectionMatrixInverse.copy(P0).invert(); camera.updateMatrixWorld(true);
     let n = 0;
     const loop = () => { renderer.shadowMap.needsUpdate = true; pipeline.render(0.37); if (++n === 4) { (window as any).__stats.renderS = 0; (window as any).__ready = true; } else requestAnimationFrame(loop); };

@@ -1,25 +1,61 @@
 {
-  "title": "Hero food 2: soft-boiled eggs with dark soy and white pepper (pass 1)",
+  "title": "Hero food 2: soft-boiled eggs with dark soy and white pepper (pass 2)",
   "rows": [
     {
       "label": "Two eggs in a red melamine bowl, soy poured over, a teaspoon left in. Kopitiam room light. The photograph was taken with a flash from the camera; framing and focal length matched.",
       "cells": [
-        { "img": "eggs/bowl.png", "cap": "RENDER, review renderer: {eggs/bowl/spp} frames averaged, {eggs/bowl/tris} triangles (eggs, bowl and spoon {eggs/bowl/eggTris})" },
-        { "ref": "set6/kaya/Ya_Kun_Koya_toast,_eggs_and_coffee.jpg", "crop": [290, 205, 740, 542], "cap": "PHOTOGRAPH: Ya_Kun_Koya_toast,_eggs_and_coffee.jpg, 2008-12-05, CC BY 2.0 (Commons); 800 px original, enlarged" }
+        {
+          "img": "eggs/bowl.png",
+          "cap": "RENDER, review renderer: {eggs/bowl/spp} frames averaged, {eggs/bowl/tris} triangles (eggs, bowl and spoon {eggs/bowl/eggTris})"
+        },
+        {
+          "ref": "set6/kaya/Ya_Kun_Koya_toast,_eggs_and_coffee.jpg",
+          "crop": [
+            290,
+            205,
+            740,
+            542
+          ],
+          "cap": "PHOTOGRAPH: Ya_Kun_Koya_toast,_eggs_and_coffee.jpg, 2008-12-05, CC BY 2.0 (Commons); 800 px original, enlarged"
+        }
       ]
     },
     {
       "label": "Without soy or pepper, by a window: the yolks seen through the film of white.",
       "cells": [
-        { "img": "eggs/close-plain.png", "cap": "RENDER: opacity of the white follows its thickness per vertex, so the yolk reads peach where the film is thin and the bowl's red shows at thin edges" },
-        { "ref": "set6/kaya/Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg", "crop": [770, 150, 1280, 532], "cap": "PHOTOGRAPH: Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg, 2026-10-05, CC BY-SA 4.0 (Commons)" }
+        {
+          "img": "eggs/close-plain.png",
+          "cap": "RENDER: opacity of the white follows its thickness per vertex, so the yolk reads peach where the film is thin and the bowl's red shows at thin edges"
+        },
+        {
+          "ref": "set6/kaya/Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg",
+          "crop": [
+            770,
+            150,
+            1280,
+            532
+          ],
+          "cap": "PHOTOGRAPH: Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg, 2026-10-05, CC BY-SA 4.0 (Commons)"
+        }
       ]
     },
     {
       "label": "On the table with the shells set aside (no photograph in the set shows the shells; shell colour and size are those of an ordinary brown hen's egg, 43 x 56 mm).",
       "cells": [
-        { "img": "eggs/table.png", "cap": "RENDER, kopitiam room light" },
-        { "ref": "set6/kaya/Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg", "crop": [640, 120, 1280, 547], "cap": "PHOTOGRAPH (same as above, wider): bowls of eggs with their spoons on a marble top" }
+        {
+          "img": "eggs/table.png",
+          "cap": "RENDER, kopitiam room light"
+        },
+        {
+          "ref": "set6/kaya/Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg",
+          "crop": [
+            640,
+            120,
+            1280,
+            547
+          ],
+          "cap": "PHOTOGRAPH (same as above, wider): bowls of eggs with their spoons on a marble top"
+        }
       ]
     }
   ],

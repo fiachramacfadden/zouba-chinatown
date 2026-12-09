@@ -1,18 +1,42 @@
 {
-  "title": "Hero food 4: kopi in the glass mug, iced and hot (pass 1)",
+  "title": "Hero food 4: kopi in the glass mug, iced and hot (pass 2)",
   "rows": [
     {
       "label": "Two mugs as in the photograph: iced kopi with a straw (left), hot kopi with a spoon (right). Phone camera, kopitiam room light.",
       "cells": [
-        { "img": "kopi_glass/pair.png", "cap": "RENDER, review renderer: {kopi_glass/pair/spp} frames, {kopi_glass/pair/glassTris} triangles for both mugs" },
-        { "ref": "set6/kaya/Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg", "crop": [0, 0, 800, 533], "cap": "PHOTOGRAPH: Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg, 2026-10-05, CC BY-SA 4.0 (Commons)" }
+        {
+          "img": "kopi_glass/pair.png",
+          "cap": "RENDER, review renderer: {kopi_glass/pair/spp} frames, {kopi_glass/pair/glassTris} triangles for both mugs"
+        },
+        {
+          "ref": "set6/kaya/Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg",
+          "crop": [
+            0,
+            0,
+            800,
+            533
+          ],
+          "cap": "PHOTOGRAPH: Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg, 2026-10-05, CC BY-SA 4.0 (Commons)"
+        }
       ]
     },
     {
       "label": "The iced mug from table height: condensation (fine fog, beads, clear tracks) below the liquid's level; ice at the surface.",
       "cells": [
-        { "img": "kopi_glass/sweat.png", "cap": "RENDER" },
-        { "ref": "set6/kaya/Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg", "crop": [20, 20, 420, 287], "cap": "PHOTOGRAPH, the iced mug enlarged" }
+        {
+          "img": "kopi_glass/sweat.png",
+          "cap": "RENDER"
+        },
+        {
+          "ref": "set6/kaya/Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg",
+          "crop": [
+            20,
+            20,
+            420,
+            287
+          ],
+          "cap": "PHOTOGRAPH, the iced mug enlarged"
+        }
       ]
     }
   ],

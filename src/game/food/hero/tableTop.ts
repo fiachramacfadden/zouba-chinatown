@@ -66,7 +66,7 @@ export function marbleMaterial(marks: TableMarks = {}): THREE.MeshPhysicalMateri
       col *= 1.0 + 0.05 * sc;
       // the wipe: a damp arc, still wet in streaks
       vec2 wd = p.xz - uWipe.xy; float wr = abs(length(wd) - uWipe.z);
-      float streak = 0.5 + 0.5 * sin(length(wd) * 1.3 + c3 * 6.0);
+      float streak = 0.5 + 0.5 * sin(length(wd) * 0.21 + c3 * 5.0);
       float wet = uWipe.w > 0.0 ? (1.0 - smoothstep(uWipe.w * 0.35, uWipe.w * 0.5, wr)) * smoothstep(0.3, 0.6, c2 + 0.2) * (0.35 + 0.65 * streak) : 0.0;
       col *= 1.0 - 0.07 * wet;
       mbGloss = wet * 0.8 - sc * 0.25 - stain * 0.3 + (c2 - 0.5) * 0.25;

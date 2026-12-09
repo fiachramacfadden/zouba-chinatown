@@ -114,7 +114,7 @@ export function buildSlab(s: SlabSpec): Slab {
     // the knife squashes the slice at a cut and leaves the face slightly ragged
     if (dCut < 90) {
       py *= 1 - squash * Math.exp(-dCut / 7);
-      const rag = (fbm2(z * 0.21 + x * 0.21, y * 0.5, 3, wseed) - 0.5) * 0.6 * Math.exp(-dCut / 1.2);
+      const rag = (fbm2(z * 0.21 + x * 0.21, y * 0.5, 3, wseed) - 0.5) * 1.0 * Math.exp(-dCut / 1.2) + (fbm2(z * 0.05, 2.0, 2, wseed + 3) - 0.5) * 1.6 * Math.exp(-dCut / 4);
       if (Math.min(x - s.x0, s.x1 - x) < Math.min(z - s.z0, s.z1 - z)) px += rag; else pz += rag;
     }
     // drying bow, a slow wave, and whatever it lies on
@@ -304,7 +304,7 @@ export function breadMaterial(): THREE.MeshPhysicalMaterial {
       float barN = (mi.a - 0.5) * 3.2 + (hi.a - 0.5) * 2.2 + (lo.a - 0.5) * 3.0;
       heat += vBake.y * (1.0 - smoothstep(1.2, 4.6, bar + barN)) * (0.55 + 0.75 * lo.a);
       // browning sinks about a millimetre in; the walls of a pit stay pale
-      float toast = heat * exp(-vInfo.x / 0.8) * mix(1.0, 0.18, smoothstep(0.02, 0.22, pd0) * step(0.01, amp) * (1.0 - crust) * (1.0 - smoothstep(1.0, 1.6, heat)));
+      float toast = heat * exp(-vInfo.x / 0.8) * mix(1.0, 0.18, smoothstep(0.02, 0.22, pd0) * step(0.01, amp) * (1.0 - crust) * (1.0 - smoothstep(1.0, 1.6, heat)) * (0.25 + 0.75 * smoothstep(0.3, 0.62, crumbN(p, 31.0, 0.7).a)));
       toast += ((hi.a - 0.5) * 0.34 + (crumbN(p, 0.9, 0.0).a - 0.5) * 0.3) * smoothstep(0.08, 0.45, toast);                 // speckle where it has browned
       breadToast = toast;
       vec3 c0 = ${lin(247, 233, 196)}, c1 = ${lin(236, 204, 146)}, c2 = ${lin(206, 148, 82)}, c3 = ${lin(132, 78, 38)}, c4 = ${lin(40, 27, 20)};

@@ -1,19 +1,40 @@
 {
-  "title": "Hero food 3: kopi in the kopitiam cup and saucer (pass 1)",
+  "title": "Hero food 3: kopi in the kopitiam cup and saucer (pass 2)",
   "rows": [
     {
       "label": "Cup and saucer from the side, long lens wide open (about 50 mm, f/2.8), kopitiam room light. The photographed cup carries a coffee brand's emblem, which is not reproduced: the render keeps the floral transfer print only.",
       "cells": [
-        { "img": "kopi_cup/side.png", "cap": "RENDER, kopi (with condensed milk): {kopi_cup/side/spp} frames averaged, {kopi_cup/side/cupTris} triangles for cup, saucer, coffee, bubbles and spoon" },
-        { "ref": "set6/kaya/Kopi.jpg", "cap": "PHOTOGRAPH: Kopi.jpg, 2014-03-18, CC BY-SA 4.0 (Commons). An emptied cup on a wooden table" }
+        {
+          "img": "kopi_cup/side.png",
+          "cap": "RENDER, kopi (with condensed milk): {kopi_cup/side/spp} frames averaged, {kopi_cup/side/cupTris} triangles for cup, saucer, coffee, bubbles and spoon"
+        },
+        {
+          "ref": "set6/kaya/Kopi.jpg",
+          "cap": "PHOTOGRAPH: Kopi.jpg, 2014-03-18, CC BY-SA 4.0 (Commons). An emptied cup on a wooden table"
+        }
       ]
     },
     {
       "label": "From a diner's eye: kopi with the milk still turning; and kopi-o (black) close, beside a photographed cup of kopi-o.",
       "cells": [
-        { "img": "kopi_cup/above.png", "cap": "RENDER, kopi" },
-        { "img": "kopi_cup/top-o.png", "cap": "RENDER, kopi-o: absorption by depth, so the thin layer against the wall is caramel and the body near black" },
-        { "ref": "set6/kaya/Ya_Kun_Koya_toast,_eggs_and_coffee.jpg", "crop": [0, 100, 330, 320], "cap": "PHOTOGRAPH: Ya_Kun_Koya_toast,_eggs_and_coffee.jpg, 2008-12-05, CC BY 2.0 (Commons), enlarged from 330 px" }
+        {
+          "img": "kopi_cup/above.png",
+          "cap": "RENDER, kopi"
+        },
+        {
+          "img": "kopi_cup/top-o.png",
+          "cap": "RENDER, kopi-o: absorption by depth, so the thin layer against the wall is caramel and the body near black"
+        },
+        {
+          "ref": "set6/kaya/Ya_Kun_Koya_toast,_eggs_and_coffee.jpg",
+          "crop": [
+            0,
+            100,
+            330,
+            320
+          ],
+          "cap": "PHOTOGRAPH: Ya_Kun_Koya_toast,_eggs_and_coffee.jpg, 2008-12-05, CC BY 2.0 (Commons), enlarged from 330 px"
+        }
       ]
     }
   ],

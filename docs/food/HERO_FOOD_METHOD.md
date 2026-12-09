@@ -117,8 +117,8 @@ to three minutes.
 
 | Level | Used for | Triangles | Draw calls | Textures | GPU memory (vertex data + textures) |
 | --- | --- | --- | --- | --- | --- |
-| hero (0) | the one order in the ordering close-up, photo mode | 1,023,854 | 52 | crumb volume 64x64x64, floral print 1024x512, receipt 512x1024, tissue print 512x256: 7.3 MB with mips | 32.6 MB + 7.3 MB = about 40 MB |
-| near (1) | a table at 2 m | 226,432 | 41 | the same four (shared) | 7.3 MB + the shared 7.3 MB |
+| hero (0) | the one order in the ordering close-up, photo mode | 979,178 | 58 | crumb volume 64x64x64, floral print 1024x512, receipt 512x1024, tissue print 512x256: 7.3 MB with mips | 32.6 MB + 7.3 MB = about 40 MB |
+| near (1) | a table at 2 m | 226,840 | 41 | the same four (shared) | 7.3 MB + the shared 7.3 MB |
 | far (2) | across the room | 658 | 2 | none | 0.1 MB |
 
 Measured in the workshop (`stats.json`, buffer sizes summed; counts include a 450 mm marble top

@@ -95,10 +95,10 @@ export function butterMaterial(): THREE.MeshPhysicalMaterial {
       vec4 n2 = crumbN(vObj, 37.0, 0.3);
       butMelt = clamp(vMelt + (n2.a - 0.5) * 0.5, 0.0, 1.0);
       // melted butter is clearer, deeper yellow; cold butter is chalky and pale
-      vec3 cold = ${lin(248, 224, 136)}, melted = ${lin(236, 186, 56)};
+      vec3 cold = ${lin(250, 230, 150)}, melted = ${lin(244, 196, 64)};
       diffuseColor.rgb = mix(cold, melted, butMelt * 0.85) * (0.95 + 0.1 * n.a);
     }`,
-    rough: 'roughnessFactor = mix(0.5, 0.2, butMelt);',
+    rough: 'roughnessFactor = mix(0.42, 0.12, butMelt);',
     wrap: { amount: '0.7', tint: 'vec3(1.0, 0.85, 0.45)' },
     lit: `#ifdef USE_CLEARCOAT
       clearcoatSpecularIndirect *= butMelt; clearcoatSpecularDirect *= butMelt;
@@ -151,7 +151,7 @@ function buildPiece(seed: number, grill: number, res: number, under?: (x: number
   const yLower = SL.t / 2;
   const fill = (x: number, z: number) => KAYA_T * 0.6 + BUTTER_T * patLift(pats, x, z) * (0.9 + 0.1 * fbm2(x * 0.03, z * 0.03, 2, seed)) * (0.7 + 0.3 * smooth(0, 14, x));
   const upperLift = (x: number, z: number) => followUnder(x, z) * 0.7 + fill(x, z) - 0.9 * Math.exp(-x / 5); // pinched towards the cut
-  const upper = buildSlab({ ...base, burn, res, resY: Math.min(res, 0.6), seed: seed * 7 + 2, toastTop: 0.58 + r() * 0.12, toastBottom: 0.36, grillTop: grill, grillAngle: -0.06 + r() * 0.1, bow: 0.9, lift: upperLift, squash: 0.1 });
+  const upper = buildSlab({ ...base, burn, res, resY: Math.min(res, 0.6), seed: seed * 7 + 2, toastTop: 0.46 + r() * 0.3, toastBottom: 0.36, grillTop: grill, grillAngle: -0.06 + r() * 0.1, bow: 0.9, lift: upperLift, squash: 0.1 });
   const yUpper = yLower + SL.t - 0.4;
   const lowerM = new THREE.Mesh(lower.geometry, mat), upperM = new THREE.Mesh(upper.geometry, mat);
   lowerM.position.y = yLower * MM;
@@ -180,7 +180,7 @@ function buildPiece(seed: number, grill: number, res: number, under?: (x: number
   for (const p of pats) {
     const seedP = seed * 13 + pats.indexOf(p);
     const bx = p.x - 7.5 - r() * 3; // slid towards the cut: the front of the pat shows, sometimes proud of the bread
-    const g = softBox(p.w, BUTTER_T * 1.15, p.d * 0.8, 1.6, Math.max(0.5, res * 1.1), 1.0, seedP, 0.17, (v) => {
+    const g = softBox(p.w, BUTTER_T * 1.2, p.d * 0.62, 1.75, Math.max(0.45, res), 1.5, seedP, 0.2, (v) => {
       // squeezed thinner where the knife pressed, bulging at the exposed end
       const fx = v.x + p.w / 2;
       v.y *= 1 - 0.45 * Math.exp(-fx / 7);
@@ -193,7 +193,7 @@ function buildPiece(seed: number, grill: number, res: number, under?: (x: number
     for (let i = 0; i < pa.count; i++) {
       const y = pa.getY(i) / MM, x = pa.getX(i) / MM + p.w / 2;
       // melted where it meets toast above and below, least at the cold exposed end's middle
-      melt[i] = Math.min(1, smooth(0.5, 1.7, Math.abs(y)) * 0.9 + 0.25 * fbm3(pa.getX(i) * 300, y, pa.getZ(i) * 300, 2, seedP) + (x < 1.2 ? -0.25 : 0.1));
+      melt[i] = Math.min(1, 0.35 + smooth(0.3, 1.5, Math.abs(y)) * 0.6 + 0.5 * fbm3(pa.getX(i) * 300, y, pa.getZ(i) * 300, 2, seedP) + (x < 4 ? 0.2 : 0));
     }
     g.setAttribute('aMelt', new THREE.BufferAttribute(melt, 1));
     const m = new THREE.Mesh(g, butterMaterial());
@@ -201,6 +201,17 @@ function buildPiece(seed: number, grill: number, res: number, under?: (x: number
     m.position.set((bx + p.w / 2 - 4) * MM, (yLower + SL.t / 2 + KAYA_T * 0.7 + BUTTER_T / 2 + followUnder(p.x, p.z)) * MM, p.z * MM);
     group.add(m);
     tris += triCount(g);
+    if (res < 1.2 && r() < 0.6) {
+      const dg = puddleGeometry(2.4 + r() * 2.0, seedP + 3, 0.5);
+      const dm = new THREE.Mesh(dg, meltedButterMaterial());
+      dm.rotation.set(0, 0, Math.PI / 2);      // lying on the cut face, which looks towards -x
+      dm.scale.set(1.4, 1, 0.8);
+      dm.position.set(-0.45 * MM, (yLower + SL.t / 2 - 3.5 - r() * 2) * MM, (p.z + (r() - 0.5) * 6) * MM);
+      dm.userData.noShadow = true;
+      dm.renderOrder = 2;
+      group.add(dm);
+      tris += triCount(dg);
+    }
   }
   const height = yUpper + SL.t / 2;
   // shift so the piece's footprint is centred on its origin
@@ -218,11 +229,11 @@ function buildCrumbs(seed: number, area: (r: () => number) => [number, number, n
   const m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), eu = new THREE.Euler(), sc = new THREE.Vector3(), ps = new THREE.Vector3();
   for (let k = 0; k < KINDS; k++) {
     const toasted = k >= 2;
-    const g = new THREE.IcosahedronGeometry(1, 3);
+    const g = new THREE.IcosahedronGeometry(1, toasted ? 1 : 2);
     g.deleteAttribute('uv');
     const p = g.attributes.position as THREE.BufferAttribute;
     const dough = new Float32Array(p.count * 3), info = new Float32Array(p.count * 4), bake = new Float32Array(p.count * 3);
-    const flat = toasted ? 0.35 : 0.75;
+    const flat = toasted ? 0.2 : 0.7;
     for (let i = 0; i < p.count; i++) {
       let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
       const n = 0.55 + 0.9 * fbm3(x * 1.3 + k * 7, y * 1.3, z * 1.3, 3, seed + k);
@@ -290,10 +301,10 @@ export function buildKayaToast(o: KayaToastOpts = {}): KayaToast {
   const restOn = (p: Piece, dx: number, dz: number) => (x: number, z: number) => (p.top.topAt(x + dx, z + dz) - p.height) * 0.8;
   const b = buildPiece(seed * 10 + 2, grill, res, restOn(a, 16, -5));
   const d = buildPiece(seed * 10 + 4, grill, res, restOn(c, 14, -3));
-  place(a, -51, 12, 0, 0.09);
-  place(b, -46, -4, a.height + 0.3, -0.06, 0.012, 0.01);
-  place(c, 49, 4, 0, -0.035);
-  place(d, 52, -9, c.height + 0.2, 0.05, -0.01, -0.015);
+  place(a, -52, 13, 0, 0.11);
+  place(b, -44, -6, a.height + 0.4, -0.14, 0.022, 0.03);
+  place(c, 50, 5, 0, -0.06);
+  place(d, 55, -11, c.height + 0.3, 0.1, -0.02, -0.035);
   if (lod === 0) {
     const cr = buildCrumbs(seed + 40, (r) => {
       // around the stack, thickest near it; none under it

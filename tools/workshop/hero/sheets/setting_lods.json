@@ -4,17 +4,35 @@
     {
       "label": "From 2 m (a table across the aisle), 40 degrees across: hero, near and far levels.",
       "cells": [
-        { "img": "setting/two_m-lod0.png", "cap": "hero (lod 0): {setting/two_m-lod0/tris} triangles, {setting/two_m-lod0/meshes} draw calls" },
-        { "img": "setting/two_m-lod1.png", "cap": "near (lod 1): {setting/two_m-lod1/tris} triangles, {setting/two_m-lod1/meshes} draw calls" },
-        { "img": "setting/two_m-lod2.png", "cap": "far (lod 2): {setting/two_m-lod2/tris} triangles, {setting/two_m-lod2/meshes} draw calls" }
+        {
+          "img": "setting/two_m-lod0.png",
+          "cap": "hero (lod 0): {setting/two_m-lod0/tris} triangles, {setting/two_m-lod0/meshes} draw calls"
+        },
+        {
+          "img": "setting/two_m-lod1.png",
+          "cap": "near (lod 1): {setting/two_m-lod1/tris} triangles, {setting/two_m-lod1/meshes} draw calls"
+        },
+        {
+          "img": "setting/two_m-lod2.png",
+          "cap": "far (lod 2): {setting/two_m-lod2/tris} triangles, {setting/two_m-lod2/meshes} draw calls"
+        }
       ]
     },
     {
       "label": "The same three from the hero camera, to show what each level gives up.",
       "cells": [
-        { "img": "setting/set.png", "cap": "hero" },
-        { "img": "setting/set-lod1.png", "cap": "near: coarse lattices (bread 1.6 to 2.2 mm, egg 1.3 mm), no crumbs, bubbles, sugar or steam; same materials and textures" },
-        { "img": "setting/set-lod2.png", "cap": "far: boxes and discs with vertex colours in one draw call, no textures" }
+        {
+          "img": "setting/set.png",
+          "cap": "hero"
+        },
+        {
+          "img": "setting/set-lod1.png",
+          "cap": "near: coarse lattices (bread 1.6 to 2.2 mm, egg 1.3 mm), no crumbs, bubbles, sugar or steam; same materials and textures"
+        },
+        {
+          "img": "setting/set-lod2.png",
+          "cap": "far: boxes and discs with vertex colours in one draw call, no textures"
+        }
       ]
     }
   ],

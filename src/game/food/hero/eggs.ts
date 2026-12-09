@@ -90,7 +90,7 @@ export function eggMaterial(): THREE.MeshPhysicalMaterial {
       col = (col * T * alpha + scatter * (soyA - alpha)) / max(soyA, 1e-3);
       alpha = soyA;
       // white pepper: fine ground specks, pale grey-brown with a few dark ones
-      float pth = 0.9 - 0.1 * clamp(pepper, 0.0, 1.0);
+      float pth = 0.87 - 0.1 * clamp(pepper, 0.0, 1.0);
       float sp = smoothstep(pth, pth + 0.03, max(n3.b, n3.g)) * step(0.02, pepper);
       vec3 pc = mix(${lin(176, 160, 132)}, ${lin(62, 50, 40)}, step(0.72, n3.a));
       col = mix(col, pc, sp * 0.9);
