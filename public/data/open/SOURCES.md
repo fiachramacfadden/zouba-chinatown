@@ -362,3 +362,10 @@ Both buildings are drawn in `src/game/plainBuildings.ts` (styles `emporium` and 
 | Open-source engines reviewed and not used | Rapier (Apache-2.0), cannon-es (MIT), Jolt Physics (MIT), ammo.js / Bullet (zlib), three.js examples (MIT) | n/a | Surveyed 2026-12-08; none bundled |
 | Engine, tyre, wind, kerb, air-brake and impact sound | Synthesised at run time (Web Audio) | Owned by the game | No recordings or samples |
 | Vehicle bodies (all) | Own code (procedural) | Owned by the game | `public/models/car.glb` and `car_lod.glb` (no recorded source) removed 2026-12-09; nothing imported remains for vehicles |
+
+## Day sky (2026-12-09)
+
+| What | Source | Licence | Attribution |
+| --- | --- | --- | --- |
+| `public/textures/env_kloofendal_48d_1k.hdr`, `public/textures/sky_kloofendal_48d_top.jpg` (day sky: lighting and the visible sky) | Poly Haven, Kloofendal 48d Partly Cloudy (Pure Sky), https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky, fetched 2026-12-09 (1K HDR, md5 c69498687e876bf68d2a8b8a62234eb9; tonemapped JPG, md5 3f2b19fa9c14943b34e5d4f480ba13ba, upper half resized to 4096x1024). Replaces Kloppenheim 03 (Pure Sky). | CC0 | none needed (Greg Zaal, Jarod Guest) |
+| Day light levels (sun to sky ratio, shadow tone and colour) in `src/game/renderPipeline.ts` and `GameEngine.ts` | Tones measured in Commons photographs "Pagoda Street, Singapore, 2025 (01)" to "(03)" by Bah, taken 2025-02-24 11:23 to 11:47 | CC BY-SA 4.0 (look-only: measured, not copied) | none needed |
