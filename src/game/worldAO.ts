@@ -132,9 +132,18 @@ export const hallTubes = new SharedVec4(0, 0, 0, 0);
  * People's contact shade (PPL below): up to PPL_MAX people nearest the camera, (x, y of the root, z, radius); and
  * pplParams x = count, y = strength. Filled every frame by the engine (GameEngine.updatePeopleShade).
  */
-export const PPL_MAX = 16;
+export const PPL_MAX = 24;
 export const pplSpots = Array.from({ length: PPL_MAX }, () => new SharedVec4(0, -1e4, 0, 0));
-export const pplParams = new SharedVec4(0, 0.55, 0, 0);
+export const pplParams = new SharedVec4(0, 1, 0, 0);
+/**
+ * The walk-in room's lamps for people and loose things in it (ROOM below): world position + beam exponent, and
+ * rgb = colour * power (the walk-in shader's own units: irradiance straight below at 1 m). The room's own surfaces
+ * get these lamps from interiors/walkinLight.ts; without this people in the room had no direct lamp light at all
+ * (the baked probes and the room ambient are both indirect). Filled by useWalkinAmbient.
+ */
+export const ROOM_LAMPS = 8;
+export const roomLampP = Array.from({ length: ROOM_LAMPS }, () => new SharedVec4(0, -1e4, 0, 1));
+export const roomLampC = Array.from({ length: ROOM_LAMPS }, () => new SharedVec4(0, 0, 0, 0));
 const HALL = /* glsl */ `
 #if defined( STANDARD )
 if ( zbHallS.x > 0.0 ) {
@@ -227,6 +236,19 @@ if ( zbRoomS.x > 0.0 ) {
       zbRl.direction = normalize( ( viewMatrix * vec4( zbRd, 0.0 ) ).xyz );
       zbRl.visible = true;
       RE_Direct( zbRl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+      // the room's lamps themselves, as the walk-in shader lights the room: beamed point sources (pow(cos, beam) / r^2)
+      for ( int i = 0; i < ${ROOM_LAMPS}; i++ ) {
+        vec3 zbLc = zbRoomLC[ i ].rgb;
+        if ( zbLc.r + zbLc.g + zbLc.b <= 0.0 ) continue;
+        vec3 zbLd = zbRoomLP[ i ].xyz - zbRp;
+        float zbLr2 = max( dot( zbLd, zbLd ), 0.09 );
+        vec3 zbLn = zbLd * inversesqrt( zbLr2 );
+        IncidentLight zbLl;
+        zbLl.color = zbLc * pow( max( zbLn.y, 0.0001 ), zbRoomLP[ i ].w ) / zbLr2 * zbRin;
+        zbLl.direction = normalize( ( viewMatrix * vec4( zbLn, 0.0 ) ).xyz );
+        zbLl.visible = true;
+        RE_Direct( zbLl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+      }
     }
   }
 }
@@ -247,6 +269,7 @@ uniform vec4 zbSsrP;
 uniform vec4 zbHallT;
 uniform vec4 zbPpl[ ${PPL_MAX} ];
 uniform vec4 zbPplP;
+uniform vec4 zbRoomLP[ ${ROOM_LAMPS} ]; uniform vec4 zbRoomLC[ ${ROOM_LAMPS} ];
 float zbRoomOcc = 1.0;
 float zbPgW = 0.0; // weight of the baked probe light at this pixel (gi/giProbes.ts)
 float zbRoomOwn = 0.0;
@@ -436,8 +459,12 @@ if ( zbPplP.x > 0.5 ) {
       float zbQh = zbPp.y - zbQ.y;
       float zbQr = length( zbQd );
       if ( zbQr < zbQ.w && zbQh > -0.8 && zbQh < 1.0 ) {
-        float zbQo = 1.0 - smoothstep( 0.0, zbQ.w, zbQr );
-        zbPk *= 1.0 - zbQo * zbQo * ( 1.0 - smoothstep( 0.5, 1.0, zbQh ) );
+        // a body occludes most of the sky and bounce right at its feet (the dark line where shoes meet the
+        // ground, about a foot across) and a little in a wider ring: tight core + soft skirt, as in the photos
+        float zbQc = 1.0 - smoothstep( 0.0, 0.3 * zbQ.w, zbQr );
+        float zbQs = 1.0 - zbQr / zbQ.w;
+        float zbQo = clamp( 0.8 * zbQc * zbQc + 0.42 * zbQs * sqrt( zbQs ), 0.0, 0.92 );
+        zbPk *= 1.0 - zbQo * ( 1.0 - smoothstep( 0.5, 1.0, zbQh ) );
       }
     }
     float zbPs = zbPplP.y * ( 1.0 - zbPk );
@@ -446,7 +473,7 @@ if ( zbPplP.x > 0.5 ) {
       float zbPc = smoothstep( 0.4, 1.0, texture2D( zbWao, zbPu ).r * ${HMAX.toFixed(1)} - zbPp.y );
       reflectedLight.indirectDiffuse *= 1.0 - zbPs;
       reflectedLight.indirectSpecular *= 1.0 - zbPs;
-      reflectedLight.directDiffuse *= 1.0 - zbPs * zbPc * 0.75;
+      reflectedLight.directDiffuse *= 1.0 - zbPs * zbPc * 0.85;
     }
   }
 }
@@ -483,6 +510,8 @@ export function installWorldAO() {
     u.zbHallT = { value: hallTubes };
     u.zbPpl = { value: pplSpots };
     u.zbPplP = { value: pplParams };
+    u.zbRoomLP = { value: roomLampP };
+    u.zbRoomLC = { value: roomLampC };
     giUniforms(u);
     if (BAKED_GI_ON) pgUniforms(u);
   }

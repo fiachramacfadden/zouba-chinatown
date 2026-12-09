@@ -144,7 +144,7 @@ const FOOD = new THREE.Color(1.0, 0.78, 0.52); // warm display lamps over the fo
  * counters lit by a ceiling tube; the lightboxes are the brightest things in the hall and light the counter
  * fronts and the people queuing; food behind glass sits under warm lamps).
  */
-export const stallLight = { tubeDay: 3.2, tubeNight: 4.6, signDay: 0.9, signNight: 1.6, foodDay: 0.35, foodNight: 0.5, peopleDay: 3.2, peopleNight: 5.5 };
+export const stallLight = { tubeDay: 9, tubeNight: 6, signDay: 0.9, signNight: 1.6, foodDay: 0.35, foodNight: 0.5, peopleDay: 3.2, peopleNight: 5.5 };
 export const hallLight = { tubeDay: 4.5, tubeNight: 7.5, sky: 1.2, ridgeDay: 0.22, ridgeNight: 0.01, ambDay: [1.05, 1.0, 0.94], ambNight: [0.5, 0.48, 0.45], leakDay: 0.6, leakNight: 0.35 };
 const ridgeMats: THREE.MeshStandardMaterial[] = [];
 
