@@ -111,6 +111,9 @@ def page_query(vp, tier='medium'):
         q.append(f"weather={vp['weather']}")
     if vp.get('wet'):
         q.append('wet')
+    if vp.get('clock'):
+        # the photo's hour and day of the week: the crowd's density and mix follow them (crowd/crowdPlan.ts)
+        q.append(f"clock={vp['clock']}&day={vp.get('day', 'weekday')}")
     return '&'.join(q)
 
 

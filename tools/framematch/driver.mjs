@@ -136,6 +136,15 @@ async function shot(c) {
   await waitFrames(c.frames ?? 8);
   if (c.settle) await p.evaluate(() => window.__zb.pipeline.photoCam && window.__zb.pipeline.photoCam.settle());
   if (c.settle) await waitFrames(3);
+  // overlays that appeared while the frames ran (interaction prompts, toasts): hidden again before the shot
+  await p.evaluate(() => {
+    const z = window.__zb;
+    const keep = new Set();
+    for (let e = z.renderer.domElement; e; e = e.parentElement) keep.add(e);
+    for (const e of document.body.querySelectorAll('*')) {
+      if (!keep.has(e) && !e.contains(z.renderer.domElement) && e.parentElement && keep.has(e.parentElement)) e.style.setProperty('visibility', 'hidden');
+    }
+  });
   const info = await p.evaluate(() => {
     const z = window.__zb;
     const pc = z.pipeline.photoCam;
