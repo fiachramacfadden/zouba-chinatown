@@ -28,7 +28,8 @@ import * as G from './propGeo';
 import { atlasInstanced, BRANDS, disposePropMats, propMats, setPropEnv, type PropMats } from './propMats';
 import { Scatter } from './scatter';
 import { Steam, type SteamSource } from './steam';
-import { dishAtlasTexture, dressBayExtras, makeBayExtras } from './stallBay';
+import { baySpill, dishAtlasTexture, dressBayExtras, makeBayExtras } from './stallBay';
+import { dressSpill, makeSpillKit } from './stallSpill';
 
 export const DRESS_RANGE = 75;
 export const FREE_RANGE = 140;
@@ -343,11 +344,14 @@ export function makeBayDresser(keep: Keep, units: MaxwellUnit[]) {
 
     const tmp = new THREE.Matrix4();
     const X = makeBayExtras(keep, M, units);
+    const SK = makeSpillKit(keep, M, X.geo.stool);
     const dress = (S: Scatter, U: MaxwellUnit, steam: SteamSource[], whiteCables: THREE.BufferGeometry[], blackCables: THREE.BufferGeometry[]) => {
-      if (U.closed || U.provision) return;
       const theta = U.row.facing > 0 ? Math.PI / 2 : -Math.PI / 2;
       const base = trs(U.row.frontX, F, U.lz, 0, theta, 0);
       const at = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => tmp.copy(base).multiply(trs(x, y, z, rx, ry, rz, sx, sy, sz));
+      // what stands out in the aisle, in front of open and shut stalls alike (stallSpill.ts)
+      dressSpill(S, SK, baySpill(U), at, U.seed, SMALL, MID);
+      if (U.closed || U.provision) return;
       /** world-ish (Maxwell-local) point of a stall-local position */
       const pt = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyMatrix4(base);
       const r = rand(U.seed * 31 + 7);

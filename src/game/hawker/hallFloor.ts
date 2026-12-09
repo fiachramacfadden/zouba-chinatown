@@ -475,12 +475,20 @@ export const DECAL = {
   trap: [12, 13],
   /** 2 x 2 cells with its top-left at cell 10 */
   cover: 10,
+  /** the lower half of the atlas (rows 4 to 7): where people stand and shuffle */
+  scuff: [16, 17, 18],
+  crack: [19, 23],
+  haze: [20],
+  prints: [21],
+  litter: [22, 24, 25],
 } as const;
+/** rows of 128 px cells in the decal atlas (512 wide, 1024 tall) */
+const DECAL_ROWS = 8;
 
 export function bakeHallDecals(): THREE.CanvasTexture {
   const S = 512, C = 128;
-  const g = canvas(S, S);
-  g.clearRect(0, 0, S, S);
+  const g = canvas(S, S * 2);
+  g.clearRect(0, 0, S, S * 2);
   const r = lcg(404);
   const cell = (i: number, fn: (cx: number, cy: number) => void) => {
     g.save();
@@ -642,6 +650,128 @@ export function bakeHallDecals(): THREE.CanvasTexture {
       g.stroke();
     }
   });
+  // heel and sole scuffs: short dark curved strokes where shoes twist and drag, over a faint grey
+  // haze of rubbed glaze (2024 (02), (05): the queueing strips in front of the busy stalls)
+  for (const i of DECAL.scuff)
+    cell(i, (cx, cy) => {
+      const haze = g.createRadialGradient(cx, cy, 6, cx, cy, 60);
+      haze.addColorStop(0, 'rgba(70,66,60,0.10)');
+      haze.addColorStop(1, 'rgba(70,66,60,0)');
+      g.fillStyle = haze;
+      g.fillRect(cx - 64, cy - 64, 128, 128);
+      const n = 10 + Math.floor(r() * 14);
+      for (let k = 0; k < n; k++) {
+        const x = cx + (r() - 0.5) * 100, y = cy + (r() - 0.5) * 100;
+        const a = r() * 6.28, l = 6 + r() * 22, bend = (r() - 0.5) * 0.9;
+        g.strokeStyle = `rgba(${18 + r() * 20},${16 + r() * 16},${14 + r() * 12},${0.25 + r() * 0.45})`;
+        g.lineWidth = 0.8 + r() * 2.4;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(x, y);
+        g.quadraticCurveTo(x + Math.cos(a + bend) * l * 0.5, y + Math.sin(a + bend) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l);
+        g.stroke();
+      }
+    });
+  // cracked and chipped tiles: hairline cracks across a 30 cm tile, a chipped corner showing grey bed
+  for (const i of DECAL.crack)
+    cell(i, (cx, cy) => {
+      g.strokeStyle = 'rgba(30,24,18,0.75)';
+      g.lineWidth = 1.1;
+      for (let k = 0; k < 2 + Math.floor(r() * 2); k++) {
+        let x = cx + (r() - 0.5) * 120, y = cy - 62;
+        if (r() < 0.5) [x, y] = [cx - 62, cy + (r() - 0.5) * 120];
+        const ang = Math.atan2(cy - y, cx - x) + (r() - 0.5) * 0.8;
+        g.beginPath();
+        g.moveTo(x, y);
+        for (let t = 0; t < 9; t++) {
+          x += Math.cos(ang + (r() - 0.5) * 0.9) * 14;
+          y += Math.sin(ang + (r() - 0.5) * 0.9) * 14;
+          g.lineTo(x, y);
+        }
+        g.stroke();
+      }
+      // a chipped corner: the glaze gone, the grey bed showing, dirt in it
+      const qx = cx + (r() < 0.5 ? -1 : 1) * 56, qy = cy + (r() < 0.5 ? -1 : 1) * 56;
+      g.fillStyle = 'rgba(118,112,100,0.9)';
+      blob(g, qx, qy, 9 + r() * 8, r, 7, 0.5);
+      g.fill();
+      g.fillStyle = 'rgba(50,42,34,0.5)';
+      blob(g, qx, qy, 5 + r() * 4, r, 6, 0.5);
+      g.fill();
+    });
+  // rubbed glaze: a pale matt haze (white = lighter, drawn at low strength)
+  cell(DECAL.haze[0], (cx, cy) => {
+    for (let k = 0; k < 10; k++) {
+      const x = cx + (r() - 0.5) * 50, y = cy + (r() - 0.5) * 50, rr = 24 + r() * 36;
+      const gr = g.createRadialGradient(x, y, 0, x, y, rr);
+      gr.addColorStop(0, 'rgba(226,222,210,0.16)');
+      gr.addColorStop(1, 'rgba(226,222,210,0)');
+      g.fillStyle = gr;
+      g.fillRect(x - rr, y - rr, rr * 2, rr * 2);
+    }
+  });
+  // dusty shoe prints: soles with a tread of bars, heels, walking one way
+  cell(DECAL.prints[0], (cx, cy) => {
+    for (let k = 0; k < 5; k++) {
+      const x = cx - 40 + k * 20 + (r() - 0.5) * 6, y = cy + (k % 2 ? 14 : -14);
+      g.save();
+      g.translate(x, y);
+      g.rotate(Math.PI / 2 + (r() - 0.5) * 0.3);
+      g.fillStyle = `rgba(60,50,40,${0.12 + r() * 0.12})`;
+      for (let b = 0; b < 6; b++) g.fillRect(-6, -14 + b * 3.2, 12, 1.6);
+      g.fillRect(-5, 7, 10, 7);
+      g.restore();
+    }
+  });
+  // litter: a paper straw wrapper and tissue scraps; a squashed tissue; a red chilli-sauce packet
+  cell(DECAL.litter[0], (cx, cy) => {
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(r() * 3);
+    g.fillStyle = 'rgba(244,242,236,0.95)';
+    g.fillRect(-34, -2, 68, 4);
+    g.fillRect(-36, -1.5, 6, 3);
+    g.fillStyle = 'rgba(200,40,40,0.8)';
+    g.fillRect(-20, -2, 2, 4);
+    g.fillRect(4, -2, 2, 4);
+    g.restore();
+    for (let k = 0; k < 4; k++) {
+      g.fillStyle = 'rgba(250,250,246,0.9)';
+      blob(g, cx + (r() - 0.5) * 80, cy + (r() - 0.5) * 80, 3 + r() * 5, r, 7, 0.6);
+      g.fill();
+    }
+  });
+  cell(DECAL.litter[1], (cx, cy) => {
+    // a used tissue, crumpled: white with grey folds
+    g.fillStyle = 'rgba(248,247,243,0.97)';
+    blob(g, cx, cy, 22, r, 11, 0.35);
+    g.fill();
+    g.strokeStyle = 'rgba(150,146,140,0.6)';
+    g.lineWidth = 1;
+    for (let k = 0; k < 9; k++) {
+      g.beginPath();
+      const a = r() * 6.28;
+      g.moveTo(cx + Math.cos(a) * 3, cy + Math.sin(a) * 3);
+      g.lineTo(cx + Math.cos(a + 0.4) * (12 + r() * 9), cy + Math.sin(a + 0.4) * (12 + r() * 9));
+      g.stroke();
+    }
+  });
+  cell(DECAL.litter[2], (cx, cy) => {
+    // a torn sauce sachet and a dropped rubber band
+    g.save();
+    g.translate(cx - 14, cy);
+    g.rotate(0.4);
+    g.fillStyle = 'rgba(196,32,26,0.95)';
+    g.fillRect(-14, -9, 28, 18);
+    g.fillStyle = 'rgba(250,240,220,0.9)';
+    g.fillRect(-8, -4, 16, 8);
+    g.restore();
+    g.strokeStyle = 'rgba(200,150,40,0.9)';
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.ellipse(cx + 24, cy + 14, 9, 6, 0.6, 0, 6.3);
+    g.stroke();
+  });
   const t = tex(g.canvas, true);
   t.anisotropy = 4;
   return t;
@@ -667,8 +797,40 @@ export interface FloorMark {
  * under the tables; mop swirls in the walking lanes; gum where people stand and queue; an access
  * cover in each half of each aisle; floor traps along the kitchens' drain line.
  */
-export function hallFloorMarks(P: HallPlan, stalls: { x: number; z: number; facing: number; fry: boolean; wet: boolean; open: boolean }[], tables: { x: number; z: number }[]): FloorMark[] {
+export function hallFloorMarks(
+  P: HallPlan,
+  stalls: { x: number; z: number; facing: number; fry: boolean; wet: boolean; open: boolean }[],
+  tables: { x: number; z: number }[],
+  queues: { x: number; z: number; dir: number; len: number }[] = []
+): FloorMark[] {
   const out: FloorMark[] = [];
+  // a second stream for the added marks, so the marks above keep their places
+  const q = lcg(4242);
+  const qpick = <T>(a: readonly T[]) => a[Math.floor(q() * a.length)];
+  for (const s of stalls) {
+    if (!s.open) continue;
+    // where customers stand to order: scuffs and rubbed glaze in front of every open counter
+    for (let k = 0; k < 2; k++) out.push({ x: s.x + s.facing * (0.45 + q() * 0.6), z: s.z + (q() - 0.5) * 1.6, s: 0.55 + q() * 0.4, rot: q() * 6.28, cell: qpick(DECAL.scuff), a: 0.8 + q() * 0.2 });
+    out.push({ x: s.x + s.facing * (0.6 + q() * 0.3), z: s.z + (q() - 0.5) * 0.8, s: 1.1 + q() * 0.5, rot: q() * 6.28, cell: DECAL.haze[0], a: 1 });
+    if (q() < 0.18) out.push({ x: s.x + s.facing * (0.15 + Math.floor(q() * 3) * 0.3), z: s.z + (Math.floor(q() * 6) - 3) * 0.3 + 0.15, s: 0.3, rot: Math.floor(q() * 4) * Math.PI / 2, cell: qpick(DECAL.crack), a: 0.9 });
+    if (q() < 0.35) out.push({ x: s.x + s.facing * (0.3 + q() * 1.2), z: s.z + (q() - 0.5) * 1.8, s: 0.22 + q() * 0.12, rot: q() * 6.28, cell: qpick(DECAL.litter), a: 1 });
+  }
+  // the queue lines themselves: worn down the middle, scuffed every pace, a few cracked tiles
+  for (const Q of queues) {
+    for (let d = 0; d < Q.len; d += 0.45 + q() * 0.3) {
+      const x = Q.x + (q() - 0.5) * 0.35, z = Q.z + Q.dir * d;
+      out.push({ x, z, s: 0.5 + q() * 0.35, rot: q() * 6.28, cell: qpick(DECAL.scuff), a: 0.85 + q() * 0.15 });
+      if (q() < 0.5) out.push({ x, z: z + Q.dir * 0.2, s: 0.9 + q() * 0.4, rot: q() * 6.28, cell: DECAL.haze[0], a: 1 });
+    }
+    out.push({ x: Q.x + (q() - 0.5) * 0.6, z: Q.z + Q.dir * Q.len * q(), s: 0.3, rot: Math.floor(q() * 4) * Math.PI / 2, cell: qpick(DECAL.crack), a: 0.85 });
+    out.push({ x: Q.x + 0.4, z: Q.z + Q.dir * Q.len * 0.5, s: 0.9, rot: Q.dir > 0 ? Math.PI / 2 : -Math.PI / 2, cell: DECAL.prints[0], a: 0.8 });
+  }
+  // litter under and between tables, prints across the lanes
+  for (const t of tables) {
+    if (q() < 0.3) out.push({ x: t.x + (q() - 0.5) * 1.8, z: t.z + (q() - 0.5) * 1.8, s: 0.2 + q() * 0.14, rot: q() * 6.28, cell: qpick(DECAL.litter), a: 1 });
+    if (q() < 0.12) out.push({ x: t.x + (q() - 0.5) * 2.4, z: t.z + (q() - 0.5) * 2.4, s: 0.8 + q() * 0.3, rot: q() * 6.28, cell: DECAL.prints[0], a: 0.6 + q() * 0.3 });
+    if (q() < 0.05) out.push({ x: Math.round((t.x + (q() - 0.5) * 2) / TILE) * TILE + TILE / 2, z: Math.round((t.z + (q() - 0.5) * 2) / TILE) * TILE + TILE / 2, s: 0.3, rot: Math.floor(q() * 4) * Math.PI / 2, cell: qpick(DECAL.crack), a: 0.8 });
+  }
   const r = lcg(2024);
   const pick = <T>(a: readonly T[]) => a[Math.floor(r() * a.length)];
   for (const s of stalls) {
@@ -714,7 +876,7 @@ export function floorMarkGeometry(marks: FloorMark[], wet: boolean): THREE.Buffe
     if (!!m.wet !== wet) continue;
     const span = m.span ?? 1;
     const cx = m.cell % 4, cy = Math.floor(m.cell / 4);
-    const u0 = cx / 4 + 0.004, u1 = (cx + span) / 4 - 0.004, v0 = 1 - cy / 4 - 0.004, v1 = 1 - (cy + span) / 4 + 0.004;
+    const u0 = cx / 4 + 0.004, u1 = (cx + span) / 4 - 0.004, v0 = 1 - cy / DECAL_ROWS - 0.002, v1 = 1 - (cy + span) / DECAL_ROWS + 0.002;
     const c = Math.cos(m.rot) * m.s * 0.5, s = Math.sin(m.rot) * m.s * 0.5;
     const b = pos.length / 3;
     for (const [dx, dz, u, v] of [[-1, -1, u0, v0], [1, -1, u1, v0], [1, 1, u1, v1], [-1, 1, u0, v1]] as [number, number, number, number][]) {

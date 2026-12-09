@@ -179,6 +179,9 @@ async function main() {
   const box = new THREE.Box3().setFromObject(obj);
   const shot = entry.shots[shotName] ?? entry.shots.threeq;
   applyShot(shot, box);
+  // an entry under a roof can ask for the game's eye adaptation (GameEngine: 1 + 0.9 under a roof by day)
+  const adapt = obj.userData.adapt as number | undefined;
+  if (adapt && !NIGHT) (pipeline as any).setAdapt?.(adapt);
 
   await new Promise<void>((res) => pipeline.loadDaySky(() => res(), () => res()));
   // the visible sky dome arrives separately

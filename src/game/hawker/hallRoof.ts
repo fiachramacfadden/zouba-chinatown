@@ -36,12 +36,25 @@ export interface RoofPlan {
   signs: Hang[];
   conduit: { x: number; y: number; z0: number; z1: number }[];
   boxes: Hang[];
+  /** oscillating wall fans on brackets under the chords near the stall fronts; ry = where they point */
+  wallFans: Hang[];
+  /** a galvanised supply duct along part of one aisle (2024 (10)): runs and its diffusers */
+  ducts: { x: number; y: number; z0: number; z1: number }[];
+  diffusers: Hang[];
+  /** horn and box speakers, dome and bullet cameras on the chords and columns; kind 0 horn, 1 box / 0 dome, 1 bullet */
+  speakers: Hang[];
+  cameras: Hang[];
+  /** perforated cable trays under the chords along the stall fronts, and the cables dropping to the fascias */
+  trays: { x: number; y: number; z0: number; z1: number }[];
+  drops: Hang[];
 }
 
 export function roofPlan(P: RoofPlanIn): RoofPlan {
   const r = rand(808);
   const yb = P.floor + P.eave;
-  const out: RoofPlan = { lanterns: [], stallLanterns: [], pendants: [], fans: [], battens: [], signs: [], conduit: [], boxes: [] };
+  const out: RoofPlan = { lanterns: [], stallLanterns: [], pendants: [], fans: [], battens: [], signs: [], conduit: [], boxes: [], wallFans: [], ducts: [], diffusers: [], speakers: [], cameras: [], trays: [], drops: [] };
+  // a second stream for what was added later, so the lanterns keep their places
+  const q = rand(909);
   const trusses: number[] = [];
   for (let z = -P.halfLen; z <= P.halfLen + 0.01; z += P.trussStep) trusses.push(z);
   for (const sx of [-1, 1]) {
@@ -53,14 +66,41 @@ export function roofPlan(P: RoofPlanIn): RoofPlan {
         const drop = 1.5 + (r() - 0.5) * 0.12;
         out.lanterns.push({ x: ax + dx, y: yb - drop, z: tz + (r() - 0.5) * 0.06, drop, ry: r() * 6.28 });
       }
-      // pendants: two rows, midway between trusses (hung from a purlin tie), outside the lantern rows
-      if (i < trusses.length - 1) for (const dx of [-2.35, 2.35]) out.pendants.push({ x: ax + dx, y: yb - 0.62, z: tz + P.trussStep / 2, drop: 0.62 });
-      // fans: two rows, on every other truss, staggered left and right
-      if (i % 2 === 1) out.fans.push({ x: ax + (i % 4 === 1 ? -1 : 1) * 3.0, y: yb - 1.55, z: tz, drop: 1.55, ry: r() * 6.28 });
-      else if (i > 0) out.fans.push({ x: ax + (i % 4 === 0 ? 1 : -1) * 0.02, y: yb - 1.55, z: tz, drop: 1.55, ry: r() * 6.28 });
+      // pendants: two rows between the trusses, outside the lantern rows. Not a grid: they were hung and
+      // re-hung over the years, so positions wander, drops differ, one in twelve is gone, and the
+      // newer ones are flat LED discs (kind 1) among the older cream drums (kind 0)
+      if (i < trusses.length - 1)
+        for (const dx of [-2.35, 2.35]) {
+          if (q() < 0.08) continue;
+          const kind = q() < 0.38 ? 1 : 0;
+          const drop = kind ? 0.9 + q() * 0.5 : 0.5 + q() * 0.3;
+          out.pendants.push({ x: ax + dx + (q() - 0.5) * 0.5, y: yb - drop, z: tz + P.trussStep / 2 + (q() - 0.5) * 0.9, drop, kind });
+        }
+      // fans: two staggered rows, on every other truss, some swapped for an older model (kind 1, cream,
+      // bigger motor, shorter rod), positions off the line by a hand's width or more
+      if (i % 2 === 1 || i > 0) {
+        const outer = i % 2 === 1;
+        const kind = q() < 0.35 ? 1 : 0;
+        const drop = kind ? 1.2 + q() * 0.15 : 1.45 + q() * 0.25;
+        const x = outer ? ax + (i % 4 === 1 ? -1 : 1) * (2.85 + q() * 0.35) : ax + (i % 4 === 0 ? 1 : -1) * (0.02 + q() * 0.25);
+        if (q() > 0.06) out.fans.push({ x, y: yb - drop, z: tz + (q() - 0.5) * 0.12, drop, ry: r() * 6.28, kind });
+      }
       out.boxes.push({ x: ax + 0.32, y: yb - 0.13, z: tz + 0.18, drop: 0 });
+      // wall fans on brackets under the chord by the stall fronts, every third truss, alternating sides
+      if (i % 3 === 1 && q() < 0.8) {
+        const s2 = (i % 2 ? 1 : -1);
+        const fx = ax + s2 * 3.6;
+        out.wallFans.push({ x: fx, y: yb - 0.75 - q() * 0.25, z: tz + 0.15, drop: 0.6, ry: s2 > 0 ? -Math.PI / 2 - 0.3 + q() * 0.6 : Math.PI / 2 - 0.3 + q() * 0.6, kind: q() < 0.5 ? 0 : 1 });
+      }
+      // speakers and cameras on some chords
+      if (i % 5 === 2) out.speakers.push({ x: ax + (q() - 0.5) * 3, y: yb - 0.25, z: tz + 0.12, drop: 0.2, ry: q() * 6.28, kind: q() < 0.5 ? 0 : 1 });
+      if (i % 7 === 3) out.cameras.push({ x: ax + sx * (q() < 0.5 ? -3.7 : 3.7), y: yb - 0.12, z: tz + 0.14, drop: 0.1, ry: q() * 6.28, kind: q() < 0.6 ? 0 : 1 });
     });
     out.conduit.push({ x: ax + 0.32, y: yb - 0.12, z0: -P.halfLen + 1, z1: P.halfLen - 1 });
+    // an older conduit run, painted over, on the other side and only part of the way
+    out.conduit.push({ x: ax - 0.55, y: yb - 0.11, z0: -P.halfLen + 4 + q() * 6, z1: P.halfLen - 10 - q() * 8 });
+    // cable trays under the chords over both lines of stall fronts, with each stall's cables dropping to its fascia
+    for (const fx of [3.85, 11.15]) out.trays.push({ x: sx * fx, y: yb - 0.08, z0: -P.rowEnd, z1: P.rowEnd });
     // twin-tube battens down the side corridor, under the lean-to
     for (let z = -P.halfLen + 3; z < P.halfLen - 2; z += P.trussStep * 2) out.battens.push({ x: sx * 17.6, y: yb - 0.95, z, drop: 0.25 });
     // signs over the aisle: the tray-return hexagon in each half, direction boards at the cross
@@ -74,8 +114,18 @@ export function roofPlan(P: RoofPlanIn): RoofPlan {
       out.signs.push({ x: ax + 3.3, y: yb - 1.35, z: sz * 24.4, drop: 0.25, kind: 5, ry: Math.PI / 2 });
     }
   }
+  // the supply duct along part of the -x aisle (2024 (10)), on hangers from the chords, a diffuser every second truss
+  {
+    const x = -P.aisle + 3.1, z0 = -P.halfLen + 3.2, z1 = -3.2;
+    out.ducts.push({ x, y: yb - 0.42, z0, z1 });
+    for (let z = z0 + 1.5; z < z1 - 0.5; z += P.trussStep * 2) out.diffusers.push({ x, y: yb - 0.62, z, drop: 0.2 });
+  }
+  // cameras at the ends of each aisle, looking in
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) out.cameras.push({ x: sx * (P.aisle + 2.6), y: yb - 0.12, z: sz * (P.halfLen - 1.6), drop: 0.1, ry: sz > 0 ? Math.PI : 0, kind: 1 });
   // a small lantern at every pilaster head, under the corner of the fascia
   for (const s of P.stalls) {
+    // cables down from the tray to the top of this stall's fascia
+    out.drops.push({ x: s.x + s.facing * 0.32, y: P.floor + 3.25, z: s.z + (q() - 0.5) * s.slotW * 0.6, drop: yb - (P.floor + 3.25) - 0.08, kind: q() < 0.5 ? 0 : 1 });
     const along = s.slotW / 2 - 0.02;
     // stall-local (along the front, toward the aisle) -> hall
     const ox = s.facing * 0.36, oz = -s.facing * along;
@@ -146,6 +196,43 @@ export function fanGeo(drop: number): THREE.BufferGeometry {
     parts.push(blade.rotateY(a), iron.rotateY(a));
   }
   return G.mergeAll(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+}
+
+/** the newer pendant: a flat LED disc on a wire, white */
+export function ledDiscGeo(drop: number): THREE.BufferGeometry {
+  return G.mergeAll([
+    G.lathe([[0.0005, -0.03], [0.17, -0.03], [0.18, -0.02], [0.18, 0.0], [0.14, 0.03], [0.0005, 0.035]], 14, [1, 2, 3]),
+    new THREE.CylinderGeometry(0.003, 0.003, drop, 3, 1, true).translate(0, 0.035 + drop / 2, 0),
+  ]);
+}
+/** the older fan: bigger motor, shorter rod, broader blades (a different maker) */
+export function oldFanGeo(drop: number): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [G.lathe([[0.07, drop], [0.018, drop - 0.08], [0.018, 0.13], [0.15, 0.09], [0.16, 0.0], [0.13, -0.08], [0.04, -0.1], [0.0005, -0.1]], 10, [1, 2, 3, 4, 5])];
+  for (let b = 0; b < 3; b++) {
+    const a = (b * Math.PI * 2) / 3 + 0.4;
+    const blade = new THREE.BoxGeometry(0.6, 0.008, 0.16).rotateX(0.16).translate(0.44, -0.03, 0);
+    parts.push(blade.rotateY(a), new THREE.BoxGeometry(0.16, 0.01, 0.04).translate(0.16, -0.02, 0).rotateY(a));
+  }
+  return G.mergeAll(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+}
+/** an oscillating wall fan on a bracket: guard rings and spokes, motor, the bracket arm; faces +z */
+export function wallFanGeo(arm: number): { body: THREE.BufferGeometry; guard: THREE.BufferGeometry; blur: THREE.BufferGeometry } {
+  const R = 0.23;
+  const guard: THREE.BufferGeometry[] = [];
+  for (const [z, r] of [[0.06, R], [-0.04, R * 0.98], [0.1, R * 0.5]] as [number, number][]) guard.push(new THREE.TorusGeometry(r, 0.004, 3, 20).translate(0, 0, z));
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * Math.PI * 2;
+    guard.push(new THREE.CylinderGeometry(0.0025, 0.0025, R, 3).rotateZ(Math.PI / 2).translate(R / 2, 0, 0.1).rotateZ(a));
+  }
+  const body = G.mergeAll([
+    G.lathe([[0.0005, -0.2], [0.07, -0.2], [0.085, -0.14], [0.075, -0.05], [0.04, -0.04], [0.0005, -0.04]], 10, [1, 3]).rotateX(Math.PI / 2).scale(1, 1, -1),
+    new THREE.CylinderGeometry(0.035, 0.035, 0.04, 8).rotateX(Math.PI / 2).translate(0, 0, 0.02),
+    new THREE.BoxGeometry(0.04, 0.12, 0.05).translate(0, -0.08, -0.17),
+    new THREE.CylinderGeometry(0.015, 0.015, arm, 6).translate(0, -0.14 - arm / 2 + arm, -0.17),
+    new THREE.BoxGeometry(0.16, 0.02, 0.12).translate(0, arm - 0.14 + 0.01, -0.17),
+  ].map((g) => (g.index ? g.toNonIndexed() : g)));
+  const blur = new THREE.CircleGeometry(R * 0.95, 16).translate(0, 0, 0.02);
+  return { body, guard: G.mergeAll(guard.map((g) => g.toNonIndexed())), blur };
 }
 
 // ------------------------------------------------------------------ textures

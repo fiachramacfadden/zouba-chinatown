@@ -27,6 +27,7 @@ import { DISH_ATLAS_URL, DISH_COLS, dishCell } from './dishPhotos';
 import * as G from './propGeo';
 import { atlasInstanced, type PropMats } from './propMats';
 import type { ScatterOpts } from './scatter';
+import { spillPlan, type SpillItem } from './stallSpill';
 
 const SW = MX_SLOT_W;
 /** counter top and back worktop top, as the close-up dressing builds them */
@@ -439,6 +440,8 @@ export interface BayShellKit {
   /** faces of stalls that trade by day and shut for the evening: lit like signLit until the hall goes to night */
   signEve: THREE.MeshStandardMaterial[];
   photoLit: THREE.MeshStandardMaterial;
+  /** the same photographs bleached by years of tube light: paler, yellowed, less saturated */
+  photoFaded: THREE.MeshStandardMaterial;
   labelLit: THREE.MeshStandardMaterial;
   tube: THREE.MeshStandardMaterial;
   labelCell: Map<string, number>;
@@ -461,6 +464,7 @@ export function makeBayShell(units: MaxwellUnit[]): BayShellKit {
   const signEve = signs.map((t, i) => lit(`mxSignEvening${i}`, new THREE.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, roughness: 0.35 }), 0.62, 0));
   const signOff = signs.map((t) => new THREE.MeshStandardMaterial({ map: t, color: '#b9b9b4', roughness: 0.35 }));
   const photoLit = lit('mxMenuPhotos', new THREE.MeshStandardMaterial({ map: dish, emissive: '#ffffff', emissiveMap: dish, roughness: 0.4 }), 0.5, 0.65);
+  const photoFaded = lit('mxMenuPhotosFaded', fadedPrint(new THREE.MeshStandardMaterial({ map: dish, emissive: '#fff4dc', emissiveMap: dish, roughness: 0.45 })), 0.42, 0.55);
   const labelLit = lit('mxMenuLabels', new THREE.MeshStandardMaterial({ map: labels.tex, emissive: '#ffffff', emissiveMap: labels.tex, roughness: 0.4 }), 0.5, 0.65);
   const tube = lit('mxTubes', new THREE.MeshStandardMaterial({ color: '#f6fbff', emissive: '#eaf4ff', roughness: 0.4 }), 1.6, 2.2);
   const wallTex = smallTile([232, 230, 221], '#a39f94', 4, 41, 0.25);
@@ -474,12 +478,25 @@ export function makeBayShell(units: MaxwellUnit[]): BayShellKit {
     signOff,
     signEve,
     photoLit,
+    photoFaded,
     labelLit,
     tube,
     labelCell: labels.cell,
     indexOf: new Map(units.map((u, i) => [u, i] as const)),
     emissive,
   };
+}
+
+/** A print that has hung under tubes for years: colours washed toward a warm grey, blacks lifted. */
+function fadedPrint(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  const fade = (v: string) => `{ float l = dot(${v}, vec3(0.299, 0.587, 0.114)); ${v} = mix(${v}, vec3(l), 0.42) * vec3(1.03, 0.98, 0.82) + vec3(0.05, 0.045, 0.03); }`;
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${fade('diffuseColor.rgb')}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${fade('totalEmissiveRadiance')}`);
+  };
+  m.customProgramCacheKey = () => 'mxFadedPrint';
+  return m;
 }
 
 /** the lightbox face: a rectangle, or one with a segmental (curved) top; uv fills [u0,v0]-[u1,v1] */
@@ -554,7 +571,7 @@ function labelQuad(K: BayShellKit, l: MenuLine, dark: boolean, w: number, h: num
 }
 
 /** a lit menu board: a shallow box with a grid of dish photographs, each over its name and price */
-function menuBoard(add: ShellAdd, K: BayShellKit, def: StallDef, lines: MenuLine[], cx: number, cy: number, z: number, w: number, h: number, rows: number) {
+function menuBoard(add: ShellAdd, K: BayShellKit, def: StallDef, lines: MenuLine[], cx: number, cy: number, z: number, w: number, h: number, rows: number, photo: THREE.Material = K.photoLit) {
   const dark = def.cuisine === 'chinese';
   const back = dark ? '#1b1b1b' : def.cuisine === 'malay' ? '#0d3d24' : def.cuisine === 'indian' ? '#4a1a0a' : def.cuisine === 'drinks' ? '#f4f1e6' : '#3a2238';
   add(K.flat, tint(new THREE.BoxGeometry(w, h, 0.07), '#2a2a2c'), T(cx, cy, z - 0.036));
@@ -583,7 +600,7 @@ function menuBoard(add: ShellAdd, K: BayShellKit, def: StallDef, lines: MenuLine
     const row = Math.floor(i / per), col = i % per;
     const inRow = row === rows - 1 ? n - per * (rows - 1) : per;
     const x = cx + (col - (inRow - 1) / 2) * tw, y = cy + ((rows - 1) / 2 - row) * th;
-    add(K.photoLit, photoQuad(l.kind, tw - gap, th - lh - gap), T(x, y + lh / 2, z + 0.003));
+    add(photo, photoQuad(l.kind, tw - gap, th - lh - gap), T(x, y + lh / 2, z + 0.003));
     const q = labelQuad(K, l, dark, tw - gap, lh);
     if (q) add(K.labelLit, q, T(x, y - th / 2 + lh / 2 + gap / 2, z + 0.003));
   });
@@ -608,34 +625,54 @@ export function emitBayShell(add: ShellAdd, K: BayShellKit, U: MaxwellUnit, opts
   const def = U.def;
   const idx = K.indexOf.get(U) ?? 0;
   const tubes: [number, number, number][] = [];
+  const BP = bayPlan(U);
   // tiled pilasters (half of each; the neighbour brings the other half), the cubicle
   for (const sx of [-1, 1]) add(K.pilaster, tiledBox(0.14, BAY_OPEN_H + 0.02, 0.34, 0.4), T(sx * (SW / 2 - 0.07), (BAY_OPEN_H + 0.02) / 2, -0.11));
   for (const sx of [-1, 1]) add(K.wall, tiledBox(0.06, 3.0, 2.72, 0.6), T(sx * (SW / 2 - 0.03), 1.5, -1.64));
   add(K.wall, tiledBox(SW, 3.0, 0.08, 0.6), T(0, 1.5, -2.96));
   add(K.flat, tint(new THREE.BoxGeometry(SW, 0.12, 3.0), '#c4c1b8'), T(0, 3.0, -1.5));
-  // the shutter box over the opening and the painted beam above it
-  add(K.flat, tint(new THREE.BoxGeometry(SW, 0.74, 0.3), '#d3ccba'), T(0, BAY_OPEN_H + 0.37, -0.13));
+  // the shutter box over the opening (each stall's own cream) and the steel lintel under it
+  add(K.flat, tint(new THREE.BoxGeometry(SW, 0.74, 0.3), BP.box), T(0, BAY_OPEN_H + 0.37, -0.13));
   add(K.flat, tint(new THREE.BoxGeometry(SW - 0.3, 0.05, 0.05), '#6f706c'), T(0, BAY_OPEN_H - 0.025, -0.02));
 
-  // fascia lightbox, tilted toward the aisle on two steel arms
+  // fascia lightbox, tilted toward the aisle on two steel arms; its size, height, depth, tilt and
+  // frame are this bay's own (bayPlan().fascia)
   const arched = archedSign(def);
-  const F = FASCIA;
-  const fm = T(0, F.y, F.z, -F.tilt, 0, 0);
+  const F = { ...FASCIA, ...BP.fascia };
+  const fm = T(F.dx, F.y, F.z, -F.tilt, 0, F.roll);
   add((U.closed ? K.signOff : opts.evening ? K.signEve : K.signLit)[Math.floor(idx / SIGN_PER)], fasciaFace(F.w - 0.05, F.h - 0.05, arched, signUV(idx)), fm.clone().multiply(T(0, 0.025, 0.004)));
-  add(K.flat, tint(fasciaBody(F.w, F.h, arched, F.depth), '#232325'), fm);
+  add(K.flat, tint(fasciaBody(F.w, F.h, arched, F.depth), F.frame), fm);
   add(K.flat, tint(new THREE.PlaneGeometry(F.w, F.h * (arched ? 0.62 : 1)).rotateY(Math.PI), '#2c2c2e'), fm.clone().multiply(T(0, (F.h * (arched ? 0.62 : 1)) / 2, -F.depth)));
-  for (const sx of [-1, 1]) add(K.flat, tint(new THREE.BoxGeometry(0.035, 0.035, 0.42), '#3a3b3d'), T(sx * (SW / 2 - 0.35), F.y + 0.5, 0.1));
+  const armX = Math.min(SW / 2 - 0.35, F.w / 2 - 0.25);
+  for (const sx of [-1, 1]) add(K.flat, tint(new THREE.BoxGeometry(0.035, 0.035, F.z + 0.12), '#3a3b3d'), T(F.dx + sx * armX, F.y + Math.min(0.5, F.h * 0.6), F.z / 2 - 0.05));
+  if (F.bulbs && !U.closed) {
+    // a border of round bulbs, as on one fascia in 2024 (04)
+    const n = Math.round(F.w / 0.11);
+    for (let k = 0; k <= n; k++) for (const yy of [0.02, (arched ? 0.62 : 1) * F.h - 0.02]) add(K.tube, new THREE.SphereGeometry(0.018, 5, 3), fm.clone().multiply(T(-F.w / 2 + (k * F.w) / n, yy, 0.03)));
+  }
 
   if (U.closed) {
     emitBayShutter(add, K);
     return { tubes };
   }
 
-  // lit menu strip hung under the shutter box across the opening, and a board on the back wall
+  // lit menu strip hung under the shutter box across the opening (not every stall has one), a board on
+  // the back wall, and at some stalls a tall lit panel beside the counter
   const lines = menuLines(def);
-  const strip = lines.slice(0, def.cuisine === 'drinks' ? 12 : 6);
-  menuBoard(add, K, def, strip, 0, BAY_OPEN_H - 0.25, -0.2, SW - 0.42, 0.44, 1);
-  menuBoard(add, K, def, lines.slice(0, def.cuisine === 'drinks' ? 12 : 8), -0.32, 2.46, -2.9, 1.2, 0.5, lines.length > 4 && def.cuisine !== 'drinks' ? 2 : 1);
+  const photo = BP.faded ? K.photoFaded : K.photoLit;
+  if (BP.strip) {
+    const strip = lines.slice(0, def.cuisine === 'drinks' ? 12 : 6);
+    const sa: ShellAdd = BP.stripTilt ? (m, g, l) => add(m, g, T(0, BAY_OPEN_H - 0.25 - BP.stripDrop, -0.2, -BP.stripTilt).multiply(T(0, -(BAY_OPEN_H - 0.25 - BP.stripDrop), 0.2)).multiply(l)) : add;
+    menuBoard(sa, K, def, strip, 0, BAY_OPEN_H - 0.25 - BP.stripDrop, -0.2, SW - 0.42, 0.44, 1, photo);
+  }
+  menuBoard(add, K, def, lines.slice(0, def.cuisine === 'drinks' ? 12 : 8), -0.32, 2.46, -2.9, 1.2, 0.5, lines.length > 4 && def.cuisine !== 'drinks' ? 2 : 1, photo);
+  if (BP.sidePanel && lines.length > 3) {
+    // 2024 (04): a tall box of dish photographs filling the side of the opening, from counter height up
+    // on the left, clear of the payment stand; stopping under the strip where there is one
+    const pw = 0.62, ph = BP.strip ? 0.76 - BP.stripDrop : 1.05;
+    const n = Math.min(lines.length, BP.strip ? 6 : 10);
+    menuBoard(add, K, def, lines.slice(0, n), -(SW / 2 - 0.2 - pw / 2), CT + 0.03 + ph / 2, -0.07, pw, ph, Math.ceil(n / 2), photo);
+  }
 
   // tube lights: one under the fascia washing the counter, two battens on the stall ceiling
   const tubeAt = (x: number, y: number, z: number, len: number) => {
@@ -649,13 +686,60 @@ export function emitBayShell(add: ShellAdd, K: BayShellKit, U: MaxwellUnit, opts
   return { tubes };
 }
 
+/**
+ * The end of a row of stalls, which in the photographs (2024 (04), (08)) is no bare wall: the corner
+ * unit opens on its side too, under a second lightbox with the same name wrapped round the corner,
+ * a side counter with a sneeze guard, a lit menu strip over it; or a roller shutter if the unit is
+ * shut. Local axes: x along the end face (width `w`, the unit's depth), z out of the block, the
+ * face of the unit's side wall at z = 0. `away` is the end of the face nearer the stall front (+1
+ * or -1): the corner pilaster stands there and the counter leaves a gap at the back end.
+ */
+export function emitBaySide(add: ShellAdd, K: BayShellKit, U: MaxwellUnit, w: number, away: number, opts: { evening?: boolean } = {}) {
+  const def = U.def;
+  const idx = K.indexOf.get(U) ?? 0;
+  const BP = bayPlan(U);
+  const H = BAY_OPEN_H;
+  // pilasters at both ends of the face, the corner one full height, tiled like the fronts
+  for (const sx of [-1, 1]) add(K.pilaster, tiledBox(0.3, H + 0.02, 0.42, 0.4), T(sx * (w / 2 - 0.15), (H + 0.02) / 2, 0.2));
+  add(K.flat, tint(new THREE.BoxGeometry(w, 0.74, 0.42), BP.box), T(0, H + 0.37, 0.2));
+  add(K.flat, tint(new THREE.BoxGeometry(w, 0.1, 0.5), '#c4c1b8'), T(0, 3.09, 0.2));
+  // the side wall seen through the opening: white tile
+  add(K.wall, tiledBox(w - 0.6, H, 0.04, 0.6), T(0, H / 2, 0.02));
+  // the lightbox, the same name as the front's, wrapped round the corner
+  const arched = archedSign(def);
+  const F = { ...FASCIA, ...BP.fascia, w: Math.min(w - 0.1, BP.fascia.w), dx: 0 };
+  const fm = T(away * 0.04, F.y, F.z + 0.2, -F.tilt, 0, 0);
+  add((U.closed ? K.signOff : opts.evening ? K.signEve : K.signLit)[Math.floor(idx / SIGN_PER)], fasciaFace(F.w - 0.05, F.h - 0.05, arched, signUV(idx)), fm.clone().multiply(T(0, 0.025, 0.004)));
+  add(K.flat, tint(fasciaBody(F.w, F.h, arched, F.depth), F.frame), fm);
+  add(K.flat, tint(new THREE.PlaneGeometry(F.w, F.h * (arched ? 0.62 : 1)).rotateY(Math.PI), '#2c2c2e'), fm.clone().multiply(T(0, (F.h * (arched ? 0.62 : 1)) / 2, -F.depth)));
+  if (U.closed) {
+    const g = new THREE.PlaneGeometry(w - 0.6, H);
+    const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * ((w - 0.6) / 0.6), uv.getY(i) * (H / 1.2));
+    add(K.shutter, g, T(0, H / 2, 0.3));
+    add(K.flat, tint(new THREE.BoxGeometry(w - 0.6, 0.07, 0.04), '#77766f'), T(0, 0.035, 0.31));
+    return;
+  }
+  // a side counter in stainless with a glass guard, a lit menu strip on the wall over it
+  const cw = w - 0.9;
+  const cx = away * 0.15;
+  add(K.flat, tint(new THREE.BoxGeometry(cw, CT - 0.04, 0.5), '#aeb4b9'), T(cx, (CT - 0.04) / 2, 0.29));
+  add(K.flat, tint(new THREE.BoxGeometry(cw + 0.04, 0.04, 0.56), '#c9ced2'), T(cx, CT - 0.02, 0.3));
+  add(K.flat, tint(new THREE.BoxGeometry(cw, 0.1, 0.02), '#2a2c2e'), T(cx, 0.05, 0.545));
+  add(K.flat, tint(new THREE.BoxGeometry(cw - 0.1, 0.36, 0.008), '#cfe3e0'), T(cx, CT + 0.2, 0.5, 0.18));
+  const lines = menuLines(def);
+  menuBoard(add, K, def, lines.slice(0, Math.min(lines.length, def.cuisine === 'drinks' ? 9 : 5)), cx, H - 0.32, 0.06, cw, 0.42, 1, BP.faded ? K.photoFaded : K.photoLit);
+  add(K.flat, tint(new THREE.BoxGeometry(1.24, 0.03, 0.06), '#e9e9e4'), T(cx, H - 0.05 + 0.03, 0.5));
+  add(K.tube, new THREE.BoxGeometry(1.2, 0.026, 0.026), T(cx, H - 0.05, 0.5));
+}
+
 // ------------------------------------------------------------------ the far layer: additions to the trade kit
 /** Coloured shapes standing in for the near extras (hood, sink, shelves, trays, bins, queue pole). */
 export function emitBayFarExtras(add: (geo: THREE.BufferGeometry, colour: string, local: THREE.Matrix4) => void, U: MaxwellUnit) {
   const pk = U.def.props;
   const P = bayPlan(U);
   if (P.hood) {
-    add(new THREE.BoxGeometry(1.15, 0.32, 0.72), '#b4b8bb', T(0.45, 2.02, -2.54));
+    add(new THREE.BoxGeometry(1.15, 0.32, 0.72), '#9d9a92', T(0.45, 2.02, -2.54));
     add(new THREE.BoxGeometry(0.26, 0.8, 0.26), '#a9adb0', T(0.8, 2.58, -2.72));
   }
   add(new THREE.BoxGeometry(0.46, 0.86, 0.5), '#b9bdc0', T(-SW / 2 + 0.31, 0.43, -1.2)); // sink unit
@@ -690,7 +774,50 @@ export function bayPlan(U: MaxwellUnit) {
     cashOnly: r() < 0.35,
     bags: r() < 0.7,
     soldOut: r() < 0.08,
+    ...frontPlan(r),
   };
+}
+
+const FRAMES = ['#232325', '#232325', '#2c2c2e', '#4a1712', '#1b2a48', '#c9c4b8', '#8a7330', '#e8e4da', '#3b4a3a'];
+const BOXES = ['#d3ccba', '#d3ccba', '#ded8c8', '#c6bea8', '#e9e6de', '#bdb5a0', '#cfc6ae'];
+/**
+ * How this bay's front differs from its neighbours' (2024 (02), (04), (05), (07), (08)): the lightboxes
+ * were put up by each stallholder at different times, so heights, depths, tilts, frames and widths
+ * all differ; some hang low over the opening, some are tall boxes that hide the shutter box, a few
+ * are narrower than the bay or run over the pilasters; the shutter boxes are repainted in different
+ * creams; a menu strip is missing here and there; a third have a tall lit menu panel beside the
+ * counter; about two in five menus have photographs faded by years of tube light.
+ */
+function frontPlan(r: () => number) {
+  const kind = r();
+  const wide = kind < 0.16, narrow = kind > 0.86, tall = kind > 0.16 && kind < 0.3;
+  const h = tall ? 0.98 + r() * 0.14 : 0.62 + r() * 0.3;
+  return {
+    fascia: {
+      w: wide ? SW + 0.1 : narrow ? SW - 0.42 - r() * 0.3 : SW - 0.07 - r() * 0.06,
+      h,
+      y: tall ? 2.26 + r() * 0.06 : 2.3 + r() * 0.16,
+      z: 0.2 + r() * 0.2,
+      tilt: r() < 0.15 ? 0.01 + r() * 0.03 : 0.07 + r() * 0.18,
+      depth: 0.14 + r() * 0.14,
+      dx: narrow ? (r() - 0.5) * 0.3 : 0,
+      roll: (r() - 0.5) * 0.012,
+      frame: FRAMES[Math.floor(r() * FRAMES.length)],
+      bulbs: r() < 0.07,
+    },
+    box: BOXES[Math.floor(r() * BOXES.length)],
+    strip: r() < 0.88,
+    stripDrop: r() * 0.12,
+    stripTilt: r() < 0.4 ? 0.06 + r() * 0.12 : 0,
+    sidePanel: r() < 0.32,
+    faded: r() < 0.4,
+  };
+}
+
+/** what stands out in the aisle in front of this bay (stallSpill.ts), clear of its queue pole, drum and tubs */
+export function baySpill(U: MaxwellUnit): SpillItem[] {
+  const P = bayPlan(U);
+  return spillPlan(U, P.queue && !U.closed ? Math.sign(P.queueX) : 0, P.drum && !U.closed, P.tubs && !U.closed);
 }
 
 // ------------------------------------------------------------------ the near layer: extras
@@ -707,8 +834,60 @@ export interface BayExtras {
   acrylic: THREE.Material;
   filter: THREE.Material;
   steelPaint: THREE.Material;
+  /** grease on the hood and spattered on the tiles behind the burners */
+  grease: THREE.Material;
+  splash: THREE.Material;
   M: PropMats;
-  geo: Record<'hood' | 'duct' | 'filter' | 'sink' | 'tap' | 'shelf' | 'bracket' | 'tray' | 'bin' | 'cashbox' | 'stand' | 'card' | 'pole' | 'poleBase' | 'stool' | 'drum' | 'drumLid' | 'tub' | 'tubLid' | 'cloth' | 'clothFold' | 'bag' | 'container' | 'a4' | 'hookBar' | 'bucket' | 'bowlStack' | 'sock' | 'sockRing' | 'jug' | 'cupRack' | 'glassMug', THREE.BufferGeometry>;
+  geo: Record<'hoodGrease' | 'splash' | 'hood' | 'duct' | 'filter' | 'sink' | 'tap' | 'shelf' | 'bracket' | 'tray' | 'bin' | 'cashbox' | 'stand' | 'card' | 'pole' | 'poleBase' | 'stool' | 'drum' | 'drumLid' | 'tub' | 'tubLid' | 'cloth' | 'clothFold' | 'bag' | 'container' | 'a4' | 'hookBar' | 'bucket' | 'bowlStack' | 'sock' | 'sockRing' | 'jug' | 'cupRack' | 'glassMug', THREE.BufferGeometry>;
+}
+/** grease, painted once: false = the hood film (drips toward the lip, v = 0), true = wall spatter */
+function greaseTex(splash: boolean): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  const r = rand(splash ? 71 : 73);
+  g.clearRect(0, 0, 256, 256);
+  if (!splash) {
+    // a film thickest at the lip and the corners, runs hanging from the lip
+    const gr = g.createLinearGradient(0, 256, 0, 0);
+    gr.addColorStop(0, 'rgba(92,58,22,0.55)');
+    gr.addColorStop(0.3, 'rgba(110,74,32,0.28)');
+    gr.addColorStop(1, 'rgba(110,80,40,0.12)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 256, 256);
+    for (let k = 0; k < 60; k++) {
+      const x = r() * 256, l = 10 + r() * 60;
+      const d = g.createLinearGradient(0, 256 - l, 0, 256);
+      d.addColorStop(0, 'rgba(70,40,12,0)');
+      d.addColorStop(1, `rgba(70,40,12,${0.3 + r() * 0.4})`);
+      g.fillStyle = d;
+      g.fillRect(x, 256 - l, 1.5 + r() * 3, l);
+    }
+    for (let k = 0; k < 40; k++) {
+      g.fillStyle = `rgba(60,36,14,${r() * 0.18})`;
+      g.beginPath();
+      g.arc(r() * 256, r() * 256, 4 + r() * 24, 0, 6.3);
+      g.fill();
+    }
+  } else {
+    // spatter: dense low over the burner, thinning upward and outward, with soot above
+    for (let k = 0; k < 700; k++) {
+      const a = r() * 6.28, d = Math.pow(r(), 0.6) * 120;
+      const x = 128 + Math.cos(a) * d * 1.1, y = 170 + Math.sin(a) * d * 0.7 - r() * 40;
+      g.fillStyle = `rgba(${80 + r() * 40},${48 + r() * 20},${16 + r() * 10},${0.15 + r() * 0.4 * (1 - d / 140)})`;
+      g.beginPath();
+      g.arc(x, y, 0.6 + r() * 2.4, 0, 6.3);
+      g.fill();
+    }
+    const soot = g.createRadialGradient(128, 60, 4, 128, 60, 110);
+    soot.addColorStop(0, 'rgba(40,32,26,0.28)');
+    soot.addColorStop(1, 'rgba(40,32,26,0)');
+    g.fillStyle = soot;
+    g.fillRect(0, 0, 256, 256);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 export function makeBayExtras(keep: Keep, M: PropMats, _units: MaxwellUnit[]): BayExtras {
   const std = (c: string, o: THREE.MeshStandardMaterialParameters = {}) => keep(new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, ...o }));
@@ -766,7 +945,24 @@ export function makeBayExtras(keep: Keep, M: PropMats, _units: MaxwellUnit[]): B
     g.computeVertexNormals();
     return g;
   })();
+  // the hood's film of grease as an overlay shell with its own uv (x across, y up the hood)
+  const hoodGrease = (() => {
+    const g = hood.clone();
+    g.computeBoundingBox();
+    const bb = g.boundingBox!;
+    const p = g.getAttribute('position');
+    const uv = new Float32Array(p.count * 2);
+    for (let i = 0; i < p.count; i++) {
+      uv[i * 2] = (p.getX(i) - bb.min.x) / (bb.max.x - bb.min.x);
+      uv[i * 2 + 1] = (p.getY(i) - bb.min.y) / (bb.max.y - bb.min.y) * 0.5 + 0.25 + (p.getZ(i) - bb.min.z) / (bb.max.z - bb.min.z) * 0.25;
+    }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.scale(1.006, 1.01, 1.008);
+    return g;
+  })();
   return {
+    grease: keep(new THREE.MeshStandardMaterial({ map: keep(greaseTex(false)), transparent: true, depthWrite: false, roughness: 0.3, metalness: 0.3, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
+    splash: keep(new THREE.MeshStandardMaterial({ map: keep(greaseTex(true)), transparent: true, depthWrite: false, roughness: 0.35, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })),
     print: atlasInstanced(keep(new THREE.MeshStandardMaterial({ map: keep(paintPrintAtlas()), roughness: 0.5, side: THREE.DoubleSide })), 4, 4),
     trayBrown: std('#4a3223', { roughness: 0.45 }),
     binYellow: std('#f0bd14', { roughness: 0.42 }),
@@ -782,6 +978,8 @@ export function makeBayExtras(keep: Keep, M: PropMats, _units: MaxwellUnit[]): B
     M,
     geo: {
       hood: named('hood', hood),
+      hoodGrease: named('hoodGrease', hoodGrease),
+      splash: named('greaseSplash', new THREE.PlaneGeometry(1.3, 0.9)),
       duct: named('duct', new THREE.BoxGeometry(0.26, 0.82, 0.26)),
       filter: named('hoodFilter', new THREE.BoxGeometry(0.34, 0.012, 0.42)),
       sink: named('sink', G.mergeAll([
@@ -842,6 +1040,9 @@ export function dressBayExtras(S: NearSink, X: BayExtras, U: MaxwellUnit, at: At
   // extractor hood over the cooking end of the back worktop, grease filters inside, duct to the roof
   if (P.hood) {
     S.add(g.hood, M.steel, at(0.45, 1.86, -2.54), { shadow: true });
+    // grease: a brown film thickening to drips at the lip, and spatter on the tiles behind the burner
+    S.add(g.hoodGrease, X.grease, at(0.45, 1.86, -2.54), { near: MID, renderOrder: 1 });
+    S.add(g.splash, X.splash, at(0.45 + (r() - 0.5) * 0.2, 1.35, -2.915, 0, 0, (r() - 0.5) * 0.3, 0.8 + r() * 0.4), { near: MID, renderOrder: 1 });
     S.add(g.duct, M.steel, at(0.8, 2.6, -2.72));
     for (const fx of [-0.19, 0.19]) S.add(g.filter, X.filter, at(0.45 + fx, 1.93, -2.6, 0.5, 0, 0), { near: MID });
   }

@@ -26,6 +26,13 @@ export async function buildHall(o: BuildOpts, camPos: THREE.Vector3 | null): Pro
   hall.buildMaxwellHall(mg, stalls.MAXWELL_HERO_STALLS, out);
   for (const nl of out.nightLights as THREE.PointLight[]) nl.intensity = o.night ? 42 : 5;
   if (o.night) hall.setMaxwellNight?.(true);
+  if (o.variant !== 'before') {
+    // the hall's own light field (maxwellLight.ts), as singaporeWorld.ts applies it in the game
+    const hl = await import('../../../src/game/maxwellLight');
+    hl.applyHallLight(mg);
+    (window as any).__hallLight?.setNight?.(!!o.night);
+    (window as any).__zb = { timeOfDay: o.night ? 'night' : 'day' };
+  }
   for (const p of out.steamParticles) p.mesh.removeFromParent();
   if (o.lod < 2) {
     const d = new dress.MaxwellDressing('high', out.stallLod);
@@ -63,6 +70,8 @@ export async function buildHall(o: BuildOpts, camPos: THREE.Vector3 | null): Pro
     const mt = ([] as THREE.Material[]).concat(m.material)[0] as THREE.MeshStandardMaterial;
     by.push([`${m.parent?.name || ''}/${m.name || mt.name || (mt.map ? 'map' : '#' + (mt.color?.getHexString?.() ?? '?'))}${mt.vertexColors ? '/vc' : ''}`, Math.round(n * inst)]);
   });
+  // the camera stands under the hall's roof: the game opens the exposure there by day (GameEngine eye adaptation)
+  root.userData.adapt = 1.9;
   root.userData.stats = { hallTris: Math.round(tris), hallDraws: draws, top: by.sort((a, b) => b[1] - a[1]).slice(0, 16), floorTris: Math.round(floorTris), dressing: root.userData.dressing ?? null };
   return root;
 }
