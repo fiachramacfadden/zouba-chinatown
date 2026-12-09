@@ -1,5 +1,6 @@
 // usage: node tools/shots/views.mjs <outprefix> <views.json> [only]
 // Headless, muted. Fixed camera per view; logs draw calls / triangles (one full frame) per view.
+// A view may set "light": "day" | "dusk" | "night".
 import { CHROME, ANGLE, url } from '../lib/env.mjs';
 import puppeteer from 'puppeteer-core';
 import fs from 'fs';
@@ -14,7 +15,16 @@ p.on('console', (m) => { const t = m.text(); if (m.type() === 'error' || /\[worl
 await p.goto(url(`skipTitle&gfx=${process.env.GFX || 'medium'}`), { waitUntil: 'domcontentloaded' });
 await p.waitForFunction(`!!window.__zb && !!window.__prog`, { timeout: 90000, polling: 500 });
 await new Promise((r) => setTimeout(r, 16000));
+// slow machines (software GL): wait until the street is built before the first view
+for (let t0 = Date.now(); Date.now() - t0 < 300000; await new Promise((r) => setTimeout(r, 1000)))
+  if (await p.evaluate(() => { const m = window.__zb.getLoadState?.().marks; return !m || !!(m.world && m.people && m.cars && m.batched); })) break;
 await p.evaluate(`window.__skipTitle&&window.__skipTitle(); window.__prog&&window.__prog.learn&&window.__prog.learn('zou','che');`);
+// close the teacher's opening card: play starts, and with it what is built only in play (the GPU warm-up,
+// Maxwell's close-up dressing)
+for (let t0 = Date.now(); Date.now() - t0 < 30000; await new Promise((r) => setTimeout(r, 500)))
+  if (await p.evaluate(() => !!document.getElementById('opening-card'))) { await p.keyboard.press('Enter'); break; }
+for (let t0 = Date.now(); Date.now() - t0 < 60000; await new Promise((r) => setTimeout(r, 500)))
+  if (await p.evaluate(() => !!window.__zb.gpuReady)) break;
 await p.evaluate(() => {
   const r = window.__zb.renderer;
   r.info.autoReset = false;
@@ -23,7 +33,12 @@ await p.evaluate(() => {
   requestAnimationFrame(tick);
 });
 for (const v of views) {
-  await p.evaluate((n) => { const z = window.__zb; if ((z.timeOfDay === 'night') !== n) z.toggleTimeOfDay(); }, !!v.night);
+  // light: "day" | "dusk" | "night" (dusk where the build has it, else night); "night": true is the older form
+  await p.evaluate((l) => {
+    const z = window.__zb;
+    if (z.setTimeOfDay) z.setTimeOfDay(l);
+    else if ((z.timeOfDay === 'night') !== (l !== 'day')) z.toggleTimeOfDay();
+  }, v.light ?? (v.night ? 'night' : 'day'));
   await p.evaluate((v) => {
     const z = window.__zb; const h = v.h ?? 1.7; const a = (v.hdg * Math.PI) / 180;
     window.__view = { x: v.x, z: v.z, a, h, pitch: ((v.pitch ?? 0) * Math.PI) / 180 };
