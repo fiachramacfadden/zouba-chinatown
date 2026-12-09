@@ -438,8 +438,10 @@ export function maxwellStallLayout(heroes: MaxwellStallConfig[] = MAXWELL_HERO_S
         if (!hero) unitNo++;
         const spare = !hero && closedKeys.has(`${row.frontX}:${lz.toFixed(2)}`);
         const def: StallDef = hero ? heroStallDef(hero) : spare ? CLOSED_STALLS[closedIdx++ % CLOSED_STALLS.length] : OPEN_STALLS[openIdx++ % OPEN_STALLS.length];
-        // at lunch nearly every unit trades: the spare units open with their own lightbox and menu
-        // (CLOSED_STALLS), about one in eight shuttered under its sign; no provision shops (round 2:
+        // at lunch most units trade: the spare units open with their own lightbox and menu
+        // (CLOSED_STALLS), three in eight of them shuttered under their signs, which is 17 of the
+        // hall's 104 units (16%); the 2024 photographs, taken at 2 pm, show a quarter to a third
+        // shut. More shut in the evening (maxwellHall.setMaxwellNight). No provision shops (round 2:
         // their stacked boxes and blank fascias read as empty units)
         out.push({
           row,
@@ -447,10 +449,20 @@ export function maxwellStallLayout(heroes: MaxwellStallConfig[] = MAXWELL_HERO_S
           unit,
           def,
           hero,
-          closed: spare && closedIdx % 8 === 3,
+          closed: spare && [1, 3, 6].includes(closedIdx % 8),
           provision: false,
           seed: unitNo * 13 + (row.frontX > 0 ? 7 : 0),
         });
       }
   return out;
+}
+
+/**
+ * Whether an open unit shuts for the evening: none of the named stalls, 45% of the others, which is 32 units, so
+ * that with the 17 shut all day 47% of the hall is shuttered at night (stall hours
+ * published for the real centre run from mid-morning to between 2.30 pm and 8 pm).
+ */
+export function shutsInEvening(u: MaxwellUnit): boolean {
+  if (u.closed || u.hero) return false;
+  return ((u.seed * 2654435761) >>> 0) / 4294967296 < 0.45;
 }

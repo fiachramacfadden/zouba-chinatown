@@ -1059,12 +1059,6 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       set stallLod(g) {
         maxwellOut.stallLod = g;
       },
-      get inside() {
-        return maxwellOut.inside;
-      },
-      set inside(g) {
-        maxwellOut.inside = g;
-      },
       ceilingFans,
       nightLights,
       steamParticles,
@@ -1073,14 +1067,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       hawkerStanding,
       maxwellTables,
     });
-    // the engine frees the hall's inside from across town and calls this on the way back
-    maxwellOut.rebuild = () => {
-      const scratch = { ceilingFans: [], nightLights: [], steamParticles: [], hawkerCooks: [], hawkerDiners: [], hawkerStanding: [], maxwellTables: [] } as Parameters<typeof buildMaxwellHall>[2];
-      const g = buildMaxwellHall(mg, stallConfigs, scratch, 'inside');
-      maxwellOut.inside = g;
-      maxwellOut.stallLod = scratch.stallLod;
-      return g;
-    };
+    // (the memory branch's per-distance rebuild of the hall's inside is off: the second-pass hall from
+    // am-maxwell shares its zoned far batches between the roof and the stalls, so it has no separate inside part)
     // soft contact shadows under the tables and their ring of stools (contactShadows.ts)
     addContactShadows(mg, maxwellTables.map((t) => ({ x: t.lx, z: t.lz, r: 1.25 })), 0.88, 0.7, 'contactShadowsMaxwell');
     // sun shafts through the four ridge skylight strips (hallShafts.ts); strip geometry from maxwellHall.ts

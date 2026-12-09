@@ -1,0 +1,472 @@
+{
+ "title": "12c. Maxwell Food Centre: 20 m of aisle, second pass after the owner's review",
+ "baseRef": "origin/am-integrate3",
+ "baseNote": "am-integrate3",
+ "shots": {
+  "aisle": {
+   "pos": [
+    7.5,
+    2.48,
+    25.5
+   ],
+   "target": [
+    7.5,
+    2.78,
+    5
+   ],
+   "fov": 62
+  },
+  "left": {
+   "pos": [
+    5.6,
+    2.48,
+    24.5
+   ],
+   "target": [
+    9.6,
+    2.68,
+    12
+   ],
+   "fov": 62
+  },
+  "right": {
+   "pos": [
+    9.4,
+    2.48,
+    24.5
+   ],
+   "target": [
+    4.6,
+    2.68,
+    12
+   ],
+   "fov": 62
+  },
+  "roof": {
+   "pos": [
+    7.5,
+    2.48,
+    30
+   ],
+   "target": [
+    7.6,
+    7.08,
+    14
+   ],
+   "fov": 64
+  },
+  "stall": {
+   "pos": [
+    7.6,
+    2.43,
+    22.3
+   ],
+   "target": [
+    11.5,
+    2.63,
+    22.3
+   ],
+   "fov": 56
+  },
+  "station": {
+   "pos": [
+    6.2,
+    2.43,
+    31.6
+   ],
+   "target": [
+    7.6,
+    1.98,
+    34.9
+   ],
+   "fov": 58
+  },
+  "trolley": {
+   "pos": [
+    -5.7,
+    2.38,
+    9.4
+   ],
+   "target": [
+    -7.5,
+    1.48,
+    11.4
+   ],
+   "fov": 55
+  },
+  "basin": {
+   "pos": [
+    10.9,
+    2.38,
+    36.0
+   ],
+   "target": [
+    12.6,
+    1.83,
+    33.9
+   ],
+   "fov": 58
+  },
+  "loose": {
+   "pos": [
+    7.5,
+    2.38,
+    19.2
+   ],
+   "target": [
+    8.6,
+    1.28,
+    17.2
+   ],
+   "fov": 60
+  },
+  "rowEnd": {
+   "pos": [
+    6.2,
+    2.48,
+    36.4
+   ],
+   "target": [
+    0.6,
+    2.0,
+    33.2
+   ],
+   "fov": 62
+  },
+  "cross": {
+   "pos": [
+    7.2,
+    2.48,
+    -1.2
+   ],
+   "target": [
+    1.5,
+    2.0,
+    1.6
+   ],
+   "fov": 62
+  },
+  "spill": {
+   "pos": [
+    6.8,
+    2.0,
+    14.2
+   ],
+   "target": [
+    11.2,
+    0.9,
+    18.6
+   ],
+   "fov": 58
+  },
+  "chicken": {
+   "pos": [
+    -7.7,
+    2.45,
+    19.6
+   ],
+   "target": [
+    -11.5,
+    2.25,
+    22.0
+   ],
+   "fov": 55
+  },
+  "chickenClose": {
+   "pos": [
+    -9.3,
+    2.2,
+    21.3
+   ],
+   "target": [
+    -11.5,
+    1.6,
+    22.1
+   ],
+   "fov": 50
+  },
+  "queueFloor": {
+   "pos": [
+    -9.3,
+    2.1,
+    25.8
+   ],
+   "target": [
+    -10.6,
+    0.88,
+    23.2
+   ],
+   "fov": 55
+  },
+  "hood": {
+   "pos": [
+    -10.0,
+    2.05,
+    20.9
+   ],
+   "target": [
+    -14.0,
+    1.85,
+    22.4
+   ],
+   "fov": 60
+  },
+  "tableTop": {
+   "pos": [
+    7.9,
+    1.75,
+    18.1
+   ],
+   "target": [
+    8.6,
+    0.9,
+    17.3
+   ],
+   "fov": 50
+  }
+ },
+ "refs": [
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(05).jpg",
+   "date": "2024-05-14",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "the view this sheet's 'aisle' camera copies: down the main aisle at eye height, lanterns in two rows, pendants, fans, orange trusses, stalls both sides"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(06).jpg",
+   "date": "2024-05-14",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "the same aisle with the cleaner's trolley"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(09).jpg",
+   "date": "2024-05-14",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "across an aisle: the hexagonal tray-return sign, banners, shuttered stalls"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(10).jpg",
+   "date": "2024-05-14",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "tray-return shelf with brown trays, wall fans, the aisle with blue stools"
+  }
+ ],
+ "numbers": [
+  "whole hall as the workshop draws it with the camera mid-aisle (floor, roof, 104 bays, 144 tables, fixtures; no people). Hall triangles / draw calls / textures / MB decoded with mipmaps:",
+  "level 2 (far, what the game draws until the player is near): 230,806 / 253 / 36 / 110.4 MB. Previous pass 227,562 / 275 / 42 / 111.0. Before (am-integrate3) 230,813 / 1,085 / 208 / 148.6",
+  "level 1: 677,455 / 452 / 70 / 183.9 MB. Previous pass 632,393 / 454 / 75 / 184.2. Before 539,444 / 1,014 / 240 / 240.3",
+  "level 0 (high tier): 1,229,961 / 532 / 73 / 187.1 MB. Previous pass 1,151,307 / 531 / 77 / 187.0. Before 1,360,469 / 1,170 / 239 / 198.7",
+  "at most 4 samplers on any material (the am-table furniture set); nothing new uses more than 2",
+  "new textures this pass, all 512 or smaller: roof steel paint 256, hood grease 256, wall spatter 256, press boards 512; the floor decal atlas grew from 512 x 512 to 512 x 1024. Faded menus share the dish atlas through a shader tweak (no copy)",
+  "what is near-level only: spill detail (far: blocks), press board and grease overlays, bottle tops in crates; the far level carries the spill as plain blocks"
+ ],
+ "checked": [
+  "2024 (02), (05), (06), (08): truss colour under the roof, median (106, 55, 20); the previous pass rendered (106, 28, 0), saturated -> paint #bc7040 over a weathered texture, purlins #c67a48; now (94, 44, 21) median in the aisle shot",
+  "2024 (02), (05): lantern rows unchanged; pendants and fans visibly not on a grid -> positions jittered by up to 0.45 m, drops varied, 8% of pendants missing, 38% LED discs; 35% of fans an older cream model on shorter rods",
+  "2024 (10): wall fans on the trusses, a boxed duct -> 12 wall fans at the stall-front edges of the aisles, a 30 m supply duct with diffusers along the -x aisle",
+  "2024 (04), (07): a tall lit menu panel beside the counter at some stalls; fascias of different shapes and heights -> 32% of open stalls have the side panel; fascia height 0.62 to 1.12 m, bottom 2.26 to 2.46 m, tilt 1 to 25 degrees, 16% wider than the bay, 14% narrower",
+  "2024 (02), (05), (08): something stands outside almost every stall, most at the drinks stalls -> 1 to 2 things outside every open stall, 2 to 3 at drinks stalls, 0 to 2 at shut ones, none at the named stalls (queues)",
+  "set8 Tiantian_chixrice.JPG, Tian_Tian_Hainanese_Chicken_Rice,_Singapore.JPG: the right side of the opening and the counter front papered with cuttings -> press boards at the 8 named stalls"
+ ],
+ "fallsShort": [
+  "Exposure, for the lighting agent: with the hall's own light field and the game's eye adaptation under the roof (x1.9), the workshop frame has a median luma of about 143; the 2024 photographs have 74 to 95. The floor reads near white-yellow and the tables pink where the photographs show tan and orange-brown. The trusses are now the right hue but get too little light relative to the floor (the lamps throw downward; in the photographs the floor's bounce and the open sides light the steel). Nothing in the lighting was changed here.",
+  "No people, by the brief; a third of what makes the real aisle is diners, queues and hawkers.",
+  "Structure: the real trusses stand on orange columns at the stall line and the roof has an open clerestory; the game's hall keeps its columns behind the stalls and two 16 m spans. The members are now angle sections, but the truss pattern is still the earlier model's.",
+  "Tables seat four (am-table, untouched) where the photographs show five or six stools.",
+  "The spill is from a fixed list of eleven kinds; the real fronts carry more one-off clutter (hand-written signs on cardboard, sacks of rice, plastic bags of produce, mops and brooms against the pilasters). Spill does not block walking.",
+  "Row ends: the corner units' sides reuse the unit's own name and menu; behind the side counter is a tiled wall, not the unit's interior. The central service wall still runs through the cross aisle.",
+  "Grime is decals and textures: no geometric wear (chipped tile edges, dented shutters), no dust on top of the fascias, no stains on pilaster tiles beyond the tile texture.",
+  "Lanterns are still static and alike apart from height; the hanging banners are clean.",
+  "The far-to-near switch still pops (spill, press boards and grease are near-level only where marked).",
+  "The plate on the tables is the am-table builder's and was not compared in detail with set 8."
+ ],
+ "sheetRows": [
+  [
+   "Down the aisle, eye height 1.6 m, same camera: BEFORE (am-integrate3) | PREVIOUS PASS (the sheet the owner reviewed, relit like the game) | NOW",
+   [
+    [
+     "before-lod0-aisle",
+     "before"
+    ],
+    [
+     "prev-lod0-aisle",
+     "previous pass"
+    ],
+    [
+     "after-lod0-aisle",
+     "now"
+    ]
+   ]
+  ],
+  [
+   "Toward the outer row: before | previous | now (fascias of different sizes, heights, tilts and frames; stock out in the aisle)",
+   [
+    [
+     "before-lod0-left",
+     "before"
+    ],
+    [
+     "prev-lod0-left",
+     "previous pass"
+    ],
+    [
+     "after-lod0-left",
+     "now"
+    ]
+   ]
+  ],
+  [
+   "Up at the roof: before | previous | now (duller red-oxide steel in angle sections; pendants and fans staggered, two generations; cable trays, wall fans, speakers, cameras)",
+   [
+    [
+     "before-lod0-roof",
+     "before"
+    ],
+    [
+     "prev-lod0-roof",
+     "previous pass"
+    ],
+    [
+     "after-lod0-roof",
+     "now"
+    ]
+   ]
+  ],
+  [
+   "Stall fronts and what spills out: previous | now, two cameras",
+   [
+    [
+     "prev-lod0-spill",
+     "previous"
+    ],
+    [
+     "after-lod0-spill",
+     "now: crates, cartons, trolley, bin bags"
+    ],
+    [
+     "prev-lod0-stall",
+     "previous"
+    ],
+    [
+     "after-lod0-stall",
+     "now: side panel, faded strip"
+    ]
+   ]
+  ],
+  [
+   "Row ends: previous (old cladding) | now (corner units open on their side, own lightbox), at the hall end and at the cross aisle",
+   [
+    [
+     "prev-lod0-rowEnd",
+     "previous: hall end"
+    ],
+    [
+     "after-lod0-rowEnd",
+     "now: hall end"
+    ],
+    [
+     "prev-lod0-cross",
+     "previous: cross aisle"
+    ],
+    [
+     "after-lod0-cross",
+     "now: cross aisle"
+    ]
+   ]
+  ],
+  [
+   "The named chicken-rice stall against set 8: previous | now (press board on the right and on the counter front, queue kept clear)",
+   [
+    [
+     "prev-lod0-chicken",
+     "previous"
+    ],
+    [
+     "after-lod0-chicken",
+     "now"
+    ],
+    [
+     "after-lod0-chickenClose",
+     "now, close"
+    ]
+   ]
+  ],
+  [
+   "Wear and grime: scuffed and cracked tiles and rubbed glaze in the queue, a stained table top, litter; the named stall's press board",
+   [
+    [
+     "after-lod0-queueFloor",
+     "queue floor, table top"
+    ],
+    [
+     "after-lod0-tableTop",
+     "under a table: prints, litter, brass cap"
+    ],
+    [
+     "after-lod0-hood",
+     "press board, counter front"
+    ],
+    [
+     "after-lod0-loose",
+     "bags, spills"
+    ]
+   ]
+  ],
+  [
+   "Levels of detail from the aisle camera, and night (before at night beside it)",
+   [
+    [
+     "after-lod1-aisle",
+     "level 1"
+    ],
+    [
+     "after-lod2-aisle",
+     "level 2 (far)"
+    ],
+    [
+     "after-lod0-aisle-night",
+     "now, night"
+    ],
+    [
+     "before-lod0-aisle-night",
+     "before, night"
+    ]
+   ]
+  ]
+ ],
+ "refCrops": [
+  {
+   "file": "set3/hawker_maxwell/hawker_maxwell_02.jpg",
+   "box": [
+    0,
+    0,
+    1920,
+    1065
+   ],
+   "credit": "Maxwell Food Centre, 2024 (05), 2024-05-14, Bahnfrend, CC BY-SA 4.0 (the aisle camera)"
+  },
+  {
+   "file": "set3/hawker_maxwell/hawker_maxwell_05.jpg",
+   "box": [
+    0,
+    0,
+    1920,
+    1080
+   ],
+   "credit": "Maxwell Food Centre, 2024 (08), 2024-05-14, Bahnfrend, CC BY-SA 4.0 (stock outside the drinks stalls)"
+  },
+  {
+   "file": "set8/chickenrice/Tiantian_chixrice.JPG",
+   "box": [
+    0,
+    0,
+    1600,
+    1200
+   ],
+   "credit": "Tiantian_chixrice.JPG, 2008-03-22, CC BY-SA 3.0 (the chicken-rice stall front)"
+  }
+ ],
+ "refBeside": [
+  "aisle"
+ ]
+}

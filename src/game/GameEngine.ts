@@ -60,6 +60,7 @@ import { LORRY_CAB_Z } from './lorry';
 import { buildSgBus, stopsAlongLane, CHINATOWN_ROUTES, type BusType } from './transit';
 import { pedAspect, pedCrossingsFor, projectOnLane, stopPointsFor, vehicleAspect } from './trafficSignals';
 import type { Attire } from './maxwellHall';
+import { setMaxwellNight } from './maxwellHall';
 import type { RbHd } from './peopleHd';
 import { RB_POOL } from './crowdCatalog';
 import { pickLook, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, hongleLook, teacherLook, type Look, type LookRole, type RbMakeOpts } from './peopleLook';
@@ -4338,6 +4339,7 @@ export class GameEngine {
       setStreetSignsNight(true);
       setLampHazeNight(this.scene, true);
       setHallShaftsDay(false);
+      setMaxwellNight(true);
       for (const nl of this.city.nightLights) nl.intensity = 42;
       setCarLamps(true);
       for (const m of this.city.skyscraperMaterials) m.emissiveIntensity = 0.65;
@@ -4362,6 +4364,7 @@ export class GameEngine {
       setStreetSignsNight(false);
       setLampHazeNight(this.scene, false);
       setHallShaftsDay(true);
+      setMaxwellNight(false);
       for (const nl of this.city.nightLights) nl.intensity = 5; // a hint of the pendants by day; the GI bake lights the hall
       setCarLamps(false);
       for (const m of this.city.skyscraperMaterials) m.emissiveIntensity = 0.1;

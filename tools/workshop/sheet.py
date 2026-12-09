@@ -76,8 +76,13 @@ def main():
         return img(it.get('img', it.get('file', '?')), w)
     for r in cfg.get('sheetTop', []):
         rows.append((quote(r['label']), [(panel(it), quote(it.get('cap', ''))) for it in r['items']]))
+    if cfg.get('sheetRows'):
+        # the object lays out its own sheet: [[label, [[capture name, caption], ...]], ...]
+        for label, shots in cfg['sheetRows']:
+            wdt = (W - pad * (len(shots) + 1)) // len(shots)
+            rows.append((label, [(img(n, wdt), c) for n, c in shots]))
     # "topOnly": only the sheetTop rows (a detail sheet beside the main one)
-    if not cfg.get('topOnly'):
+    elif not cfg.get('topOnly'):
         if not cfg.get('noBefore'):
             rows.append(('BEFORE (code at %s)' % cfg.get('baseNote', 'the base branch'), [(img('before-lod0-' + s, small), s) for s in ('context', 'threeq', 'close', 'rake')]))
         rows.append(('AFTER, LOD 0: context 5 m, three-quarter 2 m', [(img('after-lod0-context', big), 'context'), (img('after-lod0-threeq', big), 'threeq')]))
