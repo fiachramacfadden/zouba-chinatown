@@ -75,6 +75,24 @@ for (const v0 of views) {
       if (v.hazard) out.hazards++;
       if (d < 30) out.near30++;
     }
+    // the parked dressing (untaken) in frame (by projection, like the counts above: hidden ones count too)
+    const P = window.__zbParked;
+    out.parkedDressing = 0;
+    out.byState = { moving: 0, queued: 0, kerb: 0, parkedSim: 0 };
+    for (const v of h.sim.vehicles) {
+      const d = Math.hypot(v.x - cam.position.x, v.z - cam.position.z);
+      if (d > 150) continue;
+      V.set(v.x, 0.8, v.z).project(cam);
+      if (V.z > 1 || Math.abs(V.x) > 1.05 || Math.abs(V.y) > 1.05) continue;
+      out.byState[v.mode === 'parked' ? (v.loading ? 'kerb' : 'parkedSim') : v.held || v.hazard ? 'kerb' : v.v > 0.5 ? 'moving' : 'queued']++;
+    }
+    if (P) for (const e of P.all()) {
+      if (e.taken) continue;
+      if (Math.hypot(e.spot.x - cam.position.x, e.spot.z - cam.position.z) > 150) continue;
+      V.set(e.spot.x, 0.8, e.spot.z).project(cam);
+      if (V.z > 1 || Math.abs(V.x) > 1.05 || Math.abs(V.y) > 1.05) continue;
+      out.parkedDressing++;
+    }
     const i = h.info;
     return { ...out, district: i.vehicles, hour: i.hour, simMs: +i.simMs.toFixed(2), drawMs: +i.drawMs.toFixed(2), drawnNear: i.drawnNear, drawnFar: i.drawnFar, lamps: i.lamps, stats: h.sim.stats };
   });

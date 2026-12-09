@@ -18,7 +18,7 @@ import { loadLtaRoadData } from '../ltaRoadPaint';
 import { buildMotorcycle } from '../motorcycle';
 import { buildSgBus, type BusParts } from '../transit';
 import { busRoutesFrom, type BusRoutesFile, type BusStopsFile } from './busRoutes';
-import { buildSedan, sgPlate, type CarLivery, type CarStyle, type TaxiSign } from '../sedan';
+import { buildSedan, sgPlate, taxiSignMaterial, type CarLivery, type CarStyle, type TaxiSign } from '../sedan';
 import { signalClock, stopPointsFor, vehicleAspect } from '../trafficSignals';
 import { parkedRegistry } from '../vehicles/parkedRegistry';
 import { buildLaneGraph, type LaneGraph, type RawRoad, type Track } from './laneGraph';
@@ -60,6 +60,9 @@ interface Slot {
   by: number; // vehicle id, 0 = free
   bus?: BusParts;
   doorK?: number;
+  /** taxis: the roof sign mesh and what it shows */
+  signMesh?: THREE.Mesh;
+  sign?: string;
 }
 
 interface FarBucket {
@@ -97,13 +100,14 @@ export class HeroTraffic {
   private slots: Slot[] = [];
   private buckets = new Map<string, FarBucket>();
   private lamps: THREE.InstancedMesh;
+  private pools: THREE.InstancedMesh;
   private stopCache = new Map<number, { v: number; stops: StopLine[] }>();
   private proxies: THREE.Object3D[] = [];
   private night = false;
   /** last frame's numbers (window.__heroTraffic) */
   info = { vehicles: 0, moving: 0, drawnNear: 0, drawnFar: 0, lamps: 0, simMs: 0, drawMs: 0, hour: 12.5, byKind: {} as Record<string, number>, why: {} as Record<string, number> };
 
-  private constructor(private scene: THREE.Scene, graph: LaneGraph, public tier: Tier, night: boolean, busRoutes?: ReturnType<typeof busRoutesFrom>) {
+  private constructor(private scene: THREE.Scene, graph: LaneGraph, public tier: Tier, night: boolean, busRoutes?: ReturnType<typeof busRoutesFrom>, lots?: { p: [number, number][][]; type: string }[]) {
     this.graph = graph;
     this.cfg = TRAFFIC_TIERS[tier];
     const stands = (window as unknown as { __zbTaxiStands?: { x: number; z: number; lots: number }[] }).__zbTaxiStands ?? [];
@@ -117,6 +121,13 @@ export class HeroTraffic {
       if (e.taken || !['sedan', 'suv', 'mpv', 'premium', 'hatch', 'prius', 'van'].includes(k)) continue;
       if (this.sim.addSpot({ x: e.spot.x, z: e.spot.z, yaw: e.spot.yaw, kind: k, colour: e.spot.colour, seed: e.spot.seed, take: () => parkedRegistry.take(e) }) >= 0) spots++;
     }
+    // the URA lots the dressing left empty: parked vehicles of the sim (80% taken, as the dated photos
+    // of Temple St, Mosque St and Keong Saik Rd show at midday)
+    if (lots) {
+      const near: unknown[] = [];
+      const f = this.sim.fillLots(lots, 0.8, (x, z) => parkedRegistry.near(x, z, 2.6, near as never).length > 0);
+      console.info(`[heroTraffic] URA lots filled by the sim: ${f.added} spots, ${f.taken} taken`);
+    }
     this.ctx = {
       t: 0,
       camX: 0,
@@ -126,13 +137,60 @@ export class HeroTraffic {
       obstacles: [],
     };
     // lamps: one instanced quad mesh, colour per instance (HDR, untonemapped so it reads as a light)
-    const lampMat = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    // the lens: a rounded shape with a hot core and a soft edge (reads as a lamp, not a painted square)
+    const lens = document.createElement('canvas');
+    lens.width = 64;
+    lens.height = 32;
+    {
+      const c = lens.getContext('2d')!;
+      const g = c.createRadialGradient(32, 16, 2, 32, 16, 30);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.55, 'rgba(255,255,255,0.9)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = g;
+      c.beginPath();
+      c.roundRect(2, 3, 60, 26, 11);
+      c.fill();
+    }
+    const lensTex = new THREE.CanvasTexture(lens);
+    const lampMat = new THREE.MeshBasicMaterial({ color: '#ffffff', map: lensTex, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     this.lamps = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), lampMat, 2400);
     this.lamps.name = 'heroTrafficLamps';
     this.lamps.frustumCulled = false;
     this.lamps.count = 0;
     this.lamps.setColorAt(0, col.set('#000000'));
     scene.add(this.lamps);
+    // at night: the pools the headlamps throw on the road ahead and the red wash behind the tail lamps
+    // (additive decals on the carriageway; wet-road reflections of the lamps are am-atmosphere's SSR)
+    const pool = document.createElement('canvas');
+    pool.width = 64;
+    pool.height = 128;
+    {
+      const c = pool.getContext('2d')!;
+      const img = c.createImageData(64, 128);
+      for (let y = 0; y < 128; y++)
+        for (let x = 0; x < 64; x++) {
+          // v = 0 at the lamps .. 1 at the far end; brightest a few metres out, widening with distance
+          const v = y / 127, u = (x / 63 - 0.5) * 2;
+          const w = 0.35 + 0.65 * v;
+          const across = Math.max(0, 1 - (u / w) ** 2);
+          const along = Math.min(1, v * 6) * (1 - v) ** 1.6;
+          const a = Math.round(255 * across * along);
+          const i = (y * 64 + x) * 4;
+          img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
+          img.data[i + 3] = a;
+        }
+      c.putImageData(img, 0, 0);
+    }
+    const poolMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(pool), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    const pg = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
+    this.pools = new THREE.InstancedMesh(pg, poolMat, 240);
+    this.pools.name = 'heroTrafficLightPools';
+    this.pools.frustumCulled = false;
+    this.pools.count = 0;
+    this.pools.renderOrder = 2;
+    this.pools.setColorAt(0, col.set('#000000'));
+    scene.add(this.pools);
     console.info(`[heroTraffic] ${this.sim.busRuns.length} bus service runs`);
     console.info(`[heroTraffic] ${graph.stats.lanes} lanes (${graph.stats.laneKm.toFixed(1)} lane-km), ${graph.stats.conns} connectors, ${graph.sources.length} sources, ${spots} parking spots; tier ${tier}, ${this.cfg.base} vehicles at midday`);
   }
@@ -155,7 +213,7 @@ export class HeroTraffic {
     if (marks) marks.arrows = arrows;
     (window as unknown as { __zbTaxiStands?: unknown }).__zbTaxiStands = (stands as [number, number, string, number][]).map(([x, z, , lots]) => ({ x, z, lots }));
     const graph = buildLaneGraph(raw as RawRoad[], fitted as RawRoad[] | null, marks);
-    const ht = new HeroTraffic(scene, graph, tier, night, busR && busS ? busRoutesFrom(busR, busS) : undefined);
+    const ht = new HeroTraffic(scene, graph, tier, night, busR && busS ? busRoutesFrom(busR, busS) : undefined, marks?.lots);
     ht.ctx.camX = cam.x;
     ht.ctx.camZ = cam.z;
     // warm up 90 s on the signal clock so queues stand at the lights when the player arrives
@@ -166,6 +224,8 @@ export class HeroTraffic {
     ht.sigOffset = signalClock() - ht.ctx.t;
     console.info(`[heroTraffic] built and warmed in ${(performance.now() - t0).toFixed(0)} ms; problems: ${graph.stats.problems.length}`);
     (window as unknown as { __heroTraffic?: unknown }).__heroTraffic = ht;
+    // the parked dressing too, for the sheets' per-frame counts (tools/traffic/shots.mjs)
+    (window as unknown as { __zbParked?: unknown }).__zbParked = parkedRegistry;
     return ht;
   }
 
@@ -264,7 +324,7 @@ export class HeroTraffic {
     }
     const kinds: Record<string, number> = {};
     for (const b of this.buckets.values()) b.n = 0;
-    let lampN = 0, drawnNear = 0, drawnFar = 0;
+    let lampN = 0, drawnNear = 0, drawnFar = 0, poolN = 0;
     const blink = Math.floor(this.ctx.t / 0.36) % 2 === 0;
     const lampMs = this.lamps.instanceMatrix.array as Float32Array;
     for (let k = 0; k < vs.length; k++) {
@@ -293,6 +353,11 @@ export class HeroTraffic {
           if (w.userData.front) w.rotation.y = v.steer * 0.6;
         }
         g.userData.heroVehicle = v.id;
+        // the roof sign follows the taxi: green TAXI for hire, red HIRED with a fare, BUSY when booked
+        if (slot.signMesh && v.sign && slot.sign !== v.sign) {
+          slot.signMesh.material = taxiSignMaterial(v.sign as TaxiSign, v.livery as CarLivery);
+          slot.sign = v.sign;
+        }
         if (slot.bus) {
           // kneeling at the stop: the kerb side drops ~7 cm on the air suspension, doors open
           const k = v.kneel ? 1 : 0;
@@ -318,8 +383,9 @@ export class HeroTraffic {
         b.n++;
         drawnFar++;
       }
-      // lamps within 150 m
+      // lamps within 150 m; light pools on the road within 90 m at night
       if (d2[k] < 150 * 150 && lampN < 2390) lampN = this.addLamps(v, lampN, blink, lampMs);
+      if (this.night && d2[k] < 90 * 90 && poolN < 238 && v.mode !== 'parked') poolN = this.addPools(v, poolN);
     }
     for (const b of this.buckets.values()) {
       for (const im of [b.im, ...b.parts]) {
@@ -329,6 +395,9 @@ export class HeroTraffic {
       }
       if (b.im.instanceColor) b.im.instanceColor.needsUpdate = true;
     }
+    this.pools.count = poolN;
+    this.pools.instanceMatrix.needsUpdate = true;
+    if (this.pools.instanceColor) this.pools.instanceColor.needsUpdate = true;
     this.lamps.count = lampN;
     this.lamps.instanceMatrix.needsUpdate = true;
     if (this.lamps.instanceColor) this.lamps.instanceColor.needsUpdate = true;
@@ -347,7 +416,7 @@ export class HeroTraffic {
   private lampScale = new THREE.Vector3();
   private addLamps(v: Vehicle, n: number, blink: boolean, _ms: Float32Array) {
     const [rx, ry, rz, fx, fy, fz] = lampGeom(v);
-    const tail = this.night ? 0.55 : 0;
+    const tail = this.night && v.mode !== 'parked' ? 0.9 : 0;
     const brake = v.brake ? (this.night ? 3.2 : 2.4) : tail;
     const ind = (on: boolean) => (on && blink ? 2.2 : 0);
     const hz = v.hazard;
@@ -358,6 +427,11 @@ export class HeroTraffic {
       else for (const sx of [-1, 1]) quads.push([sx * rx, ry, rz, 0.24, 0.085, brake, 0.05 * brake, 0.03 * brake, -1]);
       // high-level brake light on cars
       if (v.brake && v.kind !== 'moto' && v.kind !== 'lorry') quads.push([0, ry + 0.42, rz + 0.12, 0.34, 0.035, brake * 0.8, 0.03, 0.02, -1]);
+    }
+    // headlamps (dipped) at night, parked vehicles dark
+    if (this.night && v.mode !== 'parked') {
+      if (v.kind === 'moto') quads.push([0, fy + 0.05, fz, 0.16, 0.1, 3.2, 3.0, 2.6, 1]);
+      else for (const sx of [-1, 1]) quads.push([sx * (fx - 0.16), fy + 0.06, fz + 0.01, 0.26, 0.11, 3.4, 3.2, 2.8, 1]);
     }
     const L = ind(v.indL || hz), R = ind(v.indR || hz);
     for (const [sx, a] of [[1, L], [-1, R]] as [number, number][]) {
@@ -379,6 +453,45 @@ export class HeroTraffic {
       n++;
     }
     return n;
+  }
+
+  /** The road lit ahead of the headlamps (a warm pool) and the red wash behind the tail lamps. */
+  private addPools(v: Vehicle, n: number) {
+    const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
+    const half = v.len / 2;
+    const w = v.kind === 'moto' ? 2.2 : v.kind === 'bus' || v.kind === 'lorry' ? 3.6 : 3.2;
+    const L = v.kind === 'moto' ? 9 : 14;
+    tmpQ.setFromAxisAngle(UP, v.yaw);
+    tmpM.compose(tmpP.set(v.x + fx * (half + 0.2), 0.06, v.z + fz * (half + 0.2)), tmpQ, this.lampScale.set(w, 1, L));
+    this.pools.setMatrixAt(n, tmpM);
+    this.pools.setColorAt(n, this.lampCol.setRGB(0.55, 0.5, 0.42));
+    n++;
+    // tail: short and red, brighter under braking
+    const k = v.brake ? 0.5 : 0.22;
+    tmpQ.setFromAxisAngle(UP, v.yaw + Math.PI);
+    tmpM.compose(tmpP.set(v.x - fx * (half + 0.1), 0.06, v.z - fz * (half + 0.1)), tmpQ, this.lampScale.set(w * 0.8, 1, 3.5));
+    this.pools.setMatrixAt(n, tmpM);
+    this.pools.setColorAt(n, this.lampCol.setRGB(k, k * 0.06, k * 0.04));
+    return n + 1;
+  }
+
+  /**
+   * Headlamps of the moving vehicles within r m, nearest first: position and direction of each lamp
+   * (for am-atmosphere's beams in rain, which today reads only the engine's own cars).
+   */
+  headlampsNear(x: number, z: number, r: number, max: number, out: { p: THREE.Vector3; d: THREE.Vector3 }[] = []) {
+    out.length = 0;
+    const vs = this.sim.vehicles.filter((v) => v.mode !== 'parked' && (v.x - x) ** 2 + (v.z - z) ** 2 < r * r).sort((a, b) => (a.x - x) ** 2 + (a.z - z) ** 2 - ((b.x - x) ** 2 + (b.z - z) ** 2));
+    for (const v of vs) {
+      const [, , , fx, fy, fz] = lampGeom(v);
+      const c = Math.cos(v.yaw), s = Math.sin(v.yaw);
+      for (const sx of v.kind === 'moto' ? [0] : [-1, 1]) {
+        if (out.length >= max) return out;
+        const lx = sx * (fx - 0.16);
+        out.push({ p: new THREE.Vector3(v.x + lx * c + fz * s, fy + 0.1, v.z - lx * s + fz * c), d: new THREE.Vector3(s, -0.04, c).normalize() });
+      }
+    }
+    return out;
   }
 
   // ------------------------------------------------------------------------- models (level 0/1)
@@ -432,11 +545,10 @@ export class HeroTraffic {
       group.userData.heroMoto = true;
     } else {
       const plate = sgPlate(v.seed, v.kind === 'taxi' ? 'SH' + 'ABCDEFGHJ'[v.seed % 9] : v.kind === 'lorry' ? (['GBA', 'GBB', 'XD', 'YN'] as const)[v.seed % 4] : undefined);
-      const signs: TaxiSign[] = ['TAXI', 'HIRED', 'BUSY'];
       const parts =
         v.kind === 'lorry'
           ? buildSedan({ style: 'lorry', livery: 'private', color: v.colour, plate, plateStyle: 'black', lorryBody: v.livery.split('|')[0] as LorryBody, cargo: v.livery.split('|')[1] as LorryCargo })
-          : buildSedan({ style: v.style as CarStyle, livery: v.kind === 'taxi' ? (v.livery as CarLivery) : 'private', color: v.colour, plate, plateStyle: 'black', sign: signs[v.seed % 3] });
+          : buildSedan({ style: v.style as CarStyle, livery: v.kind === 'taxi' ? (v.livery as CarLivery) : 'private', color: v.colour, plate, plateStyle: 'black', sign: (v.sign || 'TAXI') as TaxiSign });
       group = parts.group;
       wheels = parts.wheels;
       near = parts.near;
@@ -451,14 +563,15 @@ export class HeroTraffic {
     group.userData.fleetStyle = v.style;
     group.userData.learn = { type: v.kind, color: v.colour, livery: v.livery };
     this.scene.add(group);
-    return { key, group, wheels, near, far, by: 0, bus };
+    const signMesh = near.find((m) => m.userData.taxiSign) as THREE.Mesh | undefined;
+    return { key, group, wheels, near, far, by: 0, bus, signMesh, sign: v.sign || 'TAXI' };
   }
 
   private bucketFor(v: Vehicle): FarBucket | null {
     const key = v.kind === 'taxi' ? `taxi|${v.livery}` : v.kind === 'lorry' ? `lorry|${v.colour}|${v.livery}` : `car|${v.style}`;
     let b = this.buckets.get(key);
     if (b) return b;
-    const cap = v.kind === 'lorry' ? 40 : v.kind === 'taxi' ? 90 : 120;
+    const cap = v.kind === 'lorry' ? 60 : v.kind === 'taxi' ? 120 : 320;
     let im: THREE.InstancedMesh;
     const parts: THREE.InstancedMesh[] = [];
     if (v.kind === 'lorry') {
@@ -532,5 +645,6 @@ export class HeroTraffic {
     for (const s of this.slots) this.scene.remove(s.group);
     for (const b of this.buckets.values()) for (const m of [b.im, ...b.parts]) this.scene.remove(m);
     this.scene.remove(this.lamps);
+    this.scene.remove(this.pools);
   }
 }

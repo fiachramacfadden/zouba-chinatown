@@ -390,3 +390,15 @@ Used only for the English lettering of the street-name signs. The choice and the
 | Average arterial speed in the weekday peak hours (8-9 am, 6-7 pm), about 25-29 km/h over the published years | LTA "Road Traffic Conditions during Peak Hours" (data.gov.sg collection 379, dataset d_26f6afadf2f86b2004f9a1e28f5564cc), values read through a web search summary on 2026-12-09: data.gov.sg does not resolve from the build machine, so the table itself was not downloaded | Singapore Open Data Licence v1.0 | target for the simulated arterial speeds (`docs/traffic/TRAFFIC_NUMBERS.md`) |
 | Default urban speed limit 50 km/h; amber 3 s | LTA (as cited in `docs/traffic/TRAFFIC_NUMBERS.md`) | facts | free speeds, signal plan |
 | Coordinated signals (GLIDE) | LTA, as cited in `docs/traffic/TRAFFIC_NUMBERS.md` | fact | the green wave in `trafficSignals.ts` (offsets are the game's, not LTA's timing plans) |
+| Taxi fleet by operator, June 2026 (ComfortDelGro 5,729, CityCab 1,804, Trans-Cab 1,861, Strides Premier 1,760, Prime 538, GrabCab ~345) | LTA point-to-point transport statistics, as already cited in `docs/traffic/TRAFFIC_NUMBERS.md` | facts | drawn taxi livery shares (ComfortDelGro blue, CityCab yellow, Trans-Cab red); the Trans-Cab livery and its booking number are facts of the dated Temple St photo (2025-02-24) and the operator's public hotline, drawn from description, nothing copied |
+| URA kerbside parking lots (already in `parking_lots.json`) | data.gov.sg URA Parking Lot | Singapore Open Data Licence v1.0 | the lots the street dressing leaves empty are now filled by hero traffic at 80% (L: the occupancy is read from the dated photos, not measured) |
+
+**Traffic counts by road and hour: searched for, not obtained (2026-12-09, second attempt).** The source to use
+is LTA DataMall: the "Traffic Flow" API (hourly average volume per road link, a representative month each
+quarter, 07:00-09:00 only) and the "Traffic Count" static set (classified turn-movement counts at junctions in
+15-minute bins), both under the Singapore Open Data Licence v1.0 / LTA DataMall Terms of Use. Both need a
+DataMall account key, and `datamall.lta.gov.sg` and `data.gov.sg` are refused by this build machine's network
+policy (HTTP 403 from the proxy). Web searches found no published per-road counts for New Bridge Rd, Eu Tong
+Sen St, South Bridge Rd or Upper Cross St. Nothing was copied or derived from a count; the arterial flows stay
+the general curve (confidence L) until someone with a DataMall key downloads the Traffic Flow file and runs it
+through `tools/traffic/sim.ts`.

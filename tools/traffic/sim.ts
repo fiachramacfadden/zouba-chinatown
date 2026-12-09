@@ -20,33 +20,11 @@ const stopsOf = (t: Track) => {
   return s;
 };
 const stands = (read('open/taxi_stands.json').items as [number, number, string, number][]).map(([x, z, , lots]) => ({ x, z, lots }));
-// parallel car lots of the street dressing (80% taken)
-const lots = (read('open/parking_lots.json').items as { p: [number, number][][]; type: string }[]).filter((l) => l.type === 'Car Lots');
 const busRoutes = process.env.NOBUS ? undefined : busRoutesFrom(read('open/bus_routes.json'), read('open/bus_stops.json'));
 const sim = new TrafficSim(g, { base, seed: 7, taxiStands: stands, busRoutes });
-let parked = 0;
-lots.forEach((l, i) => {
-  const r = l.p[0];
-  if (r.length < 4) return;
-  let cx = 0, cz = 0;
-  for (const q of r) {
-    cx += q[0];
-    cz += q[1];
-  }
-  cx /= r.length;
-  cz /= r.length;
-  const a = r[0], b = r[1], c = r[2];
-  const e1 = Math.hypot(b[0] - a[0], b[1] - a[1]), e2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
-  const [p, q] = e1 > e2 ? [a, b] : [b, c];
-  if (Math.max(e1, e2) < 4.2) return; // raked bays: not here
-  for (const yaw of [Math.atan2(q[0] - p[0], q[1] - p[1]), Math.atan2(p[0] - q[0], p[1] - q[1])]) {
-    const taken = (i * 7919) % 10 < 8;
-    if (sim.addSpot({ x: cx, z: cz, yaw, take: taken ? () => undefined : undefined, kind: 'sedan', colour: '#f2f3f4', seed: i }) >= 0) {
-      parked++;
-      break;
-    }
-  }
-});
+// the URA kerb lots, 80% taken, as the game fills them (heroTraffic.ts: the dressing's cars stand in
+// few of them; the sim fills the rest with its own parked vehicles)
+const parked = sim.fillLots(read('open/parking_lots.json').items, 0.8, () => false).added;
 const ctx: SimContext = {
   t: 0,
   camX: -9.5,
@@ -78,6 +56,8 @@ let stuck = 0, overlaps = 0, maxQueue = 0, samples = 0, speedSum = [0, 0, 0, 0],
 let bodyOverlaps = 0;
 const soundCount: Record<string, number> = {};
 const ovlPairs = new Set<string>();
+const SIDE = ['Temple Street', 'Smith Street', 'Trengganu Street', 'Mosque Street', 'Pagoda Street', 'Sago Street', 'Keong Saik Road', 'Club Street', 'Upper Cross Street', 'New Bridge Road', 'Eu Tong Sen Street', 'South Bridge Road'];
+const side: Record<string, { moving: number; stopped: number; loading: number; parked: number; dressing: number; n: number }> = {};
 const ovlKinds: Record<string, number> = {};
 type Body = { x: number; z: number; yaw: number; len: number; wid: number };
 function obb(a: Body, b: Body) {
@@ -164,6 +144,21 @@ for (let i = 0; i < steps; i++) {
           }
     }
   }
+  // side streets: what stands and moves in each (sim vehicles on its lanes + the dressing's parked cars)
+  for (const v of sim.vehicles) {
+    const t = g.tracks[v.track];
+    if (!t || !SIDE.includes(t.name)) continue;
+    const c = (side[t.name] ??= { moving: 0, stopped: 0, loading: 0, parked: 0, dressing: 0, n: 0 });
+    if (v.mode === 'parked') c[v.loading ? 'loading' : 'parked']++;
+    else if (v.held || v.hazard) c.loading++;
+    else if (v.v > 0.5) c.moving++;
+    else c.stopped++;
+  }
+  for (const sp of sim.spots) {
+    const t = g.tracks[sp.track];
+    if (sp.by === -2 && SIDE.includes(t.name)) (side[t.name] ??= { moving: 0, stopped: 0, loading: 0, parked: 0, dressing: 0, n: 0 }).dressing++;
+  }
+  for (const k of SIDE) if (side[k]) side[k].n++;
   // queue on the count lanes: stopped vehicles
   const q = sim.vehicles.filter((v) => countLanes.includes(v.track) && v.v < 0.5).length;
   maxQueue = Math.max(maxQueue, q);
@@ -216,6 +211,10 @@ const out = {
   busesNow: sim.vehicles.filter((v) => v.kind === 'bus').length,
   busesByRoad: (() => { const m: Record<string, number> = {}; for (const v of sim.vehicles) if (v.kind === 'bus') { const t = g.tracks[v.track]; const k = t.name || t.kind; m[k] = (m[k] ?? 0) + 1; } return m; })(),
   taxiStandLanes: sim.stands.size,
+  kerbKm: +sim.kerbKm.toFixed(2),
+  // mean over the samples: vehicles on each street's lanes (moving / queued / loading or setting down
+  // at the kerb / parked by the sim / parked dressing in the URA lots)
+  streets: Object.fromEntries(Object.entries(side).map(([k, c]) => [k, { moving: +(c.moving / c.n).toFixed(1), queued: +(c.stopped / c.n).toFixed(1), loading: +(c.loading / c.n).toFixed(1), parked: +((c.parked + c.dressing) / c.n).toFixed(1), laneM: Math.round(g.tracks.filter((t) => t.kind === 'lane' && t.name === k).reduce((a, t) => a + t.len, 0)) }])),
 };
 console.log(JSON.stringify(out, null, 1));
 const ji = process.argv.indexOf('--json');
@@ -239,6 +238,13 @@ if (process.env.HEADS) {
     heads.set(k, (heads.get(k) ?? 0) + 1);
   }
   console.error([...heads.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, n]) => n + ' ' + k).join('\n'));
+}
+if (process.env.STREET) {
+  for (const v of sim.vehicles) {
+    const t = g.tracks[v.track];
+    if (t.name !== process.env.STREET) continue;
+    console.error(v.id, v.kind, v.mode, 'tr', v.track, 'idx', t.idx, '/', t.sib.length, 'len', t.len.toFixed(0), 's', v.s.toFixed(1), 'v', v.v.toFixed(1), v.why, v.gate ?? '', 'held', v.held, v.stopKind, 'goal', v.goal, 'next', v.next, 'want', v.want, 'x', v.x.toFixed(0), v.z.toFixed(0));
+  }
 }
 if (process.env.BYROAD) {
   const m = new Map<string, number>();

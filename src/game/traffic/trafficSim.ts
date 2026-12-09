@@ -130,6 +130,19 @@ export interface Vehicle {
   busNext: number;
   /** bus kneeling at a stop (body lowered on the kerb side) */
   kneel: boolean;
+  /**
+   * Local trip (a delivery, a drop-off or pick-up, a shopper parking): the kerb lane it drives to, the
+   * place along it and what it does there; -1 for through traffic. After the stop it drives to `dest`.
+   */
+  goal: number;
+  goalS: number;
+  goalKind: Vehicle['stopKind'];
+  /** parked in a lot while loading or unloading (hazards on, leaves after the dwell) */
+  loading: boolean;
+  /** taxis: the roof sign (TAXI free, HIRED with a fare aboard, BUSY booked and on the way) */
+  sign: 'TAXI' | 'HIRED' | 'BUSY' | '';
+  /** a delivery rider (food / parcel scooter with a top box) */
+  courier: boolean;
 }
 
 /**
@@ -245,11 +258,17 @@ const MOTO_COLOURS: [string, number][] = [
   ['#a3121c', 0.13],
   ['#1f4f9e', 0.12],
 ];
-/** Taxi liveries on the road (ComfortDelGro blue dominates; CityCab yellow). */
+/**
+ * Taxi liveries on the road, in the shares of the LTA taxi fleet (June 2026: ComfortDelGro 5,729,
+ * CityCab 1,804, Trans-Cab 1,861) over the liveries that exist as models. Strides (1,760), Prime (538)
+ * and GrabCab (~345) are not modelled yet.
+ */
 const TAXI_LIVERIES: [string, number][] = [
-  ['cdg', 0.8],
-  ['cdg_yellow', 0.2],
+  ['cdg', 0.6],
+  ['cdg_yellow', 0.19],
+  ['transcab', 0.21],
 ];
+export const TAXI_COLOUR: Record<string, string> = { cdg: '#1f6ee8', cdg_yellow: '#f7d000', transcab: '#b5121b' };
 
 const pick = <T>(l: [T, number][], r: number): T => {
   const tot = l.reduce((s, [, w]) => s + w, 0);
@@ -272,7 +291,7 @@ export class Rng {
 
 const CLASS_W = [1, 0.8, 0.2, 0.03];
 /** Route cost per metre by road class: drivers keep to the arterials and use the shophouse streets only to reach them. */
-const ROUTE_COST = [1, 1.15, 3, 8];
+const ROUTE_COST = [1, 1.15, 2.2, 8];
 /**
  * Entry flow at the edge of the map at midday, vehicles per lane per hour, by road class (primary,
  * secondary, tertiary / residential, service). Turning traffic from the side streets and the routes
@@ -285,6 +304,29 @@ const ROUTE_COST = [1, 1.15, 3, 8];
 export const ENTRY_Q = [230, 186, 36, 5];
 /** Share of the moving fleet by road class, as density (vehicles per lane-km at midday). */
 const DENSITY = [17, 14, 3.2, 0.6];
+
+/**
+ * Local trips inside the district at midday, per hour per km of side-street kerb (the kerb lanes of
+ * tertiary streets; service roads count 0.3): deliveries to the shophouses (vans, lorries, courier
+ * scooters), drop-offs and pick-ups (taxis, private hire), shoppers parking in the URA lots. Sized
+ * so that Temple St (about 250 m) gets ~16 deliveries, ~8 drop-offs and ~10 parking arrivals an hour
+ * at midday, which with the dwells below stands 2-4 loading vehicles and keeps 3-6 moving in it: the
+ * ~10 vehicles of the dated 2025-02-24 11:49 photo. Confidence L (no published kerbside counts):
+ * fitted to the dated photos, see docs/traffic/TRAFFIC_NUMBERS.md.
+ */
+export const LOCAL_Q = { deliver: 100, drop: 50, park: 60 };
+/** Hour curves of the local trips (relative to midday). Deliveries peak in the morning. */
+export const LOCAL_HOURLY: Record<keyof typeof LOCAL_Q, number[]> = {
+  deliver: [0.05, 0.03, 0.03, 0.03, 0.05, 0.15, 0.4, 0.8, 1.2, 1.4, 1.4, 1.2, 1.0, 0.9, 1.0, 1.0, 0.8, 0.6, 0.45, 0.35, 0.3, 0.25, 0.15, 0.08],
+  drop: [0.35, 0.25, 0.15, 0.1, 0.08, 0.1, 0.25, 0.5, 0.7, 0.8, 0.9, 1.0, 1.0, 1.0, 0.9, 0.9, 0.95, 1.05, 1.25, 1.35, 1.25, 1.0, 0.75, 0.5],
+  park: HOUR_CURVE,
+};
+/** Dwell at the kerb (s): delivery (unloading by trolley into a shophouse), drop-off / pick-up. */
+const DWELL = { deliver: [240, 660], courier: [60, 180], drop: [15, 45] };
+const curveAt = (c: number[], h: number) => {
+  const a = Math.floor(h) % 24, f = h - Math.floor(h);
+  return c[a] * (1 - f) + c[(a + 1) % 24] * f;
+};
 
 export interface SimOptions {
   /** vehicles in the district at midday (tier) */
@@ -355,8 +397,26 @@ export class TrafficSim {
     }
     for (const sp of o.parked ?? []) this.addSpot(sp);
     this.buildRoutes();
+    // kerb lanes of the side streets: where local trips go
+    for (const id of this.laneIdx) {
+      const t = g.tracks[id];
+      if (t.idx !== 0 || t.cls < 2 || t.len < 30) continue;
+      const w = t.len * (t.cls === 2 ? 1 : 0.3);
+      this.kerbSites.push(id);
+      this.kerbW.push(w);
+      this.kerbKm += w / 1000;
+    }
+    this.localScale = Math.min(1, o.base / 400);
     if (o.busRoutes) this.buildBusRuns(o.busRoutes, o.busHeadway ?? 600);
   }
+
+  /** local trips: side-street kerb lanes and their weights (km of kerb, service roads at 0.3) */
+  private kerbSites: number[] = [];
+  private kerbW: number[] = [];
+  kerbKm = 0;
+  /** local trips scale with the tier (low carries fewer) */
+  localScale = 1;
+  private localDebt = { deliver: 0, drop: 0, park: 0 };
 
   busRuns: BusRun[] = [];
   /** one-shot sound events since the last drain (capped) */
@@ -626,7 +686,9 @@ export class TrafficSim {
     const k = this.nearestKerb(sp.x, sp.z, 6.5, sp.yaw);
     if (!k || k.lat < 0.8) return -1;
     const t = this.g.tracks[k.track];
-    if (k.s < 12 || k.s > t.len - 8) return -1;
+    // (lots near a lane's end stay usable: the conservation streets are cut into short ways at every
+    // side lane; pulling in and out is clamped to the lane)
+    if (k.s < 5 || k.s > t.len - 3) return -1;
     const i = this.spots.length;
     this.spots.push({ ...sp, track: k.track, s: k.s, by: sp.take ? -2 : -1 } as ParkSpot);
     const l = this.spotsByLane.get(k.track) ?? [];
@@ -651,7 +713,7 @@ export class TrafficSim {
     } else if (kind === 'taxi') {
       style = 'prius';
       livery = pick(TAXI_LIVERIES, r.next());
-      colour = livery === 'cdg' ? '#1f6ee8' : '#f7d000';
+      colour = TAXI_COLOUR[livery];
       len = 4.55;
     } else if (kind === 'van') {
       style = 'van';
@@ -737,6 +799,13 @@ export class TrafficSim {
       busRun: -1,
       busNext: 0,
       kneel: false,
+      goal: -1,
+      goalS: 0,
+      goalKind: '',
+      loading: false,
+      // taxis: about half the taxis seen on the road in the CBD fringe carry a fare (L)
+      sign: kind === 'taxi' ? (r.next() < 0.55 ? 'HIRED' : 'TAXI') : '',
+      courier: false,
     };
   }
 
@@ -762,7 +831,9 @@ export class TrafficSim {
     const w = lanes.map((t) => DENSITY[t.cls] * t.len);
     const tot = w.reduce((a, b) => a + b, 0);
     let tries = 0;
-    while (this.vehicles.length < tgt && tries++ < tgt * 20) {
+    // (vehicles parked in the lots do not count toward the moving fleet)
+    let n = this.vehicles.filter((v) => v.mode !== 'parked').length;
+    while (n < tgt && tries++ < tgt * 20) {
       let r = this.rng.next() * tot, k = 0;
       while (k < lanes.length - 1 && r > w[k]) r -= w[k++];
       const t = lanes[k];
@@ -771,7 +842,9 @@ export class TrafficSim {
       const clear = this.vehicles.every((o) => o.track !== t.id || Math.abs(o.s - s) > 11);
       if (!clear) continue;
       this.place(this.newVehicle(pick(MIX, this.rng.next())), t.id, s, t.vmax * 0.5);
+      n++;
     }
+    this.seedLocal(ctx);
     for (let i = 0; i < warmS / 0.25; i++) {
       ctx.t += 0.25;
       this.step(0.25, ctx, true);
@@ -803,6 +876,266 @@ export class TrafficSim {
     if (Math.hypot(p[0] - ctx.camX, p[1] - ctx.camZ) < 90) return false;
     this.place(this.newVehicle(pick(MIX, this.rng.next())), id, 2.5, t.vmax * 0.7);
     return true;
+  }
+
+  // ------------------------------------------------------------------------------ local trips
+
+  /** Local trips owed for dt seconds at the hour's rates (see LOCAL_Q). */
+  private localArrivals(dt: number, ctx: SimContext) {
+    for (const k of Object.keys(LOCAL_Q) as (keyof typeof LOCAL_Q)[]) {
+      const q = LOCAL_Q[k] * this.kerbKm * curveAt(LOCAL_HOURLY[k], this.hour) * this.localScale * this.entryScale;
+      this.localDebt[k] = Math.min(4, this.localDebt[k] + (q * dt) / 3600);
+      while (this.localDebt[k] >= 1) {
+        this.localDebt[k] -= 1;
+        this.spawnLocal(k, ctx, false);
+      }
+    }
+  }
+
+  private pickSite() {
+    let r = this.rng.next() * this.kerbKm * 1000, k = 0;
+    while (k < this.kerbSites.length - 1 && r > this.kerbW[k]) r -= this.kerbW[k++];
+    return this.kerbSites[k];
+  }
+
+  /**
+   * The URA kerbside lots the street dressing left empty (its carriageway test drops most lots on the
+   * narrow conservation streets): parallel lots become spots, `occ` of them taken by parked vehicles of
+   * the sim (the kerbside mix of parkedCars.ts), each leaving after a while (the lot is then free for a
+   * shopper's trip). `lots`: URA polygons; `skip(x, z)`: a dressing vehicle already stands there.
+   */
+  fillLots(lots: { p: [number, number][][]; type: string }[], occ: number, skip: (x: number, z: number) => boolean) {
+    let added = 0, taken = 0;
+    for (const l of lots) {
+      if (l.type !== 'Car Lots' && l.type !== 'Lorry Lots') continue;
+      const r = l.p[0];
+      if (!r || r.length < 4) continue;
+      const ring = Math.hypot(r[0][0] - r[r.length - 1][0], r[0][1] - r[r.length - 1][1]) < 0.05 ? r.slice(0, -1) : r;
+      let cx = 0, cz = 0;
+      for (const q of ring) {
+        cx += q[0];
+        cz += q[1];
+      }
+      cx /= ring.length;
+      cz /= ring.length;
+      let best = 0, ax = 0, az = 1;
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], b = ring[(i + 1) % ring.length];
+        const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (d > best) [best, ax, az] = [d, (b[0] - a[0]) / d, (b[1] - a[1]) / d];
+      }
+      if (best < 4.2 || skip(cx, cz)) continue; // raked and perpendicular bays: not yet
+      let k = this.addSpot({ x: cx, z: cz, yaw: Math.atan2(ax, az) });
+      if (k < 0) k = this.addSpot({ x: cx, z: cz, yaw: Math.atan2(-ax, -az) });
+      if (k < 0) {
+        // a lot on the right-hand kerb of a one-way street (or beside an inner lane): a car parked there
+        // stays (no manoeuvre out across the lane is modelled); only when it clears every lane
+        const near = this.nearestLane(cx, cz, 6.5);
+        if (!near || near.d < 2.4 || this.rng.next() >= occ) continue;
+        const v = this.newVehicle(this.rng.next() < 0.12 ? 'van' : 'car');
+        if (v.kind === 'car' && v.style === 'prius') v.style = 'sedan';
+        v.track = near.track;
+        v.s = near.s;
+        v.x = cx;
+        v.z = cz;
+        v.yaw = Math.sin(near.yaw) * ax + Math.cos(near.yaw) * az >= 0 ? Math.atan2(ax, az) : Math.atan2(-ax, -az);
+        v.mode = 'parked';
+        v.departAt = 0;
+        this.vehicles.push(v);
+        taken++;
+        continue;
+      }
+      added++;
+      if (this.rng.next() >= occ) continue;
+      const sp = this.spots[k];
+      const v = this.newVehicle(this.rng.next() < 0.12 ? 'van' : 'car');
+      if (v.kind === 'car' && v.style === 'prius') v.style = 'sedan';
+      v.track = sp.track;
+      v.s = sp.s;
+      v.x = sp.x;
+      v.z = sp.z;
+      v.yaw = sp.yaw;
+      v.mode = 'parked';
+      v.spot = k;
+      // a URA short-term lot: 10 min to 2 h, so some leave while the player watches
+      v.departAt = this.t + 120 + this.rng.next() * 5400;
+      this.vehicles.push(v);
+      sp.by = this.vehicles.length - 1;
+      taken++;
+    }
+    return { added, taken };
+  }
+
+  /** Nearest point on any lane within r m: the lane, s, distance and the lane's heading there. */
+  private nearestLane(x: number, z: number, r: number) {
+    let best: { track: number; s: number; d: number; yaw: number } | null = null;
+    for (const id of this.laneIdx) {
+      const t = this.g.tracks[id];
+      const p = t.pts;
+      const a = p[0], b = p[p.length - 1];
+      if (Math.hypot(x - (a[0] + b[0]) / 2, z - (a[1] + b[1]) / 2) > t.len / 2 + r + 2) continue;
+      for (let i = 0; i < p.length - 1; i++) {
+        const dx = p[i + 1][0] - p[i][0], dz = p[i + 1][1] - p[i][1];
+        const l2 = dx * dx + dz * dz || 1;
+        const u = Math.max(0, Math.min(1, ((x - p[i][0]) * dx + (z - p[i][1]) * dz) / l2));
+        const d = Math.hypot(x - p[i][0] - dx * u, z - p[i][1] - dz * u);
+        if (d > r || (best && d >= best.d)) continue;
+        best = { track: id, s: t.cum[i] + Math.sqrt(l2) * u, d, yaw: Math.atan2(dx, dz) };
+      }
+    }
+    return best;
+  }
+
+  /** A free URA lot beside the kerb lane `lane` (nearest to s, within `within` m), else -1. */
+  private freeSpot(lane: number, s: number, within: number) {
+    let best = -1, bd = within;
+    for (const k of this.spotsByLane.get(lane) ?? []) {
+      const sp = this.spots[k];
+      if (sp.by !== -1) continue;
+      const d = Math.abs(sp.s - s);
+      if (d < bd && sp.s > 14) [bd, best] = [d, k];
+    }
+    return best;
+  }
+
+  /**
+   * One local trip: a vehicle bound for a kerb on a side street. `seedHeld`: already there (filling the
+   * district at the start), else it enters at a map edge out of the camera's sight (or, while seeding,
+   * anywhere on its way 150-450 m from the goal and over 150 m from the camera).
+   */
+  private spawnLocal(k: keyof typeof LOCAL_Q, ctx: SimContext, seed: false | 'held' | 'transit') {
+    if (!this.kerbSites.length) return false;
+    const r = this.rng.next();
+    let kind: VKind, courier = false;
+    if (k === 'deliver') {
+      kind = r < 0.4 ? 'van' : r < 0.58 ? 'lorry' : 'moto';
+      courier = kind === 'moto';
+    } else if (k === 'drop') kind = r < 0.45 ? 'taxi' : 'car';
+    else kind = 'car';
+    const gl = this.pickSite();
+    const t = this.g.tracks[gl];
+    let goalS = 12 + this.rng.next() * Math.max(1, t.len - 24);
+    let goalKind: Vehicle['stopKind'] = k;
+    let spot = -1;
+    if (k === 'park' || (k === 'deliver' && !courier)) {
+      // shoppers take a free lot; vans and lorries load from one when there is one near the shop
+      spot = this.freeSpot(gl, goalS, k === 'park' ? 1e9 : 25);
+      if (spot >= 0) {
+        goalS = Math.min(t.len - 0.5, this.spots[spot].s + 6.5);
+        goalKind = 'park';
+      } else if (k === 'park') return false;
+    }
+    const v = this.newVehicle(kind);
+    v.courier = courier;
+    if (courier) v.colour = this.rng.next() < 0.5 ? '#17181b' : '#f2f3f4';
+    v.goal = gl;
+    v.goalS = goalS;
+    v.goalKind = goalKind;
+    v.loading = k === 'deliver' && spot >= 0;
+    if (kind === 'taxi') v.sign = k === 'drop' && this.rng.next() < 0.3 ? 'BUSY' : 'HIRED';
+    if (spot >= 0) v.spot = spot;
+    const take = (i: number) => {
+      if (spot >= 0) this.spots[spot].by = i;
+    };
+    if (seed === 'held') {
+      if (spot >= 0) {
+        // already in the lot: parked, hazards on while loading
+        const sp = this.spots[spot];
+        v.track = sp.track;
+        v.s = sp.s;
+        v.x = sp.x;
+        v.z = sp.z;
+        v.yaw = sp.yaw;
+        v.mode = 'parked';
+        v.goal = -1;
+        this.pickDest(v, sp.track);
+        v.departAt = ctx.t + this.rng.next() * (v.loading ? DWELL.deliver[1] : 1800);
+        v.hazard = v.loading;
+        this.vehicles.push(v);
+        take(this.vehicles.length - 1);
+        this.stats.spawned++;
+        return true;
+      }
+      for (const o of this.occ[gl] ?? []) if (this.vehicles[o] && Math.abs(this.vehicles[o].s - goalS) < 9) return false;
+      for (const o of this.vehicles) if (o.track === gl && Math.abs(o.s - goalS) < 9) return false;
+      this.place(v, gl, goalS, 0);
+      this.holdAtKerb(v, ctx, this.rng.next());
+      return true;
+    }
+    const D = this.distTo(gl);
+    if (seed === 'transit') {
+      // somewhere on its way in, out of sight
+      for (let i = 0; i < 12; i++) {
+        const id = this.laneIdx[Math.floor(this.rng.next() * this.laneIdx.length)];
+        const lt = this.g.tracks[id];
+        const d = D[id];
+        if (!isFinite(d) || d < 150 || d > 450 || lt.len < 12 || lt.sib.includes(gl)) continue;
+        const s = 3 + this.rng.next() * (lt.len - 6);
+        const p = pointAt(lt.pts, lt.cum, s);
+        if (Math.hypot(p.x - ctx.camX, p.z - ctx.camZ) < 150) continue;
+        if (this.vehicles.some((o) => o.track === id && Math.abs(o.s - s) < 10)) continue;
+        this.place(v, id, s, lt.vmax * 0.5);
+        take(this.vehicles.length - 1);
+        return true;
+      }
+      return false;
+    }
+    // from a map edge it can reach the goal from (entries weighted by their flow)
+    const ok = this.entries.filter((e) => isFinite(D[e.lanes[0]]));
+    if (!ok.length) return false;
+    const tot = ok.reduce((a, e) => a + e.q, 0);
+    for (let i = 0; i < 4; i++) {
+      let x = this.rng.next() * tot, e = ok[ok.length - 1];
+      for (const o of ok) {
+        if (x < o.q) {
+          e = o;
+          break;
+        }
+        x -= o.q;
+      }
+      const id = e.lanes[Math.floor(this.rng.next() * e.lanes.length)];
+      const lt = this.g.tracks[id];
+      if (this.occ[id].some((oi) => this.vehicles[oi] && this.vehicles[oi].s < 14)) continue;
+      if (Math.hypot(lt.pts[0][0] - ctx.camX, lt.pts[0][1] - ctx.camZ) < 90) continue;
+      this.place(v, id, 2.5, lt.vmax * 0.7);
+      take(this.vehicles.length - 1);
+      this.stats.local = (this.stats.local ?? 0) + 1;
+      return true;
+    }
+    return false;
+  }
+
+  /** Standing at the kerb from now: hazards on, until the dwell is over (`f` of it already gone). */
+  private holdAtKerb(v: Vehicle, ctx: SimContext, f = 0) {
+    const kind = v.goalKind || v.stopKind || 'drop';
+    const [a, b] = kind === 'deliver' ? (v.courier ? DWELL.courier : DWELL.deliver) : kind === 'taxi' ? [12, 52] : DWELL.drop;
+    const dwell = (a + this.rng.next() * (b - a)) * (1 - f);
+    v.hazard = true;
+    v.indL = false;
+    v.v = 0;
+    v.stopUntil = ctx.t + dwell;
+    v.departAt = v.stopUntil;
+    v.stopS = v.s + 0.2;
+    v.stopKind = kind;
+    v.held = true;
+    v.latTo = v.lat = this.kerbLat(v, this.g.tracks[v.track]);
+    if (kind === 'deliver') this.stats.deliveries++;
+    else this.stats.taxiStops++;
+    // a taxi set down its fare: free for hire (a booked one picks its fare up)
+    if (v.kind === 'taxi' && kind !== 'taxi') v.sign = v.sign === 'BUSY' ? 'HIRED' : 'TAXI';
+    this.pose(v);
+  }
+
+  /** Fill the side streets at the start: vehicles already loading or setting down, and some on the way. */
+  private seedLocal(ctx: SimContext) {
+    for (const k of Object.keys(LOCAL_Q) as (keyof typeof LOCAL_Q)[]) {
+      const perS = (LOCAL_Q[k] * this.kerbKm * curveAt(LOCAL_HOURLY[k], this.hour) * this.localScale * this.entryScale) / 3600;
+      const dwell = k === 'deliver' ? 0.6 * (DWELL.deliver[0] + DWELL.deliver[1]) / 2 + 0.4 * (DWELL.courier[0] + DWELL.courier[1]) / 2 : k === 'drop' ? 30 : 0;
+      const held = Math.round(perS * dwell);
+      for (let i = 0, n = 0; i < held * 3 && n < held; i++) if (this.spawnLocal(k, ctx, 'held')) n++;
+      const transit = Math.round(perS * 60);
+      for (let i = 0, n = 0; i < transit * 3 && n < transit; i++) if (this.spawnLocal(k, ctx, 'transit')) n++;
+    }
   }
 
   // ---------------------------------------------------------------------------------- routing
@@ -846,6 +1179,23 @@ export class TrafficSim {
         if (tl >= 0 && t.sib.includes(tl)) tl = -1;
       }
       if (tl >= 0 && isFinite(this.distTo(tl)[t.id] ?? Infinity)) D = this.distTo(tl);
+    }
+    // a local trip: to the kerb lane of its goal; on the goal's way, keep to that lane and leave it
+    // by the connector toward the exit it drives to afterwards
+    if (v.goal >= 0) {
+      const gl = v.goal;
+      if (t.sib.includes(gl)) {
+        const kl = this.g.tracks[gl];
+        const DX = v.dest >= 0 ? this.toExit[v.dest] : null;
+        let best = -1;
+        for (const c of kl.out) if (best < 0 || (DX && DX[c] < DX[best])) best = c;
+        v.next = best;
+        v.want = gl;
+        return;
+      }
+      const DG = this.distTo(gl);
+      if (isFinite(DG[t.id])) D = DG;
+      else v.goal = -1;
     }
     if (fromLane >= 0) {
       // out of the stop's kerb lane: its connector nearest the target
@@ -1038,6 +1388,7 @@ export class TrafficSim {
     // journey times make it, capped by the tier (base = the tier's cap at midday)
     const cap = Math.round(this.target() * 1.5);
     this.arrive(dt, ctx, cap);
+    this.localArrivals(dt, ctx);
     this.busArrivals(dt, ctx);
     const moving = this.vehicles.filter((v) => v.mode !== 'parked').length;
     const tgt = cap / 1.15;
@@ -1196,6 +1547,14 @@ export class TrafficSim {
     if (near250) {
       const sn = this.sensor(v, vi);
       if (sn.gap < Infinity && sn.who !== ld.who) lim(this.idm(v, v0, sn.gap, sn.lv), 'sensor');
+      // pulling in to the kerb and a parked or loading vehicle is in the way: stop here instead
+      // (double-parked, hazards on), as drivers do
+      const o = sn.who >= 0 ? this.vehicles[sn.who] : null;
+      if (o && sn.gap < 4 && v.v < 0.3 && v.stopS >= 0 && !v.held && v.stopKind !== 'park' && v.stopKind !== 'bus' && (o.mode === 'parked' || o.held) && v.stopS - v.s < 40 && t.kind === 'lane' && v.s > 12 && v.s < t.len - 8) {
+        v.stopS = v.s;
+        if (v.goal >= 0) v.goalS = v.s;
+        this.arriveStop(v, ctx);
+      }
     }
 
     if (t.kind === 'lane') {
@@ -1246,7 +1605,7 @@ export class TrafficSim {
         const d = t.len - front - 0.3;
         if (d < 18 && t.out.length) {
           // the best way on to its destination from the lane it is in (a missed turn re-routes)
-          const D = v.dest >= 0 ? this.toExit[v.dest] : null;
+          const D = v.goal >= 0 ? this.distTo(v.goal) : v.dest >= 0 ? this.toExit[v.dest] : null;
           let pickC = t.out[Math.floor(this.rng.next() * t.out.length)];
           if (D) for (const c of t.out) if (D[c] < D[pickC]) pickC = c;
           v.next = pickC;
@@ -1382,9 +1741,12 @@ export class TrafficSim {
 
   /** Lateral offset of a vehicle stopped at the kerb on this lane. */
   private kerbLat(v: Vehicle, t: Track) {
-    // into the room between the lane and the kerb (or beside the parked cars: double-parked)
-    const room = t.parkLeft ? 0.3 : t.kerbRoom;
-    return Math.max(0, Math.min(room + (t.w - v.wid) / 2 - 0.25, 1.6));
+    // into the room between the lane and the kerb (or beside the parked cars: double-parked); a car
+    // about to park stays in the lane (its manoeuvre into the lot starts from there)
+    if (v.stopKind === 'park') return 0;
+    // beside parked cars: double-parked in the lane itself, a little to the left (clear of their sides)
+    if (t.parkLeft || this.spotsByLane.has(t.id)) return Math.max(0, Math.min(0.25, (t.w - v.wid) / 2 - 0.3));
+    return Math.max(0, Math.min(t.kerbRoom + (t.w - v.wid) / 2 - 0.25, 1.6));
   }
 
   /**
@@ -1533,7 +1895,7 @@ export class TrafficSim {
     this.stats[lcWhy] = (this.stats[lcWhy] ?? 0) + 1;
     // settle in the new lane before thinking of another change (no weaving)
     v.lcAt = ctx.t + 3 + this.rng.next() * 3;
-    if (v.kind === 'bus') this.planStop(v);
+    if (v.kind === 'bus' || v.goal >= 0) this.planStop(v);
     if (v.want === nb.id || v.want < 0) return;
   }
 
@@ -1576,6 +1938,12 @@ export class TrafficSim {
   // ----------------------------------------------------------------------- stops at the kerb
 
   /** On entering a lane: decide on a stop along it (taxi stand, drop-off, delivery, parking). */
+  /** A local trip done (or its goal missed): on to an exit of the map from here. */
+  private endTrip(v: Vehicle) {
+    v.goal = -1;
+    this.pickDest(v, v.track);
+  }
+
   private planStop(v: Vehicle) {
     const t = this.g.tracks[v.track];
     if (v.kind === 'bus') {
@@ -1587,6 +1955,17 @@ export class TrafficSim {
         v.stopKind = 'bus';
       }
       return;
+    }
+    if (v.goal >= 0) {
+      // a local trip makes no other stop; on its goal lane it stops at the goal (a missed goal: on
+      // to the exit)
+      if (t.id !== v.goal) return;
+      if (v.goalS > v.s + 6) {
+        v.stopS = v.goalS;
+        v.stopKind = v.goalKind;
+        return;
+      }
+      this.endTrip(v);
     }
     if (t.kind !== 'lane' || t.idx !== 0 || t.len < 30) return;
     const r = this.rng.next();
@@ -1614,7 +1993,7 @@ export class TrafficSim {
         const k = free[0];
         this.spots[k].by = this.vehicles.indexOf(v);
         v.spot = k;
-        v.stopS = this.spots[k].s + 6.5;
+        v.stopS = Math.min(t.len - 0.5, this.spots[k].s + 6.5);
         v.stopKind = 'park';
       }
     }
@@ -1643,10 +2022,15 @@ export class TrafficSim {
       this.emit('doors', v, 1);
       return;
     }
+    if (v.goal >= 0) {
+      this.holdAtKerb(v, ctx);
+      return;
+    }
     v.hazard = true;
     v.indL = false;
     const r = this.rng.next();
-    const dwell = v.stopKind === 'deliver' ? 60 + r * 180 : v.stopKind === 'taxi' ? 12 + r * 40 : 10 + r * 25;
+    const dwell = v.stopKind === 'deliver' ? DWELL.deliver[0] + r * (DWELL.deliver[1] - DWELL.deliver[0]) : v.stopKind === 'taxi' ? 12 + r * 40 : 10 + r * 25;
+    if (v.kind === 'taxi' && v.stopKind !== 'taxi') v.sign = 'TAXI';
     v.stopUntil = ctx.t + dwell;
     v.mode = 'drive';
     if (v.stopKind === 'deliver') this.stats.deliveries++;
@@ -1693,7 +2077,8 @@ export class TrafficSim {
   }
 
   private parkedTick(v: Vehicle, ctx: SimContext) {
-    v.brake = v.indL = v.indR = v.hazard = false;
+    v.brake = v.indL = v.indR = false;
+    v.hazard = v.loading;
     if (v.departAt <= 0 || ctx.t < v.departAt) return;
     // pull out once nobody is close behind in the kerb lane
     const sp = this.spots[v.spot];
@@ -1711,6 +2096,7 @@ export class TrafficSim {
     v.pathS = 0;
     v.mode = 'unpark';
     v.v = 0.5;
+    v.loading = v.hazard = false;
     sp.by = -1;
     this.stats.parkedOut++;
   }
@@ -1725,6 +2111,7 @@ export class TrafficSim {
     v.mode = 'park';
     v.stopS = -1;
     v.indL = true;
+    v.goal = -1;
   }
 
   private manoeuvre(v: Vehicle, dt: number, ctx: SimContext, vi: number) {
@@ -1753,7 +2140,14 @@ export class TrafficSim {
         v.indL = false;
         const sp = this.spots[v.spot];
         sp.by = vi;
-        v.departAt = ctx.t + 120 + this.rng.next() * 600;
+        v.x = sp.x;
+        v.z = sp.z;
+        v.yaw = sp.yaw;
+        v.track = sp.track;
+        v.s = sp.s;
+        v.lat = v.latTo = 0;
+        // loading: a delivery's dwell with the hazards on; a shopper: 10-45 min (URA short-term lots)
+        v.departAt = ctx.t + (v.loading ? DWELL.deliver[0] + this.rng.next() * (DWELL.deliver[1] - DWELL.deliver[0]) : 600 + this.rng.next() * 2100);
         this.stats.parkedIn++;
       }
     }
@@ -1763,6 +2157,8 @@ export class TrafficSim {
 
   /** World pose from the track (chord between the axles, so turns are smooth) and the lateral offset. */
   pose(v: Vehicle) {
+    // a parked vehicle stands in its lot (not on the lane it is filed under)
+    if (v.mode === 'parked') return;
     let fx: number, fz: number, rx: number, rz: number;
     if (v.path) {
       const a = pointOnPath(v.path, v.pathCum, v.pathS + 1.3);
@@ -1851,6 +2247,12 @@ export class TrafficSim {
       // a moving car close behind: wait; one stopped behind lets it out
       if (behind.lv > 1 && behind.gap < Math.max(8, behind.lv * 2.5)) continue;
       h.held = false;
+      if (v.goal >= 0) {
+        this.endTrip(v);
+        this.chooseRoute(v);
+      }
+      // a taxi leaving the stand has a fare
+      if (v.kind === 'taxi' && v.stopKind === 'taxi') v.sign = 'HIRED';
       const wasBus = v.stopKind === 'bus';
       v.stopS = -1;
       v.stopKind = '';

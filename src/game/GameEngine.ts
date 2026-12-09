@@ -1,3 +1,4 @@
+import { fitHelmet } from './traffic/riderKit';
 import * as THREE from 'three';
 import { setStreetSignsNight } from './streetSigns';
 import { setLampHazeNight } from './lampHaze';
@@ -360,6 +361,8 @@ interface CarDriver {
   dedicated: boolean;
   current: THREE.AnimationAction;
   bones: Record<'thighL' | 'shinL' | 'thighR' | 'shinR' | 'armL' | 'foreL' | 'armR' | 'foreR', THREE.Object3D | undefined>;
+  /** a helmet while riding a hero-traffic motorcycle */
+  helmet?: THREE.Object3D | null;
 }
 
 const DRIVER_POOL = 6;
@@ -3578,11 +3581,15 @@ export class GameEngine {
     d.model.position.copy((tv.group.userData.zbDoorInfo?.seat as THREE.Vector3 | undefined) ?? DRIVER_SEAT);
     d.model.rotation.set(0, 0, 0);
     d.model.visible = true;
+    // motorcycle riders wear a helmet (hero traffic's scooters)
+    if (tv.group.userData.heroMoto) d.helmet = fitHelmet(d.model, (tv.group.id * 7) % 11, tv.group);
   }
 
   private detachDriver(d: CarDriver) {
     if (d.car && d.car.driver === d) d.car.driver = undefined;
     d.car = null;
+    d.helmet?.removeFromParent();
+    d.helmet = null;
     d.model.removeFromParent();
     d.model.visible = false;
   }

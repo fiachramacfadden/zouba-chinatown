@@ -10,7 +10,7 @@ import {
 } from './carBody';
 
 export type ModelStyle = 'prius' | 'sedan' | 'suv' | 'premium' | 'hatch' | 'mpv' | 'van' | 'cab';
-export type ModelLivery = 'cdg' | 'cdg_yellow' | 'private' | 'police';
+export type ModelLivery = 'cdg' | 'cdg_yellow' | 'transcab' | 'private' | 'police';
 
 // ---------------------------------------------------------------- shared helpers
 
@@ -672,6 +672,18 @@ function sideLayer(c: LayerCtx, side: 1 | -1): Layer {
         ctx.fillStyle = '#1a1a1a';
         text(ctx, 'LTA', at(G.divider + 0.2), 0.345, 0.018, "700 $ 'Arial', sans-serif", { align: 'center' });
       }
+    }
+    if (livery === 'transcab' && pass === 'color') {
+      // Trans-Cab: white TRANS-CAB on the front door, the booking number on the rear door, the
+      // operator's licence sticker low on the rear door
+      const doorMid = (fdF + fdR) / 2 - 0.04;
+      ctx.fillStyle = '#ffffff';
+      text(ctx, 'TRANS-CAB', at(doorMid), 0.6, 0.1, "italic 800 $ 'Arial', sans-serif", { align: 'center', maxW: 0.95 });
+      text(ctx, '6555 3333', at(fdR - 0.34), 0.62, 0.075, "700 $ 'Arial', sans-serif", { align: 'center', maxW: 0.5 });
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.fillRect(at(G.divider + 0.2) - 0.035, 0.33, 0.07, 0.045);
+      ctx.fillStyle = '#1a1a1a';
+      text(ctx, 'LTA', at(G.divider + 0.2), 0.345, 0.018, "700 $ 'Arial', sans-serif", { align: 'center' });
     }
     if (livery === 'police') policeSide(ctx, pass, at, fdF, fdR, G.divider, belt);
     ctx.restore();
@@ -1735,7 +1747,7 @@ export function getTextures(style: ModelStyle, livery: ModelLivery): BakedTextur
   const shape = st.shape;
   const c: LayerCtx = { style, livery, shape, A: shape.beltS };
   const layers = [aoLayer(c), ...(livery === 'police' ? [policeBands(c)] : []), style === 'prius' ? priusFascia(c) : style === 'van' || style === 'cab' ? boxFascia(c) : genericFascia(c), topLayer(c), sideLayer(c, 1), sideLayer(c, -1)];
-  const big = livery === 'cdg' || livery === 'cdg_yellow' || livery === 'police';
+  const big = livery === 'cdg' || livery === 'cdg_yellow' || livery === 'transcab' || livery === 'police';
   const inp = { shape, width: big ? 2048 : 1536, height: big ? 1024 : 512, region: regionFn(style, shape), layers, paintOrm: PAINT_ORM };
   t = asyncBaker?.(style, inp) ?? bake(inp);
   texSets.set(key, t);

@@ -12,7 +12,7 @@ import { SPECS, STYLE_CFG, getBodyMaterial, getStyle, glassMaterial, lodShadowBo
 export type CarStyle = 'sedan' | 'suv' | 'prius' | 'premium' | 'hatch' | 'mpv' | 'van';
 /** Every traffic / parked body type: the lofted cars plus the lorry. */
 export type FleetStyle = CarStyle | 'lorry';
-export type CarLivery = 'private' | 'cdg' | 'cdg_yellow';
+export type CarLivery = 'private' | 'cdg' | 'cdg_yellow' | 'transcab';
 export type TaxiSign = 'TAXI' | 'HIRED' | 'BUSY';
 
 export interface SedanOptions {
@@ -49,6 +49,8 @@ const signMats = new Map<string, THREE.Material>();
 const FLEET_COLOR: Record<Exclude<CarLivery, 'private'>, string> = {
   cdg: '#1f6ee8',
   cdg_yellow: '#f7d000',
+  // Trans-Cab: all-red Prius (dated Temple St photo, 2025-02-24)
+  transcab: '#b5121b',
 };
 
 function canvasTex(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void) {
@@ -92,21 +94,26 @@ function getPaint(color: string) {
   return m;
 }
 
+/** Roof sign material for a taxi of this livery (hero traffic swaps it as the taxi's state changes). */
+export function taxiSignMaterial(sign: TaxiSign, livery: CarLivery) {
+  return getSign(sign, livery === 'cdg_yellow', livery === 'transcab');
+}
+
 /** Roof sign LED: green TAXI when free, red HIRED / BUSY otherwise. */
-function getSign(sign: TaxiSign, yellow = false) {
-  const key = `${sign}-${yellow}`;
+function getSign(sign: TaxiSign, yellow = false, trans = false) {
+  const key = `${sign}-${yellow}-${trans}`;
   let m = signMats.get(key);
   if (m) return m;
   // Dot-matrix LED behind smoked glass: green TAXI when free, red HIRED / BUSY otherwise.
   const tex = canvasTex(512, 144, (ctx) => {
     // lower half: side panel of the sign in the fleet colour with the ComfortDelGro name
-    ctx.fillStyle = yellow ? FLEET_COLOR.cdg_yellow : FLEET_COLOR.cdg;
+    ctx.fillStyle = trans ? '#f4f4f2' : yellow ? FLEET_COLOR.cdg_yellow : FLEET_COLOR.cdg;
     ctx.fillRect(0, 72, 512, 72);
     ctx.font = "700 40px 'Trebuchet MS', 'Arial', sans-serif";
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = yellow ? '#1f3f99' : '#ffffff';
-    ctx.fillText('ComfortDelGro', 256, 110, 470);
+    ctx.fillStyle = trans ? '#b5121b' : yellow ? '#1f3f99' : '#ffffff';
+    ctx.fillText(trans ? 'TRANS-CAB  6555 3333' : 'ComfortDelGro', 256, 110, 470);
     ctx.fillStyle = '#060708';
     ctx.fillRect(0, 0, 512, 72);
     const g = document.createElement('canvas');
@@ -208,7 +215,11 @@ export function buildSedan(opts: SedanOptions): SedanParts {
   far.push(farBody);
   const detail: THREE.Object3D[] = [];
   const small: THREE.Object3D[] = [];
-  if (taxi) near.push(add(signGeometry(o.style).face, getSign(o.sign ?? 'TAXI', o.livery === 'cdg_yellow')));
+  if (taxi) {
+    const sm = add(signGeometry(o.style).face, getSign(o.sign ?? 'TAXI', o.livery === 'cdg_yellow', o.livery === 'transcab'));
+    sm.userData.taxiSign = true;
+    near.push(sm);
+  }
   // Number plates on both ends.
   const plateMat = new THREE.MeshStandardMaterial({ map: plateTexture(o.plate, o.plateStyle ?? 'black'), roughness: 0.35, metalness: 0.1 });
   add(plateGeometry(o.style), plateMat);
