@@ -25,7 +25,7 @@ import { WebGLPathTracer } from 'three-gpu-pathtracer';
 import { BVHShaderGLSL, CENTER } from 'three-mesh-bvh';
 // @ts-ignore: deep import without type declarations (the worker build of three-mesh-bvh)
 import { GenerateMeshBVHWorker } from 'three-mesh-bvh/src/workers/GenerateMeshBVHWorker.js';
-import { buildEnvironment, copySceneLights, gatherForBake, loadSkyHdr, nightEnvironment, releaseBakeTextures, sceneHemisphere } from '../photoMode';
+import { buildEnvironment, copySceneLights, disposePathTracer, gatherForBake, loadSkyHdr, nightEnvironment, releaseBakeTextures, sceneHemisphere } from '../photoMode';
 import { GI_TEXELS, type GiGrid } from './giFormat';
 import { zoneDims, type GiZone } from './giZones';
 
@@ -418,11 +418,15 @@ export async function bakeZoneProbes(host: ProbeBakeHost, zone: GiZone, opts: Pr
     const m = [v[0], v[1], v[2], v[3], v[4], v[5], v[10], v[11], v[6], v[7], v[8], v[9]];
     for (let t = 0; t < 12; t++) data[o + 12 + t] = toH(m[t]);
   }
+  try {
+    disposePathTracer(pt, new Set([posTex]));
+  } catch (err) {
+    log(`tracer dispose: ${String(err)}`);
+  }
   posTex.dispose();
   env.dispose();
   if (bg !== env) bg.dispose();
   worker.dispose?.();
-  pt.dispose();
   const ms = performance.now() - t0;
   const grid: GiGrid = {
     zone: zone.id, night: host.night, nx, ny, nz, ox: G.ox, y0: zone.y0, oz: G.oz, step: zone.step, ux: zone.ux, uz: zone.uz,

@@ -51,6 +51,9 @@ All third-party textures and HDRIs in this project are CC0 (public domain). Libr
 - **3d-tiles-renderer**, Apache-2.0. https://github.com/NASA-AMMOS/3DTilesRendererJS
 - **N8AO** (screen-space ambient occlusion) by N8python, ISC. https://github.com/N8python/n8ao
 - **postprocessing** (peer dependency of N8AO) by Raoul van Rüschen, Zlib. https://github.com/pmndrs/postprocessing
+- **three-gpu-pathtracer** by Garrett Johnson, MIT. https://github.com/gkjohnson/three-gpu-pathtracer (photo mode, and the baked-GI probe bake in `src/game/gi/giProbeBake.ts`, which reuses its path tracing shader with probe rays)
+- **three-mesh-bvh** by Garrett Johnson, MIT. https://github.com/gkjohnson/three-mesh-bvh (ray queries for the GI bakes)
+- Baked GI techniques, implemented from the published descriptions (no third-party code): equal-area octahedral mapping (C. Clarberg, "Fast Equal-Area Mapping of the (Hemi)Sphere using SIMD", JGT 2008); probe visibility by Chebyshev's inequality on depth moments (Majercik et al., "Dynamic Diffuse Global Illumination with Ray-Traced Irradiance Fields", JCGT 2019); irradiance as L1 spherical harmonics (Ramamoorthi and Hanrahan 2001).
 
 ## People
 

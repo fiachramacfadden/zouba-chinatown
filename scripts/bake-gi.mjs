@@ -42,7 +42,7 @@ for (let b = 0; b < zones.length; b += batch) {
   await page.setViewport({ width: 1280, height: 800 });
   page.on('console', (m) => {
     const t = m.text();
-    if (/^\[gibake\]/.test(t) || m.type() === 'error') console.log(`${((Date.now() - t0) / 1000).toFixed(0).padStart(6)}s ${t.slice(0, 400)}`);
+    if (/^\[gibake\]/.test(t) || m.type() === 'error' || process.env.GI_VERBOSE) console.log(`${((Date.now() - t0) / 1000).toFixed(0).padStart(6)}s ${t.slice(0, 400)}`);
   });
   page.on('pageerror', (e) => console.log('PAGEERR ' + e.message.slice(0, 300)));
   const q = `skipTitle&gfx=high&nogi&bakegi=${list.join(',')}&gistates=${states}&gispp=${spp}&gibounces=${bounces}&gidepth=${depth}&gitile=${tile}&giwait=${wait}`;

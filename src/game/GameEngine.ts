@@ -2274,8 +2274,10 @@ export class GameEngine {
    * (the player is moved there so rooms and detail build), then baked once per light state. Results
    * land on window.__giOut as base64 .bin files; window.__giDone is set at the end (scripts/bake-gi.mjs).
    */
-  private async bakeGiProbes() {
-    const q = new URLSearchParams(location.search);
+  private async bakeGiProbes(query = location.search) {
+    const q = new URLSearchParams(query);
+    (window as any).__giRebake = (qs: string) => this.bakeGiProbes(qs); // dev: bake again without a reload
+    (window as any).__giDone = false;
     const log = (s: string) => console.log('[gibake] ' + s);
     const W = window as any;
     W.__giOut = {};

@@ -2161,3 +2161,33 @@ export function copySceneLights(scene: THREE.Scene, target: THREE.Scene, center:
   });
   return n;
 }
+
+/** Free a WebGLPathTracer and every texture its uniforms hold (its own dispose() fails in 0.0.23). */
+export function disposePathTracer(pt: any, keep: Set<unknown> = new Set()) {
+  const seen = new Set<unknown>(keep);
+  const free = (v: any, depth: number) => {
+    if (!v || typeof v !== 'object' || seen.has(v)) return;
+    seen.add(v);
+    if (v.isTexture) {
+      if (v.renderTarget) {
+        v.renderTarget.dispose();
+        v.renderTarget.fsQuad?.material.dispose();
+      } else v.dispose();
+      return;
+    }
+    if (typeof v.dispose === 'function') v.dispose();
+    if (depth > 0 && !Array.isArray(v)) for (const k of Object.keys(v)) free(v[k], depth - 1);
+  };
+  for (const r of [pt._pathTracer, pt._lowResPathTracer]) {
+    r.dispose();
+    r._blendQuad.material.dispose();
+    const mat = r.material;
+    for (const k in mat.uniforms) free(mat.uniforms[k].value, 1);
+    mat.dispose();
+  }
+  pt._quad.dispose();
+  pt._quad.material.dispose();
+  pt._colorBackground?.dispose();
+  pt._generator.geometry?.dispose();
+  pt._generator.bvh = null;
+}
