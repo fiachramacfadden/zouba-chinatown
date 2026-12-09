@@ -604,7 +604,8 @@ function surface(s: SignSpec, I: SurfIn): Surf {
         c = scale(c, 1 - 0.05 * clamp01(lamp - 1));
         p.c = c;
         lamp *= (1 - bug * 0.9) * (1 - sa * 0.85) * (1 - st * 0.3) * (1 - flm * 0.1) * (1 - jn * 0.7);
-        p.emit = lamp * 0.6 * (1 - age * 0.12);
+        // (the colour the light passes through is the face material's: albedo squared, materials.ts)
+        p.emit = Math.min(1, lamp * 0.6 * (1 - age * 0.12));
       },
       swatch(p, u, x, y) { swatchPlain(p, [0.62, 0.63, 0.64], 0.4, 1, x, y); },
     };

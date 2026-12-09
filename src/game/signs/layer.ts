@@ -143,7 +143,7 @@ export class SignLayer {
       if (!l) buckets.set(k, (l = []));
       l.push(it);
     }
-    const faceMat = faceMaterial({ tex: { albedo: tex, normal: null, orm: null, bytes: 0 }, level: 2, side: THREE.DoubleSide });
+    const faceMat = faceMaterial({ tex: { albedo: tex, normal: null, orm: null, bytes: 0 }, level: 2, side: THREE.DoubleSide, transmit: true });
     faceMat.name = 'sign:face:far';
     const hwMat = hardwareMaterial(2);
     const v = new THREE.Vector3(), nm = new THREE.Matrix3();
@@ -299,7 +299,7 @@ export class SignLayer {
   private promote(it: Item, level: number, t: FaceTex) {
     const old = it.near;
     const tex = faceTextures(t);
-    const mat = faceMaterial({ tex, level: level as 0 | 1, finish: finishOf(it.spec), side: twoSided(it.spec) ? THREE.DoubleSide : THREE.FrontSide });
+    const mat = faceMaterial({ tex, level: level as 0 | 1, finish: finishOf(it.spec), side: twoSided(it.spec) ? THREE.DoubleSide : THREE.FrontSide, transmit: finishOf(it.spec) === 'plastic' && it.spec.lit });
     const g = it.built!.lod(level as Q), meshes: THREE.Mesh[] = [];
     const add = (geo: THREE.BufferGeometry | null, m: THREE.Material, shadow: boolean) => {
       if (!geo) return;

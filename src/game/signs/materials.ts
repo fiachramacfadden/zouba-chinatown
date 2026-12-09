@@ -58,6 +58,12 @@ export interface FaceMatOpts {
   glow?: number;
   dayGlow?: number;
   side?: THREE.Side;
+  /**
+   * light passes THROUGH the face (light boxes): printed or vinyl colour filters it over its
+   * thickness, so the emitted colour is about albedo squared, and ink keeps its colour and contrast
+   * against a lit white ground instead of washing out. Otherwise (a lamp washing a board) albedo.
+   */
+  transmit?: boolean;
 }
 const TILE: Record<string, number> = { plastic: 0.07, castpaint: 0.09, concrete: 0.25, powder: 0.06 };
 
@@ -77,15 +83,15 @@ export function faceMaterial(o: FaceMatOpts): THREE.MeshStandardMaterial {
   const det = fine && o.level === 0 ? detail(o.finish ?? 'castpaint') : null;
   if (det) m.userData.extraSamplers = [det];
   const glow = { value: new THREE.Vector2(o.glow ?? SIGN_GLOW, o.dayGlow ?? 0.04) };
-  const uni = { uSignNight: SIGN_NIGHT, uGlow: glow, uDetail: { value: det }, uDetailK: { value: new THREE.Vector3(1 / TILE[o.finish ?? 'castpaint'], 0.35, 0.25) } };
+  const uni = { uSignNight: SIGN_NIGHT, uGlow: glow, uTransmit: { value: o.transmit ? 1 : 0 }, uDetail: { value: det }, uDetailK: { value: new THREE.Vector3(1 / TILE[o.finish ?? 'castpaint'], 0.35, 0.25) } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uni);
     if (det)
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 duv;\nvarying vec2 vDuv;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvDuv = duv;');
     let f = sh.fragmentShader;
-    f = f.replace('#include <common>', `#include <common>\nuniform float uSignNight;\nuniform vec2 uGlow;\n${det ? 'uniform sampler2D uDetail;\nuniform vec3 uDetailK;\nvarying vec2 vDuv;' : ''}`);
+    f = f.replace('#include <common>', `#include <common>\nuniform float uSignNight;\nuniform vec2 uGlow;\nuniform float uTransmit;\n${det ? 'uniform sampler2D uDetail;\nuniform vec3 uDetailK;\nvarying vec2 vDuv;' : ''}`);
     // lamp pattern from the albedo's alpha: the face glows in its own colours
-    f = f.replace('#include <emissivemap_fragment>', '#ifdef USE_MAP\n totalEmissiveRadiance += sampledDiffuseColor.rgb * sampledDiffuseColor.a * mix( uGlow.y, uGlow.x, uSignNight );\n#endif');
+    f = f.replace('#include <emissivemap_fragment>', '#ifdef USE_MAP\n totalEmissiveRadiance += mix( sampledDiffuseColor.rgb, sampledDiffuseColor.rgb * sampledDiffuseColor.rgb * 1.35, uTransmit ) * sampledDiffuseColor.a * mix( uGlow.y, uGlow.x, uSignNight );\n#endif');
     if (fine) {
       f = f.replace(
         '#include <roughnessmap_fragment>',

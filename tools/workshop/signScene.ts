@@ -111,7 +111,7 @@ export async function signScene(o: BuildOpts, c: SignSceneOpts): Promise<THREE.O
     const box = spec.type === 'lightbox' || (spec.type === 'vertical' && spec.variant === 'box');
     const finish = box || spec.type === 'banner' ? 'plastic' : spec.type === 'pillar' || (spec.type === 'letters' && spec.variant === 'plaster') ? 'concrete' : 'castpaint';
     const cloth = spec.type === 'valance' || spec.type === 'banner' || spec.type === 'small';
-    if (lod.face) s.add(new THREE.Mesh(lod.face, M.faceMaterial({ tex, level: o.lod as 0 | 1 | 2, finish, side: cloth ? THREE.DoubleSide : THREE.FrontSide })));
+    if (lod.face) s.add(new THREE.Mesh(lod.face, M.faceMaterial({ tex, level: o.lod as 0 | 1 | 2, finish, side: cloth ? THREE.DoubleSide : THREE.FrontSide, transmit: box || (o.lod === 2) })));
     if (lod.hw) s.add(new THREE.Mesh(lod.hw, M.hardwareMaterial(o.lod as 0 | 1 | 2)));
     if (lod.lamp) { const lm = new THREE.Mesh(lod.lamp, M.lampMaterial()); lm.userData.noShadow = true; s.add(lm); }
     if (lod.neon && built.neonColor) { const nm = new THREE.Mesh(lod.neon, M.neonMaterial(built.neonColor)); nm.userData.noShadow = true; s.add(nm); }
