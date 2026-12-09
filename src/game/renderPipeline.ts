@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -9,6 +9,7 @@ import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { N8AOPass } from 'n8ao';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import { sgtDate, sunPosition } from './env/sunPosition';
+import { TraaPass } from './traaPass';
 
 /**
  * Photographic render pipeline: hazy Poly Haven sky (IBL + visible sky), screen-space AO,
@@ -128,6 +129,44 @@ const TONE_THREE: Record<ToneCurve, THREE.ToneMapping> = {
   agx: THREE.AgXToneMapping,
 };
 
+/**
+ * The physical camera the game imitates: a phone's main camera (26 mm equivalent, f/1.8), which is what the dated
+ * reference photographs were taken with. Lens terms are at the strength of a phone after its own in-camera
+ * correction: a trace of barrel distortion (about 1% at the corners), lateral colour fringing only towards the
+ * frame edge, and noise shaped like a sensor's (shot noise grows with the square root of the signal, read noise is
+ * a floor), at one pixel's scale whatever the resolution.
+ */
+export const LENS = {
+  /** 35 mm equivalent focal length of the main camera (mm) */
+  focal35: 26,
+  /** barrel distortion k1 on the half-diagonal (0.025: about 1% at the corners after the crop that keeps the frame full) */
+  distortion: 0.025,
+  /** lateral chromatic aberration at the corners (uv units, before the r^2 falloff) */
+  ca: 0.0018,
+};
+/** Vertical field of view (degrees) of a lens of `focal35` mm (35 mm equivalent, 36 mm wide) on a frame of `aspect`. */
+export function lensFovY(focal35: number, aspect: number): number {
+  // a 36 x 24 mm frame: the screen shows its full width when it is wider than 3:2, its full height when narrower
+  const hh = aspect >= 1.5 ? 18 / aspect : 12;
+  return (2 * Math.atan(hh / focal35) * 180) / Math.PI;
+}
+const LENS_GLSL = /* glsl */ `
+// barrel distortion, scaled so the corners stay inside the frame (output uv -> uv read from the render)
+vec2 lensUv(vec2 uv, float k, float aspect) {
+  if (k <= 0.0) return uv;
+  vec2 d = (uv - 0.5) * vec2(aspect, 1.0);
+  float rc = 0.25 * (aspect * aspect + 1.0);
+  float r2 = dot(d, d) / rc;
+  return 0.5 + (uv - 0.5) * (1.0 + k * r2) / (1.0 + k);
+}
+// sensor noise: shot noise (sqrt of the signal) over a read-noise floor, luminance-only, one pixel in size
+float sensorGrain(vec2 px, float t, float l) {
+  vec2 p = fract((px + fract(t * 7.31) * vec2(113.0, 71.0)) * vec2(0.1031, 0.1030));
+  p += dot(p, p.yx + 33.33);
+  float n = fract((p.x + p.y) * p.x) + fract((p.x * 1.7 + p.y) * p.y) - 1.0;
+  return n * (0.25 + 0.75 * sqrt(clamp(l, 0.0, 1.0)));
+}`;
+
 const GradeShader = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
@@ -141,14 +180,18 @@ const GradeShader = {
     uContrast: { value: 0.36 },
     uWarm: { value: 1.0 },
     uSpeedBlur: { value: 0 },
+    uDistort: { value: LENS.distortion },
+    uAspect: { value: 1.6 },
   },
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  vertexShader: 'varying vec2 vUv0; void main(){ vUv0 = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse; uniform vec2 uTexel; uniform float uTime;
-    uniform float uSharpen, uCA, uVignette, uGrain, uSat, uContrast, uWarm, uSpeedBlur;
-    varying vec2 vUv;
+    uniform float uSharpen, uCA, uVignette, uGrain, uSat, uContrast, uWarm, uSpeedBlur, uDistort, uAspect;
+    varying vec2 vUv0;
     float hash(vec2 p){ p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
+    ${LENS_GLSL}
     void main(){
+      vec2 vUv = lensUv(vUv0, uDistort, uAspect);
       vec2 d = vUv - 0.5;
       float r2 = dot(d, d);
       // Lens: lateral chromatic aberration that only shows towards the frame edge.
@@ -176,9 +219,7 @@ const GradeShader = {
       c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, uSat);
       // Natural lens falloff.
       c *= 1.0 - uVignette * smoothstep(0.18, 0.62, length(d * vec2(1.0, 0.82)));
-      // Fine sensor grain, strongest in the mids, breaks up banding in the sky.
-      float g = hash(vUv * 1024.0 + fract(uTime) * 37.0) - 0.5;
-      c += g * uGrain * (1.0 - abs(l * 2.0 - 1.0) * 0.6);
+      c += sensorGrain(gl_FragCoord.xy, uTime, l) * uGrain;
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
     }`,
 };
@@ -204,19 +245,22 @@ function makeFusedOutputMaterial() {
       uContrast: { value: 0.36 },
       uWarm: { value: 1.0 },
       uSpeedBlur: { value: 0 },
+      uDistort: { value: LENS.distortion },
+      uAspect: { value: 1.6 },
+      uCA: { value: LENS.ca },
     },
     vertexShader: /* glsl */ `
       precision highp float;
       uniform mat4 modelViewMatrix; uniform mat4 projectionMatrix;
-      attribute vec3 position; attribute vec2 uv; varying vec2 vUv;
-      void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      attribute vec3 position; attribute vec2 uv; varying vec2 vUv0;
+      void main(){ vUv0 = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
       precision highp float;
       uniform sampler2D tDiffuse; uniform vec2 uTexel; uniform float uTime;
-      uniform float uSharpen, uVignette, uGrain, uSat, uContrast, uWarm, uSpeedBlur;
+      uniform float uSharpen, uVignette, uGrain, uSat, uContrast, uWarm, uSpeedBlur, uDistort, uAspect, uCA;
       #include <tonemapping_pars_fragment>
       #include <colorspace_pars_fragment>
-      varying vec2 vUv;
+      varying vec2 vUv0;
       vec3 tm(vec2 uv) {
       #if defined(NEUTRAL_TONE_MAPPING)
         vec3 c = NeutralToneMapping(texture2D(tDiffuse, uv).rgb);
@@ -229,8 +273,20 @@ function makeFusedOutputMaterial() {
       }
       float hash(vec2 p){ p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
       const vec3 LW = vec3(0.299, 0.587, 0.114);
+      ${LENS_GLSL}
       void main(){
+        vec2 vUv = lensUv(vUv0, uDistort, uAspect);
         vec3 cM = tm(vUv);
+        // lateral chromatic aberration: nothing in the middle of the frame, a fraction of a pixel in the corners
+        {
+          vec2 dd = vUv - 0.5;
+          float rr = dot(dd, dd);
+          if (rr > 0.06 && uCA > 0.0) {
+            vec2 ca = dd * rr * uCA * 4.0;
+            cM.r = tm(vUv - ca).r;
+            cM.b = tm(vUv + ca).b;
+          }
+        }
         vec3 cNW = tm(vUv + vec2(-1.0, -1.0) * uTexel);
         vec3 cNE = tm(vUv + vec2(1.0, -1.0) * uTexel);
         vec3 cSW = tm(vUv + vec2(-1.0, 1.0) * uTexel);
@@ -272,8 +328,7 @@ function makeFusedOutputMaterial() {
         c *= mix(vec3(1.0), tone, uWarm);
         c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, uSat);
         c *= 1.0 - uVignette * smoothstep(0.18, 0.62, length(d * vec2(1.0, 0.82)));
-        float g = hash(vUv * 1024.0 + fract(uTime) * 37.0) - 0.5;
-        c += g * uGrain * (1.0 - abs(l * 2.0 - 1.0) * 0.6);
+        c += sensorGrain(gl_FragCoord.xy, uTime, l) * uGrain;
         gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
       }`,
   });
@@ -549,6 +604,10 @@ export class RenderPipeline {
   readonly meterPass = new MeterPass();
   /** screen-space reflections (high tier, with AO on: it reads the AO pass's depth) */
   readonly ssrPass: SsrPass;
+  /** temporal anti-aliasing (traaPass.ts): medium and high, with the AO pass on (it reads its depth) */
+  readonly traaPass: TraaPass;
+  /** 'traa' (default) or 'spatial' (the older FXAA / SMAA only): ?aa=spatial for A/B */
+  aaMode: 'traa' | 'spatial' = 'traa';
   readonly bloomPass: UnrealBloomPass;
   readonly smaaPass: SMAAPass;
   readonly gradePass: ShaderPass;
@@ -603,20 +662,26 @@ export class RenderPipeline {
     this.composer.addPass(this.aoPass);
     this.ssrPass = new SsrPass(camera, () => (this.aoPass as unknown as { beautyRenderTarget?: THREE.WebGLRenderTarget }).beautyRenderTarget?.depthTexture ?? null);
     this.composer.addPass(this.ssrPass);
+    this.traaPass = new TraaPass(camera, () => (this.aoPass as unknown as { beautyRenderTarget?: THREE.WebGLRenderTarget }).beautyRenderTarget?.depthTexture ?? null);
+    this.composer.addPass(this.traaPass);
     this.composer.addPass(this.meterPass);
 
     this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.16, 0.45, 0.9);
     this.composer.addPass(this.bloomPass);
     this.outputPass = new OutputPass();
     this.composer.addPass(this.outputPass);
-    this.smaaPass = new SMAAPass(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
+    this.smaaPass = new SMAAPass();
     this.composer.addPass(this.smaaPass);
     this.gradePass = new ShaderPass(GradeShader);
     this.composer.addPass(this.gradePass);
     this.fusedPass = new ShaderPass(makeFusedOutputMaterial());
     this.composer.addPass(this.fusedPass);
 
+    if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('aa') === 'spatial') this.aaMode = 'spatial';
     this.setQuality('medium');
+    // ?tone=agx|neutral|aces for look-dev against the dated photographs
+    const tq = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('tone') : null;
+    if (tq === 'agx' || tq === 'neutral' || tq === 'aces') this.setToneCurve(tq);
     this.updateTexel(w, h);
   }
 
@@ -643,13 +708,6 @@ export class RenderPipeline {
       this.aoPass.configuration.denoiseIterations = 2;
       this.aoPass.configuration.denoiseSamples = 8;
     }
-    const fm = this.fusedPass.material;
-    const fxaa = q !== 'low';
-    if (('USE_FXAA' in fm.defines) !== fxaa) {
-      if (fxaa) fm.defines.USE_FXAA = '';
-      else delete fm.defines.USE_FXAA;
-      fm.needsUpdate = true;
-    }
     this.applyPassToggles();
   }
 
@@ -674,8 +732,22 @@ export class RenderPipeline {
     this.ssrPass.enabled = high && ao && this.ssrOn;
     // Daytime bloom (strength 0.16, threshold 0.9) only catches chrome glints: high tier only.
     this.bloomPass.enabled = high || this.night;
+    // temporal AA wherever the depth is there (medium and high with AO); FXAA / SMAA only where it is not
+    const traa = ao && this.aaMode === 'traa';
+    if (traa !== this.traaPass.enabled) this.traaPass.reset();
+    this.traaPass.enabled = traa;
     this.outputPass.enabled = high;
-    this.smaaPass.enabled = high;
+    this.smaaPass.enabled = high && !traa;
+    // the history blend softens a little: the output pass's sharpening (CAS / unsharp mask) makes up for it
+    this.gradePass.uniforms.uSharpen.value = traa ? 0.45 : 0.32;
+    this.fusedPass.uniforms.uSharpen.value = traa ? 0.75 : 0.55;
+    const fm = this.fusedPass.material;
+    const fxaa = this.quality !== 'low' && !traa;
+    if (('USE_FXAA' in fm.defines) !== fxaa) {
+      if (fxaa) fm.defines.USE_FXAA = '';
+      else delete fm.defines.USE_FXAA;
+      fm.needsUpdate = true;
+    }
     this.gradePass.enabled = high;
     this.fusedPass.enabled = !high;
   }
@@ -696,6 +768,8 @@ export class RenderPipeline {
     const pr = this.renderer.getPixelRatio();
     (this.gradePass.uniforms.uTexel.value as THREE.Vector2).set(1 / (w * pr), 1 / (h * pr));
     (this.fusedPass.uniforms.uTexel.value as THREE.Vector2).set(1 / (w * pr), 1 / (h * pr));
+    this.gradePass.uniforms.uAspect.value = w / Math.max(1, h);
+    this.fusedPass.uniforms.uAspect.value = w / Math.max(1, h);
   }
 
   /** `dusk`: night's chain under a sky that is still bright (less bloom and vignette, so the sky does not flare). */
@@ -705,7 +779,8 @@ export class RenderPipeline {
     // Neon and lanterns glow at night; daytime bloom only catches chrome and the sun.
     this.bloomPass.strength = night ? (dusk ? 0.3 : 0.42) : 0.16;
     this.bloomPass.radius = night ? 0.6 : 0.45;
-    this.bloomPass.threshold = night ? (dusk ? 0.86 : 0.7) : 0.9;
+    // a real lens's threshold: what blooms is what clips the sensor at the current exposure (render() divides by it)
+    this.bloomClip = night ? (dusk ? 0.86 : 0.84) : 1.08;
     // night: the warm highlights of tungsten and warm-white LED (set7 night photographs); the temples' own
     // floodlight colours (Buddha Tooth's red-orange) only gain from it
     u.uWarm.value = night ? (dusk ? 0.6 : 1.5) : 1.0;
@@ -755,15 +830,25 @@ export class RenderPipeline {
     this.fusedPass.uniforms.uSpeedBlur.value = v;
   }
 
+  private _db = new THREE.Vector2();
+  /** linear value (after exposure) above which the lens blooms: the sensor's clip point */
+  private bloomClip = 1.08;
   render(time: number) {
     this.gradePass.uniforms.uTime.value = time;
     this.fusedPass.uniforms.uTime.value = time;
     this.fusedPass.uniforms.toneMappingExposure.value = this.renderer.toneMappingExposure;
+    this.bloomPass.threshold = this.bloomClip / Math.max(0.05, this.renderer.toneMappingExposure);
     if (this.skyMesh) this.skyMesh.position.copy(this.camera.position);
     // the materials write their mirror reflectance into alpha only for the frame the SSR pass reads
     const flag = this.ssrPass.flag;
     if (flag) flag.x = this.ssrPass.enabled ? 1 : 0;
-    this.composer.render();
+    const db = this.renderer.getDrawingBufferSize(this._db);
+    this.traaPass.jitter(db.x, db.y);
+    try {
+      this.composer.render();
+    } finally {
+      this.traaPass.unjitter();
+    }
     if (flag) flag.x = 0;
   }
 
@@ -774,7 +859,7 @@ export class RenderPipeline {
    * veiled in haze and blended into the fog colour at the horizon.
    */
   loadDaySky(onReady: (envTex: THREE.Texture) => void, onError: () => void) {
-    const rgbe = new RGBELoader();
+    const rgbe = new HDRLoader();
     rgbe.setDataType(THREE.FloatType);
     rgbe.load(
       DAY_HDRI_URL,
@@ -870,6 +955,7 @@ export class RenderPipeline {
   dispose() {
     this.meterPass.dispose();
     this.ssrPass.dispose();
+    this.traaPass.dispose();
     this.composer.dispose();
   }
 }

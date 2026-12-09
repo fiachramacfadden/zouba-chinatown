@@ -16,9 +16,9 @@ let nextId = 1;
 let broken = typeof Worker === 'undefined';
 
 function fill(tex: BakedTextures, a: BakedArrays) {
-  (tex.map.image.data as Uint8ClampedArray).set(a.col);
-  (tex.orm.image.data as Uint8ClampedArray).set(a.orm);
-  (tex.emissive.image.data as Uint8ClampedArray).set(a.emi);
+  ((tex.map.image as { data: unknown }).data as Uint8ClampedArray).set(a.col);
+  ((tex.orm.image as { data: unknown }).data as Uint8ClampedArray).set(a.orm);
+  ((tex.emissive.image as { data: unknown }).data as Uint8ClampedArray).set(a.emi);
   tex.map.needsUpdate = tex.orm.needsUpdate = tex.emissive.needsUpdate = true;
   // written once: the arrays go after this upload (~24 MB a car model)
   releaseDataAfterUpload(tex.map);

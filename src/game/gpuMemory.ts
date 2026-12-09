@@ -54,7 +54,7 @@ export function releaseDataAfterUpload(t: THREE.Texture) {
 export let textureBytesReleased = 0;
 
 /** Drop a source's pixels now (its texture must already be on the GPU). */
-export function releaseSource(src: THREE.Source) {
+export function releaseSource(src: THREE.TextureSource<unknown>) {
   const d: any = src.data;
   if (!d || d.zbReleased) return;
   const w = d.width ?? 0, h = d.height ?? 0;

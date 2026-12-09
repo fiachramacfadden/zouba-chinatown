@@ -1,0 +1,349 @@
+/**
+ * The WebGPU render path (?renderer=webgpu): three's WebGPURenderer with a TSL node post chain.
+ *
+ *   scene pass (MRT: colour, normal, velocity, diffuse colour, metalness/roughness)
+ *     -> high:   SSGI (screen-space indirect light and AO, 2 slices x 8 steps, temporally filtered) + SSR
+ *        medium: GTAO (contact AO)
+ *        low:    nothing
+ *     -> TRAA (temporal reprojection AA with per-pixel velocity) -> sharpen
+ *     -> lens: barrel distortion, edge-only lateral colour, bloom over the sensor's clip point
+ *     -> tone curve (renderer.toneMapping) and sRGB -> vignette and sensor grain
+ *
+ * This file is only loaded when the WebGPU path was chosen (webgpu/choose.ts), so the WebGL build pays nothing.
+ * It mirrors the parts of RenderPipeline (renderPipeline.ts) that the engine calls; the WebGL-only internals
+ * (EffectComposer passes) are stubs here. What the WebGPU path does not draw yet is listed in
+ * docs/tech/RENDERER.md: every onBeforeCompile hook (the baked GI volume, world AO, road and facade detail
+ * shaders) and every ShaderMaterial (they are hidden, see hideIncompatible()).
+ */
+import * as THREE from 'three/webgpu';
+import {
+  pass, mrt, output, normalView, velocity, diffuseColor, metalness, roughness, directionToColor, colorToDirection, sample,
+  vec2, vec3, vec4, float, uniform, uv, screenUV, length, dot, smoothstep, mix, clamp, sqrt, fract, renderOutput, Fn,
+  atan, asin, max, min, pow, normalize, positionWorld, cameraPosition, texture, select, time, screenCoordinate,
+} from 'three/tsl';
+import { traa } from 'three/examples/jsm/tsl/display/TRAANode.js';
+import { ao } from 'three/examples/jsm/tsl/display/GTAONode.js';
+import { ssgi } from 'three/examples/jsm/tsl/display/SSGINode.js';
+import { ssr } from 'three/examples/jsm/tsl/display/SSRNode.js';
+import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
+import { sharpen } from 'three/examples/jsm/tsl/display/SharpenNode.js';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
+import {
+  type GfxQuality, type ToneCurve, DAY_EXPOSURE, DAY_HDRI_URL, DAY_HAZE, LENS, SKY_TUNE, SKY_YAW, SUN_DIR, processDayHdr, skyWarpEl,
+} from '../renderPipeline';
+
+const TONE: Record<ToneCurve, THREE.ToneMapping> = { aces: THREE.ACESFilmicToneMapping, neutral: THREE.NeutralToneMapping, agx: THREE.AgXToneMapping };
+const TONE_GAIN: Record<ToneCurve, number> = { aces: 1, neutral: 1.0, agx: 1.2 };
+const DAY_SKY_URL = '/textures/sky_kloofendal_48d_top.jpg';
+
+/** Create the renderer for this path. `init()` must resolve before the first frame (the engine waits for it). */
+export function createWebGPURenderer(): THREE.WebGPURenderer {
+  const r = new THREE.WebGPURenderer({ antialias: false, powerPreference: 'high-performance' });
+  return r;
+}
+
+/** Hide what this path cannot draw yet (ShaderMaterial / RawShaderMaterial); returns how many meshes were hidden. */
+export function hideIncompatible(scene: THREE.Object3D, seen: Set<string>): number {
+  let n = 0;
+  scene.traverse((o) => {
+    const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    if (!m || !o.visible) return;
+    const list = Array.isArray(m) ? m : [m];
+    const bad = list.find((x) => (x as THREE.ShaderMaterial).isShaderMaterial && !(x as unknown as { isNodeMaterial?: boolean }).isNodeMaterial);
+    if (!bad) return;
+    o.visible = false;
+    o.userData.zbHiddenWebGPU = true;
+    seen.add(bad.name || o.name || bad.type);
+    n++;
+  });
+  return n;
+}
+
+export class WebGPUPipeline {
+  readonly isWebGPU = true;
+  quality: GfxQuality = 'medium';
+  tone: ToneCurve = 'neutral';
+  ssrOn = true;
+  aaMode: 'traa' | 'spatial' = 'traa';
+  /** the engine reads .lum for eye adaptation; 0 = no reading (the engine falls back to its roof estimate) */
+  readonly meterPass = { lum: 0, every: 6 };
+  // stubs for the engine's WebGL-only hooks
+  readonly ssrPass = { flag: null as THREE.Vector4 | null, enabled: false };
+  readonly aoPass = { configuration: { intensity: 1, aoRadius: 1, distanceFalloff: 1 } as Record<string, unknown>, enabled: true };
+  readonly bloomPass = { strength: 0.16, radius: 0.45, threshold: 0.9, enabled: true };
+  readonly gradePass = { uniforms: {} as Record<string, { value: unknown }> };
+  readonly composer = { render: () => this.render(0), setSize: () => {}, setPixelRatio: () => {} };
+  /** names of the materials hidden because this path cannot draw them yet */
+  readonly hidden = new Set<string>();
+
+  private post: THREE.RenderPipeline;
+  private baseExposure = DAY_EXPOSURE;
+  private adapt = 1;
+  private night = false;
+  private dusk = false;
+  private underPressure = false;
+  private skyMesh: THREE.Mesh | null = null;
+  private skyHaze: any = uniform(new THREE.Color().copy(DAY_HAZE));
+  private uSpeedBlur = uniform(0);
+  private uVignette = uniform(0.08);
+  private uGrain = uniform(0.015);
+  private uSat = uniform(1.12);
+  private uContrast = uniform(0.36);
+  private uWarm = uniform(1.0);
+  private uDistort = uniform(LENS.distortion);
+  private uCA = uniform(LENS.ca);
+  private uAspect = uniform(1.6);
+  private uBloomThreshold = uniform(0.9);
+  private uBloomStrength = uniform(0.16);
+  private frames = 0;
+
+  constructor(
+    private renderer: THREE.WebGPURenderer,
+    private scene: THREE.Scene,
+    private camera: THREE.PerspectiveCamera,
+    w: number,
+    h: number
+  ) {
+    renderer.toneMapping = TONE[this.tone];
+    renderer.toneMappingExposure = DAY_EXPOSURE * TONE_GAIN[this.tone];
+    this.post = new THREE.RenderPipeline(renderer);
+    this.post.outputColorTransform = false;
+    this.uAspect.value = w / Math.max(1, h);
+    if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('aa') === 'spatial') this.aaMode = 'spatial';
+    const tq = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('tone') : null;
+    if (tq === 'agx' || tq === 'neutral' || tq === 'aces') {
+      this.tone = tq;
+      renderer.toneMapping = TONE[tq];
+      this.applyExposure();
+    }
+    this.build();
+  }
+
+  /** (Re)build the node graph for the current tier. */
+  private build() {
+    const q = this.quality;
+    const cam = this.camera;
+    const scenePass = pass(this.scene, cam);
+    const high = q === 'high';
+    const medium = q === 'medium';
+    const outputs: Record<string, unknown> = { output, velocity };
+    if (high || medium) outputs.normal = directionToColor(normalView);
+    if (high) {
+      outputs.diffuseColor = diffuseColor;
+      outputs.metalrough = vec2(metalness, roughness);
+    }
+    scenePass.setMRT(mrt(outputs as never));
+    if (outputs.normal) scenePass.getTexture('normal').type = THREE.UnsignedByteType;
+    if (outputs.diffuseColor) scenePass.getTexture('diffuseColor').type = THREE.UnsignedByteType;
+    if (outputs.metalrough) scenePass.getTexture('metalrough').type = THREE.UnsignedByteType;
+    const color = scenePass.getTextureNode('output');
+    const depth = scenePass.getTextureNode('depth');
+    const vel = scenePass.getTextureNode('velocity');
+    let lit: any = color;
+    if ((high || medium) && !this.underPressure) {
+      const nTex = scenePass.getTextureNode('normal');
+      const sceneNormal = sample((c: any) => colorToDirection(nTex.sample(c)));
+      if (high) {
+        // indirect light from what is on screen (the sunlit paving into the five-foot way, a red wall onto the
+        // pavement) and its occlusion; the baked GI volume carries the rest on the WebGL path
+        const gi: any = ssgi(color, depth, sceneNormal, cam);
+        gi.sliceCount.value = 2;
+        gi.stepCount.value = 8;
+        gi.radius.value = 6;
+        gi.giIntensity.value = 3;
+        gi.thickness.value = 0.6;
+        const diff = scenePass.getTextureNode('diffuseColor');
+        lit = vec4(color.rgb.mul(gi.a).add(diff.rgb.mul(gi.rgb)), color.a);
+        if (this.ssrOn) {
+          const mr = scenePass.getTextureNode('metalrough');
+          const refl: any = ssr(lit, depth, sceneNormal, { metalnessNode: mr.r, roughnessNode: mr.g, camera: cam, reflectNonMetals: true } as never);
+          refl.maxDistance.value = 45;
+          refl.thickness.value = 0.25;
+          refl.resolutionScale = 0.5;
+          lit = vec4(mix(lit.rgb, refl.rgb, refl.a) as any, float(1));
+        }
+      } else {
+        // contact AO only, as on the WebGL path (N8AO 0.7 m)
+        const a: any = ao(depth, sceneNormal, cam);
+        a.radius.value = 0.7;
+        a.resolutionScale = 0.5;
+        lit = vec4(color.rgb.mul(a.getTextureNode().r), color.a);
+      }
+    }
+    // temporal AA: per-pixel velocity, so moving people and cars reproject too
+    let aa: any = lit;
+    if (this.aaMode === 'traa') aa = traa(lit, depth, vel, cam);
+    // lens: barrel distortion and edge-only lateral colour, read from the anti-aliased frame
+    const aaTex: any = aa.getTextureNode ? aa.getTextureNode() : aa;
+    const lensUv = Fn(() => {
+      const u = uv();
+      const d = u.sub(0.5).mul(vec2(this.uAspect, 1));
+      const rc = this.uAspect.mul(this.uAspect).add(1).mul(0.25);
+      const r2 = dot(d, d).div(rc);
+      return u.sub(0.5).mul(r2.mul(this.uDistort).add(1)).div(this.uDistort.add(1)).add(0.5);
+    })();
+    const dd = lensUv.sub(0.5);
+    const rr = dot(dd, dd);
+    const ca = dd.mul(rr).mul(this.uCA).mul(4);
+    const hdr = vec3(aaTex.sample(lensUv.sub(ca)).r, aaTex.sample(lensUv).g, aaTex.sample(lensUv.add(ca)).b);
+    // bloom over what clips the sensor at the current exposure (a real lens's veiling glare, not a soft glow)
+    const bl: any = bloom(vec4(hdr, 1), this.uBloomStrength, 0.45, this.uBloomThreshold);
+    const withBloom = hdr.add(bl.rgb);
+    // tone curve + sRGB, then the camera's own picture profile (same as the WebGL fused pass)
+    const toned: any = renderOutput(vec4(withBloom, 1));
+    let c: any = clamp(toned.rgb, 0, 1);
+    const l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    const s = c.mul(c).mul(c.mul(-2).add(3));
+    c = mix(c, s, this.uContrast);
+    const warm = mix(vec3(1, 1, 1), vec3(1.022, 1.0, 0.968), smoothstep(0.35, 0.95, l));
+    c = c.mul(mix(vec3(1, 1, 1), warm, this.uWarm));
+    c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, this.uSat);
+    const dv = uv().sub(0.5);
+    c = c.mul(float(1).sub(this.uVignette.mul(smoothstep(0.18, 0.62, length(dv.mul(vec2(1, 0.82)))))));
+    // sensor noise: shot noise over a read-noise floor, one pixel in size
+    const px = screenCoordinate.xy.add(fract(time.mul(7.31)).mul(vec2(113, 71))).mul(vec2(0.1031, 0.103));
+    const p1 = fract(px);
+    const p2 = p1.add(dot(p1, p1.yx.add(33.33)));
+    const n = fract(p2.x.add(p2.y).mul(p2.x)).add(fract(p2.x.mul(1.7).add(p2.y).mul(p2.y))).sub(1);
+    c = c.add(n.mul(this.uGrain).mul(sqrt(clamp(l, 0, 1)).mul(0.75).add(0.25)));
+    let out: any = vec4(clamp(c, 0, 1) as any, float(1));
+    if (this.aaMode === 'traa') out = sharpen(out, 0.25);
+    this.post.outputNode = out;
+    this.post.needsUpdate = true;
+  }
+
+  setToneCurve(t: ToneCurve, gain?: number) {
+    this.tone = t;
+    if (gain !== undefined) TONE_GAIN[t] = gain;
+    this.renderer.toneMapping = TONE[t];
+    this.applyExposure();
+    this.build();
+  }
+
+  setAdapt(a: number) {
+    if (Math.abs(a - this.adapt) < 0.002) return;
+    this.adapt = a;
+    this.applyExposure();
+  }
+
+  private applyExposure() {
+    this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[this.tone] * this.adapt;
+  }
+
+  setQuality(q: GfxQuality) {
+    if (q === this.quality && this.frames) return;
+    this.quality = q;
+    this.build();
+  }
+
+  setUnderPressure(p: boolean) {
+    if (p === this.underPressure) return;
+    this.underPressure = p;
+    this.build();
+  }
+
+  applyPassToggles() {
+    this.build();
+  }
+
+  setSize(w: number, h: number) {
+    this.uAspect.value = w / Math.max(1, h);
+  }
+
+  setPixelRatio(_pr: number) {}
+
+  setNight(night: boolean, dusk = false) {
+    this.night = night;
+    this.dusk = dusk;
+    this.uBloomStrength.value = night ? (dusk ? 0.3 : 0.42) : 0.16;
+    this.uWarm.value = night ? (dusk ? 0.6 : 1.5) : 1.0;
+    this.uVignette.value = night ? (dusk ? 0.12 : 0.2) : 0.08;
+    this.uGrain.value = night ? 0.025 : 0.015;
+    this.uSat.value = night ? (dusk ? 0.95 : 1.12) : 1.12;
+    this.uContrast.value = night ? (dusk ? 0.24 : 0.3) : 0.36;
+    this.baseExposure = night ? (dusk ? 1.0 : 1.2) : DAY_EXPOSURE;
+    this.bloomClip = night ? (dusk ? 0.86 : 0.84) : 1.08;
+    this.applyExposure();
+    if (this.skyMesh) this.skyMesh.visible = !night;
+  }
+  private bloomClip = 1.08;
+
+  warmIdlePasses() {}
+
+  setSpeedBlur(v: number) {
+    this.uSpeedBlur.value = v;
+  }
+
+  setHaze(c: THREE.Color) {
+    (this.skyHaze.value as THREE.Color).copy(c);
+  }
+
+  render(_time: number) {
+    if (this.skyMesh) this.skyMesh.position.copy(this.camera.position);
+    this.uBloomThreshold.value = this.bloomClip / Math.max(0.05, this.renderer.toneMappingExposure);
+    // newly added ShaderMaterial meshes are hidden every second (this path cannot draw them yet)
+    if (this.frames++ % 60 === 0) hideIncompatible(this.scene, this.hidden);
+    this.post.render();
+  }
+
+  /** Day sky: the same HDRI and the same processing as the WebGL path, the visible dome as a TSL node material. */
+  loadDaySky(onReady: (envTex: THREE.Texture) => void, onError: () => void) {
+    new HDRLoader().setDataType(THREE.FloatType).load(
+      DAY_HDRI_URL,
+      (hdr) => {
+        const img = hdr.image as { data: Float32Array; width: number; height: number };
+        img.data = processDayHdr(img.data, img.width, img.height);
+        hdr.needsUpdate = true;
+        hdr.mapping = THREE.EquirectangularReflectionMapping;
+        // the WebGPU renderer prefilters an equirect environment itself (PMREM on first use)
+        this.scene.environment = hdr;
+        onReady(hdr);
+      },
+      undefined,
+      onError
+    );
+    new THREE.TextureLoader().load(DAY_SKY_URL, (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearFilter;
+      const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false });
+      // elevation remap as skyWarpEl() (renderPipeline.ts): a lookup baked into 91 steps, linear between them
+      const lut = new Float32Array(91);
+      for (let e = 0; e <= 90; e++) lut[e] = skyWarpEl(e) / 90;
+      const lutTex = new THREE.DataTexture(lut, 91, 1, THREE.RedFormat, THREE.FloatType);
+      lutTex.minFilter = lutTex.magFilter = THREE.LinearFilter;
+      lutTex.needsUpdate = true;
+      mat.colorNode = Fn(() => {
+        const d = normalize(positionWorld.sub(cameraPosition));
+        const el = max(d.y, 0);
+        const u = fract(atan(d.z, d.x).add(SKY_YAW).div(Math.PI * 2).add(0.5));
+        const eo = asin(clamp(el, 0, 1)).mul(180 / Math.PI);
+        const v = texture(lutTex, vec2(eo.div(90).mul(90 / 91).add(0.5 / 91), 0.5)).r;
+        let sky: any = texture(tex, vec2(u, max(v, 0.004))).rgb.mul(SKY_TUNE.exposure);
+        const sl = dot(sky, vec3(0.2126, 0.7152, 0.0722));
+        sky = max(mix(vec3(sl), sky, SKY_TUNE.sat), 0);
+        sky = mix(sky, this.skyHaze.mul(max(1, sl)), float(SKY_TUNE.veil).mul(pow(float(1).sub(el), 2).mul(0.45).add(0.55)));
+        const haze = pow(float(1).sub(el), SKY_TUNE.horizon);
+        let col: any = mix(sky, this.skyHaze, clamp(haze, 0, 1));
+        col = select(d.y.lessThan(0), vec3(this.skyHaze), col);
+        const sd = max(dot(d, vec3(SUN_DIR.x, SUN_DIR.y, SUN_DIR.z)), 0);
+        col = col.add(vec3(1, 0.95, 0.88).mul(pow(sd, 24).mul(0.25).add(pow(sd, 4).mul(0.05))));
+        return col;
+      })();
+      this.skyMesh = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 24), mat);
+      this.skyMesh.frustumCulled = false;
+      this.skyMesh.renderOrder = -1000;
+      this.skyMesh.name = 'photoSky';
+      this.skyMesh.visible = !this.night;
+      this.scene.add(this.skyMesh);
+    });
+  }
+
+  dispose() {
+    this.post.dispose();
+  }
+}
+
+// keep min referenced for tree-shaking lint
+void min;

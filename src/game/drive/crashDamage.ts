@@ -146,11 +146,11 @@ uniform vec4 zbLamp;
 uniform vec4 zbState;
 uniform vec2 zbHalf;
 varying vec3 vZbObj;
-float zbHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
-float zbNoise(vec3 p) {
+float zbCarHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float zbCarNoise(vec3 p) {
   vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  float a = zbHash(i), b = zbHash(i + vec3(1.0, 0.0, 0.0)), c = zbHash(i + vec3(0.0, 1.0, 0.0)), d = zbHash(i + vec3(1.0, 1.0, 0.0));
-  float e = zbHash(i + vec3(0.0, 0.0, 1.0)), g = zbHash(i + vec3(1.0, 0.0, 1.0)), h = zbHash(i + vec3(0.0, 1.0, 1.0)), k = zbHash(i + vec3(1.0));
+  float a = zbCarHash(i), b = zbCarHash(i + vec3(1.0, 0.0, 0.0)), c = zbCarHash(i + vec3(0.0, 1.0, 0.0)), d = zbCarHash(i + vec3(1.0, 1.0, 0.0));
+  float e = zbCarHash(i + vec3(0.0, 0.0, 1.0)), g = zbCarHash(i + vec3(1.0, 0.0, 1.0)), h = zbCarHash(i + vec3(0.0, 1.0, 1.0)), k = zbCarHash(i + vec3(1.0));
   return mix(mix(mix(a, b, f.x), mix(c, d, f.x), f.y), mix(mix(e, g, f.x), mix(h, k, f.x), f.y), f.z);
 }
 `;
@@ -166,8 +166,8 @@ const BODY_FRAG_MAP = /* glsl */ `
     zbCore = max(zbCore, smoothstep(0.8, 0.2, rr));
   }
   // paint chipped off in irregular patches near the middle of each hit, fine scratches along the body
-  float zbPatch = smoothstep(0.52, 0.78, zbNoise(vZbObj * 7.0) * 0.65 + zbNoise(vZbObj * 23.0) * 0.35);
-  float zbStreak = smoothstep(0.86, 0.98, sin(vZbObj.y * 110.0 + sin(vZbObj.z * 5.0 + vZbObj.x * 4.0) * 3.0) * 0.5 + 0.5) * step(0.5, zbNoise(vZbObj * 4.0 + 7.0));
+  float zbPatch = smoothstep(0.52, 0.78, zbCarNoise(vZbObj * 7.0) * 0.65 + zbCarNoise(vZbObj * 23.0) * 0.35);
+  float zbStreak = smoothstep(0.86, 0.98, sin(vZbObj.y * 110.0 + sin(vZbObj.z * 5.0 + vZbObj.x * 4.0) * 3.0) * 0.5 + 0.5) * step(0.5, zbCarNoise(vZbObj * 4.0 + 7.0));
   float zbBare = zbCore * clamp(zbPatch + zbStreak * 0.5, 0.0, 1.0);
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.72, zbScuff * 0.45);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.345, 0.35), zbBare * 0.78);
@@ -182,15 +182,15 @@ const BODY_FRAG_MAP = /* glsl */ `
     zbLampHere = smoothstep(0.07, 0.24, max(zbE.r, max(zbE.g, zbE.b)));
   #endif
   float zbSmash = zbOut * zbLampHere;
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.018) + vec3(0.22) * step(0.9, zbHash(floor(vZbObj * 150.0))) + diffuseColor.rgb * 0.08, zbSmash);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.018) + vec3(0.22) * step(0.9, zbCarHash(floor(vZbObj * 150.0))) + diffuseColor.rgb * 0.08, zbSmash);
   // bumper cover gone: the black crash bar and foam behind it
   float zbEnd = step(zbHalf.x - 0.36, vZbObj.z) * zbState.x + step(zbHalf.x - 0.36, -vZbObj.z) * zbState.y;
   float zbBump = zbEnd * step(vZbObj.y, 0.62) * step(0.14, vZbObj.y);
   // black foam absorber with the steel crash beam across it
   float zbBeam = step(0.3, vZbObj.y) * step(vZbObj.y, 0.44);
-  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.035, 0.035, 0.04) * (0.7 + 0.6 * zbNoise(vZbObj * 18.0)), vec3(0.2, 0.2, 0.21), zbBeam), zbBump);
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.035, 0.035, 0.04) * (0.7 + 0.6 * zbCarNoise(vZbObj * 18.0)), vec3(0.2, 0.2, 0.21), zbBeam), zbBump);
   // burnt out: sooty black, rust bloom on the panels
-  float zbRust = smoothstep(0.4, 0.9, zbHash(floor(vZbObj * 6.0)) * 0.6 + zbHash(floor(vZbObj * 23.0)) * 0.4);
+  float zbRust = smoothstep(0.4, 0.9, zbCarHash(floor(vZbObj * 6.0)) * 0.6 + zbCarHash(floor(vZbObj * 23.0)) * 0.4);
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.03, 0.028, 0.026), vec3(0.16, 0.07, 0.035), zbRust * 0.6), zbState.z);
 `;
 
@@ -199,7 +199,7 @@ uniform vec4 zbCrack[4];
 uniform vec4 zbGone;
 varying vec3 vZbObj;
 varying vec3 vZbN;
-float zbHashG(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float zbCarHashG(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float zbWeb(vec3 p, vec3 n, vec4 c) {
   if (c.w <= 0.0) return 0.0;
   vec3 d = p - c.xyz;
@@ -209,7 +209,7 @@ float zbWeb(vec3 p, vec3 n, vec4 c) {
   vec3 t1 = normalize(cross(n, vec3(0.0, 1.0, 0.0)) + vec3(1e-4, 0.0, 1e-4));
   vec3 t2 = cross(n, t1);
   float ang = atan(dot(d, t2), dot(d, t1));
-  float seed = zbHashG(c.xyz);
+  float seed = zbCarHashG(c.xyz);
   float N = 15.0 + floor(seed * 8.0);
   float u = ang / 6.2832 * N + 0.35 * sin(r * 21.0 + seed * 40.0) + 0.15 * sin(r * 57.0);
   float fu = fract(u);
@@ -217,7 +217,7 @@ float zbWeb(vec3 p, vec3 n, vec4 c) {
   float wpx = max(0.0018, fwidth(r) * 0.9);
   float radial = smoothstep(wpx, 0.0, arc) * smoothstep(R, R * 0.55, r);
   float rr = r * 19.0 + 0.4 * sin(ang * 4.0 + seed * 9.0);
-  float ring = smoothstep(wpx, 0.0, abs(fract(rr) - 0.5) / 19.0) * smoothstep(R * 0.65, R * 0.1, r) * step(0.5, zbHashG(vec3(floor(rr), floor(u), seed)));
+  float ring = smoothstep(wpx, 0.0, abs(fract(rr) - 0.5) / 19.0) * smoothstep(R * 0.65, R * 0.1, r) * step(0.5, zbCarHashG(vec3(floor(rr), floor(u), seed)));
   float frost = smoothstep(0.07 + 0.05 * c.w, 0.0, r);
   // laminated glass goes milky where it is crazed: a white bloom over the web, thickest at the hit
   float haze = smoothstep(R, 0.0, r);

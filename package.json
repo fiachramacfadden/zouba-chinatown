@@ -47,7 +47,7 @@
     "postprocessing": "^6.39.6",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "three": "^0.172.0",
+    "three": "^0.187.0",
     "three-gpu-pathtracer": "0.0.23",
     "three-mesh-bvh": "0.7.8"
   },
@@ -58,7 +58,7 @@
     "@types/node": "^22.10.5",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "@types/three": "^0.172.0",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^4.7.0",
     "concurrently": "^9.1.2",
     "playwright-core": "1.65.2",

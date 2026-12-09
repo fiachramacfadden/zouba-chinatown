@@ -49,6 +49,8 @@ export default defineConfig({
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined;
           if (id.includes('3d-tiles-renderer')) return 'tiles';
+          // the WebGPU renderer and the TSL nodes are loaded only on the WebGPU path (webgpu/choose.ts)
+          if (/\/three\/(build\/three\.(webgpu|tsl)|examples\/jsm\/tsl\/|src\/(nodes|renderers\/(webgpu|common)))/.test(id)) return 'three-webgpu';
           if (id.includes('/three/')) return 'three';
           if (id.includes('react') || id.includes('scheduler')) return 'react';
           return undefined;

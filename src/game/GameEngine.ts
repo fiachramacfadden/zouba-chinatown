@@ -9,7 +9,8 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { PhotoMode } from './photoMode';
 import { setSkylineFallback } from './skyline';
-import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, TIER_SETTINGS } from './renderPipeline';
+import { rendererKind, rendererReason, webgpuModule, webgpuRenderer } from './webgpu/choose';
+import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, TIER_SETTINGS, LENS, lensFovY } from './renderPipeline';
 import { bakeLanternGlow, bakeNightLights, bakeWorldAO, nightParams, PPL_MAX, pplParams, pplSpots, roofOverhead, ssrParams, sunBox, waoParams } from './worldAO';
 import { GI_BOXES, giParams, loadGiVolumes, setGiDay } from './giVolume';
 import { sgtDate, sunPosition } from './env/sunPosition';
@@ -450,6 +451,11 @@ export class GameEngine {
   private composer: EffectComposer;
   private bloomPass: UnrealBloomPass;
   public pipeline: RenderPipeline;
+  /** true on the WebGPU path (webgpu/choose.ts) */
+  public readonly gpu: boolean;
+  get rendererBackend() {
+    return this.gpu ? 'webgpu' : 'webgl';
+  }
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private hemiLight: THREE.HemisphereLight;
@@ -695,7 +701,12 @@ export class GameEngine {
 
   /** Runtime performance knobs (also handy for A/B tests via window.__zb.perf). */
   public perf = { tilesEvery: 2, shadowEvery: 2 };
-  private clock = new THREE.Clock();
+  /** frame clock (THREE.Clock is deprecated since r183: the same two calls on THREE.Timer) */
+  private clock = (() => {
+    const t = new THREE.Timer();
+    const c = { elapsedTime: 0, getDelta: () => (t.update(), (c.elapsedTime = t.getElapsed()), t.getDelta()) };
+    return c;
+  })();
   private lastHudEmit = 0;
   private callbacks: GameEngineCallbacks;
 
@@ -709,9 +720,14 @@ export class GameEngine {
 
     // No MSAA on the canvas: everything is drawn through the composer (FXAA / SMAA there), and a
     // multisampled Retina backbuffer costs fill rate and memory for nothing.
-    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    // WebGPU (?renderer=webgpu, where the browser has it: webgpu/choose.ts) or WebGL, the default and the fallback.
+    // The rest of the engine is typed against WebGLRenderer; on WebGPU the WebGL-only systems check `this.gpu`.
+    const gpuMod = rendererKind() === 'webgpu' ? webgpuModule() : null;
+    this.gpu = !!gpuMod;
+    this.renderer = gpuMod ? (webgpuRenderer() as unknown as THREE.WebGLRenderer) : new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    (window as any).__zbRenderer = { kind: rendererKind(), reason: rendererReason() };
     // a shader that fails to compile draws nothing, silently: report it (see shaderGuard.ts)
-    installShaderGuard(this.renderer, () => this.scene ?? null);
+    if (!this.gpu) installShaderGuard(this.renderer, () => this.scene ?? null);
     installAttributeGuard(() => this.scene ?? null);
     (window as any).__zbSamplers = () => samplerAudit(this.renderer, this.scene ?? null);
     // The tier sets the real cap (adaptive quality); 1.25 until it is applied.
@@ -719,7 +735,8 @@ export class GameEngine {
     this.renderer.setPixelRatio(this.basePixelRatio);
     this.renderer.setSize(container.clientWidth, container.clientHeight);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // PCFSoftShadowMap was removed in r182; PCFShadowMap is now the soft filtered one
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     // Tone curve and exposure are owned by RenderPipeline (Khronos PBR Neutral by default).
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.0;
@@ -746,7 +763,10 @@ export class GameEngine {
 
     // Photographic pipeline: HDRI IBL + photo sky, N8AO, bloom, ACES, SMAA, camera grade.
     bootMark('renderer');
-    this.pipeline = new RenderPipeline(this.renderer, this.scene, this.camera, container.clientWidth, container.clientHeight);
+    this.pipeline = gpuMod
+      ? (new gpuMod.WebGPUPipeline(this.renderer as never, this.scene, this.camera, container.clientWidth, container.clientHeight) as unknown as RenderPipeline)
+      : new RenderPipeline(this.renderer, this.scene, this.camera, container.clientWidth, container.clientHeight);
+
     this.pipeline.ssrPass.flag = ssrParams;
     this.composer = this.pipeline.composer;
     this.bloomPass = this.pipeline.bloomPass;
@@ -781,7 +801,7 @@ export class GameEngine {
     bootMark('quality');
     this.city = buildPhotorealisticSingapore(this.scene);
     interiors.attach(this.scene);
-    shopRooms.attach(this.scene, this.renderer);
+    shopRooms.attach(this.scene, this.gpu ? undefined : this.renderer);
     // walking into a shop: muffle the street, a café murmur, and name the place
     const named = new Map<string, number>();
     interiors.onChange((e) => {
@@ -2134,7 +2154,7 @@ export class GameEngine {
       return skinned;
     };
     const verdict = new Map<THREE.Texture, boolean>();
-    const users = new Map<unknown, Set<THREE.Source>>();
+    const users = new Map<unknown, Set<THREE.TextureSource<unknown>>>();
     const visit = (o: THREE.Object3D, ok: boolean) => {
       const mats = (o as any).material ? [].concat((o as any).material) : [];
       for (const m of mats as any[]) {
@@ -2157,13 +2177,13 @@ export class GameEngine {
     // Textures that share a source (clones with their own repeat or wrap) are uploaded separately
     // when their sampling differs: release a source only once every texture drawing from it is static
     // and already on the GPU, so none of them is left to upload from the missing pixels.
-    const bySource = new Map<THREE.Source, THREE.Texture[]>();
+    const bySource = new Map<THREE.TextureSource<unknown>, THREE.Texture[]>();
     for (const t of verdict.keys()) {
       let list = bySource.get(t.source);
       if (!list) bySource.set(t.source, (list = []));
       list.push(t);
     }
-    const out = new Map<THREE.Source, THREE.Texture[]>();
+    const out = new Map<THREE.TextureSource<unknown>, THREE.Texture[]>();
     for (const [src, list] of bySource) {
       if (list.some((t) => !verdict.get(t) || !releasable(t)) || (users.get(src.data)?.size ?? 0) > 1) continue;
       out.set(src, list);
@@ -2246,6 +2266,7 @@ export class GameEngine {
   }
 
   private bakeWorldAO() {
+    if (this.gpu) return; // GLSL bake (worldAO.ts): WebGL path only for now
     try {
       const low = this.quality?.tier === 'low';
       const ms = bakeWorldAO(this.renderer, this.scene, {
@@ -2333,6 +2354,13 @@ export class GameEngine {
   private warmSeen = new Set<THREE.Texture>();
 
   private async warmUpGpu() {
+    if (this.gpu) {
+      // WebGPU: pipelines are built on first use (no WebGL program warm-up, bakes or page-copy release yet)
+      this.applyPropShadows();
+      this.drawOnce = true;
+      this.gpuReady = true;
+      return;
+    }
     try {
       this.halveStaticTexturesForLowTier();
       this.applyPropShadows();
@@ -2851,7 +2879,7 @@ export class GameEngine {
     }
     if (++this.mxDressingFrames === 30) {
       try {
-        this.mxDressing.captureProbe(this.renderer, this.scene, this.timeOfDay);
+        if (!this.gpu) this.mxDressing.captureProbe(this.renderer, this.scene, this.timeOfDay);
       } catch (e) {
         console.warn('Maxwell probe failed', e);
       }
@@ -6994,7 +7022,8 @@ export class GameEngine {
     const speedRatio = veh?.vehicleState
       ? Math.min(1, Math.abs(veh.vehicleState.speed) / 30)
       : Math.min(1, this.currentMoveSpeed / 8.8);
-    const targetFov = 48 + speedRatio * 11;
+    // at rest the view is the phone camera's (26 mm equivalent, renderPipeline.ts LENS), widening with speed
+    const targetFov = lensFovY(LENS.focal35, this.camera.aspect) + speedRatio * 11;
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 5);
       this.camera.updateProjectionMatrix();
@@ -7338,7 +7367,7 @@ export class GameEngine {
       return;
     }
     this.drawOnce = false;
-    this.rbHd?.update(Math.min(rawDt, 0.1), this.camera, this.renderer);
+    if (!this.gpu) this.rbHd?.update(Math.min(rawDt, 0.1), this.camera, this.renderer);
     this.syncMaterialMirrors();
     this.quality.beginGpu();
     updateObjectLods(this.camera.position);
@@ -7355,6 +7384,8 @@ export class GameEngine {
       return Promise.resolve();
     }
     if (this.photo?.active) return Promise.resolve();
+    // the path tracer (three-gpu-pathtracer) is WebGL only
+    if (this.gpu) return Promise.resolve();
     return import('./photoMode').then(({ PhotoMode }) => {
       if (req !== this.photoReq) return;
       this.photo ??= new PhotoMode({

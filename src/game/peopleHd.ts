@@ -153,7 +153,7 @@ interface BodyMaps {
   /** close-up map file stems under /models/rbhd: body and head colour, body and head normal */
   files: { bc: string; bn: string; hc: string; hn: string };
   /** colour and normal texture per part, shared by every material of this body */
-  tex: Record<Part, { c: THREE.Texture; n: THREE.Texture; cLow: THREE.Source; nLow: THREE.Source }>;
+  tex: Record<Part, { c: THREE.Texture; n: THREE.Texture; cLow: THREE.TextureSource<unknown>; nLow: THREE.TextureSource<unknown> }>;
   state: 'low' | 'loading' | 'high';
   near: number; // nearest wearer, metres
   lastWanted: number;
@@ -167,7 +167,7 @@ function flatNormalSource() {
   const g = c.getContext('2d')!;
   g.fillStyle = 'rgb(128,128,255)';
   g.fillRect(0, 0, 4, 4);
-  return new THREE.Source(c);
+  return new THREE.TextureSource<unknown>(c);
 }
 
 async function loadImage(url: string): Promise<ImageBitmap | HTMLImageElement> {
@@ -278,9 +278,9 @@ export class RbHd {
         parts.forEach((p, i) => {
           const t = b.tex[p];
           // (a high map still in place from a release that was overtaken is closed as it is replaced)
-          const put = (tx: THREE.Texture, low: THREE.Source, img: ImageBitmap | HTMLImageElement) => {
+          const put = (tx: THREE.Texture, low: THREE.TextureSource<unknown>, img: ImageBitmap | HTMLImageElement) => {
             const old = tx.source;
-            this.swap(tx, new THREE.Source(img));
+            this.swap(tx, new THREE.TextureSource<unknown>(img));
             if (old !== low) (old.data as ImageBitmap)?.close?.();
           };
           this.queue.push(() => put(t.c, t.cLow, imgs[i * 2]));
@@ -313,8 +313,8 @@ export class RbHd {
 
   private renderer: THREE.WebGLRenderer | null = null;
   /** The low (glTF) sources the maps fall back to: their pixels must stay for the re-upload. */
-  private lowSources = new Set<THREE.Source>();
-  private swap(t: THREE.Texture, src: THREE.Source) {
+  private lowSources = new Set<THREE.TextureSource<unknown>>();
+  private swap(t: THREE.Texture, src: THREE.TextureSource<unknown>) {
     t.dispose(); // immutable texture storage: a new size needs a new GL texture
     t.source = src;
     t.anisotropy = src.data && (src.data as { width: number }).width > 1024 ? 8 : 1;

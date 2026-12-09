@@ -19,7 +19,7 @@
  */
 import * as THREE from 'three';
 import { MeshBVH, MeshBVHUniformStruct, FloatVertexAttributeTexture, BVHShaderGLSL } from 'three-mesh-bvh';
-import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { DAY_HDRI_URL, processDayHdr } from './renderPipeline';
 import { restoreGeometry, dropRestored } from './gpuMemory';
 import { GI_E_MAX, type GiBox } from './giVolume';
@@ -204,7 +204,7 @@ export async function bakeGI(host: GiBakeHost, GI_BOX: GiBox): Promise<{ atlas0:
   emitTex.updateFrom(geo.attributes.emit as THREE.BufferAttribute);
 
   // the game's sky, as the IBL sees it
-  const hdr = await new RGBELoader().setDataType(THREE.FloatType).loadAsync(DAY_HDRI_URL);
+  const hdr = await new HDRLoader().setDataType(THREE.FloatType).loadAsync(DAY_HDRI_URL);
   const img = hdr.image as { data: Float32Array; width: number; height: number };
   const skyData = processDayHdr(img.data, img.width, img.height);
   const skyTex = new THREE.DataTexture(skyData, img.width, img.height, THREE.RGBAFormat, THREE.FloatType);

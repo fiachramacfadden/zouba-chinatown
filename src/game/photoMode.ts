@@ -18,7 +18,7 @@
  */
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
-import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { WebGLPathTracer } from 'three-gpu-pathtracer';
 // @ts-ignore: deep import without type declarations (the worker build of three-mesh-bvh)
 import { GenerateMeshBVHWorker } from 'three-mesh-bvh/src/workers/GenerateMeshBVHWorker.js';
@@ -1141,7 +1141,7 @@ let hdrCache: { data: Float32Array; width: number; height: number } | null = nul
 
 async function loadSkyHdr(): Promise<{ data: Float32Array; width: number; height: number }> {
   if (hdrCache) return hdrCache;
-  const loader = new RGBELoader();
+  const loader = new HDRLoader();
   loader.setDataType(THREE.FloatType);
   const hdr = await loader.loadAsync(DAY_HDRI_URL);
   const img = hdr.image as { data: Float32Array; width: number; height: number };

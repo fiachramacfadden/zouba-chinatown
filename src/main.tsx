@@ -6,6 +6,7 @@ import App from './App';
 import './index.css';
 import { ErrorBoundary, SystemStates } from './ui/states';
 import { AttributionSlot, CreditsPage } from './ui/credits';
+import { chooseRenderer } from './game/webgpu/choose';
 
 // Automated test browsers (navigator.webdriver) and every local build (localhost, used only by
 // development and tests) stay silent; add ?sound to a local URL to hear it. The browser voice goes
@@ -66,7 +67,8 @@ fetch('/api/build', { cache: 'no-store' })
   })
   .catch(() => {});
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+// the renderer (WebGL by default; ?renderer=webgpu where the browser has it) is settled before the engine exists
+const mount = () => ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ErrorBoundary>
       <App />
@@ -76,3 +78,4 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <CreditsPage />
   </React.StrictMode>
 );
+chooseRenderer().then(mount, mount);
