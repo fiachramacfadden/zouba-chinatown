@@ -1,3 +1,4 @@
+import { applyFloodlights } from './floodLights';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TierLOD } from './landmarkSculpt';
@@ -149,7 +150,7 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
   };
 
   // ---- Storey builder: red columns, recessed lattice bays, cream stringcourse, frieze ----
-  const storey = (w: number, d: number, z0: number, y0: number, h: number, bay = 3.2, colR = 0.32, frontOnly = false, cx = 0) => {
+  const storey = (w: number, d: number, z0: number, y0: number, h: number, bay = 3.2, colR = 0.32, frontOnly = false, cx = 0, brackets = true) => {
     const ao = storeyAo(y0, y0 + h);
     // core wall, set back from the column line so the bays read as recesses
     // (2 cm inside the plinth band and the architrave: flush bottoms/tops in two colours z-fought)
@@ -188,7 +189,7 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
         }
       }
     });
-    tangRing(w + 0.3, d + 0.3, y0 + h - 0.55, bay, 0.78, cx, z0);
+    if (brackets) tangRing(w + 0.3, d + 0.3, y0 + h - 0.55, bay, 0.78, cx, z0);
   };
   /** balcony balustrade: cream base, red posts and rails, gold post caps */
   const balustrade = (x0: number, z0: number, x1: number, z1: number, y: number) => {
@@ -224,7 +225,7 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
   // storey on a deep white fascia, the top hip roof and a small roof pavilion ----
   const H1 = 5.6; // ground hall
   const Y2 = P + H1; // 6.35 m: side-pavilion balcony floor, foot of the upper block
-  const SETBACK = 7.4; // the upper block stands this far behind the ground hall's front
+  const SETBACK = 5.0; // the upper block stands this far behind the ground hall's front
   const WW = 10.2, CWD = 6.6, WX = (CWD + WW) / 2 + 0.25; // wing width, centre bay width, wing centre offset
   const dU = Dm - SETBACK - 1.5, zU = zF - SETBACK - dU / 2; // upper block depth and centre
   const RECESS = 2.6;
@@ -236,7 +237,7 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
   // flat deck over the ground hall in front of the upper block
   both.box('render', W - 0.6, 0.3, SETBACK + 0.6, 0, Y2 - 0.3, zF - SETBACK / 2, { tint: '#d8d2c2' });
   // side pavilions: one storey above the ground hall, balcony on a white fascia, hip-and-gable roof
-  const pvW = 8.6, pvD = 6.6;
+  const pvW = 8.6, pvD = 4.8;
   for (const sx of [-1, 1]) {
     const wx = sx * (W / 2 - pvW / 2 - 0.2), wz = zF - pvD / 2 + 0.5, hh = 3.7;
     both.box('render', pvW + 1.7, 1.1, pvD + 1.7, wx, Y2 - 1.1, wz, { tint: '#f5f1e6', ao: 0.95 });
@@ -250,7 +251,7 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
   const YB = YE + 3.3, HB = 4.3, YT = YB + HB + 0.35; // balcony floor about 18.3 m, top eave about 23 m
   for (const [px, pw, pd, pz2] of parts) {
     const wing = px !== 0;
-    storey(pw, pd, pz2, YA, HA1, wing ? pw / 3 : pw / 2, 0.3, false, px);
+    storey(pw, pd, pz2, YA, HA1, wing ? pw / 3 : pw / 2, 0.3, false, px, false); // no eave above this storey, so no bracket sets
     storey(pw, pd, pz2, YA + HA1, HA2, wing ? pw / 3 : pw / 2, 0.3, false, px);
     roof(hi, lo, both, { x: px, z: pz2, ow: pw + (wing ? 4.6 : 2.4), od: pd + (wing ? 4.6 : 2.4), run: wing ? 2.3 : 1.2, y: YE, rise: wing ? 1.3 : 0.7, upturn: 0.28, horn: 0.35, tint: ROOF, figures: false, ridgeEnds: 'none', rafters: wing, flatFaces: [2], pitch: 0.6 });
     // bracket storey and the deep white balcony fascia
@@ -267,7 +268,7 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
   for (const by of [YA + HA1 + HA2 - 0.75, YB + HB - 0.75]) hi.box('gold', 2.6, 0.75, 0.1, 0, by, zU - RECESS / 2 + (dU - RECESS) / 2 + 0.3, { tint: '#2a5a9a' });
   // roof pavilions rising through each wing's roof, front and back, with gilt finials
   const pavs: [number, number][] = [];
-  for (const sx of [-1, 1]) for (const zz of [zU + dU / 2 - 4.4, zU - dU / 2 + 4.4]) pavs.push([sx * WX, zz]);
+  for (const sx of [-1, 1]) for (const zz of [zU + dU / 2 - 3.4, zU - dU / 2 + 3.4]) pavs.push([sx * WX, zz]);
   for (const [tx, tz] of pavs) {
     const pw = 4.6, y0 = YT + 2.2, hh = 3.0;
     both.box('render', pw - 0.5, hh, pw - 0.5, tx, y0, tz, { tint: PANEL, ao: storeyAo(y0, y0 + hh) });
@@ -358,7 +359,7 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
   // ---- Assemble with LOD ----------------------------------------------------------------
   const baseGrp = both.build(mats);
   group.add(baseGrp);
-  const lod = new TierLOD(undefined, false, { low: [0, LOD_DIST * 0.4], medium: [0, LOD_DIST * 0.85], high: [0, LOD_DIST] });
+  const lod = new TierLOD(undefined, false, { low: [0, LOD_DIST * 0.2], medium: [0, LOD_DIST * 0.85], high: [0, LOD_DIST] });
   lod.addLevel(hi.build(mats), 0);
   lod.addLevel(lo.build(mats, false), LOD_DIST);
   group.add(lod);
@@ -383,6 +384,25 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
   const tris = both.tris + hi.tris;
   (window as any).__templeTris = { ...((window as any).__templeTris || {}), buddhaTooth: { near: Math.round(tris), far: Math.round(both.tris + lo.tris), hi: hi.byKey, both: both.byKey } };
   scene.add(group);
+  // Night: warm (about 3000 K) uplighting washing up the walls from each eave and balcony line, and a lit porch
+  // (Commons "Buddha Tooth Relic Temple 14-05-2024(1).jpg", dusk 2024-05-14); real lights, see floodLights.ts
+  {
+    group.updateMatrixWorld(true);
+    const w = (x: number, y: number, z: number): [number, number, number] => {
+      const v = group.localToWorld(new THREE.Vector3(x, y, z));
+      return [v.x, v.y, v.z];
+    };
+    const K3000: [number, number, number] = [1.0, 0.56, 0.26];
+    const porchY = P + 4.1 + 0.35;
+    applyFloodlights(
+      group,
+      [-3, 3].map((x) => ({ p: w(x, porchY, pz), aim: w(x, 0, pz + 0.4), color: K3000, intensity: 2.4, inner: 40, outer: 75, reach: 4 })),
+      'buddhaTooth',
+      // night photographs (Commons, 2023-01-02 20:58 and 2024-01-21 20:00): every eave soffit and bracket set
+      // glows orange from lamps on the ledge below it, the red walls are washed warm, the ground hall too
+      { center: [cx, cz], radius: Math.max(D, W) / 2 + 4, heights: [0.5, 5.6, 10.2, 15.2, 18.3, 23], color: K3000, intensity: 4, rise: 3, wall: 0.8, under: 3.5, underRise: 5 }
+    );
+  }
   return group;
 }
 

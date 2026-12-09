@@ -32,6 +32,7 @@ import { EXIT1, EXIT2, EXIT3 } from './civicLandmarks';
 import { buildLtaFurniture, lampLights, loadLtaFurnitureData } from './ltaFurniture';
 import { buildStreetSigns, loadStreetNamesZh } from './streetSigns';
 import { buildLampHaze } from './lampHaze';
+import { applyHallLight } from './maxwellLight';
 import { buildSurveyTrees, loadSurveyTrees, surveyCovers } from './surveyTrees';
 import { inRing, kerbIsland, ringEdgeDist, type IslandBed, type KerbIsland } from './kerbIslands';
 
@@ -1069,6 +1070,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       const strips = [-7.75, 7.75].flatMap((bx) => [-1, 1].map((s) => ({ x: bx + s * 0.8, hw: 0.6, z0: -35.6, z1: 35.6, y: 8.8 })));
       addHallShafts(mg, strips, 0.88, sunLocal);
     }
+    // tube rows, skylight daylight and a neutralised truss bounce, as one field in the hall's materials
+    applyHallLight(mg);
   }
 
   // ============================================================================

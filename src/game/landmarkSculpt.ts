@@ -63,7 +63,7 @@ export function sculptMaterial(name: string): THREE.MeshStandardMaterial {
   releaseAfterUpload(map); releaseAfterUpload(normalMap);
   m = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(1.6, 1.6), roughness: 0.46, metalness: 0, envMapIntensity: 1.3, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0 });
   m.name = 'sculpt_' + name;
-  registerNightGlow(m, 0.16, 1.0); // floodlit bright white from the cornice floods (night view 2023-08-21)
+  registerNightGlow(m, 0.16, 0.25); // the cornice floods (floodLights.ts) do the lighting; this is only the fill between ledges
   matCache.set(name, m);
   return m;
 }

@@ -453,6 +453,8 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   const fridgeGlass = new THREE.MeshStandardMaterial({ color: '#9fd8ff', emissive: '#bfe7ff', emissiveIntensity: 0.35, roughness: 0.1 });
   const crateCols = ['#d63031', '#0984e3', '#fdcb6e', '#00b894'].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }));
   const signFrameMat = new THREE.MeshStandardMaterial({ color: '#2b2b2e', roughness: 0.4, metalness: 0.4 });
+  // each open stall's ceiling tube (the close-up dressing has the same tube at the same spot); its light is
+  // evaluated in maxwellLight.ts
   const shTex = shutterTex();
   const shutterMat = new THREE.MeshStandardMaterial({ map: shTex, roughness: 0.55, metalness: 0.45 });
   // Commons photos 2024 (05) and 2025-09-12: glossy green or orange moulded table tops with the
@@ -589,15 +591,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   }
   buildMaxwellExterior(mg, B, { orangeSteel, creamMat, plinthMat, F, yb, halfLen: HALL_HALF_LEN });
 
-  // the hall's eight point lights (the lighting system's; untouched)
-  for (const bx of bays) {
-    for (const lz of [-24, -8, 8, 24]) {
-      const pl = new THREE.PointLight('#fff1d6', 16, 22, 1.5);
-      pl.position.set(bx, yb - 0.8, lz);
-      mg.add(pl);
-      out.nightLights.push(pl);
-    }
-  }
+  // (the hall is lit by one analytic field in its own materials, maxwellLight.ts: no point lights here)
 
   // ---------------- Stalls ----------------
   const menuCache = new Map<StallDef, THREE.MeshStandardMaterial>();

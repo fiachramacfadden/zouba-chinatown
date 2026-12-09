@@ -378,3 +378,10 @@ Used only for the English lettering of the street-name signs. The choice and the
 ## Maxwell Food Centre hall (src/game/hawker/hallFloor.ts, stallBay.ts, hallRoof.ts, hallFixtures.ts)
 
 No third-party assets. Floor tiles, decals, stall-name and price-label atlases, printed cards, hall signs, lantern paper and wall tiles are painted in code when the hall is built. Drink labels, payment cards, QR patterns and notices are invented. Reference photographs (links only) are listed in `docs/objects/REFS.md`, section 12.
+
+## Day sky (2026-12-09)
+
+| What | Source | Licence | Attribution |
+| --- | --- | --- | --- |
+| `public/textures/env_kloofendal_48d_1k.hdr`, `public/textures/sky_kloofendal_48d_top.jpg` (day sky: lighting and the visible sky) | Poly Haven, Kloofendal 48d Partly Cloudy (Pure Sky), https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky, fetched 2026-12-09 (1K HDR, md5 c69498687e876bf68d2a8b8a62234eb9; tonemapped JPG, md5 3f2b19fa9c14943b34e5d4f480ba13ba, upper half resized to 4096x1024). Replaces Kloppenheim 03 (Pure Sky). | CC0 | none needed (Greg Zaal, Jarod Guest) |
+| Day light levels (sun to sky ratio, shadow tone and colour) in `src/game/renderPipeline.ts` and `GameEngine.ts` | Tones measured in Commons photographs "Pagoda Street, Singapore, 2025 (01)" to "(03)" by Bah, taken 2025-02-24 11:23 to 11:47 | CC BY-SA 4.0 (look-only: measured, not copied) | none needed |
