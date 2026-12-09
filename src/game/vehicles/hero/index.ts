@@ -8,6 +8,9 @@ import { buildShell } from './shell';
 import { buildLamps } from './lamps';
 import { buildTrim } from './trim';
 import { buildDecals } from './decals';
+import { buildWheel } from './wheels';
+import { buildInterior, wheelMatrix } from './interior';
+import { AXLE_F, AXLE_R, SPEC, WHEEL_Y } from './spec';
 import type { HeroPart, NodeKey } from './types';
 
 export interface HeroOpts {
@@ -86,6 +89,14 @@ export function assemble(parts: HeroPart[], override?: THREE.Material): HeroCar 
       n.name = 'hero_' + k;
       const h = HINGES[k];
       if (h) n.position.set(...h.p);
+      const w = /^(wheel|hub)([FR])([LR])$/.exec(k);
+      if (w) {
+        // wheel and hub nodes sit on the wheel centre; right-hand ones are the left-hand build mirrored
+        const tr = w[2] === 'F' ? SPEC.trackFront : SPEC.trackRear;
+        n.position.set((w[3] === 'L' ? 1 : -1) * (tr / 2), WHEEL_Y, w[2] === 'F' ? AXLE_F : AXLE_R);
+        if (w[3] === 'R') n.scale.x = -1;
+      }
+      if (k === 'steeringWheel') wheelMatrix().decompose(n.position, n.quaternion, n.scale);
       group.add(n);
       nodes[k] = n;
     }
@@ -120,5 +131,10 @@ export function assemble(parts: HeroPart[], override?: THREE.Material): HeroCar 
 export function buildHeroTaxi(o: HeroOpts & { override?: THREE.Material } = {}): HeroCar {
   const shell = buildShell({ tol: o.tol, maxLen: o.maxLen });
   const parts = [...shell.parts, ...buildLamps(shell.fine, shell.coarse), ...buildTrim(shell.fine, shell.coarse, { plate: o.plate ?? 'SHD 3187M', sign: o.sign ?? 'TAXI' }), ...buildDecals(shell.fine)];
+  for (const front of [true, false]) for (const left of [true, false]) {
+    const c: [number, number, number] = [(left ? 1 : -1) * ((front ? SPEC.trackFront : SPEC.trackRear) / 2), WHEEL_Y, front ? AXLE_F : AXLE_R];
+    parts.push(...buildWheel({ front, left, lod: 0, cover: true, rash: front && left }, c));
+  }
+  parts.push(...buildInterior(0));
   return assemble(parts, o.override);
 }

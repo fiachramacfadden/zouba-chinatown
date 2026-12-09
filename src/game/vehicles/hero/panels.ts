@@ -63,8 +63,16 @@ function chartField(pts: Pt[], closed: boolean, ref?: P2, smooth = true): Field 
     for (let j = 0; j < k; j++) addPt(net.at(a[0] + ((b[0] - a[0]) * j) / k, a[1] + ((b[1] - a[1]) * j) / k));
   }
   if (!closed) addPt(net.at(poly[n - 1][0], poly[n - 1][1]));
+  // sign of whole chart cells that lie clear of the outline, found once
+  const G = 0.06, far = new Map<number, number>();
+  const signAt = (I: number, J: number) => {
+    const ci = Math.floor(I / G), cj = Math.floor(J / G), k = ci * 4096 + cj + 64;
+    let c = far.get(k);
+    if (c === undefined) { const d = s * sd((ci + 0.5) * G, (cj + 0.5) * G); c = Math.abs(d) > G ? (d < 0 ? -1 : 1) : 0; far.set(k, c); }
+    return c !== 0 ? c : s * sd(I, J) < 0 ? -1 : 1;
+  };
   return (p, u, v) => {
-    const sgn = s * sd(net.iOf(u), net.jOf(v)) < 0 ? -1 : 1;
+    const sgn = signAt(net.iOf(u), net.jOf(v));
     const cx = Math.floor(p[0] / CELL), cy = Math.floor(p[1] / CELL), cz = Math.floor(p[2] / CELL);
     let best = CELL * CELL;
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
