@@ -1263,10 +1263,11 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
         let room = -1;
         if (key.startsWith('shop') && bw > 1.6) {
           const PIER = 0.22, TOPY = GH * 0.72;
-          // left to right as seen from the street runs against the wall's own direction (outward normal = (dz, -dx))
+          // left to right as seen from the street runs with the wall's own direction (outward normal = (dz, -dx)),
+          // the same order shophouses.ts reports; the other way round the room is built mirrored, out on the street
           const q = (t: number): [number, number] => { const v = P(t, 0, rec); return [v[0], v[2]]; };
           room = reportShopOpening({
-            p0: q(t1 - PIER), p1: q(t0 + PIER), u0: q(t1), u1: q(t0), nx, nz, floorY: 0.12, topY: TOPY, kind: 'glass', walkway: rec ? -rec : 0,
+            p0: q(t0 + PIER), p1: q(t1 - PIER), u0: q(t0), u1: q(t1), nx, nz, floorY: 0.12, topY: TOPY, kind: 'glass', walkway: rec ? -rec : 0,
             front: 'glass', trade: 'retail', sign: -1, bg: '#e9e6dd', fg: '#2b2b2b', seed: seed * 1.3 + bayIndex * 5.7, ring,
           });
           if (room >= 0) {
