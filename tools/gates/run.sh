@@ -92,7 +92,7 @@ for g in "$@"; do case $g in
   missions)  LIM=1200 run missions tools/gates/missions.mjs ;;
   boot)      run boot tools/gates/boot.mjs ;;
   kiosk_names) run kiosk_names tools/gates/kiosk_names.mjs ;;
-  standins)  LIM=1500 run standins tools/gates/standins.mjs ;;
+  standins)  LIM=2700 run standins tools/gates/standins.mjs ;;
   maxwell_standins) run maxwell_standins tools/gates/maxwell_standins.mjs ;;
   maxwell_standins_sw) LIM=1800 ZB_SOFTWARE_GL=1 run maxwell_standins_sw tools/gates/maxwell_standins.mjs ;;
   texunits)  LIM=900 run texunits tools/gates/texunits.mjs ;;

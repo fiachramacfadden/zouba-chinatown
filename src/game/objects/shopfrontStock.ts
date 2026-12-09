@@ -567,7 +567,7 @@ export function stockShop(ms: Meshers, K: Mesher, sp: ShopfrontSpec, q: Q): Stoc
         if (!plan.take(x, zc, 1.04, 0.56, 'rack')) return false;
         ctx.slot('browse', x, zc + 0.8, Math.PI);
         const M = RT(x, zc > 0 ? 0 : rf.floor, zc, 0, ry, 0);
-        if (q < 2) rackFrame(K, q, M);
+        rackFrame(K, q, M); // at every level: the far level's tiers of stock stand on its shelves
         if (q > 0) { for (let li = 0; li < 4; li++) { const S = M.clone().multiply(RT(0, 0.2 + li * 0.26, 0, 0.26, 0, 0)); const P = (px: number, py: number, pz: number) => V(px, py, pz).applyMatrix4(S); g.quad(P(-0.48, 0.02, 0.2), P(0.48, 0.02, 0.2), P(0.48, 0.2, 0.1), P(-0.48, 0.2, 0.1), sub(SG.far(2), 0, li / 4, 1, li / 4 + 0.25)); } return true; }
         [0.2, 0.46, 0.72, 0.98].forEach((y, li) => {
           const S = M.clone().multiply(RT(0, y, 0, 0.26, 0, 0));
@@ -583,7 +583,7 @@ export function stockShop(ms: Meshers, K: Mesher, sp: ShopfrontSpec, q: Q): Stoc
       const spinnerAt = (sx: number, sz: number): boolean => {
         if (!plan.take(sx, sz, 0.56, 0.56, 'spinner', 0)) return false;
         const M = RT(sx, sz > 0 ? 0 : rf.floor, sz, 0, 0.4 + rnd(), 0);
-        if (q < 2) spinnerStand(K, M, q);
+        spinnerStand(K, M, q); // at every level: the far level's card panels hang on its pole
         if (q === 0) { for (let f = 0; f < 4; f++) for (let r = 0; r < 7; r++) for (let c = 0; c < 2; c++) {
           const design = (f * 5 + Math.floor(r / 2) * 3 + Math.floor(sp.seed * 7 + sx * 3)) % NC.card, n = rnd() < 0.08 ? 0 : 1 + Math.floor(rnd() * 4);
           add('card', design, M.clone().multiply(RT(0, 0, 0, 0, (f * Math.PI) / 2, 0)).multiply(T((c - 0.5) * 0.1, 1.7 - r * 0.168, 0.125)), { n, d2: (design * 7 + r + c + f) % NC.charm });

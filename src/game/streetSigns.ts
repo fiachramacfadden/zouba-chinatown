@@ -223,8 +223,9 @@ function wallCaster(scene: THREE.Scene, x0: number, z0: number, x1: number, z1: 
   const triMesh: number[] = [];
   const key = (i: number, k: number) => (i + 32768) * 65536 + (k + 32768);
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-  // (the skyline massing only stands in for the map tiles when they are off; the sky is not a wall)
-  const skip = /^streetSigns$|^streetLanterns$|lantern|wire|people|crowd|npc|(?<!s)tree|leaves|foliage|vehicle|taxi|^bus|skyline|sky/i;
+  // (the skyline massing only stands in for the map tiles when they are off; the sky is not a wall; the
+  // kiosks down the middle of Pagoda St are not the street's walls)
+  const skip = /^streetSigns$|^streetLanterns$|lantern|wire|people|crowd|npc|(?<!s)tree|leaves|foliage|vehicle|taxi|^bus|skyline|sky|kiosk/i;
   scene.updateMatrixWorld(true);
   // pieces of drawn geometry: a whole mesh, one instance of an instanced mesh, one instance of a batched mesh
   // (the hero fronts are batched) with its own index or vertex range
@@ -239,6 +240,10 @@ function wallCaster(scene: THREE.Scene, x0: number, z0: number, x1: number, z1: 
     const mt = me.material as THREE.Material | THREE.Material[];
     if ((Array.isArray(mt) ? mt : [mt]).every((x) => x.transparent)) return;
     const g = me.geometry;
+    // (the hero street's fine levels keep no page copy of their vertices once drawn: nothing to read; its far
+    // level, in the batches below, stands on the same wall lines and is read in their place)
+    const pa = g.attributes.position;
+    if (pa.array.length < pa.count * pa.itemSize) return;
     if (!g.boundingBox) g.computeBoundingBox();
     const mi = meshes.length;
     const whole = g.index ? g.index.count : g.attributes.position.count;
@@ -251,9 +256,13 @@ function wallCaster(scene: THREE.Scene, x0: number, z0: number, x1: number, z1: 
       }
     } else if (bm.isBatchedMesh) {
       const n = (bm as unknown as { _instanceInfo?: unknown[] })._instanceInfo?.length ?? bm.instanceCount ?? 0;
+      let heroStreet = false;
+      for (let q: THREE.Object3D | null = me; q; q = q.parent) if (q.name === 'hero:street') heroStreet = true;
       for (let i = 0; i < n; i++) {
         try {
-          if (!bm.getVisibleAt(i)) continue;
+          // (a hero front's instance, hidden or not: it is hidden while a finer level of the same front stands in
+          // its place, on the same wall lines)
+          if (!heroStreet && !bm.getVisibleAt(i)) continue;
           const gid = bm.getGeometryIdAt(i);
           const rg = bm.getGeometryRangeAt(gid) as unknown as { indexStart: number; indexCount: number; vertexStart: number; vertexCount: number; start?: number; count?: number };
           bm.getMatrixAt(i, tmp);
@@ -377,9 +386,8 @@ export function buildStreetSigns(o: StreetSignOpts) {
 
   interface Blade { m: THREE.Matrix4; cell: number; s: Spot; y: number; h: number; q: THREE.Quaternion; qb: THREE.Quaternion; off?: boolean }
   const blades: Blade[] = [];
-  const rounds: { m: THREE.Matrix4; cell: number }[] = [];
+  const rounds: { m: THREE.Matrix4; cell: number; s: Spot; q: THREE.Quaternion; qr: THREE.Quaternion; off?: boolean }[] = [];
   const frames: { m: THREE.Matrix4; cell: number }[] = [];
-  const brackets: THREE.BufferGeometry[] = [];
   for (const s0 of spots) {
     const s = s0;
     const yaw = Math.atan2(s.nx, s.nz); // +z faces out from the facade
@@ -392,33 +400,11 @@ export function buildStreetSigns(o: StreetSignOpts) {
       const qb = q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(up, Math.PI / 2));
       blades.push({ m: new THREE.Matrix4(), cell: blades.length, s: s0, y, h, q, qb });
     }
-    // round sign hung from a bracket under the five-foot-way beam
+    // round sign hung from a bracket under the five-foot-way beam (its bracket and place on the drawn wall are
+    // set by placeSigns, below, like the blades')
     if (rnd() < 0.22) {
-      const pos = new THREE.Vector3(s.x + s.nx * 0.55, 3.0, s.z + s.nz * 0.55);
       const qr = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(s.ux, 0, s.uz));
-      rounds.push({ m: new THREE.Matrix4().compose(pos, qr, new THREE.Vector3(0.55, 0.55, 1)), cell: Math.floor(rnd() * ROUND_TEXT.length) });
-      // wall bracket: a 4 cm square bar out from the facade with a diagonal strut and a wall plate, and two
-      // short drop rods to the sign's rim
-      const bar = (len: number, out: number, y: number, rx = 0) => {
-        const g = new THREE.BoxGeometry(0.04, 0.04, len);
-        g.rotateX(rx);
-        g.applyQuaternion(q);
-        g.translate(s.x + s.nx * out, y, s.z + s.nz * out);
-        brackets.push(g);
-      };
-      bar(0.85, 0.42, 3.42);
-      bar(0.5, 0.2, 3.24, Math.atan2(0.36, 0.38));
-      const plate = new THREE.BoxGeometry(0.16, 0.5, 0.02);
-      plate.applyQuaternion(q);
-      plate.translate(s.x + s.nx * 0.01, 3.2, s.z + s.nz * 0.01);
-      brackets.push(plate);
-      for (const k of [-0.18, 0.18]) {
-        const rx = s.ux * k, rz = s.uz * k;
-        const top = pos.y + Math.sqrt(0.275 * 0.275 - k * k); // the rim of the 0.55 m sign under this rod
-        const rod = new THREE.CylinderGeometry(0.008, 0.008, 3.42 - top, 4);
-        rod.translate(pos.x + rx, (3.42 + top) / 2, pos.z + rz);
-        brackets.push(rod);
-      }
+      rounds.push({ m: new THREE.Matrix4(), cell: Math.floor(rnd() * ROUND_TEXT.length), s: s0, q, qr });
     }
     // A-frame menu board at the edge of the five-foot way
     if (rnd() < 0.3) {
@@ -470,7 +456,7 @@ export function buildStreetSigns(o: StreetSignOpts) {
     const faces = mergeGeometries([front, back])!;
     const edge = new THREE.MeshStandardMaterial({ color: '#2b2b2b', roughness: 0.6, metalness: 0.4 });
     const track = (im: THREE.InstancedMesh | null, list: Blade[]) => { if (im) placed.push({ im, list }); };
-    // (placed on the walls by placeBlades, below, before the first frame and again as the fronts arrive)
+    // (placed on the walls by placeSigns, below, before the first frame and again as the fronts arrive)
     track(cellMesh('bladeSignCores', core, edge, blades, at.n), blades);
     // lightbox boards glow at night; painted boards stay dark
     const lit = blades.filter((b) => at.looks[b.cell].lit), dark = blades.filter((b) => !at.looks[b.cell].lit);
@@ -493,8 +479,9 @@ export function buildStreetSigns(o: StreetSignOpts) {
     const bk = new THREE.CircleGeometry(0.5, 32);
     bk.translate(0, 0, 0.03);
     bk.rotateY(Math.PI);
-    cellMesh('roundSigns', mergeGeometries([fr, bk])!, m, rounds, ROUND_TEXT.length);
-    cellMesh('roundSignRims', rim, new THREE.MeshStandardMaterial({ color: '#5a1010', roughness: 0.45, metalness: 0.5 }), rounds, ROUND_TEXT.length);
+    const fm = cellMesh('roundSigns', mergeGeometries([fr, bk])!, m, rounds, ROUND_TEXT.length);
+    const rm = cellMesh('roundSignRims', rim, new THREE.MeshStandardMaterial({ color: '#5a1010', roughness: 0.45, metalness: 0.5 }), rounds, ROUND_TEXT.length);
+    for (const im of [fm, rm]) if (im) placed.push({ im, list: rounds });
   }
   if (frames.length) {
     const tex = aframeAtlas();
@@ -533,10 +520,36 @@ export function buildStreetSigns(o: StreetSignOpts) {
   const bladeBrackets = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: '#1e1e1e', roughness: 0.6, metalness: 0.5 }));
   bladeBrackets.name = 'bladeBrackets';
   bladeBrackets.castShadow = true;
-  if (blades.length) group.add(bladeBrackets);
+  if (blades.length || rounds.length) group.add(bladeBrackets);
+  /** a round sign's wall bracket at the drawn wall `w` m out of the outline's facade point: a 4 cm square bar out
+   * from the wall with a diagonal strut and a wall plate, and two short drop rods to the sign's rim */
+  const roundBracket = (r: (typeof rounds)[number], w: number, out: THREE.BufferGeometry[]) => {
+    const s = r.s, sx = s.x + s.nx * w, sz = s.z + s.nz * w;
+    const bar = (len: number, at: number, y: number, rx = 0) => {
+      const g = new THREE.BoxGeometry(0.04, 0.04, len);
+      g.rotateX(rx);
+      g.applyQuaternion(r.q);
+      g.translate(sx + s.nx * at, y, sz + s.nz * at);
+      out.push(g.toNonIndexed());
+    };
+    bar(0.85, 0.42, 3.42);
+    bar(0.5, 0.2, 3.24, Math.atan2(0.36, 0.38));
+    const plate = new THREE.BoxGeometry(0.16, 0.5, 0.02);
+    plate.applyQuaternion(r.q);
+    plate.translate(sx + s.nx * 0.01, 3.2, sz + s.nz * 0.01);
+    out.push(plate.toNonIndexed());
+    const pos = new THREE.Vector3(sx + s.nx * 0.55, 3.0, sz + s.nz * 0.55);
+    r.m.compose(pos, r.qr, new THREE.Vector3(0.55, 0.55, 1));
+    for (const k of [-0.18, 0.18]) {
+      const top = pos.y + Math.sqrt(0.275 * 0.275 - k * k); // the rim of the 0.55 m sign under this rod
+      const rod = new THREE.CylinderGeometry(0.008, 0.008, 3.42 - top, 4);
+      rod.translate(pos.x + s.ux * k, (3.42 + top) / 2, pos.z + s.uz * k);
+      out.push(rod.toNonIndexed());
+    }
+  };
   /** each board stands 0.57 m off the outermost wall its two brackets meet; each bracket runs from its own wall
    * (a cornice, a set-back pier) into the board's edge. `last`: a board with no wall found is taken down. */
-  const placeBlades = (last: boolean) => {
+  const placeSigns = (last: boolean) => {
     const cast = caster();
     fit.tries++;
     fit.wallTris = cast.tris;
@@ -570,6 +583,13 @@ export function buildStreetSigns(o: StreetSignOpts) {
         bars.push(g.toNonIndexed());
       }
     }
+    // round signs: the bracket runs from the wall met at its own height (the five-foot-way beam, a pier)
+    for (const r of rounds) {
+      const s0 = r.s, d = cast(s0.x + s0.nx * 2, 3.42, s0.z + s0.nz * 2, -s0.nx, -s0.nz, 8);
+      r.off = d === null && last;
+      if (r.off) { r.m.copy(zero); continue; }
+      roundBracket(r, d === null ? 0 : 2 - d, bars);
+    }
     for (const { im, list } of placed) {
       list.forEach((l, i) => im.setMatrixAt(i, l.m));
       im.instanceMatrix.needsUpdate = true;
@@ -580,17 +600,10 @@ export function buildStreetSigns(o: StreetSignOpts) {
     bladeBrackets.geometry = bars.length ? mergeGeometries(bars)! : new THREE.BufferGeometry();
     old.dispose();
   };
-  if (blades.length) {
-    placeBlades(false);
-    // again while the later fronts go up; the last pass takes down any board still without a wall
-    [4000, 12000, 30000, 60000].forEach((t, i, all) => setTimeout(() => placeBlades(i === all.length - 1), t));
-  }
-
-  if (brackets.length) {
-    const bg = mergeGeometries(brackets.map((b) => (b.index ? b.toNonIndexed() : b)))!;
-    const bm = new THREE.Mesh(bg, new THREE.MeshStandardMaterial({ color: '#1e1e1e', roughness: 0.6, metalness: 0.5 }));
-    bm.name = 'signBrackets';
-    group.add(bm);
+  if (blades.length || rounds.length) {
+    placeSigns(false);
+    // again while the later fronts go up; the last pass takes down any sign still without a wall
+    [4000, 12000, 30000, 60000].forEach((t, i, all) => setTimeout(() => placeSigns(i === all.length - 1), t));
   }
 
   // ---- wall name plates and NHB plaques at the street corners ----------------------------------

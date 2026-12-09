@@ -467,7 +467,8 @@ export function geometryFromPacked(p: PackedBuf, o: { wide?: boolean; flip?: boo
   g.setAttribute('ao', new THREE.BufferAttribute(ao, 1, true));
   g.computeBoundingSphere();
   g.computeBoundingBox();
-  if (o.lean) {
+  // (?keepGeo, for the audits that read the drawn triangles back: tools/gates/standins.mjs)
+  if (o.lean && !/[?&]keepGeo\b/.test(globalThis.location?.search ?? '')) {
     // once uploaded the arrays are dropped: no page copy of what is on the graphics card
     const drop = function (this: THREE.BufferAttribute) { (this as unknown as { array: unknown }).array = new (this.array.constructor as Uint8ArrayConstructor)(0); };
     for (const k in g.attributes) (g.attributes[k] as THREE.BufferAttribute).onUpload(drop);

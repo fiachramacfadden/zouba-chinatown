@@ -153,7 +153,7 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
     condiments(b, b.at(tx, TABLE_TOP, tz, rnd() * 6));
     if (seated && rnd() < 0.7) tissuePack(b, b.at(tx - 0.1, TABLE_TOP, tz + 0.12, rnd() * 3));
     // a pendant over every table: cord, enamel shade, warm lamp
-    b.rod(KM.blackSteel, [tx, H, tz], [tx, H - 0.75, tz], 0.004, 5, { detail: true });
+    b.rod(KM.blackSteel, [tx, H, tz], [tx, H - 0.75, tz], 0.004, 5); // drawn wherever its shade is
     b.lathe({ color: '#1f3b2c', roughness: 0.3, side: THREE.DoubleSide }, tx, H - 0.95, tz, [[0.19, 0], [0.16, 0.08], [0.06, 0.17], [0.03, 0.2]], 14);
     b.add(KM.warmLamp, new THREE.SphereGeometry(0.035, 8, 6), b.at(tx, H - 0.9, tz), { noFlat: true });
   }

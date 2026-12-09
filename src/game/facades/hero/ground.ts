@@ -130,6 +130,11 @@ export function buildGround(B: Bufs, u: HeroUnit, lod: HeroLod, lights: HeroLigh
       // the channel under it
       B.interior.c = [0.02, 0.022, 0.02];
       B.interior.quad([xa, -0.3, dz1], [xb, -0.3, dz1], [xb, -0.3, dz0], [xa, -0.3, dz0]);
+      // and its walls up to the grating (a channel bottom is not a sheet hung under the slabs)
+      B.interior.quad([xa, -0.3, dz0], [xb, -0.3, dz0], [xb, 0, dz0], [xa, 0, dz0]);
+      B.interior.quad([xb, -0.3, dz1], [xa, -0.3, dz1], [xa, 0, dz1], [xb, 0, dz1]);
+      B.interior.quad([xa, -0.3, dz1], [xa, -0.3, dz0], [xa, 0, dz0], [xa, 0, dz1]);
+      B.interior.quad([xb, -0.3, dz0], [xb, -0.3, dz1], [xb, 0, dz1], [xb, 0, dz0]);
       continue;
     }
     const dy = (hash(i * 5.3 + u.seed) - 0.5) * 0.008;

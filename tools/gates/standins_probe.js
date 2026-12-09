@@ -29,8 +29,11 @@ window.__standinsAudit = function audit(opt) {
   const shown = (o) => { if (o.layers && !o.layers.test(z.camera.layers)) return false; for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
   const pathName = (o) => { const n = []; for (let p = o; p && n.length < 4; p = p.parent) if (p.name) n.push(p.name); return n.join(' < ') || '(unnamed)'; };
   const matOf = (o, g) => (Array.isArray(o.material) ? o.material[g ?? 0] : o.material);
+  // (faint see-through lit surfaces are glass: a glass case holds its lid, a glass door its handle; smoke,
+  // steam, glows and light pools are unlit, additive or depth-free sprites)
+  const litSurface = (m) => /MeshStandardMaterial|MeshPhysicalMaterial|MeshLambertMaterial|MeshPhongMaterial/.test(m.type);
   const isEffect = (m) => !m || m.visible === false || m.type === 'ShadowMaterial' || m.colorWrite === false ||
-    m.blending === 2 /* additive */ || (m.transparent && (m.opacity ?? 1) < 0.35);
+    m.blending === 2 /* additive */ || (m.transparent && (m.opacity ?? 1) < 0.35 && m.depthWrite === false && !litSurface(m));
   // see-through surfaces (glass, skylights, translucent roofing, decals) are not props, but things hang from and rest on them
   const supportOnly = (m) => !!(m && m.transparent);
   const onBody = (o) => { for (let p = o.parent; p; p = p.parent) if (p.isBone || p.isSkinnedMesh) return true; return false; };
@@ -113,7 +116,7 @@ window.__standinsAudit = function audit(opt) {
     return mx - mn < 0.06;
   };
 
-  const found = { balls: [], cards: [], discs: [], flatTops: [], floating: [], skipped: 0, parts: 0, tris: 0, trace: [] };
+  const found = { balls: [], cards: [], discs: [], flatTops: [], floating: [], unreadable: [], skipped: 0, parts: 0, tris: 0, trace: [] };
   const describe = (o, m, geo, piece, M, inst) => {
     const s = piece.shape;
     const sx = Math.hypot(M.elements[0], M.elements[1], M.elements[2]), sy = Math.hypot(M.elements[4], M.elements[5], M.elements[6]), sz = Math.hypot(M.elements[8], M.elements[9], M.elements[10]);
@@ -171,6 +174,9 @@ window.__standinsAudit = function audit(opt) {
     const m0 = matOf(o);
     if (opt.trace && new RegExp(opt.trace).test(pathName(o))) found.trace.push({ seen: pathName(o), effect: isEffect(m0), skip: SKIP_NAME.test(pathName(o)) || SKIP_NAME.test(m0?.name || ''), mat: m0?.name, vis: m0?.visible, op: m0?.opacity, bb: [geo.boundingBox.min.toArray(), geo.boundingBox.max.toArray()], pos: o.position.toArray() });
     if (isEffect(m0) || onBody(o) || SKIP_NAME.test(pathName(o)) || SKIP_NAME.test(m0?.name || '')) { found.skipped++; return; }
+    // geometry whose vertex arrays the page dropped once they were uploaded (the hero street's, unless ?keepGeo):
+    // its triangles cannot be read back, so nothing can be said about what stands on it (counted, and failed by the gate)
+    { const pa = geo.attributes.position; if (pa.array && pa.array.length < pa.count * pa.itemSize) { const bb = new Box3().copy(geo.boundingBox).applyMatrix4(o.matrixWorld); if (inRegion(bb.min.toArray(), bb.max.toArray())) found.unreadable.push(pathName(o)); return; } }
     const holdsOnly = supportOnly(m0);
     // a quick region test on the object's own bounds (instanced meshes: their instances are tested one by one)
     if (o.isMesh && !o.isInstancedMesh && !o.isBatchedMesh) {
@@ -213,6 +219,8 @@ window.__standinsAudit = function audit(opt) {
           const rg = o.getGeometryRangeAt(gid); start = geo.index ? (rg.indexStart ?? rg.start) : (rg.vertexStart ?? rg.start); count = geo.index ? (rg.indexCount ?? rg.count) : (rg.vertexCount ?? rg.count);
           if (!gb) continue;
         }
+        // (an instance its shader puts out of sight: the parked fleet's far bodies while the near car stands there)
+        if (geo.attributes.zbHide?.isInstancedBufferAttribute && geo.attributes.zbHide.getX(i) > 0.5) continue;
         o.getMatrixAt(i, IM);
         const M = new M4().multiplyMatrices(o.matrixWorld, IM);
         const lo3 = gb.min.toArray(), hi3 = gb.max.toArray();
@@ -293,7 +301,10 @@ window.__standinsAudit = function audit(opt) {
     let front = 0;
     for (const [lo, hi] of span.values()) if (lo <= 0.05 && hi > front) front = hi;
     // flat on a box: the box right behind it is fridge-sized and nothing frames the picture in front
-    const fridgeBox = [...behind].some((p) => { const P = parts[p]; const W = [P.hi[0] - P.lo[0], P.hi[1] - P.lo[1], P.hi[2] - P.lo[2]]; return W[1] > 1.4 && W[1] < 2.2 && Math.max(W[0], W[2]) < 1.0 && Math.min(W[0], W[2]) > 0.35; });
+    const fridgeBox = [...behind].some((p) => { const P = parts[p]; const W = [P.hi[0] - P.lo[0], P.hi[1] - P.lo[1], P.hi[2] - P.lo[2]]; return W[1] > 1.4 && W[1] < 2.2 && Math.max(W[0], W[2]) < 1.0 && Math.min(W[0], W[2]) > 0.35 &&
+      // and the picture is its front: most of the box's height, within it (a header or a poster above it is not)
+      q.tall > 0.6 * W[1] && q.lo[1] > P.lo[1] - 0.1 && q.hi[1] < P.hi[1] + 0.1 &&
+      P.lo[1] < 2.0; }); // standing on a floor (a blade sign up on a facade is not a fridge)
     if (front < 0.15 && (fridgeBox || /fridge/i.test(q.label))) found.cards.push({ what: q.label, at: bc.map((x) => +x.toFixed(2)), depthInFront: +front.toFixed(3) });
   }
 
@@ -358,15 +369,24 @@ window.__standinsAudit = function audit(opt) {
     if (size < 0.03) continue; // crumbs and decals below 3 cm
     if (!middleIn(lo, hi)) continue; // past the region's edge: what holds it may be past the gathered margin
     const names = [...new Set(c.parts.map((i) => parts[i].src.name + (parts[i].src.inst != null ? '#inst' : '') + ' [' + parts[i].src.mat + ']'))].slice(0, 3);
-    // how far the nearest anchored surface is (within 1 m): the size of the gap to close
-    const mine = new Set(c.parts); let gap = Infinity, nearName = '';
-    near(lo, hi, 1.0, (t) => {
-      const q = triPart[t]; if (mine.has(q) || !clusters.get(find(q))?.anchored) return;
-      const o = t * 9; let d = 0;
-      for (let a = 0; a < 3; a++) { const mn = Math.min(tris[o + a], tris[o + 3 + a], tris[o + 6 + a]), mx = Math.max(tris[o + a], tris[o + 3 + a], tris[o + 6 + a]); const g = Math.max(0, mn - hi[a], lo[a] - mx); d += g * g; }
-      d = Math.sqrt(d); if (d < gap) { gap = d; nearName = parts[q].src.name; }
-    });
-    found.floating.push({ what: names.join(' + '), parts: c.parts.length, at: [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2].map((x) => +x.toFixed(2)), size: +size.toFixed(2), gap: gap === Infinity ? '>1 m' : +gap.toFixed(2), nearest: nearName });
+    // how far the nearest anchored surface is (within 1 m): the smallest padding of one of its parts' boxes that an
+    // anchored triangle passes through (the same test as the 10 cm contact), the size of the gap to close
+    const mine = new Set(c.parts); let gap = Infinity, nearName = '', from = '';
+    const pads = [0.15, 0.2, 0.3, 0.45, 0.7, 1.0];
+    for (const i of c.parts) {
+      const P = parts[i];
+      const bc = [(P.lo[0] + P.hi[0]) / 2, (P.lo[1] + P.hi[1]) / 2, (P.lo[2] + P.hi[2]) / 2];
+      near(P.lo, P.hi, Math.min(1.0, gap), (t) => {
+        const q = triPart[t]; if (mine.has(q) || !clusters.get(find(q))?.anchored) return;
+        for (const pd of pads) {
+          if (pd >= gap) break;
+          if (triBox(t, bc, [(P.hi[0] - P.lo[0]) / 2 + pd, (P.hi[1] - P.lo[1]) / 2 + pd, (P.hi[2] - P.lo[2]) / 2 + pd])) { gap = pd; nearName = parts[q].src.name; from = P.src.name; break; }
+        }
+      });
+    }
+    let keep;
+    if (opt.keepTris) { keep = []; for (let t = 0; t < triPart.length && keep.length < 9 * 4000; t++) if (mine.has(triPart[t])) for (let k = 0; k < 9; k++) keep.push(+tris[t * 9 + k].toFixed(3)); }
+    found.floating.push({ tris: keep, what: names.join(' + '), parts: c.parts.length, at: [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2].map((x) => +x.toFixed(2)), size: +size.toFixed(2), gap: gap === Infinity ? '>1 m' : '<' + gap, nearest: nearName, from });
   }
   found.floating.sort((a, b) => b.size - a.size);
   return found;

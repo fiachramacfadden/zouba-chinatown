@@ -82,7 +82,8 @@ function cafeTableGeo(): { top: THREE.BufferGeometry; base: THREE.BufferGeometry
 }
 /** Warm pendant lamp: cord, enamel shade, glowing bulb. */
 function pendant(b: RoomBuilder, x: number, z: number, ceil: number, drop: number, shade: string) {
-  b.cyl({ color: '#1b1b1b', roughness: 0.6 }, x, ceil - drop, z, 0.004, 0.004, drop, 5, { detail: true });
+  // the cord is drawn wherever the shade is (not a detail-only piece): a shade never hangs from nothing
+  b.cyl({ color: '#1b1b1b', roughness: 0.6 }, x, ceil - drop, z, 0.004, 0.004, drop, 5);
   b.lathe({ color: shade, roughness: 0.4, side: THREE.DoubleSide }, x, ceil - drop - 0.16, z, [[0.17, 0], [0.15, 0.06], [0.08, 0.13], [0.03, 0.16]], 16);
   b.add(KM.warmLamp, new THREE.SphereGeometry(0.04, 10, 8), b.at(x, ceil - drop - 0.11, z), { noFlat: false });
 }

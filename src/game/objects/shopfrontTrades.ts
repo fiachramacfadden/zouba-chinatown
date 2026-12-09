@@ -383,7 +383,7 @@ function chair(g: Mesher, M: THREE.Matrix4, q: Q) {
   const w = SG.wood;
   box(g, M.clone().multiply(T(0, 0.43, 0)), 0.4, 0.03, 0.4, w);
   box(g, M.clone().multiply(RT(0, 0.62, -0.19, -0.1, 0, 0)), 0.36, 0.26, 0.02, w);
-  if (q === 2) return;
+  // the legs at every level (a far chair is still a chair on the floor, not a seat in the air)
   for (const sx of [-1, 1]) {
     box(g, M.clone().multiply(T(sx * 0.18, 0, 0.18)), 0.03, 0.43, 0.03, w, { noBottom: true });
     box(g, M.clone().multiply(RT(sx * 0.18, 0, -0.18, -0.06, 0, 0)), 0.03, 0.9, 0.03, w, { noBottom: true });

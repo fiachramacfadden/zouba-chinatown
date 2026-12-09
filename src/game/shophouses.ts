@@ -1151,6 +1151,8 @@ export async function buildShophouseLayer(
         const c0 = clampIn(s0), c1 = clampIn(s1);
         // built by the hero shop fronts (shopfrontHero.ts): the opening and the five-foot way in front are theirs
         let heroUnit = false;
+        // a plain wall drawn here on the shopfront line (what the letterbox and the number plate are fixed to)
+        let wallAtD = false;
         if (c1 - c0 > 0.2) {
           const [q0x, q0z] = P(c0, D), [q1x, q1z] = P(c1, D);
           const wallFront = look?.front ?? (hasShop && (entry.front === 'door' || entry.front === 'wall') ? entry.front : undefined);
@@ -1159,10 +1161,12 @@ export async function buildShophouseLayer(
             /* left open */
           } else if (wallFront) {
             doorWall(e, P, c0, c1, D, fcol, look, wallFront === 'door', useed);
+            wallAtD = true;
           } else if (hasShop && (entry.front === 'shutter' || entry.front === 'timber') && !(heroShopfrontEnabled() && HERO_STREETS.test(e.road) && c1 - c0 > 2.6 && D > 0)) {
             const [u0, v0, u1, v1] = tileUV(shop % 8, Math.floor(shop / 8), 8, 4);
             const fa = (c0 - s0) / w, fb = (c1 - s0) / w;
             shopB.wall(q0x, q0z, q1x, q1z, FLOOR_Y - 0.04, CEIL, e.nx, e.nz, [u0 + (u1 - u0) * fa, v0, u0 + (u1 - u0) * fb, v1]);
+            wallAtD = true;
             if (entry.front === 'shutter') {
               // roller-shutter housing box over the opening
               const [hx, hz] = P((c0 + c1) / 2, D - 0.12);
@@ -1174,6 +1178,7 @@ export async function buildShophouseLayer(
           } else {
             plasterB.setColor(mixc(fcol, CREAM, 0.3));
             plasterB.wall(q0x, q0z, q1x, q1z, 0, CEIL, e.nx, e.nz);
+            wallAtD = true;
           }
         }
 
@@ -1442,8 +1447,9 @@ export async function buildShophouseLayer(
           potPlant(px2, FLOOR_Y, pz2, 0.8 + hash(useed * 4.4) * 0.6, useed * 3);
           tagItem();
         }
-        // letterbox and house-number plate by the door (a hero shop front has its own plates)
-        if (c1 - c0 > 1.6 && !heroUnit) {
+        // letterbox and house-number plate by the door, on a wall drawn here (a hero shop front has its own
+        // plates; an open shop front or a walk-in's front has no wall there to fix them to)
+        if (c1 - c0 > 1.6 && !heroUnit && wallAtD) {
           const ms = hash(useed * 6.6) < 0.5 ? c0 + 0.35 : c1 - 0.35;
           const [mbx, mbz] = P(ms, D - 0.09);
           // steel letterbox: body, overhanging lid, letter slot, name card and lock
