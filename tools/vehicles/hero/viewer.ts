@@ -151,5 +151,6 @@ if (q.get('pts')) {
   let tris = 0;
   car.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry) tris += (m.geometry.index ? m.geometry.index.count : m.geometry.getAttribute('position').count) / 3; });
   (window as unknown as Record<string, unknown>).__stats = { tris, buildMs: Math.round(buildMs), calls: renderer.info.render.calls, errs, lod: lodStats };
+  (window as unknown as Record<string, unknown>).__redraw = () => renderer.render(scene, camera);
   (window as unknown as Record<string, unknown>).__ready = true;
 })();

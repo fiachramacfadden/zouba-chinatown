@@ -45,7 +45,13 @@ try {
       try { await page.waitForFunction('window.__ready === true', null, { timeout: 600000 }); break; } catch (e) { if (attempt >= 2) throw e; }
     }
     const s = await page.evaluate('window.__stats');
-    await page.screenshot({ path: path.join(outDir, name + '.png') });
+    // software WebGL now and then hands back an empty frame: ask the page to draw again until it is not
+    for (let k = 0; k < 4; k++) {
+      await page.screenshot({ path: path.join(outDir, name + '.png') });
+      if (fs.statSync(path.join(outDir, name + '.png')).size > 60000 || !(await page.evaluate('typeof window.__redraw'))) break;
+      await page.evaluate('window.__redraw && window.__redraw()');
+      await new Promise((r) => setTimeout(r, 1500));
+    }
     stats[name] = s;
     console.log(`${name}: ${Math.round(s.tris)} tris, build ${s.buildMs} ms, ${((Date.now() - t0) / 1000).toFixed(1)} s`, s.errs?.length ? s.errs : '');
     await page.close();

@@ -66,7 +66,7 @@ function floor(k: Kit) {
   const g = grid((u, v) => { const x = lerp(-FLOOR_HW, FLOOR_HW, u), z = lerp(1.3, -1.02, v); return [x, floorY(x, z), z]; }, k.n(36, 8), k.n(44, 8), false, (u, v) => [u * 1.61, v * 2.32]);
   k.put(mCarpet(), g);
   // the pan under it, so nothing shows through from below the car
-  k.put('underbody', grid((u, v) => { const z = lerp(1.32, -2.18, v), hw = z > 1.0 || (z < -1.0 && z > -1.75) ? 0.6 : 0.84; return [lerp(-hw, hw, u), 0.205 + Math.max(0, z - 0.8) * 0.9, z]; }, 2, 40, true));
+  k.put('underbody', grid((u, v) => { const z = lerp(1.32, -2.18, v), hw = z > 1.0 || (z < -1.0 && z > -1.75) ? 0.6 : 0.8; return [lerp(-hw, hw, u), 0.225 + Math.max(0, z - 0.8) * 0.9, z]; }, 2, 40, true));
 }
 
 /** 0 in the middle of a strip, rising like the quarter of a circle to 1 over the last `w` of it at either end (t = 0..1). */
@@ -86,32 +86,34 @@ const both = (k: Kit, m: Mat, g: G) => { k.put(m, g.mirror()); k.put(m, g); };
  *  aperture flanges, so they follow the body wherever it is re-measured. */
 function sideTrims(k: Kit) {
   const hero = k.hero;
-  // ---- screen pillar: from under the edge of the glass, round the pillar, to the door frame
-  {
-    const I0 = ROW.FK + 0.7, I1 = ROW.M1 + 0.5;
-    const g = grid((u, v) => {
-      // flat over the door-frame flange (to J 4.47), then rolled back to the glass
-      const I = lerp(I0, I1, u), J = v < 0.8 ? lerp(3.47, 4.47, v / 0.8) : lerp(4.47, 4.57, (v - 0.8) / 0.2);
-      const d = lerp(0.012, 0.062, sstep(0, 0.45, v)) - 0.044 * endRoll(v, 0.2);
-      return behind(skinFrame(I, J), d);
-    }, k.n(40, 10), k.n(20, 6), false, (u, v) => [u * 1.1, v * 0.14]);
-    both(k, mPillar(), g);
-  }
-  // ---- roof rail: from the lining down over the head of the door apertures, back to the tailgate opening
-  {
-    const I0 = ROW.M1 + 0.3, I1 = ROW.R3 - 0.02;
-    const g = grid((u, v) => {
-      const I = lerp(I0, I1, u), tg = sstep(ROW.RK + 0.3, ROW.RK + 0.85, I);
-      const Jf = lerp(4.42, 4.72, tg), J = v < 0.8 ? lerp(lerp(3.78, 3.2, tg), Jf, v / 0.8) : lerp(Jf, Jf + 0.09, (v - 0.8) / 0.2);
-      const d = lerp(0.034, 0.062, sstep(0, 0.4, v)) - 0.044 * endRoll(v, 0.2) * (1 - tg);
-      return behind(skinFrame(I, J), d);
-    }, k.n(64, 12), k.n(16, 5), false, (u, v) => [u * 2.2, v * 0.12]);
-    both(k, mPillar(), g);
-  }
+  // The pillars and rails are tight rolls of the skin, so a plain offset of them would fold over itself: each
+  // section is instead bridged between lines of the skin (the glass edge or the lining on one side, the door
+  // frame on the other), bowed toward the cabin.
+  const bridge = (I: number, pts: [number, number][], bow: number, at: number, n: number): V3[] => {
+    const fr = pts.map(([J]) => skinFrame(I, J)), P = fr.map((f, i) => behind(f, pts[i][1]));
+    const a = fr[at], b = fr[at + 1], l = Math.hypot(a.n[0] + b.n[0], a.n[1] + b.n[1], a.n[2] + b.n[2]) || 1;
+    const M: V3 = [(P[at][0] + P[at + 1][0]) / 2 - ((a.n[0] + b.n[0]) / l) * bow, (P[at][1] + P[at + 1][1]) / 2 - ((a.n[1] + b.n[1]) / l) * bow, (P[at][2] + P[at + 1][2]) / 2 - ((a.n[2] + b.n[2]) / l) * bow];
+    return path([...P.slice(0, at + 1), M, ...P.slice(at + 1)], n);
+  };
+  const loft = (I0: number, I1: number, nI: number, sec: (I: number) => V3[], uvw: number) => {
+    const rows: V3[][] = [];
+    for (let i = 0; i <= nI; i++) rows.push(sec(lerp(I0, I1, i / nI)));
+    const nv = rows[0].length - 1;
+    return grid((u, v) => rows[Math.round(u * nI)][Math.round(v * nv)], nI, nv, false, (u, v) => [u * uvw, v * 0.16]);
+  };
+  // ---- screen pillar: from the glass edge, round the pillar, over the door-frame flange, rolled back to the door glass
+  both(k, mPillar(), loft(ROW.FK + 0.7, ROW.M1 + 0.5, k.n(40, 10), (I) => bridge(I, [[3.47, 0.0065], [3.53, 0.036], [4.47, 0.06], [4.57, 0.02]], 0.014, 1, hero ? 18 : 8), 1.1));
+  // ---- roof rail: from the lining down over the head of the door apertures; behind the rear door it widens into the
+  //      rear pillar cover, from inside the edge of the backlight to under the quarter glass
+  both(k, mPillar(), loft(ROW.M1 + 0.3, ROW.R3 - 0.02, k.n(64, 12), (I) => {
+    const tg = sstep(ROW.RK + 0.2, ROW.RK + 0.75, I), Jb = lerp(4.42, 4.8, tg);
+    return bridge(I, [[lerp(3.78, 3.0, tg), lerp(0.034, 0.052, tg)], [Jb, lerp(0.062, 0.058, tg)], [Jb + 0.09, lerp(0.018, 0.05, tg)]], 0.01 + 0.02 * tg, 0, hero ? 16 : 8);
+  }, 2.2));
   // ---- rear header: the lining carried down over the head of the tailgate opening to the glass
   {
-    const I0 = ROW.RK + 0.22, I1 = ROW.RK + 0.8;
-    const g = grid((u, v) => behind(skinFrame(lerp(I0, I1, u), lerp(0, 3.3, v)), lerp(0.033, 0.047, sstep(0, 0.4, u)) - 0.033 * endRoll(u, 0.25)), k.n(8, 3), k.n(24, 6), false, (u, v) => [u * 0.16, v * 0.62]);
+    // (generous: the aperture flange of the shell wanders several centimetres about the cut line)
+    const I0 = ROW.RK - 0.18, I1 = ROW.RK + 0.86;
+    const g = grid((u, v) => behind(skinFrame(lerp(I0, I1, u), lerp(0, 3.2, v)), lerp(0.033, 0.054, sstep(0, 0.22, u)) - 0.034 * endRoll(u, 0.15)), k.n(12, 4), k.n(24, 6), false, (u, v) => [u * 0.26, v * 0.62]);
     both(k, mPillar(), g);
   }
   // ---- centre pillar: pale above the belt, dark below, behind the edges of both door cards

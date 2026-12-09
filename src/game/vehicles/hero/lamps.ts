@@ -255,7 +255,7 @@ const projector = (r: number, back: number) => ({
 const bulb = (r: number, l: number) => lathe([[r * 0.7, 0], [r * 0.7, l * 0.25], [r, l * 0.4], [r, l * 0.8], [r * 0.6, l * 0.96], [0, l]], 12);
 /** LED emitter: its square chip and the clear dome moulded over it. */
 const chip = (w: number) => new THREE.BoxGeometry(w, w, w * 0.4).translate(0, 0, w * 0.2);
-const dome = (r: number, h = r) => lathe([[r, 0], [r * 0.9, h * 0.45], [r * 0.55, h * 0.85], [0, h]], 7);
+const dome = (r: number, h = r) => lathe([[r, 0], [r * 0.9, h * 0.45], [r * 0.55, h * 0.85], [0, h]], 6);
 
 // ---------------------------------------------------------------- the lamps
 
@@ -284,7 +284,7 @@ export function buildLamps(fine: PanelSet, coarse: PanelSet): HeroPart[] {
     const m = new SMesh();
     for (const run of boundaryLoops(region)) {
       const ring = run.map((i) => { const p = region.P(i), n = region.Nn(i), inw: V3 = [-n[0], -n[1], -n[2]]; return [m.addV(along(p, n, -0.0028), inw, 0, 0, 0.7), m.addV(along(p, dir, -depth), inw, 0, 1, 0.4)]; });
-      for (let k = 0; k + 1 < ring.length; k++) { m.quad(ring[k][0], ring[k][1], ring[k + 1][1], ring[k + 1][0]); m.quad(ring[k][0], ring[k + 1][0], ring[k + 1][1], ring[k][1]); }
+      for (let k = 0; k + 1 < ring.length; k++) { m.quad(ring[k][0], ring[k][1], ring[k + 1][1], ring[k + 1][0]); }
     }
     pushM(name, m, 'blackSatin', inner);
   };
@@ -515,7 +515,7 @@ export function buildLamps(fine: PanelSet, coarse: PanelSet): HeroPart[] {
         }
         if (pts3.length < 2) continue;
         pts3[0][0] = 0;
-        const g = tube(pts3, slatR, 5, false, 1);
+        const g = tube(pts3, slatR, 4, false, 1);
         g.translate(0, -y, 0).scale(1, 0.5, 1).translate(0, y, 0);
         g.computeVertexNormals();
         slats.push(g);
