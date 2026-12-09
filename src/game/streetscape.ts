@@ -344,7 +344,8 @@ const vec2 GREY_SZ = vec2(3.5, 3.5);
 vec2 uvSide = pw / GREY_SZ;
 vec3 cSide = paveGrey(paveAt(uPaveC, uvSide, 0.0).rgb);
 vec2 pr = vec2(pw.x + pw.y, pw.y - pw.x) * 0.70710678;
-vec2 uvPedG = pr / GREY_SZ + vec2(0.37, 0.21);
+// (Pagoda St's units read coarser than the scan's 100 x 200 mm in the 2026 photo: about 1.3 times)
+vec2 uvPedG = pr / (GREY_SZ * 1.3) + vec2(0.37, 0.21);
 vec2 uvPedT = pr / 1.6;
 vec3 cPed = paveAt(uPaveC, uvPedT, 1.0).rgb;
 // weathered terracotta in the photos is a muted brown-red, not the scan's fresh orange
@@ -483,6 +484,19 @@ float paveH = slab ? slabH * 0.06 : dot(pc, vec3(0.3, 0.55, 0.15));
   pc *= 1.0 - 0.3 * spot;
   float grit = onRamp * (1.0 - smoothstep(0.0, 0.55, dd)) * (0.6 + 0.4 * zbN(pw * 3.0));
   pc = mix(pc, pc * vec3(0.66, 0.63, 0.58), grit);
+  // Pagoda St (frame-matched to the 2026-01 midday photo, v04): its sunlit middle band read 0.63 luma and warm
+  // (sRGB r-b +0.10) where ours read 0.80 and neutral, with half the photo's tone variation over 1-2 m: years of
+  // food oil, drink and footfall have warmed and darkened the grey units, cleaned unevenly in broad clouds
+  if (pk == 1) {
+    // (a crop judge found 0.77/0.68/0.63 too dark and pink: a light warm grey, darker in discrete stains)
+    pc *= vec3(0.86, 0.81, 0.78);
+    float cl = zbN(pw * 0.45 + 9.1) - 0.5, cl2 = zbN(pw * 1.6 + 2.3) - 0.5;
+    pc *= 1.0 + 0.36 * cl + 0.2 * cl2;
+    float blot = smoothstep(0.6, 0.74, zbN(pw * 1.1 + 21.7)) * (0.55 + 0.45 * zbN(pw * 7.0));
+    pc = mix(pc, pc * vec3(0.66, 0.63, 0.6), blot * 0.65);
+    float drip = smoothstep(0.8, 0.9, zbN(pw * 3.3 + 5.5));
+    pc *= 1.0 - 0.3 * drip;
+  }
 }
 diffuseColor.rgb *= pc;`
       )

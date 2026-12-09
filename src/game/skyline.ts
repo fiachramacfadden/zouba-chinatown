@@ -47,7 +47,8 @@ const SPEC: Record<Style, { w: number; storeys: number; storey: number; tints: s
   kaFlat: { w: 24, storeys: 8, storey: 2.8, tints: ['#ffffff'] },
   kaCorr: { w: 24, storeys: 8, storey: 2.8, tints: ['#ffffff'] },
   // CBD office towers: glass curtain wall; tint per tower
-  office: { w: 18, storeys: 8, storey: 3.9, tints: ['#ffffff', '#dfe9ef', '#d5e2e6', '#e9ecea', '#d8dfe8'] },
+  // (tints blue: the glass is mostly reflection, and the tint colours it; the v04 photo's curtain walls read deep blue)
+  office: { w: 18, storeys: 8, storey: 3.9, tints: ['#b9cfe8', '#a9c2e0', '#c3d4e4', '#d0dbe6', '#9fb8d8'] },
   // mid-rise blocks and hotels: punched windows in render
   block: { w: 13.6, storeys: 4, storey: 3.4, tints: ['#ece8de', '#e3ddd0', '#d9d8d2', '#efe9dc', '#dcd3c2'] },
   // low streets past the edge: shophouse-scale storeys with timber windows
@@ -57,7 +58,9 @@ const SPEC: Record<Style, { w: number; storeys: number; storey: number; tints: s
 // Aerial perspective for the far massing: by day the air between the street and a tower 300 m off is a veil of
 // bright, blue-white haze (the CBD towers in the dated midday photos read sRGB about 117 142 165, a third of the
 // way to the sky). Mixed in the lit colour by view distance, gone at night.
-const HAZE_DAY = new THREE.Color(0.42, 0.5, 0.6);
+// (frame-matched at v04, 2026-12: a tower 600 m off read sRGB 190 200 206 against the photo's 130 146 163 at
+// 0.5-1 km: slower, bluer, darker haze)
+const HAZE_DAY = new THREE.Color(0.3, 0.38, 0.5);
 const HAZE = { value: HAZE_DAY.clone() };
 function addAerialHaze(m: THREE.Material) {
   const prev = m.onBeforeCompile;
@@ -66,7 +69,7 @@ function addAerialHaze(m: THREE.Material) {
     sh.uniforms.uZbHaze = HAZE;
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uZbHaze;')
-      .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, uZbHaze, (1.0 - exp(-length(vViewPosition) / 1300.0)) * step(0.001, dot(uZbHaze, vec3(1.0))));\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, uZbHaze, (1.0 - exp(-length(vViewPosition) / 2600.0)) * step(0.001, dot(uZbHaze, vec3(1.0))));\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'zb-skyline-haze';
 }
@@ -286,8 +289,9 @@ function officeTexture(): FacadeSet {
       const x0 = b * 1.5 * pxm, y0 = s * pxs;
       const sky = 0.8 + r() * 0.3;
       const gr = g.createLinearGradient(0, y0, 0, y0 + pxs);
-      gr.addColorStop(0, `rgb(${Math.round(118 * sky)},${Math.round(146 * sky)},${Math.round(160 * sky)})`);
-      gr.addColorStop(1, `rgb(${Math.round(84 * sky)},${Math.round(108 * sky)},${Math.round(122 * sky)})`);
+      // blue glass reflecting the sky (v04 photo: b-r about 48 in sRGB on the CBD curtain walls; ours read 23)
+      gr.addColorStop(0, `rgb(${Math.round(104 * sky)},${Math.round(140 * sky)},${Math.round(176 * sky)})`);
+      gr.addColorStop(1, `rgb(${Math.round(70 * sky)},${Math.round(100 * sky)},${Math.round(136 * sky)})`);
       g.fillStyle = gr;
       g.fillRect(x0, y0, 1.5 * pxm, pxs);
       if (r() < 0.25) { g.fillStyle = 'rgba(220,225,225,0.35)'; g.fillRect(x0, y0 + pxs * 0.1, 1.5 * pxm, pxs * 0.5); }
@@ -306,6 +310,9 @@ function officeTexture(): FacadeSet {
   for (let s = 0; s < 8; s++) g.fillRect(0, s * pxs + pxs * 0.78, W, pxs * 0.22);
   g.fillStyle = '#c9cfd2';
   for (let b = 0; b <= 12; b++) g.fillRect(b * 1.5 * pxm - 1, 0, 2.5, H);
+  // the fine vertical ribs between the bays that the photos show from a distance
+  g.fillStyle = 'rgba(210,222,232,0.55)';
+  for (let b = 0; b < 12; b++) g.fillRect((b + 0.5) * 1.5 * pxm - 0.6, 0, 1.2, H);
   return { map: tex(c, true), emissiveMap: tex(ec, true) };
 }
 
