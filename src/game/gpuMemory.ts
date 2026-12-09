@@ -110,6 +110,8 @@ export function isUploaded(renderer: THREE.WebGLRenderer, t: THREE.Texture): boo
 /** A texture whose page copy can go: a decoded image of some size, nothing generated per frame. */
 export function releasable(t: THREE.Texture): boolean {
   const t2 = t as any;
+  // a canvas that is drawn on again while it is in the scene (the class whiteboard) keeps its pixels
+  if (t.userData?.live) return false;
   if (t2.isDataTexture || t2.isCompressedTexture || t2.isVideoTexture || t2.isRenderTargetTexture || t2.isCubeTexture || t2.isDataArrayTexture || t2.isData3DTexture || t2.isFramebufferTexture || t2.isDepthTexture) return false;
   const d: any = t.source?.data;
   if (!d || d.zbReleased) return false;

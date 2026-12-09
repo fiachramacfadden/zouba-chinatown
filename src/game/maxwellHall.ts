@@ -3,6 +3,7 @@ import { loadTexture } from './ktx';
 import { weatherGrass } from './roadSurface';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAXWELL_ROT_Y, maxwellLocalToWorldXZ } from './chinatownGps';
+import { Steam, type SteamSource } from './hawker/steam';
 import { addPalms, leafCardMaterial, shrubClump } from './foliage';
 import { graniteSlabTexture } from './streetscape';
 import { queueStaticCollider } from './busStop';
@@ -80,7 +81,8 @@ interface Spawn {
 export interface MaxwellHallOutputs {
   ceilingFans: THREE.Object3D[];
   nightLights: THREE.PointLight[];
-  steamParticles: { mesh: THREE.Mesh; origin: THREE.Vector3; phase: number; speed: number }[];
+  /** steam over the woks and pots, seen from afar (hidden while the close-up dressing has its own) */
+  steam?: Steam;
   hawkerCooks: Spawn[];
   hawkerDiners: Spawn[];
   hawkerStanding: (Spawn & { talk: boolean })[];
@@ -725,20 +727,13 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     alphaTest: 0.2,
   });
 
-  // ---- steam / smoke puffs (animated by the engine) ----
-  const puffGeo = new THREE.SphereGeometry(0.22, 10, 8);
-  let puffCount = 0;
-  const addPuffs = (at: (x: number, z: number) => { lx: number; lz: number }, x: number, z: number, y: number, n: number, color = '#f5f7fa', scale = 1) => {
-    for (let k = 0; k < n; k++) {
-      if (puffCount++ > 120) return;
+  // ---- steam and smoke over the woks and pots: soft camera-facing sprites (hawker/steam.ts), one draw ----
+  const puffs: SteamSource[] = [];
+  const addPuffs = (at: (x: number, z: number) => { lx: number; lz: number }, x: number, z: number, y: number, n: number, smoke = 0, size = 1) => {
+    for (let k = 0; k < n && puffs.length < 120; k++) {
       const sp = at(x + (k - (n - 1) / 2) * 0.28, z);
       const wp = maxwellLocalToWorldXZ(sp.lx, sp.lz);
-      const mesh = new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.25, depthWrite: false }));
-      mesh.scale.setScalar(scale);
-      const origin = new THREE.Vector3(wp.x, F + y, wp.z);
-      mesh.position.copy(origin);
-      mg.parent?.add(mesh);
-      out.steamParticles.push({ mesh, origin, phase: k * 0.33 + rnd(), speed: 0.8 + rnd() * 0.5 });
+      puffs.push({ x: wp.x, y: F + y, z: wp.z, n: 2, smoke, size });
     }
   };
 
@@ -817,7 +812,8 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
         void unit;
 
         emitBayFarKit(PL, L, {
-          puffs: (x, z, y, n, c, sc) => addPuffs(local, x, z, y, n, c, sc),
+          // a grey colour marks charcoal smoke (satay, grill); steam otherwise
+          puffs: (x, z, y, n, c, sc) => addPuffs(local, x, z, y, n, c ? 1 : 0, sc ?? 1),
           fridgeFront: (m) => {
             const fp = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.4), fridgeInteriorMat);
             fp.applyMatrix4(base.clone().multiply(m));
@@ -1178,6 +1174,13 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   mg.userData.mxEmissive = out.emissive;
   mg.userData.mxStallTubes = stallTubes;
 
+  if (puffs.length) {
+    // world coordinates, like the people spawned here: it hangs off the hall's parent, not the rotated hall
+    const steam = new Steam(puffs);
+    steam.mesh.name = 'hallSteam';
+    mg.parent?.add(steam.mesh);
+    out.steam = steam;
+  }
   B.flush(mg);
   BL.flush(lod, false);
 }

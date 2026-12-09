@@ -148,6 +148,11 @@ export interface WordCardOpts {
   closeCodes?: string[];
   /** a card that teaches (default): Space hears it. False for a plain prompt card. */
   word?: boolean;
+  /**
+   * World points (e.g. a whiteboard's corners) whose on-screen area the card must never cover: the card
+   * docks beside that area instead of above its anchor. Read every frame.
+   */
+  keepClear?: () => { x: number; y: number; z: number }[];
 }
 
 export interface WordCardState {

@@ -4,7 +4,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import type { GameEngine } from '../game/GameEngine';
 import { zipHanPy } from '../learn/pinyin';
-import { distFromPlayer, placeCard, playerBox, project, resolveAnchor } from './anchor';
+import { distFromPlayer, placeCard, placeClear, playerBox, project, resolveAnchor } from './anchor';
 import { choice, hear, hint, learnUiStore, subtitle, wordCard, type HintState } from './learnUi';
 import { learnSettings, sawKeyHint, wantKeyHint } from './settings';
 import { T } from './tokens';
@@ -106,6 +106,27 @@ const SubtitleView: React.FC = () => {
   );
 };
 
+/** On-screen boxes of the action prompts (what E, F or G does here): hints keep off them. */
+function promptRects() {
+  const out: { x0: number; y0: number; x1: number; y1: number }[] = [];
+  document.querySelectorAll('#context-bubble, #vehicle-prompt, #hud-head-prompt').forEach((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden') out.push({ x0: r.left, y0: r.top, x1: r.right, y1: r.bottom });
+  });
+  return out;
+}
+
+/** On-screen boxes of HUD pieces a docked card must not sit on. */
+const HUD_AVOID = '#class-hud, #hud-notify, #hud-top-right, #hud-cash, #hud-map, #hud-corner';
+function hudRects() {
+  const out: { x0: number; y0: number; x1: number; y1: number }[] = [];
+  document.querySelectorAll(HUD_AVOID).forEach((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) out.push({ x0: r.left, y0: r.top, x1: r.right, y1: r.bottom });
+  });
+  return out;
+}
+
 // ---------------------------------------------------------------- word card
 const WordCardView: React.FC<{ elRef: React.RefObject<HTMLDivElement | null> }> = ({ elRef }) => {
   const c = wordCard.current();
@@ -194,7 +215,8 @@ const ChoiceView: React.FC = () => {
   const c = choice.current();
   if (!c) return null;
   return (
-    <div id="zb-choice" className="zb-dock" style={{ bottom: 'calc(168px + var(--zb-safe-b))' }}>
+    // over the subtitle when a line is up; otherwise down on the docks' baseline, off the player's body
+    <div id="zb-choice" className="zb-dock" style={{ bottom: `calc(${subtitle.current() ? 168 : 26}px + var(--zb-safe-b))`, transition: 'bottom var(--zb-in) var(--zb-ease)' }}>
       {c.prompt && (
         <div key={c.id} className="zb-note zb-choice-prompt">
           {c.prompt.split(/([\u3400-\u9fff]+)/).map((part, i) => (/[\u3400-\u9fff]/.test(part) ? <span key={i} className="zb-hz" lang="zh-Hans" style={{ fontSize: 22 }}>{part}</span> : <span key={i}>{part}</span>))}
@@ -331,7 +353,14 @@ export const LearnUiRoot: React.FC<{ engine: GameEngine | null }> = ({ engine })
             }
           }
           const avoid = pb ? [...faces, pb] : faces;
-          const pl = placeCard(sp.x, sp.y, w, h, W, H, T.edge, avoid, own);
+          // something the card must leave readable (the class whiteboard): dock beside it, not above the anchor
+          const keep = c.opts.keepClear?.().map((q) => project(engine, q));
+          const clear = keep && keep.length && keep.every((q) => q.visible)
+            ? { x0: Math.min(...keep.map((q) => q.x)), y0: Math.min(...keep.map((q) => q.y)), x1: Math.max(...keep.map((q) => q.x)), y1: Math.max(...keep.map((q) => q.y)) }
+            : null;
+          // docked cards also keep off the HUD that shares the top of the screen (the class bar, notices)
+          const hudBoxes = clear ? hudRects() : [];
+          const pl = clear ? placeClear(clear, w, h, W, H, T.edge, [...avoid, ...hudBoxes]) : placeCard(sp.x, sp.y, w, h, W, H, T.edge, avoid, own);
           const left = pl.left;
           const top = pl.top;
           const side = pl.side;
@@ -371,10 +400,13 @@ export const LearnUiRoot: React.FC<{ engine: GameEngine | null }> = ({ engine })
         .sort((a, b) => a.d - b.d);
       let shown = 0;
       const on = new Set<string>();
+      // an action prompt on screen (E Talk, F Get in…) owns its patch: a hint never sits on its text
+      const prompts = list.length && !c && !driving ? promptRects() : [];
       for (const o of list) {
         if (c || driving || shown >= 3) break;
         const sp = project(engine, o.wp!);
         if (!sp.visible || sp.x < T.edge || sp.x > W - T.edge || sp.y < T.edge) continue;
+        if (prompts.some((b) => sp.x > b.x0 - 30 && sp.x < b.x1 + 12 && sp.y > b.y0 - 8 && sp.y < b.y1 + 30)) continue;
         const el2 = hintEls.current.get(o.h.id);
         if (!el2) continue;
         on.add(o.h.id);

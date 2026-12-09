@@ -2655,7 +2655,7 @@ export default function App() {
 
       {/* BOTTOM RIGHT: the speed while driving, else the street you are on; and the phone */}
       {!phoneOpen && (
-        <div id="hud-corner" className="fixed z-20 flex items-end gap-3" style={{ right: 16, bottom: 'calc(14px + var(--zb-safe-b))' }}>
+        <div id="hud-corner" className="fixed z-20 flex items-end gap-3" style={{ right: 16, bottom: 'calc(14px + var(--zb-safe-b))', zoom: 'var(--hudq, 1)' as unknown as number }}>
           {telemetry.isDriving ? (
             <div className="pointer-events-none" style={{ paddingBottom: 6 }}>
               <Speedo speedKmh={telemetry.speedKmh} gear={telemetry.gear} />
@@ -2715,8 +2715,8 @@ export default function App() {
           setProgressionMode(next);
           showSubtitle(
             next === 'speak-unlock'
-              ? 'Speak-to-Unlock enabled — speak Mandarin to unlock actions.'
-              : 'Free Roam enabled.'
+              ? 'Learn to unlock: actions open as you learn their words.'
+              : 'Free roam: everything is open.'
           );
         }}
         onFastTravel={(lat, lng, label, targetYaw) => {

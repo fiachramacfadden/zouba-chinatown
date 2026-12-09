@@ -1342,9 +1342,12 @@ export function paintMenuBoard(def: StallDef, seed: number): THREE.CanvasTexture
         const row = i % 4;
         const x = 16 + col * 210;
         const y = 56 + row * 29;
+        // the price first, then the name in what is left: a long name (Chrysanthemum) shrinks, never
+        // runs into its price
         g.font = `bold 18px "Avenir Next Condensed", Arial, sans-serif`;
-        g.fillStyle = '#222';
-        g.fillText(list[i][0], x + 34, y);
+        const priceW = g.measureText('$' + list[i][1]).width;
+        fitText(g, list[i][0], x + 34, y, 196 - 34 - priceW - 8, 18, (sz) => `bold ${sz}px "Avenir Next Condensed", Arial, sans-serif`, '#222');
+        g.font = `bold 18px "Avenir Next Condensed", Arial, sans-serif`;
         g.textAlign = 'right';
         g.fillStyle = def.bg;
         g.fillText('$' + list[i][1], x + 196, y);

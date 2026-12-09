@@ -247,7 +247,8 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
     root.add(desk, board.group);
     e.learnScene().add(root);
     const by = board.group.position.y;
-    // the word card sits beside the board (screen left), so it never covers the writing
+    // the word card's anchor, for its range check; where it shows is worked out on screen each frame
+    // (keepClear below) so it never covers the writing, whatever the camera and the screen size
     const cardAt = B.clone().addScaledVector(side, 1.45);
     propsRef.current = { root, board, boardAt: new THREE.Vector3(cardAt.x, by + 1.55, cardAt.z), eye: new THREE.Vector3(L.cam.x, e.learnFloorY(L.cam.x, L.cam.z) + 1.7, L.cam.z) };
     board.write('上课！', []);
@@ -300,7 +301,7 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
         wordCard.show(
           { at: { x: at.x, y: at.y, z: at.z } },
           { hz: x.hz, py: x.py, en: x.en, ids: [x.id], more: x.how ? { note: x.how } : undefined },
-          { actions: [{ code: 'Enter', key: '↵', label: '好', run: () => undefined }], onClose: () => resolve(), maxDist: 40, closeCodes: ['Escape'] },
+          { actions: [{ code: 'Enter', key: '↵', label: '好', run: () => undefined }], onClose: () => resolve(), maxDist: 40, closeCodes: ['Escape'], keepClear: board.corners },
         );
       });
       if (abortRef.current) return finish(false, homeYaw, 0, 0);
@@ -451,6 +452,13 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
         return { desk: Boolean(d), board: Boolean(b), clear, open, seen };
       },
       resetIntro: () => localStorage.removeItem(INTRO_KEY),
+      /** the board's writing on screen, [left, top, right, bottom] in CSS px (null with no class set) */
+      boardRect: () => {
+        const pr = propsRef.current;
+        if (!pr || !engine) return null;
+        const q = pr.board.corners().map((p) => engine.learnProject(p.x, p.y, p.z));
+        return [Math.min(...q.map((p) => p.x)), Math.min(...q.map((p) => p.y)), Math.max(...q.map((p) => p.x)), Math.max(...q.map((p) => p.y))].map(Math.round);
+      },
     };
   });
 

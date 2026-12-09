@@ -41,10 +41,10 @@ interface MapData {
   heroes?: Record<string, { p: Pt[] }>;
 }
 
-// Offscreen pre-render: pixels per metre and bounds (E = -x, N = z). Only a window around the player
-// is painted (WIN metres square, 4.4 MB instead of 18 MB for the whole town, plus its copy on the
-// GPU): it is painted again once the player is MOVE metres from its centre, which still leaves more
-// than the display's corner (radius x sqrt 2) inside it.
+// Offscreen pre-render: pixels per metre and bounds (E = -x, N = z)
+// Only a window around the player is painted (WIN metres square, 4.4 MB instead of 18 MB for the whole
+// town, plus its copy on the GPU): it is painted again once the player is MOVE metres from its centre,
+// which still leaves more than the display's corner (radius x sqrt 2) inside it.
 const S = 1.5;
 const WIN = 700;
 const MOVE = 140;
@@ -55,57 +55,36 @@ interface Baked {
   /** world x, z of the window's centre */
   cx: number;
   cz: number;
-  v: MapVariant;
 }
 
-// A quiet map: ground, roads, buildings one step off the ground. The only colour is the accent, on
-// landmarks and on where you are going. Three palettes while the look is being chosen:
-//   dark   the current one
-//   a      the same, roads a step lighter (and lanes with them), so streets read at a glance
-//   b      a light map: pale ground, darker roads, buildings lighter than the ground; ink for you
-// Pick with ?map=a|b|dark (remembered in localStorage 'zb.map'), or window.__map.set('a') live.
+// A quiet map: dark ground, streets a clear step lighter (lanes and footways a step below them), so the
+// street pattern reads at a glance; buildings one step off the ground. The only colour is the accent,
+// on landmarks and on where you are going.
 const ACC = '#f2b33d';
 const INK = '#151413';
-interface Palette {
-  ground: string;
-  park: string;
-  block: string;
-  road: string;
-  lane: string;
-  hero: string;
+const P = {
+  ground: '#1c1b19',
+  park: '#263023',
+  block: '#2f2d2a',
+  road: '#a8a49c',
+  lane: '#6e6b65',
+  hero: 'rgba(242,179,61,0.6)',
   /** the player arrow, and blips that are neither the goal nor done */
-  mark: string;
+  mark: '#ffffff',
   /** small dots for stalls */
-  dot: string;
-  done: string;
-  rim: string;
+  dot: 'rgba(255,255,255,0.8)',
+  done: '#8d8a84',
+  rim: INK,
   /** the dot on the goal carries its label in this */
-  onAcc: string;
-}
-const PALETTES: Record<MapVariant, Palette> = {
-  dark: { ground: '#1f1e1c', park: '#2a2f26', block: '#34322f', road: '#6b6862', lane: '#4a4844', hero: 'rgba(242,179,61,0.45)', mark: '#ffffff', dot: 'rgba(255,255,255,0.7)', done: '#8d8a84', rim: INK, onAcc: INK },
-  a: { ground: '#1c1b19', park: '#263023', block: '#2f2d2a', road: '#a8a49c', lane: '#6e6b65', hero: 'rgba(242,179,61,0.6)', mark: '#ffffff', dot: 'rgba(255,255,255,0.8)', done: '#8d8a84', rim: INK, onAcc: INK },
-  b: { ground: '#e6e2d8', park: '#cbd6bd', block: '#f4f1ea', road: '#8e897f', lane: '#b4afa5', hero: 'rgba(226,150,20,0.7)', mark: INK, dot: 'rgba(21,20,19,0.55)', done: '#9a958b', rim: INK, onAcc: INK },
-};
-export type MapVariant = 'dark' | 'a' | 'b';
-const isVariant = (v: unknown): v is MapVariant => v === 'dark' || v === 'a' || v === 'b';
-let variant: MapVariant = 'dark';
-if (typeof window !== 'undefined') {
-  try {
-    const q = new URLSearchParams(location.search).get('map');
-    if (isVariant(q)) localStorage.setItem('zb.map', q);
-    const saved = localStorage.getItem('zb.map');
-    if (isVariant(saved)) variant = saved;
-  } catch {
-    /* private mode: the default map */
-  }
-  (window as unknown as { __map: unknown }).__map = {
-    get: () => variant,
-    set: (v: string) => {
-      if (isVariant(v)) variant = v;
-      return variant;
-    },
-  };
+  onAcc: INK,
+} as const;
+
+/** The text, shortened with an ellipsis to fit `max` px in the context's current font. */
+function fitText(ctx: CanvasRenderingContext2D, text: string, max: number): string {
+  if (ctx.measureText(text).width <= max) return text;
+  let t = text;
+  while (t.length > 1 && ctx.measureText(t + '…').width > max) t = t.slice(0, -1);
+  return t.trimEnd() + '…';
 }
 const MAP_FONT = "'Plus Jakarta Sans', 'Noto Sans SC', 'PingFang SC', sans-serif";
 
@@ -137,8 +116,7 @@ function boxOf(pts: Pt[]) {
   return b;
 }
 
-function bake(v: MapVariant, cx: number, cz: number): Promise<Baked> {
-  const P = PALETTES[v];
+function bake(cx: number, cz: number): Promise<Baked> {
   return mapData()
     .then((d: MapData) => {
       const eMin = -cx - WIN / 2, eMax = -cx + WIN / 2, nMin = cz - WIN / 2, nMax = cz + WIN / 2;
@@ -203,7 +181,7 @@ function bake(v: MapVariant, cx: number, cz: number): Promise<Baked> {
         ctx.fillStyle = P.hero;
         ctx.fill();
       });
-      return { canvas, eMin, nMax, cx, cz, v };
+      return { canvas, eMin, nMax, cx, cz };
     });
 }
 
@@ -242,27 +220,26 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, blips, size
 
   useEffect(() => {
     let raf = 0;
-    let baked: Baked | null = null;
+    let map: Baked | null = null;
     let baking = false;
     let alive = true;
     const draw = () => {
       raf = requestAnimationFrame(draw);
       const t0 = telRef.current;
-      if (!baking && (!baked || baked.v !== variant || Math.max(Math.abs(t0.x - baked.cx), Math.abs(t0.z - baked.cz)) > MOVE)) {
+      if (!baking && (!map || Math.max(Math.abs(t0.x - map.cx), Math.abs(t0.z - map.cz)) > MOVE)) {
         // the old window shows until the new one is painted, then its backing store is freed
         baking = true;
-        bake(variant, t0.x, t0.z)
+        bake(t0.x, t0.z)
           .then((b) => {
             if (!alive) return;
-            if (baked) baked.canvas.width = baked.canvas.height = 0;
-            baked = b;
+            if (map) map.canvas.width = map.canvas.height = 0;
+            map = b;
           })
           .catch(() => undefined)
           .finally(() => {
             baking = false;
           });
       }
-      const P = PALETTES[variant];
       const cv = canvasRef.current;
       if (!cv) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -298,25 +275,37 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, blips, size
       ctx.save();
       ctx.translate(r, r);
       ctx.rotate(yaw);
-      if (baked) {
-        const ppx = (-t.x - baked.eMin) * S;
-        const ppy = (baked.nMax - t.z) * S;
+      if (map) {
+        const ppx = (-t.x - map.eMin) * S;
+        const ppy = (map.nMax - t.z) * S;
         ctx.scale(k / S, k / S);
         ctx.translate(-ppx, -ppy);
-        ctx.drawImage(baked.canvas, 0, 0);
+        ctx.drawImage(map.canvas, 0, 0);
       }
       ctx.restore();
 
-      const blip = (x: number, z: number, fill: string, rad: number, clamp = false, label?: string, caption?: string, diamond?: boolean) => {
+      // north: a small letter on the rim (drawn last; its place is known now, so nothing is pinned under it)
+      const [nx, ny] = toDisp(t.x, t.z + 1000);
+      const na = Math.atan2(ny - r, nx - r);
+      const mx = r + Math.cos(na) * (r - 11);
+      const my = r + Math.sin(na) * (r - 11);
+      /** Things pinned to the rim, so a second one never lands on top of the first (or on the N). */
+      const pinned: { x: number; y: number; r: number }[] = [{ x: mx, y: my, r: 9 }];
+      /** Where a blip goes: inside the ring, pinned to its rim (if `clamp`), or null (off the map). */
+      const place = (x: number, z: number, rad: number, clamp: boolean) => {
         let [bx, by] = toDisp(x, z);
         const dx = bx - r, dy = by - r;
         const dist = Math.hypot(dx, dy);
         const lim = r - rad - 4;
-        if (dist > lim) {
-          if (!clamp) return;
-          bx = r + (dx / dist) * lim;
-          by = r + (dy / dist) * lim;
-        }
+        if (dist <= lim) return { x: bx, y: by, pin: false };
+        if (!clamp) return null;
+        bx = r + (dx / dist) * lim;
+        by = r + (dy / dist) * lim;
+        return { x: bx, y: by, pin: true };
+      };
+      const free = (at: { x: number; y: number }, rad: number) => !pinned.some((q) => Math.hypot(q.x - at.x, q.y - at.y) < q.r + rad + 2);
+      const draw1 = (at: { x: number; y: number }, fill: string, rad: number, label?: string, caption?: string, diamond?: boolean) => {
+        const bx = at.x, by = at.y;
         ctx.beginPath();
         if (diamond) {
           const q = rad * 1.25;
@@ -330,19 +319,33 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, blips, size
         ctx.fill();
         if (caption) {
           ctx.font = `600 12px ${MAP_FONT}`;
-          const w = ctx.measureText(caption).width + 10;
-          const cy = by + rad + 11;
+          // a label never runs past the ring: under the blip, else over it, slid in towards the middle
+          const inner = r - 5;
+          const text = fitText(ctx, caption, inner * 2 - 24);
+          const w = ctx.measureText(text).width + 10;
+          const inRing = (x: number, y: number) =>
+            [[x - w / 2, y - 9], [x + w / 2, y - 9], [x - w / 2, y + 9], [x + w / 2, y + 9]].every(([px, py]) => Math.hypot(px - r, py - r) <= inner);
+          // under, over, right of, left of the blip: the first that fits the ring whole wins
+          const offs: [number, number][] = [[0, rad + 14], [0, -rad - 14], [rad + 7 + w / 2, 0], [-rad - 7 - w / 2, 0]];
+          const hit = offs.find(([dx, dy]) => inRing(bx + dx, by + dy));
+          let cx = bx + (hit ?? offs[0])[0];
+          let cy = by + (hit ?? offs[0])[1];
+          // none does (a blip pinned to the rim with a long name): slide it in towards the middle
+          for (let k = 0; !hit && k < 24 && !inRing(cx, cy); k++) {
+            cx += (r - cx) * 0.15;
+            cy += (r - cy) * 0.15;
+          }
           ctx.fillStyle = 'rgba(17,16,15,0.9)';
           ctx.beginPath();
-          ctx.roundRect(bx - w / 2, cy - 9, w, 18, 6);
+          ctx.roundRect(cx - w / 2, cy - 9, w, 18, 6);
           ctx.fill();
           ctx.fillStyle = '#ffffff';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(caption, bx, cy + 0.5);
+          ctx.fillText(text, cx, cy + 0.5);
         }
         if (label) {
-          ctx.fillStyle = fill === P.mark && P.mark === INK ? '#ffffff' : P.onAcc;
+          ctx.fillStyle = P.onAcc;
           ctx.font = `700 ${Math.round(rad * 1.2)}px ${MAP_FONT}`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
@@ -352,14 +355,28 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, blips, size
       // One accent: where you are going is amber, everything else you could do is white, done things grey.
       // Police keep the red and blue they flash in the street.
       const tone = (b: MapBlip) => (b.label === '警' ? b.color : b.big ? ACC : /^#(a3a3a3|9a9a9a)$/i.test(b.color) ? P.done : P.mark);
-      STALLS.forEach((s) => blip(s.x, s.z, P.dot, 3));
+      STALLS.forEach((s) => {
+        const at = place(s.x, s.z, 3, false);
+        if (at) draw1(at, P.dot, 3);
+      });
       const extra = blipsRef.current;
       if (extra) {
-        extra.filter((b) => !b.big).forEach((b) => blip(b.x, b.z, tone(b), 7, b.diamond, b.label, b.caption, b.diamond));
-        extra.filter((b) => b.big).forEach((b) => blip(b.x, b.z, tone(b), 10, true, b.label, b.caption, b.diamond));
+        // the goals first claim their place on the rim; the rest then fill in around them, and
+        // anything that would only pile onto a pinned blip is left off until it comes into view
+        const bigs = extra.filter((b) => b.big).map((b) => ({ b, at: place(b.x, b.z, 10, true) }));
+        for (const g of bigs) if (g.at?.pin) pinned.push({ x: g.at.x, y: g.at.y, r: 12.5 });
+        for (const b of extra) {
+          if (b.big) continue;
+          const at = place(b.x, b.z, 7, Boolean(b.diamond));
+          if (!at || (at.pin && !free(at, 8.75))) continue;
+          if (at.pin) pinned.push({ x: at.x, y: at.y, r: 8.75 });
+          draw1(at, tone(b), 7, b.label, b.caption, b.diamond);
+        }
+        for (const g of bigs) if (g.at) draw1(g.at, tone(g.b), 10, g.b.label, g.b.caption, g.b.diamond);
       } else {
         const obj = objectiveTarget();
-        if (obj) blip(obj.x, obj.z, ACC, 7, true);
+        const at = obj && place(obj.x, obj.z, 7, true);
+        if (at) draw1(at, ACC, 7);
       }
 
       // player arrow, fixed pointing up
@@ -382,10 +399,6 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, blips, size
       ctx.lineWidth = 3;
       ctx.strokeStyle = P.rim;
       ctx.stroke();
-      const [nx, ny] = toDisp(t.x, t.z + 1000);
-      const na = Math.atan2(ny - r, nx - r);
-      const mx = r + Math.cos(na) * (r - 11);
-      const my = r + Math.sin(na) * (r - 11);
       ctx.beginPath();
       ctx.arc(mx, my, 8, 0, Math.PI * 2);
       ctx.fillStyle = INK;

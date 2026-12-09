@@ -65,11 +65,12 @@ try {
           }
         });
       }
-      // the old steam: sphere puffs
-      for (const sp of z.city?.steamParticles || []) {
-        const m = sp.mesh;
-        if (m && m.visible && m.geometry?.type === 'SphereGeometry' && m.parent && m.position.distanceTo(c) < 40 && fr.containsPoint(m.position)) { add(`sphere steam puff at ${m.position.distanceTo(c).toFixed(1)} m`); break; }
-      }
+      // the old steam was sphere meshes: any sphere mesh near the hall in view is a stand-in
+      const hall = z.scene.getObjectByName('hallSteam');
+      if (hall && hall.visible && window.__mxDressing && hall.parent) add('far steam shown with the dressing up');
+      let sp = 0;
+      lod.parent?.traverse((o) => { if (!sp && o.isMesh && o.visible && o.geometry?.type === 'SphereGeometry' && o.material?.type === 'MeshBasicMaterial' && o.material.transparent && o.position.distanceTo(c) < 40 && fr.containsPoint(o.getWorldPosition(T.v))) sp = 1; });
+      if (sp) add('sphere steam puff in view');
     };
     requestAnimationFrame(tick);
   }, NEAR);

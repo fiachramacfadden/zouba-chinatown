@@ -8,6 +8,7 @@ running game; start with `docs/testing/GATES.md`.
 | --- | --- | --- |
 | `gates/` | Browser gates: scripted play-throughs that pass or fail | `npm run gate:all` |
 | `shots/` | Fixed-camera screenshots and contact sheets | `npm run shots` |
+| `ui/` | The interface audit: every screen and overlay at 1280×720 and 1920×1080 into `docs/ui/shots/` (`docs/ui/AUDIT.md`) | `tools/gates/withbrowser.sh node tools/ui/audit.mjs after` |
 | `perf/` | Memory, frame-time and load-time measurements | `npm run perf:mem` |
 | `workshop/` | One object at a time: viewer, fixed-camera captures, texture baker, review sheets | `tools/workshop/README.md` |
 | `sim/` | Car physics checks in Node, no browser | `npm run sim` |

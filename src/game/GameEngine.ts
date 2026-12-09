@@ -2938,7 +2938,7 @@ export class GameEngine {
         this.mxDressing = new MaxwellDressing(this.quality.tier, lod);
         this.scene.add(this.mxDressing.root);
         this.mxDressingFrames = 0;
-        for (const p of this.city.steamParticles) p.mesh.visible = false;
+        if (this.city.hallSteam) this.city.hallSteam.mesh.visible = false;
         (window as any).__mxDressing = this.mxDressing;
       } catch (e) {
         console.warn('Maxwell dressing failed', e);
@@ -2947,7 +2947,7 @@ export class GameEngine {
     } else if (this.mxDressing && d > FREE_RANGE) {
       this.mxDressing.dispose();
       this.mxDressing = null;
-      for (const p of this.city.steamParticles) p.mesh.visible = true;
+      if (this.city.hallSteam) this.city.hallSteam.mesh.visible = true;
     }
     if (!this.mxDressing) return;
     this.mxDressing.update(c, t);
@@ -3021,7 +3021,7 @@ export class GameEngine {
       this.city.swayingLanterns.forEach((l) => ex(l.mesh));
       this.city.ceilingFans.forEach(ex);
       this.city.riverBoats.forEach((b) => ex(b.group));
-      this.city.steamParticles.forEach((p) => ex(p.mesh));
+      ex(this.city.hallSteam?.mesh);
       ex(this.city.maxwellStallLod); // its zones swap with the close-up dressing (hawker/maxwellDressing.ts)
       ex(this.city.maxwellInside); // freed and rebuilt by distance (updateMaxwellInside)
       this.carLods.forEach((c) => ex(c.group));
@@ -6590,15 +6590,7 @@ export class GameEngine {
     for (const fan of this.city.ceilingFans) fan.rotation.y += dt * 6;
     this.updateMaxwellInside(); // first: the dressing below takes the inside's stall LOD
     this.updateMaxwellDressing(elapsed);
-    for (const p of this.city.steamParticles) {
-      const t = (elapsed * p.speed * 0.35 + p.phase) % 1;
-      p.mesh.position.set(p.origin.x + Math.sin(elapsed + p.phase) * 0.08, p.origin.y + t * 2.0, p.origin.z);
-      p.mesh.scale.setScalar(0.6 + t * 1.6);
-      const mat = p.mesh.material as THREE.MeshBasicMaterial;
-      mat.transparent = true;
-      mat.depthWrite = false;
-      mat.opacity = 0.32 * Math.sin(t * Math.PI);
-    }
+    if (this.city.hallSteam?.mesh.visible) this.city.hallSteam.update(elapsed);
 
     for (const l of this.city.swayingLanterns) {
       l.mesh.rotation.z = Math.sin(elapsed * 1.7 + l.phase) * 0.06;

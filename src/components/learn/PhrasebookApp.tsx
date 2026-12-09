@@ -112,10 +112,6 @@ export const PhrasebookApp: React.FC<{ onReview: () => void }> = ({ onReview }) 
           <span>Name things nearby</span>
           <input type="checkbox" checked={phrasebook.settings.hints} onChange={(e) => phrasebook.setSetting('hints', e.target.checked)} />
         </label>
-        <label className="zb-row-ctl">
-          <span>Say new words aloud</span>
-          <input type="checkbox" checked={phrasebook.settings.autoplay} onChange={(e) => phrasebook.setSetting('autoplay', e.target.checked)} />
-        </label>
       </div>
     </div>
   );

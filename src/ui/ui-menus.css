@@ -977,7 +977,7 @@ body.zb-karaoke #hud-objective {
 }
 .zbt-tag {
   margin: 1.4vh 0 0;
-  font-size: clamp(14px, 1.05vw, 17px);
+  font-size: clamp(14px, 1.05vw, 20px);
   font-weight: 500;
   color: rgba(255, 255, 255, 0.74);
 }
@@ -1061,6 +1061,20 @@ body.zb-karaoke #hud-objective {
 .zbt-press .zb-k {
   background: rgba(0, 0, 0, 0.14);
   color: var(--zb-on-acc);
+}
+/* the wordmark grows with the screen: the line under it and the button grow with it, so at 1080p
+   and up the button is not a small chip under a giant title */
+.zbt-main .zbt-press {
+  min-height: clamp(48px, 3vw, 62px);
+  padding: 0 clamp(22px, 1.4vw, 28px) 0 clamp(14px, 0.9vw, 18px);
+  gap: clamp(10px, 0.7vw, 14px);
+  font-size: clamp(16px, 1.02vw, 20px);
+}
+.zbt-main .zbt-press .zb-hz {
+  font-size: clamp(22px, 1.4vw, 28px);
+}
+.zbt-root .zbt-credits {
+  font-size: clamp(13px, 0.78vw, 15px);
 }
 .zbt-tip {
   position: absolute;

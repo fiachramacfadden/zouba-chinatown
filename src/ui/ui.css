@@ -47,6 +47,22 @@
   --zb-safe-t: env(safe-area-inset-top, 0px);
 }
 
+/* a big screen (1080p and up): the type steps up with it, so cards and menus are not 720p-sized
+   islands; layout that sizes from its text follows */
+@media (min-width: 1600px) and (min-height: 960px) {
+  :root {
+    --zb-t-12: 13px;
+    --zb-t-13: 15px;
+    --zb-t-15: 17px;
+    --zb-t-18: 21px;
+    --zb-t-22: 26px;
+    --zb-t-28: 32px;
+    --zb-t-44: 52px;
+    /* widths set in px (sheets) grow by the same step */
+    --zb-scale: 1.16;
+  }
+}
+
 html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -191,7 +207,7 @@ html {
   position: relative;
   display: block;
   box-sizing: border-box;
-  max-width: min(360px, calc(100vw - 32px));
+  max-width: min(calc(360px * var(--zb-scale, 1)), calc(100vw - 32px));
   padding: 11px 16px 12px;
   border: 0;
   border-radius: var(--zb-r-m);
@@ -720,7 +736,7 @@ button.zb-bubble {
 .zb-sheet {
   position: relative;
   box-sizing: border-box;
-  width: min(var(--sheet-w, 400px), calc(100vw - 24px));
+  width: min(calc(var(--sheet-w, 400px) * var(--zb-scale, 1)), calc(100vw - 24px));
   max-height: min(62vh, 560px);
   overflow-y: auto;
   overscroll-behavior: contain;

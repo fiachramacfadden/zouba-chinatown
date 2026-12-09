@@ -436,6 +436,8 @@ function drawBoard(c: CanvasRenderingContext2D, w: number, h: number, title: str
 export interface Whiteboard {
   group: THREE.Group;
   write: (title: string, lines: BoardLine[]) => void;
+  /** the writing surface's four corners and centre, in world space (for UI that must not cover it) */
+  corners: () => THREE.Vector3[];
 }
 
 /** A mobile whiteboard; origin on the floor at the centre of the stand; the writing faces +z. */
@@ -451,6 +453,8 @@ export function buildWhiteboard(): Whiteboard {
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
+  // written on through the class: the GPU memory pass must never take its canvas (gpuMemory.releasable)
+  tex.userData.live = true;
   const surface = new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.18, clearcoat: 0.9, clearcoatRoughness: 0.08 });
   // the writing: a plane facing +z (front), so the canvas reads left to right
   const face = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), surface);
@@ -533,5 +537,11 @@ export function buildWhiteboard(): Whiteboard {
     tex.needsUpdate = true;
   };
   write('上课！', []);
-  return { group: g, write };
+  // the frame's outer edge, a hair proud of the writing
+  const ex = BW / 2 + 0.03, ey = BH / 2 + 0.03;
+  const corners = () => {
+    g.updateWorldMatrix(true, false);
+    return [V(-ex, CY - ey, 0.02), V(ex, CY - ey, 0.02), V(ex, CY + ey, 0.02), V(-ex, CY + ey, 0.02), V(0, CY, 0.02)].map((p) => g.localToWorld(p));
+  };
+  return { group: g, write, corners };
 }

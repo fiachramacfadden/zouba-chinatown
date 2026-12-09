@@ -199,7 +199,7 @@ export const BadgesPanel: React.FC = () => {
                   ))}
                 </div>
               )}
-              <div className="zb-badge-hint" role="status">{hint ?? (got.length ? '' : 'Say a word out loud to earn your first.')}</div>
+              <div className="zb-badge-hint" role="status">{hint ?? (got.length ? '' : 'Learn a word in the street to earn your first.')}</div>
             </div>
           </div>
         </div>
