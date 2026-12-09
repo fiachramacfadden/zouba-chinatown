@@ -102,7 +102,8 @@ await ev(() => {
   for (const k of Object.keys(localStorage)) if (k.startsWith('zouba')) localStorage.removeItem(k);
 });
 await page.reload({ waitUntil: 'domcontentloaded' });
-await until(() => /ENTER to start/i.test(document.body.innerText), 180_000, 'title screen ready');
+// ready = the title shows its Start button (it is not rendered while the street is still loading)
+await until(() => !!document.querySelector('[data-testid="title-start"]'), 180_000, 'title screen ready');
 await page.keyboard.press('Enter');
 await until(() => window.__zbTitleGone && window.__prog?.lessons, 60_000, 'title gone and hooks up');
 

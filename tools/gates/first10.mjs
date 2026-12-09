@@ -54,8 +54,8 @@ await ev(`(() => {
   requestAnimationFrame(tick);
 })()`);
 await step('title', async () => {
-  // Ready = the title says PRESS ENTER TO START (not just "Start anyway" while tiles stream).
-  const ready = await p.waitForFunction(`/press enter to start/i.test(document.body.innerText)`, { timeout: 90000, polling: 250 }).then(() => true, () => false);
+  // Ready = the title shows its Start button (it is not rendered while the street is still loading).
+  const ready = await p.waitForFunction(`!!document.querySelector('[data-testid="title-start"]')`, { timeout: 90000, polling: 250 }).then(() => true, () => false);
   ok(ready, 'title screen loads and offers Enter to start');
   if (!ready) await ev(`window.__skipTitle && window.__skipTitle()`);
   await W(1500);
@@ -64,7 +64,7 @@ await step('title', async () => {
   // 黄老师 calls once the street is playable: one card teaches 走 (no head card, no speech test).
   const card = await p.waitForFunction(`!!document.getElementById('opening-card')`, { timeout: 30000, polling: 250 }).then(() => true, () => false);
   ok(card, "after Enter, 黄老师's opening card teaches 走");
-  ok(await p.waitForFunction(`!/press enter to start/i.test(document.body.innerText)`, { timeout: 5000 }).then(() => true, () => false), 'the title is gone');
+  ok(await p.waitForFunction(`!document.querySelector('.zbt-root')`, { timeout: 5000 }).then(() => true, () => false), 'the title is gone');
   ok(await ev(`!document.getElementById('head-card') && /走/.test(document.getElementById('opening-card')?.innerText ?? '')`), 'her card shows 走; no card over the player\'s head');
   await shot('01-zou-card');
   await W(800);
