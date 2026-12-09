@@ -430,7 +430,7 @@ export function breadMaterial(): THREE.MeshPhysicalMaterial {
       float contact = smoothstep(0.18, 0.75, touch);
       float heat = vBake.x * (0.62 + 0.42 * lo.a + 0.34 * mi.a) * mix(0.6, 1.0, contact);
       // a darker frame along every edge, where the thin squashed rim dries first
-      heat += vBake.x * 0.7 * smoothstep(7.0, 0.3, min(vInfo.y, vInfo.w) + (mi.a - 0.5) * 7.0) * (0.25 + 1.0 * lo.a) * mix(0.5, 1.0, contact);
+      heat += vBake.x * 0.95 * smoothstep(7.5, 0.3, min(vInfo.y, vInfo.w) + (mi.a - 0.5) * 7.0) * (0.25 + 1.0 * lo.a) * mix(0.5, 1.0, contact);
       float bar = abs(fract(vBake.z / 24.0) - 0.5) * 24.0;                         // mm from the bar's centre line
       float barN = (mi.a - 0.5) * 3.6 + (hi.a - 0.5) * 2.6 + (lo.a - 0.5) * 3.4;
       // a grill bar chars only what stands up to it: ridges go black, the valleys between stay pale
@@ -440,7 +440,7 @@ export function breadMaterial(): THREE.MeshPhysicalMaterial {
       float toast = heat * exp(-vInfo.x / mix(0.45, 0.8, onFace)) * mix(1.0, mix(0.18, 0.5, onFace), smoothstep(0.02, 0.22, mix(pd0, small, onFace)) * step(0.01, amp) * (1.0 - crust) * (1.0 - smoothstep(1.0, 1.6, heat)) * (0.25 + 0.75 * smoothstep(0.3, 0.62, crumbN(p, 31.0, 0.7).a)));
       toast += ((hi.a - 0.5) * 0.4 + (crumbN(p, 0.9, 0.0).a - 0.5) * 0.42 + (crumbN(p, 0.37, 0.6).a - 0.5) * 0.3) * smoothstep(0.08, 0.45, toast);                 // speckle where it has browned
       breadToast = toast;
-      vec3 c0 = ${lin(250, 240, 212)}, c1 = ${lin(236, 204, 146)}, c2 = ${lin(206, 148, 82)}, c3 = ${lin(132, 78, 38)}, c4 = ${lin(40, 27, 20)};
+      vec3 c0 = ${lin(250, 240, 212)}, c1 = ${lin(236, 204, 146)}, c2 = ${lin(198, 138, 74)}, c3 = ${lin(132, 78, 38)}, c4 = ${lin(40, 27, 20)};
       vec3 col = mix(c0, c1, smoothstep(0.0, 0.28, toast));
       col = mix(col, c2, smoothstep(0.24, 0.6, toast));
       col = mix(col, c3, smoothstep(0.6, 0.95, toast));
@@ -462,8 +462,8 @@ export function breadMaterial(): THREE.MeshPhysicalMaterial {
       // kaya and butter gone into the crumb: stained amber, wet, darker in the cells
       breadKaya = clamp(vWet.x * (0.6 + 0.9 * mi.a) + (hi.a - 0.5) * 0.25 * step(0.02, vWet.x), 0.0, 1.0);
       breadFat = clamp(vWet.y * (0.6 + 0.9 * lo.a), 0.0, 1.0);
-      col = mix(col, col * ${lin(214, 150, 58)} * 1.25, smoothstep(0.05, 0.6, breadKaya));
-      col = mix(col, ${lin(150, 92, 30)}, 0.55 * smoothstep(0.55, 1.0, breadKaya));
+      col = mix(col, col * ${lin(196, 128, 50)} * 1.15, smoothstep(0.05, 0.6, breadKaya));
+      col = mix(col, ${lin(128, 76, 26)}, 0.6 * smoothstep(0.5, 1.0, breadKaya));
       col = mix(col, col * vec3(1.0, 0.86, 0.5), 0.8 * breadFat);
       diffuseColor.rgb = col;
     }`,

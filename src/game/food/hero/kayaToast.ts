@@ -194,14 +194,14 @@ function buildPiece(seed: number, grill: number, res: number, o: PieceOpts = {})
     inner: 1, soak: (x, z) => [smear(x, z), Math.max(nearPat(x, z, 9), 0.9 * nearPat(x, z, 3) * smooth(9, 0, x - cutX(z)))],
   });
   const yLower = SL.t / 2;
-  const fill = (x: number, z: number) => KAYA_T * 0.6 + BUTTER_T * 0.82 * patLift(pats, x, z) * (0.9 + 0.1 * fbm2(x * 0.03, z * 0.03, 2, seed));
+  const fill = (x: number, z: number) => KAYA_T * 0.4 + BUTTER_T * 0.55 * patLift(pats, x, z) * (0.9 + 0.1 * fbm2(x * 0.03, z * 0.03, 2, seed));
   const upperLift = (x: number, z: number) => followUnder(x, z) * 0.7 + fill(x, z) + lower.topAt(x, z) - SL.t / 2;
   const upper = buildSlab({
     ...base, outline, burn, res, resY: Math.min(res, 0.6), seed: seed * 7 + 2, toastTop: (grill > 0.5 ? 0.1 : 0.6) + r() * (grill > 0.5 ? 0.08 : 0.18), toastBottom: 0.16, grillTop: grill, grillAngle: -0.06 + r() * 0.1,
     bow: 0.7, lift: upperLift, squashSides: [0.13, 0.04, 0.05, 0.05], twist: (r() - 0.5) * 1.0, relief: 0.7,
     inner: -1, soak: (x, z) => [0.55 * smear(x + 2, z - 1), nearPat(x, z, 7)],
   });
-  const yUpper = yLower + SL.t - 0.3;
+  const yUpper = yLower + SL.t - 0.9;
   const lowerM = new THREE.Mesh(lower.geometry, mat), upperM = new THREE.Mesh(upper.geometry, mat);
   lowerM.position.y = yLower * MM;
   // the upper slice slipped on the butter under the knife
@@ -230,7 +230,7 @@ function buildPiece(seed: number, grill: number, res: number, o: PieceOpts = {})
   // butter: thick cold slabs, slumped and clear where they have melted against the toast
   for (const p of pats) {
     const seedP = seed * 13 + pats.indexOf(p);
-    const g = softBox(p.w, BUTTER_T, p.d, 1.6, Math.max(0.5, res * 0.9), 0.55, seedP, 0.16, (v) => {
+    const g = softBox(p.w, BUTTER_T * 0.8, p.d, 1.6, Math.max(0.5, res * 0.9), 0.55, seedP, 0.16, (v) => {
       // distance in from the slab's edge: the rim has melted and slumped, the middle is still cold and square
       const e = Math.min(p.w / 2 - Math.abs(v.x), p.d / 2 - Math.abs(v.z));
       const keep = 0.3 + 0.7 * smooth(-1, 5 + 4 * fbm2(v.x * 0.1 + 3, v.z * 0.1, 2, seedP + 1), e);
