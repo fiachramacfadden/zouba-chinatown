@@ -192,3 +192,7 @@ The sign system (sign types, lettering layout, surfaces, hardware) is the game's
 ## Buddha Tooth Relic Temple hero landmark (src/game/landmarks/hero/*)
 
 Opt-in (`?heroTemple=1`). Geometry, sculpture (the lions), materials and the textures `public/textures/objects/hero_*.webp` are made in this project by code (`src/game/landmarks/hero/`, `tools/workshop/bake/recipes/heroTemple.ts`); no third-party model, texture, scan or photograph is included. The name boards are lettered at run time in the device's own Chinese face; no font is bundled. The building follows dated photographs and published facts listed in `docs/landmarks/REFS.md`; those are references only.
+
+## Hero shophouse (src/game/facades/hero)
+
+No third-party assets. Geometry, textures and shaders are written in code. The front of 71 Pagoda Street was measured from one photograph that is looked at only and is not in the repository: Commons "Singapore (SG), China Town, Pagoda Street -- 2019 -- 4505.jpg" by Dietmar Rabich (CC BY-SA 4.0). All references are listed in `docs/facades/REFS.md`.
