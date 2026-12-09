@@ -129,3 +129,25 @@ other way, y 3.49), and its colour `#ffd3a4` is close to `HLAMP_LIGHTS.color`.
 - The panes are alpha-blended with `depthWrite` off: order against other transparent things (shop
   glass, the lamp haze) is by object centre, as before.
 - One texture set for every post: the same patches on each.
+
+## Third pass: the bottom metre, from a photograph at last
+
+`set4/shop_signs/shop_signs_26.jpg` (look-only; "South Bridge Road, Singapore, 2014 (01)",
+2014-07-25, CC BY-SA 4.0, Bahnfrend,
+https://commons.wikimedia.org/wiki/File:South_Bridge_Road,_Singapore,_2014_(01).JPG) has a post of
+this family (olive column, stencilled number 32, steel bands, swan-neck lanterns on the posts
+beyond) right beside the camera, from about 0.5 m up past 2 m. It shows no cast base or fluted
+drum at door height: the plain column runs on down, and the service door is a tall narrow cover
+with round ends let into the column, a fixing at its head, its outline a dark line in the paint.
+The paint is olive broken by red-brown blotches.
+
+Measured against the stencilled number (taken at 2.0 m) and the planter wall beside the post
+(about 0.55 m), about 365 px per metre at the post: door head about 1.4 m, its foot below 0.75 m
+(out of the frame's clear part), width 0.1-0.15 m on the curved surface.
+
+Built: the column's taper carried down to the paving (0.143 m across at the foot), a plain cast
+collar at the foot (0.188 m, 30 mm high: unverified, below every frame), the door 0.84-1.34 m,
+0.104 m wide with round ends, 1.6 mm proud with an eased edge and a dark joint, two triangular-key
+fixings (one in each end), the red-brown blotching. `HLAMP_DOOR` now carries `w`; `DRUM`,
+`drumRadial`, `rows` and `BASE_GIRTH` are gone; the `hlamp_base` set keeps its rects. Post with
+fixings: 28,014 / 6,350 / 404 triangles.
