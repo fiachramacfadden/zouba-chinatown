@@ -218,10 +218,11 @@ export function buildRoof(B: Batch, spec: RoofSpec, level: 0 | 1 | 2 = 0): Roof 
   const tileCol = new THREE.Color(s.tile);
   const W = (lx: number, y: number, lz: number) => new THREE.Vector3(ox + lx, y, oz + lz);
   const lite = s.tiles === 'lite';
-  const placeCover = lite ? B.proto('coverLite' + s.tileScale, 'glaze', coverTile(s.tileScale, 4)) : B.proto('cover' + s.tileScale, 'glaze', coverTile(s.tileScale));
-  const placeCoverEnd = B.proto('coverEnd' + s.tileScale, 'glaze', coverTileEnd(s.tileScale));
+  const placeCover = lite ? B.proto('coverLite' + s.tileScale, 'glaze', coverTile(s.tileScale, 4), false) : B.proto('cover' + s.tileScale, 'glaze', coverTile(s.tileScale), false);
+  // tiles do not cast into the sun's shadow map: the deck under them casts the roof's shadow (halves the shadow pass)
+  const placeCoverEnd = B.proto('coverEnd' + s.tileScale, 'glaze', coverTileEnd(s.tileScale), false);
   const placePan = B.proto('pan' + s.tileScale, 'glaze', panTile(s.tileScale), false);
-  const placeDrip = B.proto('drip' + s.tileScale, 'glaze', dripTile(s.tileScale));
+  const placeDrip = B.proto('drip' + s.tileScale, 'glaze', dripTile(s.tileScale), false);
   const placeRidge = B.proto('ridgeSeg', 'glaze', ridgeSegment());
   const rnd = mulberry(Math.round(ox * 31 + oz * 17 + s.yE * 7));
   // per-tile glaze variation: lightness +-6 %, a slight warm/cool drift, the odd replaced tile
@@ -262,12 +263,15 @@ export function buildRoof(B: Batch, spec: RoofSpec, level: 0 | 1 | 2 = 0): Roof 
   // ---- tile rows down each slope
   const pitch = T.pitch, step = T.step;
   const sides: Side[] = ['front', 'back', 'right', 'left'];
-  for (const sl of level === 0 ? R.slopes : []) {
+  // near level: each cover-tile row is one low-poly strip (the courses' ridges and shadow lines from afar)
+  const strips: THREE.BufferGeometry[] = [];
+  for (const sl of level <= 1 ? R.slopes : []) {
     if (s.omit.includes(sl.side)) continue;
     const along = sl.side === 'front' || sl.side === 'back' ? s.ex : s.ez;
     const n = Math.floor((2 * along * 1.12) / pitch);
     for (let i = -n / 2; i <= n / 2; i++) {
-      for (const kind of ['pan', 'cover'] as const) {
+      for (const kind of (level === 0 ? ['pan', 'cover'] : ['cover']) as ('pan' | 'cover')[]) {
+        const rowPts: [THREE.Vector3, THREE.Vector3][] = [];
         const off = kind === 'pan' ? (i + 0.5) * pitch : i * pitch;
         const t = off / along;
         if (Math.abs(t) > 1.12) continue;
@@ -297,13 +301,22 @@ export function buildRoof(B: Batch, spec: RoofSpec, level: 0 | 1 | 2 = 0): Roof 
           const X = new THREE.Vector3().crossVectors(N, down).normalize();
           const Y = new THREE.Vector3().crossVectors(down, X).normalize();
           const o = W(p.x, y, p.y);
+          if (level === 1) { if (k % 3 === 0) rowPts.push([o, Y.clone()]); continue; }
           const m = new THREE.Matrix4().makeBasis(X, Y, down).setPosition(o);
           if (kind === 'pan') { if (k === 0) placeDrip(m, vary()); else if (!lite) placePan(m, vary()); }
           else (k === 0 ? placeCoverEnd : placeCover)(m, vary());
         }
+        if (level === 1 && rowPts.length > 1) {
+          const r = T.r;
+          const prof: [number, number][] = [[-r, 0], [-r * 0.7, r * 0.75], [0, r * 1.05], [r * 0.7, r * 0.75], [r, 0]];
+          const path = rowPts.map(([o]) => o.clone());
+          const ups = rowPts.map(([, y]) => y);
+          strips.push(sweep(prof, path, { up: (q) => ups[q] }));
+        }
       }
     }
   }
+  if (strips.length) B.add('roofDeck', mergeIndexed(strips), tileCol.clone().multiplyScalar(0.9), 1, 'metric');
 
   // ---- ridges: rigid ridge segments along the main ridge, the hips and the gable edges
   const ridgeCol = new THREE.Color(s.ridge);
@@ -568,8 +581,8 @@ export function finial(sz: number): THREE.BufferGeometry {
 /** fascia, rafters, soffit along all four eaves */
 function eaveTimbers(B: Batch, R: Roof, ox: number, oz: number, level: 0 | 1) {
   const s = R.s;
-  const putFly = B.proto('flyRafter', 'lacquerShade', flyRafter());
-  const putRound = B.proto('roundRafter', 'lacquerShade', roundRafter());
+  const putFly = B.proto('flyRafter', 'lacquerShade', flyRafter(), false);
+  const putRound = B.proto('roundRafter', 'lacquerShade', roundRafter(), false);
   const putCap = B.proto('rafterCap', 'gold', rafterCap(), false);
   const putCapR = B.proto('rafterCapR', 'gold', rafterCapRound(), false);
   const rCol = new THREE.Color(s.rafter);

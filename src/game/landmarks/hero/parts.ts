@@ -105,7 +105,7 @@ export function window_(B: Batch, yaw: number, x: number, y: number, z: number, 
   for (const s of [-1, 1]) B.add('lacquer', T(box(0.14, h, 0.14, s * (w / 2 + 0.07), y, 0.02)), C.red, 0.8);
   // dark glazing behind, then the bars (instanced): 9 cm pitch, as in Tang barred windows
   B.add('windowGlow', T(box(w, h, 0.02, 0, y, -0.08)), '#2a2420', 0.6); // paper / glass behind the bars, lit from inside at night
-  const putBar = B.proto('winBar', 'lacquer', winBar());
+  const putBar = B.proto('winBar', 'lacquer', winBar(), false);
   const n = Math.max(5, Math.round(w / 0.09));
   const m0 = new THREE.Matrix4().makeRotationY(yaw);
   const col = new THREE.Color(C.green);
@@ -146,7 +146,7 @@ export function door(B: Batch, yaw: number, x: number, y: number, z: number, w: 
   for (const s of [-1, 1]) {
     B.add('lacquer', T(box(leaf, h - 0.2, 0.09, s * (leaf / 2 + 0.01), y + 0.2, -0.02)), C.red, (p) => 0.6 + 0.4 * THREE.MathUtils.smoothstep(p.y - y, 0, 1.2));
     // studs: 9 rows x 5, hemispheres on short necks
-    const putStud = B.proto('doorStud', 'gold', stud());
+    const putStud = B.proto('doorStud', 'gold', stud(), false);
     for (let r = 0; r < 9; r++)
       for (let c = 0; c < 5; c++) {
         const lx = s * (0.01 + leaf * (0.14 + (0.72 * c) / 4)), ly = y + 0.2 + (h - 0.2) * (0.1 + (0.8 * r) / 8);

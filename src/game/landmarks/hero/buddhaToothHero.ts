@@ -178,6 +178,7 @@ export function* heroTempleSteps(W = 30, D = 40, lv: 0 | 1 | 2 | 3 = 0, o: { noB
     B.add('matte', box(fx, 1.4, fz, px, YB - 1.4, pz2), C.white, (p) => 0.8 + 0.2 * ((p.y - YB + 1.4) / 1.4));
     B.add('lacquer', box(fx + 0.1, 0.14, fz + 0.1, px, YB - 1.54, pz2), C.red, 0.8);
     B.add('lacquer', box(fx + 0.06, 0.08, fz + 0.06, px, YB, pz2), C.red, 0.9);
+    B.add('stonePave', box(fx - 0.04, 0.05, fz - 0.04, px, YB, pz2), C.granite, (p) => 0.85); // the balcony walk, granite slabs
     if (lv <= 1) ring(px, pz2, fx / 2 - 0.6, fz / 2 - 0.6, YB - 1.4 - dgS.height * 0.75, caiSmall * 0.75, wing ? pw / 3 : pw / 2, 2);
     // top storey and its balcony
     const t3 = storey(px, pz2, hx, hz, YB, HB, 0.5, wing ? pw / 3 : pw / 2, fillU);
@@ -261,7 +262,7 @@ export function* heroTempleSteps(W = 30, D = 40, lv: 0 | 1 | 2 | 3 = 0, o: { noB
     // granite paving: 600 x 600 slabs in a running bond, a border course, a slight fall to the street
     const fw = W + 4, fd = 11;
     if (lv <= 1) {
-      const putSlab = B.proto('slab', 'stone', new THREE.BoxGeometry(0.597, 0.08, 0.597).translate(0, -0.04, 0));
+      const putSlab = B.proto('slab', 'stonePave', new THREE.BoxGeometry(0.597, 0.08, 0.597).translate(0, -0.04, 0));
       let seed = 11;
       const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
       for (let i = 0; i < Math.round(fw / 0.6); i++)
@@ -343,6 +344,8 @@ export function* heroTempleSteps(W = 30, D = 40, lv: 0 | 1 | 2 | 3 = 0, o: { noB
   }
   // the lanterns' own light down onto the steps and columns
   for (const x of [-4.0, 4.0]) up(x, P + ph - 0.6, zFront + 0.3, x, 0, zFront + 1.0, 4, 75, 30, 3.0);
+  // the porch's gilt chiwei picked out by narrow beams from the tower balconies
+  for (const sx of [-1, 1]) up(sx * 8.2, Y2 + 0.3, zF + 4.8, sx * 5.75, P + ph + 4.2, pz - 0.1, 10, 9, 4, 6);
   // the spire and pagoda caught by a narrow beam from the roof garden
   up(0, YB + HB + 0.6, zU - 2.5 + 6.5, 0, 33, zU - 2.5, 14, 12, 5, 14);
 

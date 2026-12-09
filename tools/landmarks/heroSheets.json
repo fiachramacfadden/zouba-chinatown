@@ -180,7 +180,7 @@
   ],
   "differs": [
    "No photograph checked this pass: window count per bay, the panels' real colour (cream vs beige) and the door design are from text sources and Tang practice.",
-   "The lions are soft and generic (no carved mane detail, no crisp eyes); the sources do not confirm lions at all, while two Nio guardian figures at the entrance (confirmed in text) are not built.",
+   "The lions are now a recognisable seated pair (curled mane, brows, bulging eyes, open mouth with pearl and fangs, beard, collar and bell, ball) but still soft at 40 cm and generic; the sources do not confirm lions, while two Nio guardian figures at the entrance (confirmed in text) are not built.",
    "The name boards use the device font (Hei here), not the real carved calligraphy; the board's frame is a bead row, not the real carved dragons.",
    "The urn is a generic round ding; the sources mention a lotus-shaped urn and possibly several cauldrons.",
    "The forecourt layout (planters, urn and lion positions, paving pattern) is from the earlier pass, not measured.",
@@ -228,15 +228,14 @@
    "Samplers per material: 4 (albedo, normal, ORM, weather); the name boards 5 (albedo, normal, ORM twice, emissive = 3 textures). Engine limit kept: 10 of 16 units for the engine.",
    "Texture memory: 65.2 MB at the hero level (medium and high), 47.9 MB near, 18.6 MB mid, 12 MB far; all levels share the same textures. Low tier loads the half-size .lo sets (about a quarter).",
    "Glaze atlas 1024 px over 0.42 m (0.4 mm/px); paint 1 m tile (1 mm/px); gold 0.24 m (0.5 mm/px); granite 2 m (2 mm/px).",
-   "Weathering amounts per material (MATS in batch.ts): lacquer fade 0.28, dust 0.3, grime 0.3; under-eave lacquer dust 1.0; stone algae 0.55, bird 0.8; tiles dust 0.12, bird 0.15."
+   "Weathering amounts per material (MATS in batch.ts): lacquer fade 0.28, dust 0.3, grime 0.3, streaks 0.25; under-eave lacquer dust 1.0; walls streaks 0.7; stone algae 0.55, bird 0.8, streaks 0.5; paving bird 0.06; tiles dust 0.12, bird 0.15."
   ],
   "differs": [
-   "Granite reads as uniform salt-and-pepper at 40 cm; real Singapore granite has larger feldspar crystals, quartz glints and saw or flame marks, and the steps would show wear on the nosings.",
-   "Lacquer is too clean and even: no runs, no dust in the crazing, no darkening where hands touch, no repaint patches; crazing pixelates at 30 cm (1 mm/px).",
+   "Lacquer is still too even: no runs, no dust caught in the crazing, no hand-worn patches or repaint; crazing pixelates closer than 30 cm (1 mm/px).",
    "Gold leaf squares are not visible on the beads (the leaf tile is lost on small spheres); real gilt bronze would show casting texture, not leaf.",
-   "Bird marks are round and regular; real ones streak and run down vertical faces below ledges.",
-   "No water staining under the eaves or streaks below the balcony fascias; no rust or green bronze runs from the gilt fittings.",
-   "Tiles: no lichen, no soot in the channels, no broken or replaced tile shapes, only colour variation."
+   "Granite grains (now mixed sizes with feldspar phenocrysts, 1.2 m tile, 1.2 mm/px) still lack saw or flame marks and wear on the step nosings.",
+   "Bird marks are round splats; real ones also run down the vertical faces under the ledges. Rain streaks (added) are generic, not placed under real drips.",
+   "No rust or green bronze runs below the gilt fittings; no lichen or soot in the tile channels."
   ]
  },
  "temple_night": {
@@ -261,14 +260,14 @@
    ]
   ],
   "numbers": [
-   "Lights: 4 column uplights (14, beam 12 degrees), 9 eave and wall washes (6-10, 55-70 degrees), 2 lantern downlights, 1 spire beam, plus the 8-line wash; about 3000 K. All evaluated only in the temple's materials, like src/game/floodLights.ts.",
-   "In the game at night (street view, medium): 110 draw calls and 6.0 M triangles for the whole frame including shadow passes.",
+   "Lights: 4 column uplights (14, beam 12 degrees), 9 eave and wall washes (6-10, 55-70 degrees), 2 lantern downlights, 2 beams on the porch's gilt chiwei, 1 spire beam (19 of 24), plus the 8-line wash; about 3000 K. Evaluated only in the temple's materials, like src/game/floodLights.ts.",
+   "In the game at night (street view, medium): 121 draw calls and 7.4 M triangles for the whole frame including shadow passes (before the shadow-caster cut).",
    "Lanterns: emissive 2.6 by night; windows 0.55; boards 0.55."
   ],
   "differs": [
    "The real scheme (Aurecon 2016 LED relight) was not seen: fixture positions, colour temperature and the balance between the eaves and the walls are assumed. The dusk photograph P2 shows warm uplighting from the balconies and eaves and a porch lit from inside; that is what was built.",
    "The wash lights every face above a line, including faces a real fitting could not reach; there is no light falloff behind columns (no shadows from these lights).",
-   "Gilt ornaments and the spire are not picked out strongly enough; the roof tiles get no light at all, which is right for uplighting but the ridge fins should glint.",
+   "Only the porch chiwei are picked out; the wing and tower chiwei and the spire beam are faint; roof tiles get no light (right for uplighting).",
    "No light from the lanterns onto the ground beyond their small cones; no haze or bloom around the uplights' sources.",
    "Interior light through the open doors is not modelled (doors are shut in this model)."
   ]
@@ -283,7 +282,7 @@
    ],
    [
     "heroTemple/after-lod1-street.png",
-    "Near: {after-lod1.tris} triangles, {after-lod1.meshes} draws, geometry {after-lod1.geometryMB} MB, textures {after-lod1.textureMB} MB (shown here at hero range to compare)"
+    "Near: {after-lod1.tris} triangles, {after-lod1.meshes} draws, geometry {after-lod1.geometryMB} MB, textures {after-lod1.textureMB} MB; each tile row is one low strip (shown at hero range to compare)"
    ],
    [
     "heroTemple/after-lod2-mid.png",
@@ -295,19 +294,19 @@
    ],
    [
     "heroTemple/ingame-street.png",
-    "In the game, day (medium): street view at the near level before the switch fix (pale roof decks then)"
+    "In the game, day (medium, ?heroTemple=1): the hero level from the forecourt edge"
    ]
   ],
   "numbers": [
    "Hero: tiles 1.44 M triangles (12 instanced meshes), bracket sets 0.67 M, everything else 0.47 M merged in about 15 materials. Build 2.4 s of script, spread over frames as the player approaches.",
    "Resident while away: near 19 MB + mid 8.4 MB + far 0.6 MB = 28 MB geometry; +38.8 MB while the hero level exists. Landmarks' allowance (docs/perf/BUDGETS.md): 50 MB geometry and 220 MB textures on medium, half on low, 1.5x on high.",
    "Textures shared by all levels: 65 MB on medium and high; the low tier loads the .lo sets (about 16 MB) and skips the hero level.",
-   "In the game (medium, software GL): from the street 116 draw calls and 2.29 M triangles for the whole frame; at the porch 100 calls and 3.30 M.",
+   "In the game (medium, software GL, whole frame including shadow passes): from the street 139 draw calls and 4.6 M triangles; at the porch 130 calls and 7.4 M before tiles, rafters and bars stopped casting into the sun's shadow map (about 1.6 M less).",
    "Tiers: high and medium build the hero level on approach; low keeps near/mid/far only."
   ],
   "differs": [
-   "With the hero level built, landmark geometry is over the medium allowance (39 + 28 MB for this temple alone against 50 MB for all landmarks); geometry still uses 32-bit floats and unshared vertices for merged parts.",
-   "The near level's roofs are smooth tiled-colour decks: from 55-130 m the tile courses and their shadow lines are missing.",
+   "With the hero level built, landmark geometry is over the medium allowance (39 + 30 MB for this temple alone against 50 MB for all landmarks); geometry still uses 32-bit floats and unshared vertices for merged parts.",
+   "The near level's tile rows are strips without end discs or drip tiles; the eave edge loses its scalloped line beyond 55 m.",
    "The far level has no texture variation and its roofs read darker than the near level's.",
    "The 2.4 s hero build is cut at section boundaries; a single wing's roof can take a long frame on a slow machine.",
    "Memory was measured in the workshop (geometry and textures counted from buffers), not with tools/perf memprof.mjs in a browser."

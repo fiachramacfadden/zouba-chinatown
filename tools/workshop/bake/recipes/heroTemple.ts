@@ -221,23 +221,32 @@ function gold(u: number, v: number): Texel {
 }
 
 // ---------------------------------------------------------------- granite
-const GR_BASE = L('#bcb9b3'), GR_DARK = L('#6a6866'), GR_FELD = L('#d8d3cc'), GR_QTZ = L('#a3a3a6');
+const GR_BASE = L('#bab6b0'), GR_DARK = L('#4e4c4b'), GR_FELD = L('#d9d3cb'), GR_QTZ = L('#9c9da2');
 function stone(u: number, v: number): Texel {
-  const [d1, d2, id] = tcell(u, v, 420, 41, 0.9);
+  // groundmass grains of 3-6 mm, then feldspar phenocrysts of 1-2.5 cm scattered through it
+  const [d1, d2, id] = tcell(u, v, 340, 41, 0.9);
   const grainEdge = smooth(0, 0.12, d2 - d1);
   let c: [number, number, number];
-  let rough = 0.72;
-  if (id < 0.07) { c = GR_DARK; rough = 0.55; } // biotite
-  else if (id < 0.3) { c = GR_QTZ; rough = 0.5; } // quartz, glassy
-  else if (id < 0.62) c = GR_FELD; // white feldspar
-  else c = mix(GR_BASE, GR_FELD, 0.4 * hash2(Math.floor(id * 1000), 1, 3));
-  c = mul(c, 0.9 + 0.1 * grainEdge);
-  // larger tonal drift across the block
-  c = mul(c, 0.93 + 0.1 * tfbm(u, v, 3, 3, 43));
-  // bush-hammered surface: pits and bumps of a few millimetres
-  const [p1] = tcell(u, v, 160, 47);
-  const h = 0.0004 * (tfbm(u, v, 90, 3, 49) - 0.5) - 0.0004 * (1 - smooth(0.1, 0.35, p1)) + 0.00008 * grainEdge;
-  return { col: c, h, rough: rough + 0.1 * (1 - smooth(0.1, 0.35, p1)), b: 1 };
+  let rough = 0.7;
+  if (id < 0.06) { c = GR_DARK; rough = 0.5; } // biotite flakes
+  else if (id < 0.32) { c = mix(GR_QTZ, GR_BASE, 0.3 * hash2(Math.floor(id * 977), 3, 5)); rough = 0.42; } // quartz, glassy grey
+  else c = mix(GR_BASE, GR_FELD, 0.25 + 0.5 * hash2(Math.floor(id * 1000), 1, 3)); // plagioclase and feldspar
+  c = mul(c, 0.93 + 0.07 * grainEdge);
+  // phenocrysts: elongated whitish crystals with a faint pink cast, sharp edges
+  const [p1, p2, pid] = tcell(u, v, 70, 53, 0.95);
+  const ragged = 0.08 * (tnoise(u, v, 700, 57) - 0.5);
+  if (pid > 0.88 && p1 + ragged < 0.2 + 0.08 * hash2(Math.floor(pid * 991), 7, 9)) {
+    c = mix(c, mix(GR_FELD, L('#ddd2c8'), hash2(Math.floor(pid * 991), 2, 4)), 0.55);
+    rough = 0.6;
+    c = mul(c, 0.96 + 0.04 * smooth(0, 0.1, p2 - p1));
+  }
+  // tonal drift across the block
+  c = mul(c, 0.95 + 0.07 * tfbm(u, v, 3, 3, 43));
+  // flamed / bush-hammered surface: pits where grains spalled, slight relief between minerals
+  const [q1] = tcell(u, v, 150, 47);
+  const pit = 1 - smooth(0.08, 0.3, q1);
+  const h = 0.00035 * (tfbm(u, v, 90, 3, 49) - 0.5) - 0.0005 * pit + 0.0001 * grainEdge + (id < 0.32 ? 0.00008 : 0);
+  return { col: c, h, rough: rough + 0.15 * pit, b: 1 };
 }
 
 function weather(S: number): BakedImage {

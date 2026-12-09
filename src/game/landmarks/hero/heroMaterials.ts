@@ -34,6 +34,8 @@ export interface HeroMatOpts {
   algae?: number;
   bird?: number;
   fade?: number;
+  /** rain streaks down vertical faces */
+  streaks?: number;
   /** emissive colour (sRGB hex) and strength by night, e.g. lit lantern silk */
   glow?: [string, number];
   /** strength by day of the glow (paper lanterns glow faintly through the day) */
@@ -46,7 +48,7 @@ export interface HeroMatOpts {
 }
 
 /** metres per repeat of each tiling set; the glaze is an atlas mapped per tile (repeat 1) */
-const TILE: Record<HeroSet, number> = { glaze: 1, paint: 1, gold: 0.24, stone: 2 };
+const TILE: Record<HeroSet, number> = { glaze: 1, paint: 1, gold: 0.24, stone: 1.2 };
 
 export const HERO_TEX_DIR = '/textures/objects/';
 const loader = new THREE.TextureLoader();
@@ -151,7 +153,7 @@ export function heroMaterial(o: HeroMatOpts): THREE.MeshStandardMaterial {
   const weather = tex('hero_weather.webp', false, 1);
   m.userData.extraSamplers = [weather];
   const wk = new THREE.Vector4(o.dust ?? 0, o.algae ?? 0, o.bird ?? 0, o.fade ?? 0);
-  const uni = { uWeather: { value: weather }, uWk: { value: wk }, ...lightU };
+  const uni = { uWeather: { value: weather }, uWk: { value: wk }, uWs: { value: o.streaks ?? 0 }, ...lightU };
   const tinted = set !== 'gold';
   const nL = MAXL;
   m.onBeforeCompile = (sh) => {
@@ -177,7 +179,7 @@ export function heroMaterial(o: HeroMatOpts): THREE.MeshStandardMaterial {
       '#include <common>',
       `#include <common>
 varying vec3 vHW; varying vec3 vHN;
-uniform sampler2D uWeather; uniform vec4 uWk; uniform float uHGround;
+uniform sampler2D uWeather; uniform vec4 uWk; uniform float uHGround; uniform float uWs;
 uniform vec3 uHLP[${nL}]; uniform vec3 uHLD[${nL}]; uniform vec3 uHLC[${nL}]; uniform vec3 uHLK[${nL}]; uniform float uHLN;
 uniform float uHWy[8]; uniform vec3 uHWc; uniform vec4 uHWa;
 vec4 heroW(float s) {
@@ -225,6 +227,16 @@ vec4 heroW(float s) {
   float alg = uWk.y * (1.0 - smoothstep(0.02, 0.18 + 0.55 * wL.r, hgt)) * (0.55 + 0.6 * wF.g) * (1.0 - 0.6 * up);
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.32, 0.36, 0.27), clamp(alg, 0.0, 0.9));
   roughnessFactor = mix(roughnessFactor, 1.0, clamp(alg, 0.0, 1.0));
+  // rain streaks: thin dark runs down vertical faces, in bands (where water leaves the ledges above)
+  if (uWs > 0.0) {
+    float vert = 1.0 - smoothstep(0.25, 0.5, abs(vHN.y));
+    vec2 sp = (abs(vHN.x) > abs(vHN.z) ? vHW.zy : vHW.xy) * vec2(2.6, 0.09);
+    float st = texture2D(uWeather, sp).g * (0.4 + texture2D(uWeather, sp * vec2(0.37, 0.6) + 0.31).r);
+    float band = smoothstep(0.45, 0.7, texture2D(uWeather, sp * vec2(0.12, 0.5) + 0.7).r); // only below some ledges
+    float streak = uWs * vert * band * smoothstep(0.4, 0.75, st);
+    diffuseColor.rgb *= 1.0 - 0.22 * streak;
+    roughnessFactor = mix(roughnessFactor, 0.9, streak);
+  }
   // bird marks on ledges facing up: chalky white splats, broken up by the fine field
   vec4 wB = heroW(0.9);
   float bmask = uWk.z * smoothstep(0.82, 0.97, up);

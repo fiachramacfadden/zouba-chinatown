@@ -40,30 +40,53 @@ function lionSdf(p: V, ballSide: number): number {
   d = smin(d, ell(ax, [0.25, 0.06, 0.04], [0.09, 0.06, 0.12]), 0.04); // hind paws
   // toes: three grooves on each front paw
   for (const tx of [-0.03, 0.0, 0.03]) d = smax(d, -cap(ax, [0.15 + tx, 0.02, 0.45], [0.15 + tx, 0.12, 0.44], 0.006), 0.01);
-  // head: skull, cheeks, muzzle, brows, eyes, nose; mouth open
-  const hc: V = [0, 1.12, 0.12];
-  let h = ell(p, hc, [0.24, 0.23, 0.22]);
-  h = smin(h, ell(ax, [0.12, 1.06, 0.24], [0.1, 0.1, 0.1]), 0.05);
-  h = smin(h, ell(p, [0, 1.04, 0.33], [0.13, 0.1, 0.1]), 0.06);
-  h = smin(h, cap(ax, [0.04, 1.2, 0.31], [0.16, 1.22, 0.25], 0.035), 0.03); // brows
-  h = smin(h, sph(ax, [0.085, 1.14, 0.32], 0.04), 0.01); // eyes
-  h = smin(h, ell(p, [0, 1.08, 0.43], [0.07, 0.045, 0.04]), 0.02); // nose
-  h = smax(h, -ell(p, [0, 0.97, 0.38], [0.1, 0.04, 0.1]), 0.02); // open mouth
-  h = smin(h, sph(p, [0, 0.975, 0.37], 0.03), 0.005); // the pearl in the mouth
-  for (const s of [-1, 1]) h = smin(h, cap(p, [s * 0.06, 0.95, 0.36], [s * 0.06, 0.92, 0.36], 0.014), 0.005); // fangs
-  // ears
-  h = smin(h, ell(ax, [0.2, 1.26, 0.08], [0.05, 0.08, 0.03]), 0.03);
-  d = smin(d, h, 0.06);
-  // mane: rows of spiral curls over the crown, the back of the head and down to the shoulders
+  // head: a big, squarish skull (a third of the figure), cheeks, muzzle, heavy brows over bulging eyes,
+  // a broad nose, the mouth wide open with fangs and the pearl, a curled beard under the jaw
+  const hc: V = [0, 1.13, 0.15];
+  const q: V = [p[0] - hc[0], p[1] - hc[1], p[2] - hc[2]];
+  const bx = Math.abs(q[0]) - 0.11, by = Math.abs(q[1]) - 0.1, bz = Math.abs(q[2]) - 0.09;
+  let h = Math.min(Math.max(bx, by, bz), 0) + Math.hypot(Math.max(bx, 0), Math.max(by, 0), Math.max(bz, 0)) - 0.15; // well-rounded box
+  h = smin(h, ell(ax, [0.13, 1.06, 0.3], [0.1, 0.1, 0.09]), 0.05); // cheeks
+  h = smin(h, ell(p, [0, 1.05, 0.36], [0.14, 0.1, 0.1]), 0.05); // muzzle
+  h = smin(h, cap(ax, [0.03, 1.22, 0.38], [0.17, 1.24, 0.33], 0.04), 0.03); // brows
+  h = smax(h, -sph(ax, [0.095, 1.165, 0.42], 0.055), 0.015); // eye sockets
+  h = smin(h, sph(ax, [0.095, 1.165, 0.4], 0.047), 0.008); // eyeballs
+  h = smax(h, -sph(ax, [0.095, 1.165, 0.452], 0.012), 0.004); // drilled pupils
+  h = smin(h, ell(p, [0, 1.1, 0.46], [0.085, 0.05, 0.05]), 0.02); // nose
+  for (const sx of [-1, 1]) h = smax(h, -sph(p, [sx * 0.035, 1.09, 0.505], 0.018), 0.006); // nostrils
+  h = smax(h, -ell(p, [0, 0.99, 0.43], [0.12, 0.05, 0.12]), 0.015); // open mouth
+  h = smin(h, sph(p, [0, 0.985, 0.42], 0.035), 0.004); // the pearl
+  for (const sx of [-1, 1]) {
+    h = smin(h, cap(p, [sx * 0.075, 1.035, 0.43], [sx * 0.07, 1.0, 0.44], 0.012, 0.004), 0.004); // upper fangs
+    h = smin(h, cap(p, [sx * 0.075, 0.945, 0.43], [sx * 0.072, 0.975, 0.44], 0.011, 0.004), 0.004); // lower fangs
+  }
+  // ears, flat and drooping beside the crown
+  h = smin(h, ell(ax, [0.22, 1.2, 0.12], [0.04, 0.09, 0.07]), 0.03);
+  // beard: a row of curls under the jaw
+  for (let i = -2; i <= 2; i++) {
+    const bc: V = [i * 0.055, 0.9 - Math.abs(i) * 0.01, 0.37 - Math.abs(i) * 0.015];
+    const bq = sub(p, bc), br = len(bq);
+    h = smin(h, br - 0.033 + 0.006 * Math.sin(10 * Math.atan2(bq[1], bq[0]) + 120 * br), 0.01);
+  }
+  d = smin(d, h, 0.05);
+  // mane: rows of tight spiral curls over the crown, the back of the head and the nape
   const m = sub(p, hc);
   const r = len(m);
-  if (r < 0.5 && (m[2] < 0.12 || m[1] > 0.12)) {
+  if (r < 0.55 && (m[2] < 0.04 || m[1] > 0.16)) {
     const th = Math.atan2(m[0], -m[2]), ph = Math.atan2(m[1], Math.hypot(m[0], m[2]));
-    const cu = Math.round(th / 0.36) * 0.36, cv = Math.round(ph / 0.36) * 0.36;
-    const cr = 0.255 + 0.02 * Math.cos(cu * 3);
+    const cu = Math.round(th / 0.3) * 0.3, cv = Math.round(ph / 0.3) * 0.3;
+    const cr = 0.29;
     const cc: V = [hc[0] + Math.sin(cu) * Math.cos(cv) * cr, hc[1] + Math.sin(cv) * cr, hc[2] - Math.cos(cu) * Math.cos(cv) * cr];
-    const curl = sph(p, cc, 0.055) + 0.008 * Math.sin(12 * Math.atan2(p[1] - cc[1], p[0] - cc[0]) + 30 * len(sub(p, cc)));
-    if (cc[1] > 0.8) d = smin(d, curl, 0.02);
+    const cq = sub(p, cc), crr = len(cq);
+    const curl = crr - 0.058 + 0.011 * Math.sin(3 * Math.atan2(cq[1], cq[0]) + 70 * crr);
+    if (cc[1] > 0.86) d = smin(d, curl, 0.015);
+  }
+  // collar with a bell on the chest
+  {
+    const cq = sub(p, [0, 0.84, 0.08]);
+    const ring = Math.hypot(Math.hypot(cq[0] / 1.15, cq[2]) - 0.24, cq[1] + 0.05 * cq[2]) - 0.022;
+    d = smin(d, ring, 0.01);
+    d = smin(d, sph(p, [0, 0.78, 0.33], 0.05), 0.01);
   }
   // shoulder mane falling over the chest
   d = smin(d, ell(p, [0, 0.86, 0.12], [0.27, 0.18, 0.2]), 0.06);
@@ -113,7 +136,7 @@ export function lionGeometry(res: number): THREE.BufferGeometry {
 
 /** place a lion (stone, merged), base on y; `female` mirrors it (ball under the other paw) */
 export function lion(B: Batch, x: number, y: number, z: number, female: boolean, lv: number) {
-  const g = lionGeometry(lv === 0 ? 96 : lv === 1 ? 56 : 32).clone();
+  const g = lionGeometry(lv === 0 ? 112 : lv === 1 ? 56 : 32).clone();
   if (female) {
     g.scale(-1, 1, 1);
     const P = g.attributes.position as THREE.BufferAttribute;
