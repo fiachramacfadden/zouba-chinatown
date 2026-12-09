@@ -457,8 +457,22 @@ export class CrowdDirector {
       const who = whoMix(st, hour, day);
       for (const l of lanes) {
         const total = (dens * l.len * l.width) / 100;
+        // the browsers' share starts already stopped at the lane's stalls (up to each spot's cap): the stalls are
+        // where the 2026-01-10 photo's people bunch, and walkers passing by rarely topped them up to the counted
+        // 13%. They walk on when their dwell ends; the rest of the share walks the lane and stops on the way.
+        let nBrowse = total * mix.browse;
+        if (l.spots.length) {
+          const order = l.spots.filter((sp) => sp.kind === 'browse').sort(() => r() - 0.5);
+          for (let k = 0; nBrowse >= 1 || (nBrowse > 0 && r() < nBrowse); k++) {
+            const sp = order[k % Math.max(1, order.length)];
+            if (!sp || k >= order.length * 3) break;
+            if (sp.users >= sp.cap) continue;
+            this.addBrowser(l, sp, who, r);
+            nBrowse--;
+          }
+        }
         // walkers, browsers and queuers all walk the lane (browsing and queueing are stops on the way)
-        let nWalk = total * (mix.walk + mix.browse + mix.queue);
+        let nWalk = total * (mix.walk + mix.queue) + Math.max(0, nBrowse);
         while (nWalk > 0) {
           if (nWalk < 1 && r() > nWalk) break;
           const g = Math.min(groupSize(r()), Math.max(1, Math.round(nWalk + 0.49)));
@@ -553,6 +567,21 @@ export class CrowdDirector {
       this.agents.push(f);
     }
     return n;
+  }
+
+  /** Someone already stopped at a stall spot on this lane (dwell as a passer-by's, the clock started at random). */
+  private addBrowser(l: Lane, sp: LaneSpot, mix: Record<Who, number>, r: () => number) {
+    const a = this.newAgent(this.pickWho(mix, r, false), r() < 0.55, r, 'stop', 'walk');
+    a.lane = l;
+    a.dir = r() < 0.5 ? 1 : -1;
+    a.spot = sp;
+    sp.users++;
+    a.tS = a.s = Math.max(0.3, Math.min(l.len - 0.3, sp.s + (r() - 0.5) * 1.6));
+    a.tSide = a.side = sp.side + (r() - 0.5) * 0.3;
+    a.sideHome = (r() * 2 - 1) * l.spread;
+    a.until = this.time + (BROWSE_DWELL[0] + (BROWSE_DWELL[1] - BROWSE_DWELL[0]) * r()) * (0.3 + r()) + PREROLL;
+    a.faceYaw = sp.yaw;
+    this.agents.push(a);
   }
 
   private addChatGroup(l: Lane, n: number, mix: Record<Who, number>, r: () => number) {

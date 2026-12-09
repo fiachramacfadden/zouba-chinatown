@@ -230,6 +230,7 @@ function lightboxTexture(): THREE.Texture {
 // ------------------------------------------------------------------ build
 
 export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}): THREE.Group | null {
+  const browseSpots: { x: number; z: number; yaw: number }[] = [];
   if (!pagoda2026On()) return null;
   const root = new THREE.Group();
   root.name = 'pagoda2026';
@@ -323,14 +324,12 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
     }
     (window as unknown as { __terraceSeats?: typeof seats }).__terraceSeats = seats;
     // the street side of the balustrade: people stop there to read the menu lightbox and talk to the diners, and
-    // bunch along it in the 2026-01-10 photo (crowd/crowdSpots.ts reads __terraceFront as browse spots)
-    const front: { x: number; z: number; yaw: number }[] = [];
+    // bunch along it in the 2026-01-10 photo (browseSpots: crowd/crowdSpots.ts reads them as __browseSpots)
     for (let s = S0 + 1.5; s < S1 - 1; s += 2.6) {
       if (inGap(s)) continue;
       const [x, z] = W(s, FENCE_T + 0.55);
-      front.push({ x, z, yaw: yawOf(0, -1) });
+      browseSpots.push({ x, z, yaw: yawOf(0, -1) });
     }
-    (window as unknown as { __terraceFront?: typeof front }).__terraceFront = front;
     // awning: steel posts at the balustrade line, a beam, a sloping roof back to the five-foot way
     const ROOF_Y = 3.35;
     for (let s = S0; s <= S1 + 1e-3; s += 4.2) if (!inGap(s)) steel.box(0.09, ROOF_Y - Y0, 0.09, s, (Y0 + ROOF_Y) / 2, FENCE_T - 0.25);
@@ -431,6 +430,16 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
     const [dx, dz] = W(12.3, 6.4);
     addLedSign(root, { x: dx, y: 3.05, z: dz, yaw: yawOf(-1, 0), glyph: '$', colour: '#3b7bff', size: 0.62 });
     addFiveFootClutter(root, { a: W(13.5, 7.6), b: W(22, 7.6), depth: 1.2, seed: 11, y: Y0 + 0.03 });
+    // where people stop on this side in the 2026-01-10 photo, 10 to 20 m from the camera: the heritage booth, the
+    // A-board, and the shop racks along the kerb (browseSpots: the crowd's stall stops)
+    {
+      const [x, z] = W(6.1, 4.7);
+      browseSpots.push({ x, z, yaw: yawOf(0, 1) });
+    }
+    for (let s = 9.5; s < 23; s += 2.4) {
+      const [x, z] = W(s, 4.6);
+      browseSpots.push({ x, z, yaw: yawOf(0, 1) });
+    }
   }
 
   // ---- 8. the mural on the gable of the taller block behind the south row (photo: a cream wall with a blue
@@ -456,6 +465,7 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
     addWeatherStain(root, { a: W(34, -8.08), b: W(19, -8.08), yTop: 10.6, height: 4, out: 0.02, strength: 0.45, seed: 3 });
   }
 
+  (window as unknown as { __browseSpots?: typeof browseSpots }).__browseSpots = browseSpots;
   scene.add(root);
   return root;
 }

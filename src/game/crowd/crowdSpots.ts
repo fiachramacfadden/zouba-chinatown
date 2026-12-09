@@ -63,8 +63,8 @@ export function crowdSpots(stalls: StallFront[], blocked: (x: number, z: number,
     spots.push({ x: t.x, z: t.z, yaw: t.yaw, kind: 'sit', diner: true });
     stools.push({ x: t.x, z: t.z, yaw: t.yaw, colour: i % 3 === 0 ? '#e9e5dc' : '#b3262d' });
   });
-  // a terrace's street-side balustrade (pagoda2026.ts): standing spots
-  const front = (globalThis as unknown as { __terraceFront?: { x: number; z: number; yaw: number }[] }).__terraceFront ?? [];
+  // standing spots a street's own dressing lays out (pagoda2026.ts: the terrace balustrade, booths, kerb racks)
+  const front = (globalThis as unknown as { __browseSpots?: { x: number; z: number; yaw: number }[] }).__browseSpots ?? [];
   for (const t of front) if (ok(t.x, t.z, 0.25)) spots.push({ x: t.x, z: t.z, yaw: t.yaw, kind: 'browse' });
   return { spots, stools };
 }
