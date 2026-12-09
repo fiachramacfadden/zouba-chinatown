@@ -2144,7 +2144,7 @@ export class GameEngine {
     const shop = this.scene.getObjectByName('shophouses');
     shop?.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (m.isMesh && !(m as any).isSkinnedMesh && !m.morphTargetInfluences && m.geometry) releaseGeometryAfterUpload(m.geometry, gl);
+      if (m.isMesh && !(m as any).isSkinnedMesh && !m.morphTargetInfluences && m.geometry && !m.userData.keepArrays) releaseGeometryAfterUpload(m.geometry, gl);
     });
   }
 

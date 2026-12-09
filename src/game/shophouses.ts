@@ -2070,7 +2070,12 @@ export async function buildShophouseLayer(
       : [bucket.build(withColor)].filter((g): g is THREE.BufferGeometry => !!g).map((geo) => ({ geo, minX: -Infinity, maxX: Infinity, minZ: -Infinity, maxZ: Infinity, items: bucket.items.some((i) => i >= 0) ? Int32Array.from({ length: bucket.pos.length / 3 }, (_, i) => bucket.items[i] ?? -1) : undefined }));
     for (const c of chunks) {
       const m = new THREE.Mesh(c.geo, mat);
-      if (c.items) clutterLayer.attach(m, c.items);
+      if (c.items) {
+        clutterLayer.attach(m, c.items);
+        // a knocked item's triangles are read from and written back to this mesh's own arrays:
+        // the page copy must stay (the engine drops the shophouse layer's arrays after upload)
+        m.userData.keepArrays = true;
+      }
       m.name = name;
       m.castShadow = shadow;
       m.receiveShadow = true;
