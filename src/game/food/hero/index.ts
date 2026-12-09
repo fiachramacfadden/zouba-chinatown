@@ -26,8 +26,8 @@ import type { HeroLod, KayaSet, KayaSetOpts } from './setting';
 export const HERO_M = 1.4, NEAR_M = 6, FAR_M = 30;
 /** Costs, measured in the workshop (see docs/food/HERO_FOOD_METHOD.md); used by the budget check. */
 export const HERO_FOOD_COST = {
-  hero: { tris: 979_000, textureMB: 7.3, geometryMB: 32.6 },
-  near: { tris: 227_000, textureMB: 7.3, geometryMB: 7.3 },
+  hero: { tris: 1_031_000, textureMB: 7.3 + 2.7, geometryMB: 42.3 },
+  near: { tris: 134_000, textureMB: 7.3 + 0.7, geometryMB: 5.1 },
   far: { tris: 660, textureMB: 0, geometryMB: 0.1 },
 };
 
@@ -40,6 +40,10 @@ interface Slot {
   set: KayaSet | null;
   building: boolean;
   pos: THREE.Vector3;
+  /** placed inside a host's group (a room): gone when that group leaves the scene */
+  host: THREE.Object3D | null;
+  seen: boolean;
+  onBuilt?: (group: THREE.Group, lod: HeroLod) => void;
 }
 
 function readSwitch(): boolean {
@@ -58,6 +62,8 @@ class HeroFood {
   private slots = new Map<string, Slot>();
   private focusId: string | null = null;
   private t = 0;
+  /** the setting the camera has settled on (close, looked at, held for a moment): it gets the hero level without being asked */
+  private gaze: { id: string; since: number } | null = null;
 
   isEnabled() {
     return this.enabled;
@@ -78,10 +84,38 @@ class HeroFood {
     holder.name = 'heroFood:' + id;
     holder.matrixAutoUpdate = false;
     holder.matrix.copy(matrix);
-    const s: Slot = { id, matrix: matrix.clone(), opts, holder, lod: -1, set: null, building: false, pos: new THREE.Vector3().setFromMatrixPosition(matrix) };
+    const s: Slot = { id, matrix: matrix.clone(), opts, holder, lod: -1, set: null, building: false, pos: new THREE.Vector3().setFromMatrixPosition(matrix), host: null, seen: false };
     this.slots.set(id, s);
     this.scene?.add(holder);
     return () => this.remove(id);
+  }
+  /**
+   * Place a setting inside a host's own group (a room built in its own frame): `matrix` is in that
+   * group's frame. The setting goes when the group leaves the scene. `onBuilt` is called each time
+   * a level is built (to light it the way the host lights its own things).
+   */
+  placeIn(host: THREE.Object3D, id: string, matrix: THREE.Matrix4, opts: KayaSetOpts = {}, onBuilt?: (group: THREE.Group, lod: HeroLod) => void): () => void {
+    this.remove(id);
+    const holder = new THREE.Group();
+    holder.name = 'heroFood:' + id;
+    holder.matrixAutoUpdate = false;
+    holder.matrix.copy(matrix);
+    const s: Slot = { id, matrix: matrix.clone(), opts, holder, lod: -1, set: null, building: false, pos: new THREE.Vector3(), host, seen: false, onBuilt };
+    this.slots.set(id, s);
+    host.add(holder);
+    return () => this.remove(id);
+  }
+  /** Build every placed setting now at `lod` (tools and tests; the game builds by distance in update()). */
+  async buildAll(lod: HeroLod, heroId?: string): Promise<void> {
+    const { buildHeroKayaSet } = await import('./setting');
+    for (const s of this.slots.values()) {
+      const l = s.id === heroId ? 0 : lod;
+      const next = buildHeroKayaSet({ ...s.opts, lod: l });
+      if (s.set) { s.holder.remove(s.set.group); s.set.dispose(); }
+      s.set = next; s.lod = l;
+      s.holder.add(next.group);
+      s.onBuilt?.(next.group, l);
+    }
   }
   remove(id: string) {
     const s = this.slots.get(id);
@@ -121,6 +155,8 @@ class HeroFood {
         s.set = next;
         s.lod = lod;
         s.holder.add(next.group);
+        s.holder.updateMatrixWorld(true);
+        s.onBuilt?.(next.group, lod);
       })
       .catch((e) => console.warn('[heroFood] build failed', e))
       .finally(() => { s.building = false; });
@@ -130,9 +166,29 @@ class HeroFood {
   update(camera: THREE.Camera, dt: number) {
     if (!this.enabled || this.slots.size === 0) return;
     this.t += dt;
-    for (const s of this.slots.values()) {
+    let nearest: Slot | null = null, nearestD = HERO_M;
+    camera.getWorldDirection(_dir);
+    for (const s of [...this.slots.values()]) {
+      if (s.host) {
+        // a host's group: follow it, and go when it has left the scene
+        let top: THREE.Object3D = s.host;
+        while (top.parent) top = top.parent;
+        const inScene = (top as THREE.Scene).isScene === true;
+        if (inScene) s.seen = true;
+        else if (s.seen) { this.remove(s.id); continue; }
+        else continue;
+        s.pos.setFromMatrixPosition(s.holder.matrixWorld);
+      }
       const d = camera.position.distanceTo(s.pos);
-      const want: HeroLod | -1 = d > FAR_M ? -1 : d > NEAR_M ? 2 : this.focusId === s.id && d < HERO_M ? 0 : 1;
+      if (d < nearestD && _to.copy(s.pos).sub(camera.position).normalize().dot(_dir) > 0.75) { nearest = s; nearestD = d; }
+    }
+    if (nearest && this.gaze?.id !== nearest.id) this.gaze = { id: nearest.id, since: this.t };
+    if (!nearest) this.gaze = null;
+    const gazeId = this.gaze && this.t - this.gaze.since > 0.5 ? this.gaze.id : null;
+    for (const s of this.slots.values()) {
+      if (s.host && !s.seen) continue;
+      const d = camera.position.distanceTo(s.pos);
+      const want: HeroLod | -1 = d > FAR_M ? -1 : d > NEAR_M ? 2 : (this.focusId === s.id || gazeId === s.id) && d < HERO_M ? 0 : 1;
       // hysteresis: do not flip at the boundary
       if (want !== s.lod && !(s.lod === 1 && want === 2 && d < NEAR_M * 1.15) && !(s.lod === 2 && want === -1 && d < FAR_M * 1.1)) this.swap(s, want);
       s.set?.update(this.t);
@@ -140,5 +196,6 @@ class HeroFood {
   }
 }
 
+const _dir = new THREE.Vector3(), _to = new THREE.Vector3();
 export const heroFood = new HeroFood();
 export type { KayaSetOpts, HeroLod };

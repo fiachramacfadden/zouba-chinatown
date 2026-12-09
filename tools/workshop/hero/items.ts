@@ -78,7 +78,7 @@ export const ITEMS: Record<string, HeroItem> = {
       root.add(set.group, floor());
       root.updateMatrixWorld(true);
       const frame = new THREE.Box3();
-      set.group.traverse((c) => { if ((c as THREE.Mesh).isMesh && !c.userData.ground && !c.userData.steam && !(c as THREE.InstancedMesh).isInstancedMesh) frame.expandByObject(c, true); });
+      set.group.traverse((c) => { let p: THREE.Object3D | null = c, scatter = false; while (p) { if (p.userData.scatter || p.userData.tableMark) scatter = true; p = p.parent; } if ((c as THREE.Mesh).isMesh && !scatter && !c.userData.ground && !c.userData.steam && !(c as THREE.InstancedMesh).isInstancedMesh) frame.expandByObject(c, true); });
       root.userData.stats = { setTris: set.tris, lod: set.lod };
       return { root, shots: S.setting, frame, bounce: [0.66, 0.65, 0.62] };
     },
@@ -100,7 +100,9 @@ export const ITEMS: Record<string, HeroItem> = {
       root.add(table);
       root.updateMatrixWorld(true);
       root.userData.stats = { glassTris: iced.tris + hot.tris };
-      const frame = new THREE.Box3().setFromObject(iced.group, true).union(new THREE.Box3().setFromObject(hot.group, true));
+      // frame the mugs themselves, not the marks they leave on the table or the straw's far end
+      const frame = new THREE.Box3();
+      for (const g of [iced.group, hot.group]) g.traverse((c) => { if ((c as THREE.Mesh).isMesh && !c.userData.tableMark && (c as THREE.Mesh).material && ((c as THREE.Mesh).material as THREE.Material).userData.mirror && !((c as THREE.Mesh).material as THREE.Material).transparent) frame.expandByObject(c, true); });
       return { root, shots: S.kopi_glass, frame, bounce: [0.7, 0.69, 0.66] };
     },
   },
@@ -137,29 +139,22 @@ export const ITEMS: Record<string, HeroItem> = {
   },
   eggs: {
     build: async (o) => {
-      const { buildEggs, halfShellGeometry, shellMaterial } = await import('../../../src/game/food/hero/eggs');
+      const { buildEggs, buildShells } = await import('../../../src/game/food/hero/eggs');
       const { marbleMaterial, tableTopGeometry } = await import('../../../src/game/food/hero/tableTop');
       const root = new THREE.Group();
-      const plain = o.variant === 'plain';
-      const eggs = buildEggs({ lod: o.lod, soy: plain ? 0 : 1, pepper: plain ? 0 : 1 });
+      const plain = o.variant === 'plain' || o.variant === 'shells';
+      const eggs = buildEggs({ lod: o.lod, soy: plain ? 0 : 1, pepper: plain ? 0 : 1, rimDrip: !plain });
       root.add(eggs.group);
       // the shells, set aside
-      const sh = new THREE.Group();
-      for (const [x, z, ry, rx, which] of [[0.112, -0.03, 0.4, 0.5, 0], [0.125, 0.03, 2.1, -1.9, 1], [0.165, -0.01, 4.0, 0.9, 0], [0.17, 0.045, 1.0, -2.3, 1]] as const) {
-        const m = new THREE.Mesh(halfShellGeometry(3 + which + Math.round(x * 100), which), shellMaterial());
-        m.rotation.set(rx * 0.25, ry, 0.2);
-        m.position.set(x, 0.002, z);
-        m.receiveShadow = false;
-        m.userData.noReceive = true;
-        sh.add(m);
-      }
-      root.add(sh);
+      const sh = buildShells({ lod: o.lod, seed: 3 });
+      sh.group.position.set(0.128, 0, 0.012);
+      root.add(sh.group);
       const table = new THREE.Mesh(tableTopGeometry(), marbleMaterial());
       table.userData.ground = true;
       root.add(table);
       root.updateMatrixWorld(true);
-      const frame = new THREE.Box3().setFromObject(eggs.group.children[0], true);
-      root.userData.stats = { eggTris: eggs.tris };
+      const frame = new THREE.Box3().setFromObject(o.variant === 'shells' ? sh.group : eggs.group.children[0], true);
+      root.userData.stats = { eggTris: eggs.tris, shellTris: sh.tris };
       return { root, shots: S.eggs, frame, bounce: [0.7, 0.69, 0.66] };
     },
   },
@@ -171,7 +166,7 @@ export const ITEMS: Record<string, HeroItem> = {
       const root = new THREE.Group();
       const toast = buildKayaToast({ lod: o.lod, grill: o.variant === 'grill' ? 0.8 : 0 });
       toast.group.position.y = PLATE.well * 0.0011;
-      toast.group.rotation.y = 0.3;
+      toast.group.rotation.y = 0;
       root.add(toast.group);
       toast.group.position.z = 0.0;
       const plate = new THREE.Mesh(plateGeometry().scale(1.27, 1.1, 1.27), glazeMaterial({ key: 'white', body: [244, 243, 240], foot: PLATE.footArc, wearR: 60, wear: 0.5 }));
@@ -183,7 +178,7 @@ export const ITEMS: Record<string, HeroItem> = {
       root.userData.stats = { toastTris: toast.tris };
       root.updateMatrixWorld(true);
       const frame = new THREE.Box3();
-      toast.group.traverse((c) => { if ((c as THREE.Mesh).isMesh && !(c as THREE.InstancedMesh).isInstancedMesh && !c.userData.noShadow) frame.expandByObject(c, true); });
+      toast.group.traverse((c) => { if ((c as THREE.Mesh).isMesh && !(c as THREE.InstancedMesh).isInstancedMesh && !c.userData.noShadow && !c.userData.scatter) frame.expandByObject(c, true); });
       return { root, shots: S.kaya_toast, frame, bounce: [0.78, 0.77, 0.74] };
     },
   },

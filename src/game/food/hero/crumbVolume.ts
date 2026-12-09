@@ -112,12 +112,14 @@ const _s = [0, 0, 0, 0];
 export function poreDepth(x: number, y: number, z: number): number {
   crumbSample(x / 41 + 0.37, y / 41 + 0.11, z / 41 + 0.73, _s);
   const wx = x + (_s[0] - 0.5) * 2.4, wy = y + (_s[1] - 0.5) * 2.4, wz = z + (_s[2] - 0.5) * 2.4;
+  // the crumb is not even: in patches the large bubbles run together into holes, elsewhere it is tight
+  const o = Math.min(1, Math.max(0, (_s[3] - 0.5) / 0.22)), open = o * o * (3 - 2 * o);
   let best = -9;
   for (let i = 0; i < 3; i++) {
     const R = CRUMB_ROT[i], sc = CRUMB_SCALE[i] * CRUMB_CELLS;
     const u = (R[0] * wx + R[1] * wy + R[2] * wz) / sc, v = (R[3] * wx + R[4] * wy + R[5] * wz) / sc, w = (R[6] * wx + R[7] * wy + R[8] * wz) / sc;
     crumbSample(u, v, w, _s);
-    const b = (_s[i] * CRUMB_RANGE - CRUMB_BIAS - CRUMB_THRESH[i]) * CRUMB_SCALE[i];
+    const b = (_s[i] * CRUMB_RANGE - CRUMB_BIAS - CRUMB_THRESH[i] + (i === 0 ? 0.42 * open - 0.1 : i === 1 ? 0.1 * open - 0.05 : 0)) * CRUMB_SCALE[i] * (i === 0 ? 1 + 0.5 * open : 1);
     if (b > best) best = b;
   }
   return best;
@@ -143,16 +145,18 @@ export function holeDepth(pd: number): number {
 
 /** The same function for the shader (needs `uniform highp sampler3D uCrumb`). */
 export const CRUMB_GLSL = /* glsl */ `
-float poreBig;
+float poreBig; float poreSmall;
 float poreDepth(vec3 p) {
-  vec3 w = p + (texture(uCrumb, p / 41.0 + vec3(0.37, 0.11, 0.73)).rgb - 0.5) * 2.4;
+  vec4 w4 = texture(uCrumb, p / 41.0 + vec3(0.37, 0.11, 0.73));
+  vec3 w = p + (w4.rgb - 0.5) * 2.4;
+  float open = smoothstep(0.5, 0.72, w4.a);
   const mat3 R0 = mat3(0.36, -0.8, 0.48, 0.48, 0.6, 0.64, -0.8, 0.0, 0.6);
   const mat3 R1 = mat3(0.6, 0.0, -0.8, -0.64, 0.6, -0.48, 0.48, 0.8, 0.36);
   const mat3 R2 = mat3(0.8, -0.6, 0.0, 0.36, 0.48, -0.8, 0.48, 0.64, 0.6);
-  float b0 = (texture(uCrumb, R0 * w / (${CRUMB_SCALE[0].toFixed(3)} * 8.0)).r * 1.6 - 1.0 - (${CRUMB_THRESH[0].toFixed(3)})) * ${CRUMB_SCALE[0].toFixed(3)};
-  float b1 = (texture(uCrumb, R1 * w / (${CRUMB_SCALE[1].toFixed(3)} * 8.0)).g * 1.6 - 1.0 - (${CRUMB_THRESH[1].toFixed(3)})) * ${CRUMB_SCALE[1].toFixed(3)};
+  float b0 = (texture(uCrumb, R0 * w / (${CRUMB_SCALE[0].toFixed(3)} * 8.0)).r * 1.6 - 1.0 - (${CRUMB_THRESH[0].toFixed(3)}) + 0.42 * open - 0.1) * ${CRUMB_SCALE[0].toFixed(3)} * (1.0 + 0.5 * open);
+  float b1 = (texture(uCrumb, R1 * w / (${CRUMB_SCALE[1].toFixed(3)} * 8.0)).g * 1.6 - 1.0 - (${CRUMB_THRESH[1].toFixed(3)}) + 0.1 * open - 0.05) * ${CRUMB_SCALE[1].toFixed(3)};
   float b2 = (texture(uCrumb, R2 * w / (${CRUMB_SCALE[2].toFixed(3)} * 8.0)).b * 1.6 - 1.0 - (${CRUMB_THRESH[2].toFixed(3)})) * ${CRUMB_SCALE[2].toFixed(3)};
-  poreBig = b0;
+  poreBig = b0; poreSmall = max(b1, b2);
   return max(b0, max(b1, b2));
 }
 float holeDepth(float pd) { return smoothstep(0.0, 0.16, pd) * (0.3 + 1.2 * clamp(pd, 0.0, 1.0)); }

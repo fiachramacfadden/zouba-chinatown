@@ -90,6 +90,7 @@ import { setTouchDriving } from './drive/touchControls';
 import { advanceShopGlass } from './facadeKit';
 import { interiors } from '../interiors';
 import { heroFood } from './food/hero';
+import { registerHeroTables } from './food/hero/roomHook';
 import type { RoomPeopleApi } from './shopRooms/types';
 import { shopRooms } from './shopRooms/system';
 import { heroShopfronts } from './shopfrontHero';
@@ -813,6 +814,7 @@ export class GameEngine {
     this.city = buildPhotorealisticSingapore(this.scene);
     interiors.attach(this.scene);
     heroFood.attach(this.scene); // opt-in close-up food (off unless ?herofood=1); builds nothing until a table places a setting
+    registerHeroTables(); // with the switch on, the walk-in rooms' tables take the hero settings (interiors/room/tableHook.ts)
     (window as any).__heroFood = heroFood;
     shopRooms.attach(this.scene, this.renderer);
     heroShopfronts.attach(this.scene);

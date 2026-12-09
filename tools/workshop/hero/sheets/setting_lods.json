@@ -1,5 +1,5 @@
 {
-  "title": "Hero food 8: the three levels of detail",
+  "title": "Hero food 8: the three levels of detail (pass 3)",
   "rows": [
     {
       "label": "From 2 m (a table across the aisle), 40 degrees across: hero, near and far levels.",
@@ -27,26 +27,39 @@
         },
         {
           "img": "setting/set-lod1.png",
-          "cap": "near: coarse lattices (bread 1.6 to 2.2 mm, egg 1.3 mm), no crumbs, bubbles, sugar or steam; same materials and textures"
+          "cap": "near: coarse lattices (bread 2.0 to 2.8 mm, egg 1.3 mm), no crumbs, bubbles, sugar or steam; same materials and textures"
         },
         {
           "img": "setting/set-lod2.png",
           "cap": "far: boxes and discs with vertex colours in one draw call, no textures"
         }
       ]
+    },
+    {
+      "label": "The near level as the player sees it: one real-time frame (what a table two metres away is drawn with).",
+      "cells": [
+        {
+          "img": "setting/set-lod1rt.png",
+          "cap": "near level, ONE real-time frame"
+        },
+        {
+          "img": "setting/set-rt.png",
+          "cap": "hero level, ONE real-time frame"
+        }
+      ]
     }
   ],
   "numbers": [
-    "hero: {setting/set/tris} triangles, {setting/set/textures} textures ({setting/set/textureMB} MB), build {setting/set/buildMs} ms. Built only for the one setting that has focus within 1.4 m; disposed when focus moves.",
-    "near: {setting/set-lod1/tris} triangles, the same textures, build {setting/set-lod1/buildMs} ms. Used within 6 m.",
-    "far: {setting/set-lod2/tris} triangles, no textures, build {setting/set-lod2/buildMs} ms. Used within 30 m.",
-    "Triangle counts above include the 450 mm marble top of the workshop (about 1,500 triangles); a host's table replaces it.",
-    "Budgets: the whole game allows 1.2 GB (low), 2.5 GB (medium), 4 GB (high). Measured buffer sizes: one hero set 32.6 MB of vertex data, a near set 7.3 MB, the far set 0.1 MB; the four textures (7.3 MB with mips) are shared by every set."
+    "hero: {setting/set/tris} triangles in {setting/set/meshes} draw calls, {setting/set/textures} textures ({setting/set/textureMB} MB), vertex data {setting/set/geometryMB} MB, build {setting/set/buildMs} ms. Built only for the one setting the camera has settled on within 1.4 m; disposed when it moves on.",
+    "near: {setting/set-lod1/tris} triangles in {setting/set-lod1/meshes} draw calls, the same textures, vertex data {setting/set-lod1/geometryMB} MB, build {setting/set-lod1/buildMs} ms. Used within 6 m.",
+    "far: {setting/set-lod2/tris} triangles in {setting/set-lod2/meshes} draw calls, no textures, build {setting/set-lod2/buildMs} ms. Used within 30 m.",
+    "Counts include the 450 mm marble top of the workshop (about 1,500 triangles), which a host's table replaces; in a room each set adds one decal draw call and a height map (0.7 MB near, 2.7 MB hero).",
+    "Budgets: the whole game allows 1.2 GB (low), 2.5 GB (medium), 4 GB (high). A room of ten near sets and one hero set is about 110 MB."
   ],
   "differs": [
-    "The far level is a stand-in, not a likeness: from 2 m it is plainly boxes. It is meant for 6 m and beyond; no photograph in the set shows a kaya set from that far to judge it against.",
-    "The near level keeps the hero materials, so its shaders cost the same per pixel; a cheaper baked material for the near level has not been made.",
-    "Switching levels is a hard swap: no cross-fade, so a pop will show when the player steps across the 6 m line.",
-    "The hero level's million triangles are mostly bread lattice; it has not been profiled on a real GPU (frame time unknown), and its 3.4 s build runs on the main thread."
+    "The far level is a stand-in, not a likeness: from 2 m it is plainly boxes. It is meant for 6 m and beyond, but under the 'no stand-ins on screen' rule it should become a baked picture of the near set; not done.",
+    "The near level is not cheap enough: it keeps the hero materials (the traced glass at half its steps, the bread's per-pixel crumb), and most of its triangles are still bread lattice.",
+    "Switching levels is a hard swap: no cross-fade, so a pop will show at the 6 m line and when the hero level arrives.",
+    "The hero level's million triangles are mostly bread lattice; it has not been profiled on a real GPU (frame time unknown), and its build runs on the main thread."
   ]
 }

@@ -187,7 +187,13 @@ export class RoomKit {
   readonly mats = new Map<string, THREE.Material>();
   /** uv1 is kept on these materials (they read the wear map) */
   readonly wearMats = new Set<string>();
+  private afters: ((root: THREE.Object3D) => void)[] = [];
   constructor(readonly lod: number, readonly ao: AOField | null) {}
+
+  /** Run `f` when the room's meshes are made: for parts that are objects of their own (the close-up table settings). */
+  after(f: (root: THREE.Object3D) => void) {
+    this.afters.push(f);
+  }
 
   mat(key: string, m: THREE.Material, wear = false) {
     this.mats.set(key, m);
@@ -271,6 +277,8 @@ export class RoomKit {
     }
     this.parts.clear();
     this.insts.clear();
+    for (const f of this.afters) f(root);
+    this.afters = [];
     return out;
   }
 }

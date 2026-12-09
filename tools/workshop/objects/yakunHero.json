@@ -1,0 +1,128 @@
+{
+ "title": "Kaya-toast room with the hero table settings (?herofood=1)",
+ "noBefore": true,
+ "shots": {
+  "tabletop": {
+   "pos": [
+    1.02,
+    1.12,
+    12.78
+   ],
+   "target": [
+    0.5,
+    0.76,
+    12.4
+   ],
+   "fov": 42,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "seat": {
+   "pos": [
+    1.0,
+    1.02,
+    12.52
+   ],
+   "target": [
+    0.52,
+    0.78,
+    12.4
+   ],
+   "fov": 52,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "diner": {
+   "pos": [
+    1.06,
+    1.14,
+    18.4
+   ],
+   "target": [
+    0.7,
+    0.86,
+    15.4
+   ],
+   "fov": 60,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "door": {
+   "pos": [
+    1.12,
+    1.6,
+    2.45
+   ],
+   "target": [
+    1.9,
+    1.25,
+    12
+   ],
+   "fov": 62,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "threeq": {
+   "pos": [
+    1.12,
+    1.6,
+    2.45
+   ],
+   "target": [
+    1.9,
+    1.25,
+    12
+   ],
+   "fov": 62,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "context": {
+   "pos": [
+    1.12,
+    1.6,
+    2.45
+   ],
+   "target": [
+    1.9,
+    1.25,
+    12
+   ],
+   "fov": 62,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "close": {
+   "pos": [
+    1.02,
+    1.12,
+    12.78
+   ],
+   "target": [
+    0.5,
+    0.76,
+    12.4
+   ],
+   "fov": 42,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "rake": {
+   "pos": [
+    1.12,
+    1.6,
+    2.45
+   ],
+   "target": [
+    1.9,
+    1.25,
+    12
+   ],
+   "fov": 62,
+   "sunScale": 0,
+   "envScale": 1
+  }
+ },
+ "refs": [],
+ "fallsShort": []
+}

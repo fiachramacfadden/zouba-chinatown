@@ -20,6 +20,8 @@ export interface GlazeOpts {
   wear?: number;
   /** melamine instead of glazed ceramic: softer highlight, finer scratches */
   melamine?: boolean;
+  /** scuffed, dulled patches where the gloss has been scoured off (melamine washed for years), 0..1 */
+  scuff?: number;
   /**
    * under-glaze print: the ink texture, its colour, and where it goes. 'wall' wraps it round a
    * wall between two heights; 'polar' bends it round a rim between two radii. `arc` limits it to
@@ -58,7 +60,7 @@ export function glazeMaterial(o: GlazeOpts): THREE.MeshPhysicalMaterial {
     vertexPars: 'attribute vec3 aProf;',
     vertex: 'vProf = aProf; vObj = position * 1000.0;',
     fragPars: `uniform highp sampler3D uCrumb; ${NOISE_GLSL} ${o.print ? 'uniform sampler2D uPrint;' : ''}
-      float glzFoot; float glzWear; float glzBare;
+      float glzFoot; float glzWear; float glzBare; float glzScuff;
       vec2 glzHash(vec2 p) { p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
       // distance to the nearest cell wall of a jittered lattice: the crackle of a glaze
       float glzCrackle(vec2 p) {
@@ -126,6 +128,14 @@ export function glazeMaterial(o: GlazeOpts): THREE.MeshPhysicalMaterial {
       sc = max(sc, smoothstep(0.82, 0.88, texture(uCrumb, vec3(dot(q, vec2(-0.6, 0.8)) * 0.009, dot(q, vec2(0.8, 0.6)) * 0.23, 0.9)).a));
       glzWear = ${f1(o.wear ?? 0)} * (1.0 - smoothstep(${f1((o.wearR ?? 0) * 0.6)}, ${f1(o.wearR ?? 0.001)}, vProf.y)) * sc;
       body = mix(body, body * vec3(0.62, 0.62, 0.64), glzWear * 0.6);
+      glzScuff = 0.0;
+      ${o.scuff ? `{
+        // dull patches: broad areas scoured matt, with the fine arcs of the scourer inside them
+        float patchy = smoothstep(0.46, 0.7, 0.6 * crumbN(vObj, 47.0, 0.15).a + 0.4 * n1.a);
+        float arcs = texture(uCrumb, vec3(length(vObj.xz + vec2(31.0, 12.0)) * 0.9, atan(vObj.z + 12.0, vObj.x + 31.0) * 0.6, 0.45)).a;
+        glzScuff = ${f1(o.scuff)} * patchy * (0.55 + 0.45 * arcs);
+        body = mix(body, body * vec3(1.05, 0.98, 0.96) + 0.012, glzScuff * 0.5);
+      }` : ''}
       ${o.chips ? `{
         float inArc = step(${f1(o.chips.arc[0])}, vProf.x) * step(vProf.x, ${f1(o.chips.arc[1])});
         float ch = 0.0;
@@ -136,10 +146,10 @@ export function glazeMaterial(o: GlazeOpts): THREE.MeshPhysicalMaterial {
       vec3 clay = ${lin(214, 204, 186)} * (0.82 + 0.3 * n2.a);
       diffuseColor.rgb = mix(body, clay, glzBare);
     }`,
-    rough: 'roughnessFactor = mix(roughnessFactor, 0.85, glzBare);',
+    rough: 'roughnessFactor = mix(mix(roughnessFactor, 0.62, glzScuff), 0.85, glzBare);',
     lit: `#ifdef USE_CLEARCOAT
       // no glaze on bare clay; scuffed glaze where utensils have been
-      float glzKeep = (1.0 - glzBare) * (1.0 - 0.5 * glzWear);
+      float glzKeep = (1.0 - glzBare) * (1.0 - 0.5 * glzWear) * (1.0 - 0.8 * glzScuff);
       clearcoatSpecularIndirect *= glzKeep; clearcoatSpecularDirect *= glzKeep;
     #endif`,
   });

@@ -200,6 +200,12 @@ export function applyWalkinLight(root: THREE.Object3D, frame: InteriorFrame, spe
     for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
       if (!m || seen.has(m) || !(m as THREE.MeshStandardMaterial).isMeshStandardMaterial) continue;
       seen.add(m);
+      patchMaterial(m, U, nL, nO, nR, nB);
+    }
+  });
+}
+
+function patchMaterial(m: THREE.Material, U: Record<string, THREE.IUniform>, nL: number, nO: number, nR: number, nB: number) {
       const prev = m.onBeforeCompile;
       const prevKey = m.customProgramCacheKey;
       m.onBeforeCompile = (sh, r) => {
@@ -240,12 +246,14 @@ uniform vec4 uWlBlob[${MAX_BLOB}]; uniform vec4 uWlDay; uniform float uWlSkyY; u
     float inRoom = smoothstep(uWlFront - 0.2, uWlFront + 0.5, wp.z);
     reflectedLight.directDiffuse *= 1.0 - inRoom;
     reflectedLight.directSpecular *= 1.0 - inRoom;
+    float vert = 1.0 - abs(wn.y);
+#ifndef ZB_WL_PLAIN
     // paint and laminate are never one flat value: faint roller mottling, a scuffed band at the skirting,
     // and a little variation in sheen (no texture: value noise in room space)
     float mott = zbNoise(wp.xz * 1.7 + wp.y * 2.3) * 0.6 + zbNoise(wp.xz * 9.0 + wp.yy * 11.0) * 0.4;
-    float vert = 1.0 - abs(wn.y);
     material.diffuseColor *= (0.94 + 0.09 * mott) * (1.0 - 0.1 * vert * (1.0 - smoothstep(0.0, 0.28, wp.y)) * (0.5 + zbNoise(wp.xz * 6.0)));
     material.roughness = clamp(material.roughness * (0.82 + 0.36 * zbNoise(wp.xz * 3.1 + wp.y * 2.0)), 0.06, 1.0);
+#endif
     if (wp.y > uWlSkyY) totalEmissiveRadiance *= uWlDay.w;
     float shin = clamp(2.0 / max(material.roughness * material.roughness * material.roughness * material.roughness, 0.0004) - 2.0, 1.0, 4000.0);
     float specK = (shin + 8.0) * 0.0398 * 0.25;
@@ -324,6 +332,31 @@ uniform vec4 uWlBlob[${MAX_BLOB}]; uniform vec4 uWlDay; uniform float uWlSkyY; u
       };
       m.customProgramCacheKey = () => (prevKey ? prevKey.call(m) : '') + '|walkin' + nL + '.' + nO + '.' + nR + '.' + nB;
       m.needsUpdate = true;
+}
+
+/**
+ * Light something that was put into a lit room after the room was built (a table setting made on
+ * demand): its standard materials are patched in place, with the room's lamps and openings but
+ * without the paint mottling. `roomRoot` is the group the room was built into. Returns the room's
+ * bounced light now (irradiance), or null if the room is not lit by this module.
+ */
+export function adoptWalkinLight(obj: THREE.Object3D, roomRoot: THREE.Object3D): [number, number, number] | null {
+  const l = live.find((x) => x.root === roomRoot);
+  if (!l) return null;
+  const s = l.spec;
+  const nL = Math.min(s.lamps.length, MAX_LAMPS), nO = Math.min(s.openings.length, MAX_OPEN), nR = Math.min(s.tables.rects.length, MAX_RECT), nB = Math.min(s.blobs.length, MAX_BLOB);
+  const seen = new Set<THREE.Material>();
+  obj.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      if (!m || seen.has(m) || m.userData.walkin || !(m as THREE.MeshStandardMaterial).isMeshStandardMaterial) continue;
+      seen.add(m);
+      m.userData.walkin = true;
+      m.defines = { ...(m.defines ?? {}), ZB_WL_PLAIN: '' };
+      patchMaterial(m, l.U, nL, nO, nR, nB);
     }
   });
+  return lastTod === 'night' ? s.ambientNight : s.ambientDay;
 }
+

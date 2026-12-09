@@ -1,8 +1,8 @@
 {
-  "title": "Hero food 4: kopi in the glass mug, iced and hot (pass 2)",
+  "title": "Hero food 4: kopi in the glass mug, iced and hot (pass 3). Score 5/10, gap to 10: 5",
   "rows": [
     {
-      "label": "Two mugs as in the photograph: iced kopi with a straw (left), hot kopi with a spoon (right). Phone camera, kopitiam room light.",
+      "label": "Two mugs as in the photograph: iced kopi with a straw (left), hot kopi with a spoon (right). Phone camera, kopitiam room light. The mug is now one surface whose shader follows each view ray through the glass, the coffee, the ice and out to the table or the room.",
       "cells": [
         {
           "img": "kopi_glass/pair.png",
@@ -10,51 +10,60 @@
         },
         {
           "ref": "set6/kaya/Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg",
-          "crop": [
-            0,
-            0,
-            800,
-            533
-          ],
+          "crop": [0, 0, 800, 533],
           "cap": "PHOTOGRAPH: Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg, 2026-10-05, CC BY-SA 4.0 (Commons)"
         }
       ]
     },
     {
-      "label": "The iced mug from table height: condensation (fine fog, beads, clear tracks) below the liquid's level; ice at the surface.",
+      "label": "The iced mug from table height: the clear band above the coffee with the straw and the ice seen bent through it, the froth line, beads of condensation below the level.",
       "cells": [
         {
           "img": "kopi_glass/sweat.png",
-          "cap": "RENDER"
+          "cap": "RENDER, review renderer"
         },
         {
           "ref": "set6/kaya/Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg",
-          "crop": [
-            20,
-            20,
-            420,
-            287
-          ],
+          "crop": [20, 20, 420, 287],
           "cap": "PHOTOGRAPH, the iced mug enlarged"
+        }
+      ]
+    },
+    {
+      "label": "What the game draws: ONE real-time frame through the game's post chain; the near level (a table at 2 m); and from above, the wet ring under the iced mug and the mugs' shade on the table.",
+      "cells": [
+        {
+          "img": "kopi_glass/pair-rt.png",
+          "cap": "RENDER, one real-time frame (RenderPipeline, high tier). No screen copy and no second pass: the glass is a single opaque draw. The grey inside the rim and under the base is the game's ambient-occlusion pass, which treats the mug as a solid pot"
+        },
+        {
+          "img": "kopi_glass/pair-lod1.png",
+          "cap": "RENDER, near level, review renderer: {kopi_glass/pair-lod1/glassTris} triangles for both mugs, the same shader with half the steps"
+        },
+        {
+          "img": "kopi_glass/top.png",
+          "cap": "RENDER from above, review renderer"
         }
       ]
     }
   ],
   "numbers": [
-    "Hero level: {kopi_glass/pair/glassTris} triangles for two mugs with their coffee, ice, bubbles, straw and spoon.",
-    "Mug 100 mm high, 76 mm across the lip, 62 mm at the foot, glass 3.5 mm, solid base 13 mm, twelve pressed panels: read from the photograph against the toast.",
-    "Glass is three.js transmission (the scene behind is drawn first, then bent by the surface normal); the coffee is a solid column drawn before it. One sampler of its own per material (the crumb volume).",
-    "Review render {kopi_glass/pair/renderS} s for {kopi_glass/pair/spp} frames at 1200 x 800 without a GPU (transmission doubles the cost of a frame)."
+    "Hero level: {kopi_glass/pair/glassTris} triangles for two mugs with their coffee surface, froth, ice, straw, spoon and table marks ({kopi_glass/pair/meshes} draw calls with the table). Near level: {kopi_glass/pair-lod1/glassTris} triangles for the two ({kopi_glass/pair-lod1/meshes} draw calls). The far level is the setting's stand-in (a 16-sided column, about 60 triangles, in the far set's single draw call).",
+    "Textures: the shared 64x64x64 crumb volume only ({kopi_glass/pair/textureMB} MB with mips, already paid by the bread); at most {kopi_glass/pair/maxSamplersPerMaterial} sampler of its own per material. Vertex data {kopi_glass/pair/geometryMB} MB at the hero level, {kopi_glass/pair-lod1/geometryMB} MB at the near level, table included.",
+    "The glass no longer uses three.js transmission (which draws the whole scene a second time into a screen copy): per pixel the shader marches the ray through the mug's shape as a formula (24 + 16 steps at the hero level, 12 + 8 near), with up to three reflections inside the glass, then the coffee (extinction 0.20 / 0.34 / 0.60 per mm in red / green / blue, so 5 mm glows amber and 20 mm is opaque), six tubes of ice, the straw or spoon, the far wall, the table and the room's map.",
+    "Mug 100 mm high, 76 mm across the lip, foot narrowed to 60 mm and the wall straightened to match the photograph's taper; glass 3.5 mm, solid base 13 mm, twelve pressed panels. Tube ice 21 mm across with a 7 mm bore.",
+    "Build {kopi_glass/pair/buildMs} ms for both mugs. Review render {kopi_glass/pair/renderS} s for {kopi_glass/pair/spp} frames at 1200 x 800 without a GPU (pass 2 took 146 s with transmission)."
   ],
   "differs": [
-    "Refraction is single-surface and screen-space: the photographed mugs show the thick base as a bright lens with the table bent inside it, dark and bright bands down the wall's edges, and the handle as a clear rod with hard internal reflections. The render's base is a grey blur, the wall edges are plain and the handle looks frosted.",
-    "The coffee is an opaque column. In the photograph the iced kopi is a dark, slightly clear liquid with ice seen as paler shapes pressing against the glass and light coming through its top layer; the render's ice is lumps above an opaque surface plus pale patches painted on the column.",
-    "Colour: the photographed kopi is a deeper, cooler brown with a darker band under the surface and a pale foam line at the rim; the render is still too orange and too even.",
-    "Pressed panels: present in the mesh but they barely read, because nothing bright refracts through them. The photograph's panels show as strong vertical light and dark stripes.",
-    "Ice: rounded boxes with a cloudy heart. Real cubes here are hollow-centred tube ice, wet, with coffee pooled in them.",
-    "Condensation is visible only close up and is too regular; no pooled ring of water on the table under the iced mug.",
-    "Glass casts no shadow at all (so the base can be lit); a real mug casts a faint shadow with a bright caustic inside it.",
-    "The straw and spoon are not bent by the liquid or the glass.",
-    "The table here is the stand-in top."
+    "The room in the glass. The photographed mugs mirror and bend a real coffee shop: a bright doorway, plates, toast, people. Here the wall mirrors a simple model of a room plus an invented unevenness by direction, and what is seen through the glass is only the table (as one flat tone, no veins) and the room's map: neighbouring objects such as the toast or the other mug never appear in or through the glass.",
+    "Light on the coffee is estimated, not traced: its brightness comes from the light falling on the glass in front of it plus a term for light entering through the surface. The photographed kopi has a stronger warm gradient, lighter and more orange under the surface and at the lit side, nearly black in the middle of the hot mug. The froth line here is too even and too orange.",
+    "Ice. The floating pieces are right in kind (hollow tubes, coffee standing in the bore) but read as smooth amber plastic: real ice is clear with cracks, white trapped air and many small hard glints, and is wetter. Under the surface the ice is only a paler patch; in the photograph it shows as distinct dark-edged shapes against the glass.",
+    "The handle is a clear rod with dark edges and a bright core, but its inside is too even and milky: the real one shows sharp internal reflections, the seam of the mould and a distorted image of the table. Where it joins the body the real glass flows into the wall; here two shapes meet.",
+    "Caustics are a painted pattern (bright rim and spokes round the foot, added to the table) and not light traced through the glass; they are faint and do not follow the lamp. The mug's own shadow is the coffee's shadow plus a soft shade round the foot.",
+    "Pressed glass: the panels and arches now show as light and dark bands, but the real glass has thicker, softer mould marks, a heavier rolled lip with a bright double line, and bubbles and seams in the base. The rings in the render's base are a regular pattern.",
+    "Condensation: beads of three sizes, a few runs and a fog below the level, readable at table height but still sparse and too round at normal distance. The wet ring on the table is one thin film of even depth with a smooth outline: real water beads, breaks into separate drops and creeps along the stone's pits, and there are no drops fallen from the mug.",
+    "Straw and spoon are bent by the glass where they are seen through the wall above the coffee (they are traced as rods), but the meshes seen down the mouth are not, and the spoon is a rod there, not a spoon. Below the surface nothing of them shows, which is right for milk coffee but not for kopi-o.",
+    "The real-time frame: the game's ambient-occlusion pass darkens the inside of the rim and the base as if the mug were solid, and with one light the foot goes grey. It needs the pass to skip glass, or a brighter table term, tuned in the room.",
+    "The table and its exposure are the stand-in top and rig; the photograph's top is a greyer, mottled stone."
   ]
 }

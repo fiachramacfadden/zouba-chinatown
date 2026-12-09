@@ -37,8 +37,9 @@ export function steelMaterial(): THREE.MeshPhysicalMaterial {
  * Teaspoon lying along +x from the tip of its bowl at x = 0; its lowest point (under the bowl)
  * is at y = 0. `L` mm long.
  */
-export function teaspoonGeometry(L = 140): THREE.BufferGeometry {
-  const NU = 160, NV = 22, T = 1.0;
+export function teaspoonGeometry(L = 140, detail = 1): THREE.BufferGeometry {
+  // `detail` below 1 for a spoon seen from across a table (0.35: about 1,800 triangles instead of 14,000)
+  const NU = Math.max(24, Math.round(160 * detail)), NV = Math.max(6, Math.round(22 * detail)), T = 1.0;
   const bowlL = 0.31 * L, A = bowlL / 2, DEPTH = 7.5;
   // half width along the length: the oval bowl, the neck, the handle widening to its rounded end
   const half = (x: number) => {
