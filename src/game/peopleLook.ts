@@ -1704,6 +1704,8 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>, opt
       }
       model.userData.rocketbox = name;
       if (child) model.userData.child = true;
+      // (elders take a hurried step back from a car instead of diving aside: GameEngine reads it off person.obj)
+      if (src.body.age === 'elder') model.userData.zbAge = 'elder';
       hd.track(model);
       return { model, clips: src.clips ?? (female ? F : M), hip: src.hip * f, child };
     },

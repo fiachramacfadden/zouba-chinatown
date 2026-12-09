@@ -1479,6 +1479,7 @@ export class GameEngine {
           child: h.child,
           ...extra,
         };
+        if (h.model.userData.zbAge) obj.userData.zbAge = h.model.userData.zbAge;
         const lodMeshes: THREE.Mesh[] = [];
         h.model.traverse((o: any) => {
           if (o.isSkinnedMesh) lodMeshes.push(o);
