@@ -22,7 +22,7 @@ const only = opt('only', '') ? opt('only').split(',') : null;
 const OUT = path.resolve(process.env.ZB_OUT || path.join(repo, 'out'), 'hero', set);
 fs.mkdirSync(OUT, { recursive: true });
 
-const server = await createServer({ configFile: path.join(repo, 'tools', 'workshop', 'vite.config.ts'), logLevel: 'warn', optimizeDeps: { entries: ['tools/people/viewer.html'] }, cacheDir: path.join(repo, 'node_modules', '.vite-people') });
+const server = await createServer({ configFile: path.join(repo, 'tools', 'workshop', 'vite.config.ts'), logLevel: 'warn', optimizeDeps: { entries: ['tools/people/viewer.html'] }, cacheDir: path.join(repo, 'node_modules', '.vite-people-' + (process.env.HERO_CACHE || 'main')) });
 await server.listen();
 const base = server.resolvedUrls.local[0].replace(/\/$/, '');
 const flags = ['--mute-audio', '--ignore-gpu-blocklist', '--enable-webgl', ...(process.env.WS_GPU ? [] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])];

@@ -20,6 +20,8 @@ export interface ShotSpec {
   clip?: string | null;
   t?: number;
   expr?: Record<string, number>;
+  /** Eye direction: yaw, pitch, convergence (radians). */
+  look?: [number, number, number?];
   /** Seconds of life (blink, breath, saccades) to run before the frame, deterministic. */
   life?: number;
   hide?: string[];
@@ -159,11 +161,11 @@ function setLight(mode: NonNullable<ShotSpec['light']>, target: THREE.Vector3) {
 
 const heroes = new Map<string, HeroPerson>();
 let shown: HeroPerson | null = null;
-async function hero(name: string, lod: HeroLod, clay: boolean) {
-  const k = `${name}:${lod}:${clay}`;
+async function hero(name: string, lod: HeroLod, clay: boolean, flags: Record<string, number | string | boolean> = {}) {
+  const k = `${name}:${lod}:${clay}:${flags.clothes !== false}:${flags.props !== false}`;
   let h = heroes.get(k);
   if (!h) {
-    h = await loadHero({ name, lod, clay });
+    h = await loadHero({ name, lod, clay, clothes: flags.clothes !== false, props: flags.props !== false });
     heroes.set(k, h);
   }
   if (shown && shown !== h) scene.remove(shown.group);
@@ -211,11 +213,13 @@ function stats(root: THREE.Object3D) {
 
 let controls: OrbitControls | null = null;
 async function shot(s: ShotSpec) {
-  const h = await hero(q.get('name') || 'auntie', (s.lod ?? 0) as HeroLod, !!s.clay);
+  const h = await hero(q.get('name') || 'auntie', (s.lod ?? 0) as HeroLod, !!s.clay, s.flags);
   h.group.rotation.y = ((s.yaw ?? 0) * Math.PI) / 180;
   h.play(s.clip ?? null, 0);
   if (s.clip) h.seek(s.t ?? 0);
   h.setExpression(s.expr ?? {});
+  if (s.look && h.eyes) h.eyes.look(s.look[0], s.look[1], s.look[2] ?? 0);
+  if (s.life && h.life) { const n = Math.round(s.life * 60); for (let i = 0; i < n; i++) h.update(1 / 60); }
   (h as any).applyShot?.(s);
   h.group.traverse((o) => { if (s.hide) o.visible = !s.hide.some((n) => o.name.includes(n)) || !(o as THREE.Mesh).isMesh; });
   h.group.updateMatrixWorld(true);

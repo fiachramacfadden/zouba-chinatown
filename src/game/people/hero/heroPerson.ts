@@ -8,6 +8,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { buildEyes, type HeroEyes } from './heroEyes';
 import { loadSkinMaps, loadSkinTexture, makeSkinMaterial } from './heroSkin';
+import { addClothes } from './heroClothes';
+import { addProps } from './heroProps';
+import { HeroLife } from './heroLife';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 export type HeroLod = 0 | 1 | 2 | 3;
@@ -20,6 +23,9 @@ export interface HeroOptions {
   /** Plain grey on everything, to judge the modelling without its surfaces. */
   clay?: boolean;
   loader?: GLTFLoader;
+  /** Leave parts out (workshop shots of the body alone). */
+  clothes?: boolean;
+  props?: boolean;
 }
 
 const CLIPS_URL = '/models/rb/rb_f_anims.glb';
@@ -41,6 +47,13 @@ export class HeroPerson {
   /** Hip height of her bind pose over the clips' own (the clips' root motion is scaled by this). */
   hipScale = 1;
   time = 0;
+  /** Blinks, breath, eye movement, speech: see heroLife.ts. */
+  life: HeroLife | null = null;
+  /** Called every update with dt (secondary motion of clothes and things carried). */
+  readonly updaters: ((dt: number) => void)[] = [];
+  /** The node the body meshes hang from: more skinned parts are added here. */
+  root: THREE.Object3D = this.group;
+  loader!: GLTFLoader;
 
   constructor(readonly name: string, readonly lod: HeroLod) {
     this.group.name = `hero_${name}`;
@@ -86,6 +99,40 @@ export class HeroPerson {
   update(dt: number) {
     this.time += dt;
     this.mixer.update(dt);
+    this.life?.update(dt);
+    for (const u of this.updaters) u(dt);
+  }
+
+  /** Bind the skinned meshes of another file built on the same skeleton (clothes, hair) to her bones and add them. */
+  attach(scene: THREE.Object3D): THREE.SkinnedMesh[] {
+    const out: THREE.SkinnedMesh[] = [];
+    scene.updateMatrixWorld(true);
+    scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) out.push(o as THREE.SkinnedMesh); });
+    for (const m of out) {
+      const bones = m.skeleton.bones.map((b) => this.bones.get(b.name) ?? this.bones.get('Bip01')!);
+      const sk = new THREE.Skeleton(bones, m.skeleton.boneInverses.map((x) => x.clone()));
+      this.root.add(m);
+      m.bind(sk, m.bindMatrix);
+      m.frustumCulled = false;
+      m.castShadow = true;
+      m.receiveShadow = true;
+      this.meshes.push(m);
+      if (m.morphTargetDictionary) this.morphed.push(m);
+    }
+    return out;
+  }
+
+  /** A rigid thing carried on a bone (glasses on Head, a bag in a hand): metres, in the bone's own frame. */
+  mount(bone: string, obj: THREE.Object3D): THREE.Group {
+    const b = this.bones.get(bone)!;
+    const g = new THREE.Group();
+    const s = new THREE.Vector3();
+    b.updateWorldMatrix(true, false);
+    b.getWorldScale(s);
+    g.scale.setScalar(1 / s.x); // bones are in centimetres under the rig's 0.01 scale
+    g.add(obj);
+    b.add(g);
+    return g;
   }
 
   /** @internal */
@@ -104,6 +151,7 @@ export class HeroPerson {
       }
     });
     this.skeleton = this.meshes[0].skeleton;
+    this.root = this.meshes[0].parent ?? this.group;
     const ex = scene.children[0]?.userData ?? scene.userData;
     for (const o of [scene, ...scene.children]) if (o.userData?.eyeRadius) Object.assign(this.info, o.userData);
     void ex;
@@ -132,6 +180,7 @@ export async function loadHero(opts: HeroOptions = {}): Promise<HeroPerson> {
   const bodyLod = lod === 0 ? 0 : 1;
   const [body, anim] = await Promise.all([loader.loadAsync(`/models/hero/${name}_body_lod${bodyLod}.glb`), clipCache]);
   const hero = new HeroPerson(name, lod);
+  hero.loader = loader;
   hero._adopt(body.scene, anim.clips, anim.hip);
   const clay = opts.clay ? new THREE.MeshStandardMaterial({ color: '#a8a49c', roughness: 0.66, metalness: 0 }) : null;
   if (clay) for (const m of hero.meshes) m.material = clay;
@@ -152,5 +201,10 @@ export async function loadHero(opts: HeroOptions = {}): Promise<HeroPerson> {
     }
   }
   if (!clay) for (const m of hero.meshes) if (m.name.endsWith('_lashes')) m.material = new THREE.MeshStandardMaterial({ color: '#0c0a09', roughness: 0.6, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+  if (!clay) {
+    if (opts.clothes !== false) await addClothes(hero);
+    if (opts.props !== false) await addProps(hero);
+  }
+  hero.life = new HeroLife(hero);
   return hero;
 }
