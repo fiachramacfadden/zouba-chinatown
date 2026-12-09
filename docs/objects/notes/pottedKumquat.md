@@ -102,3 +102,30 @@ In play at most one or two are within 6 m (94,000 triangles), the rest of the st
 - The band's characters cannot be read (two dark brush-written figures at the edge of the visible band): the render prints two four-character good-luck phrases in a plain face; wording, style and position are unverified.
 - Bows: now five different sizes, but each is still a tidy two-loop bow; the photographed ones are crumpled. Streamers are even helices.
 - Not wired into the game (the five-foot way shows a flat card of plants at cafes and hotels, see the note). Not yet seen on a GPU.
+
+## Third pass: leaves, fruit, bows, pot
+
+From the owner's review (faceted blades, tidy bows):
+
+- Leaves (`citrusLeaf()`): a curved surface with smooth normals instead of a folded blade:
+  elliptic with a short point, the midrib sunk in a 0.6 mm groove, each half arched and its
+  margin turned down, bowed along its length and twisted by up to 0.3 rad; outer leaves 4 x 4
+  quads, inner ones 2 x 3. Sizes vary 0.6-1.4 of the mean, width a further +-12 per cent.
+  Upper face waxy (roughness 0.27-0.37 from the texture), underside matt and paler (shader: +0.38
+  roughness on back faces). New cells: `leaf4` (old leaf yellowing from the margin, green held
+  on the veins, brown edge) on about one leaf in 45, `leaf5` (brown spots with yellow halos and a
+  leaf-miner's trail) on one in 17, half of which also have a bite out of one margin in the
+  geometry. A paler, duller rim line stands for the blade's cut edge. No leaf passes through a fruit.
+- Fruit: 16 sides and 10 rows (was 10 x 6), a shallow dimple at the stalk; the peel's oil glands
+  as a jittered grid of pits about 0.8 mm apart over a coarser pebbling; a five-lobed green calyx
+  button (`calyx` cell) with a dry brown point; 84 fruit (was 60).
+- Bows: every point of the loops, tails and streamers pushed by a small smooth field, the
+  ribbon's width buckled and twisted along it, the knot squeezed out of shape, crushed creases in
+  the satin.
+- Pot: glazed stoneware: deep red glaze (roughness 0.1-0.16) breaking paler over the rim and
+  edges, pooled darker at the foot, a fine craze, the foot ring unglazed buff; the band an
+  overglaze print.
+
+Numbers: LOD 0 92,584, LOD 1 2,752, LOD 2 196 triangles. Textures unchanged in number (one set of
+three plus the shared tile). New names: `KUMQUAT_RECTS.leaf4`, `.leaf5`, `.calyx`; private
+`citrusLeaf()`. Still differs: the sheet.

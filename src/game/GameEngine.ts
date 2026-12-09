@@ -14,6 +14,7 @@ import { bakeLanternGlow, bakeNightLights, bakeWorldAO, nightParams, sunBox, wao
 import { GI_BOXES, giParams, loadGiVolumes, setGiDay } from './giVolume';
 import { sgtDate, sunPosition } from './env/sunPosition';
 import { decorLights, glowPoints, setStreetLanternsNight } from './streetLanterns';
+import { setHeroObjectsNight } from './objects/switch';
 import { setHallShaftsDay } from './hallShafts';
 import { subscribeLiveWeather } from './env/liveWeather';
 import { lampLights } from './ltaFurniture';
@@ -4133,6 +4134,7 @@ export class GameEngine {
       nightParams.x = 1;
       setGiDay(false);
       setStreetLanternsNight(true);
+      setHeroObjectsNight(true);
       setStreetSignsNight(true);
       setLampHazeNight(this.scene, true);
       setHallShaftsDay(false);
@@ -4156,6 +4158,7 @@ export class GameEngine {
       nightParams.x = 0;
       setGiDay(true);
       setStreetLanternsNight(false);
+      setHeroObjectsNight(false);
       setStreetSignsNight(false);
       setLampHazeNight(this.scene, false);
       setHallShaftsDay(true);

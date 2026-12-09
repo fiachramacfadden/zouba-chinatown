@@ -1,7 +1,20 @@
 {
-  "title": "4. Green public litter bin",
+  "title": "4. Green public litter bin (round drum), third pass: rebuilt to bus_stop_sg_07",
   "noBefore": true,
   "shots": {
+    "asPhoto": {
+      "pos": [
+        0.0,
+        2.05,
+        1.6
+      ],
+      "target": [
+        0,
+        0.5,
+        0
+      ],
+      "fov": 30
+    },
     "context": {
       "pos": [
         3.3,
@@ -17,9 +30,9 @@
     },
     "threeq": {
       "pos": [
-        1.2,
-        1.35,
-        1.55
+        1.25,
+        1.3,
+        1.5
       ],
       "target": [
         0,
@@ -30,22 +43,22 @@
     },
     "close": {
       "pos": [
-        0.25,
-        0.6,
-        0.66
+        0.42,
+        1.12,
+        0.9
       ],
       "target": [
-        0.07,
-        0.45,
-        0.2
+        0.18,
+        0.8,
+        0.12
       ],
-      "fov": 46
+      "fov": 40
     },
     "rake": {
       "pos": [
-        0.5,
-        0.95,
-        0.8
+        0.55,
+        1.0,
+        0.85
       ],
       "target": [
         0,
@@ -62,29 +75,42 @@
     },
     "top": {
       "pos": [
-        0.28,
-        1.5,
-        0.5
+        0.1,
+        1.55,
+        0.42
       ],
       "target": [
-        0,
+        -0.02,
         0.96,
-        0.02
+        -0.08
       ],
       "fov": 40
     },
-    "slot": {
+    "base": {
       "pos": [
-        0.22,
-        1.03,
-        0.78
+        0.5,
+        0.5,
+        0.75
       ],
       "target": [
-        0,
-        0.8,
-        0.12
+        0.05,
+        0.24,
+        0.1
       ],
       "fov": 36
+    },
+    "emblem": {
+      "pos": [
+        0.5,
+        0.68,
+        0.55
+      ],
+      "target": [
+        0.21,
+        0.6,
+        0.18
+      ],
+      "fov": 34
     },
     "back": {
       "pos": [
@@ -98,40 +124,61 @@
         0
       ],
       "fov": 36
-    },
-    "hinge": {
-      "pos": [
-        -0.38,
-        0.62,
-        0.52
-      ],
-      "target": [
-        -0.19,
-        0.54,
-        0.2
-      ],
-      "fov": 40
     }
   },
-  "refs": [],
+  "refs": [
+    {
+      "page": "https://commons.wikimedia.org/wiki/Category:Bus_stops_in_Singapore (set3/bus_stop_sg/bus_stop_sg_07.jpg in the look-only set)",
+      "date": "2024-12-03",
+      "licence": "CC BY-SA 4.0 (LN9267)",
+      "note": "Singapore Expo bus stop: the green drum bin beside the pole, seen from above at about 27 degrees; every measurement on this sheet is from it"
+    }
+  ],
   "sheetExtra": [
     "top",
-    "slot",
-    "back",
-    "hinge"
+    "close",
+    "emblem",
+    "base",
+    "back"
   ],
   "numbers": [
-    "one part, one material; lodDistances 9 m and 30 m",
-    "textures: one 1024 set lbin (albedo, normal, ORM), detail_plastic 256 shared; 4 samplers at close-up, 3 mid, 1 far"
+    "triangles LOD 0 / 1 / 2: 24,592 / 3,400 / 544 (one part, one material, one draw call per level; switch at 9 m and 30 m)",
+    "measured from the photograph (bin about 143 px across at 4.2 mm/px): base 0.61 m across, cover 0.60 m at the bead tapering to 0.57 m under the lid, bead 0.63 m, height 0.974 m; three openings 120 degrees apart, 0.27 m (54 degrees of arc) wide, 0.215 m tall, 80 mm corners, top 14 mm under the lid; stub-out dish 0.27 m across, 0.12 m behind the axis",
+    "textures: one 1024 set lbin (albedo, normal, ORM: 3 of the 5 allowed) plus the shared 256 plastic detail tile; 4 / 3 / 1 samplers"
   ],
   "fallsShort": [
-    "NO reference photograph: none of the look-only photos shows a Singapore public litter bin (the only bin in the set is a red and yellow resort bin in the background of a taxi photo, a different object), and the build machine cannot reach any image site. Nothing here was judged beside a photograph.",
-    "Envelope (0.5 x 0.42 m, just under 1 m, dark green, hooded, opening front and back) is the earlier model's. Exact shape of the real bin (hood profile, opening size and which faces carry openings, taper) is unverified.",
-    "Service door with two hinges and a triangular budget lock, the bagged inner container and the moulded bead round the openings are generic construction for a serviced street bin, not copied from the real one.",
-    "Stub-out dish on the crown is from memory of such bins; its size, perforation and fixing are unverified, and bins in no-smoking zones have none.",
-    "Label: wording (KEEP SINGAPORE CLEAN, a Chinese do-not-litter line, 'Littering is an offence'), pictogram and layout are generic. No agency logo, fine amount or bin number is shown because none could be checked.",
-    "Colour is a guess at the usual dark green; wear (rub marks, runs under the openings, stub burns, damp growth at the foot, the ghost of a removed notice) is plausible, not observed.",
-    "Wired into the game after the first sheet: street furniture now places this bin with three levels of detail (mesh name litterBins kept at the street level, L0 and L2 forms added); level-of-detail sets are reset once at the start of the world build instead of inside buildLtaFurniture().",
+    "One photograph, one side, from above: the back, the foot, the inside and the way the cover lifts off (or is locked) are not seen; the bag hoop, the cover's inner wall and the base's floor are assumptions.",
+    "Openings: three is read from two visible openings 124 degrees apart; a fourth behind cannot be ruled out with certainty. Their exact outline (the bottom corners look a little rounder than the top in the photograph) is a rounded rectangle here.",
+    "The emblem is invented (ring and tree); the real moulding (probably an agency or town-council crest) cannot be read at 25 px and is not copied. Whether every opening has one is unverified.",
+    "No printed label or bin number is visible in the photograph, so none is built; some bins carry stickers (QR codes for feedback, 'no smoking' signs) that this one does not show.",
+    "The photograph's top looks a shade paler and dustier than the render's; the render's wall is a little more even than the photograph's, whose sheen varies with soft dents in the moulding (not modelled).",
+    "Dimensions are read off one oblique photograph by scale against the bus-stop pole (about 4.2 mm per pixel): +/- 5 per cent. Retail listings of round polyethylene bins in Singapore give 0.60 x 0.97 m for the closest model, which agrees, but no official drawing was found.",
+    "Far level: openings are painted, not cut; the dish is an eight-sided cone.",
     "Not yet seen in the running game on a GPU."
+  ],
+  "refBeside": [
+    "asPhoto",
+    "threeq"
+  ],
+  "refCrops": [
+    {
+      "file": "set3/bus_stop_sg/bus_stop_sg_07.jpg",
+      "box": [
+        440,
+        840,
+        760,
+        1200
+      ],
+      "credit": "Singapore Expo bus stop, 2024-12-03, LN9267, CC BY-SA 4.0"
+    }
+  ],
+  "checked": [
+    "bus_stop_sg_07 (Singapore Expo, 2024-12-03): plan ROUND, not the rectangle built before; drum on a wider base with a rolled bead a quarter of the way up; built",
+    "openings: the right one spans 22-79 degrees round the drum, the left one from -45 degrees to past the silhouette: three openings 120 degrees apart, not two or four; rounded rectangles wider than tall, cut cleanly through a 6 mm wall; built",
+    "top: shallow dome with a rounded edge that overhangs the wall; stub-out dish set towards the back, wide bright flange, bowl, dark drain hole; a key slot to the right and behind; built",
+    "colour: wall sampled #127d6f mid-wall, #208e7e towards the light, #025f53 on the shaded base; render beside it in the first row",
+    "faint round moulded emblem under the right-hand opening (about 0.1 m): built under each opening as a ring and an invented tree crest in relief only (the real crest cannot be read)",
+    "white flecks on the base just under the bead and on the lid, grey dust and ash on the lid round the dish: built",
+    "inside: a pale grey bag seen through the openings: built as a grey bag folded over an inner hoop"
   ]
 }

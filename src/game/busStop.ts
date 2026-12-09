@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { ltaBusZoneNear } from './ltaRoadPaint';
 import { canvasTex } from './hawkerArt';
+import { BUSSTOP, buildBusPoleSign, buildBusShelter, buildBusStopFaces } from './objects/busStopKit';
+import type { DetailObject } from './objects/kit';
+import { addInstancedLods } from './objects/lod';
+import { heroObjectsEnabled, registerNightObject } from './objects/switch';
+
+let sharedShelter: DetailObject | null = null, sharedSign: DetailObject | null = null, nightShared = false;
 
 // Singapore LTA-style bus shelter: flat dark-grey canopy with a translucent panel on
 // slim rear columns, perforated-metal bench, rear panel with an advertising lightbox
@@ -100,130 +106,148 @@ export function buildLtaBusStop(
   const L = 9.0; // shelter length along the road
   // standing pad, flush with the walkable pavement height
   add(new THREE.BoxGeometry(L + 1.6, 0.07, 3.0), paving, 0, 0.035, 0.05);
-  // canopy: dark frame with a translucent centre panel, front edge slightly higher
-  add(new THREE.BoxGeometry(L, 0.12, 0.18), frame, 0, 2.95, 1.25);
-  add(new THREE.BoxGeometry(L, 0.14, 0.18), frame, 0, 2.8, -1.25);
-  for (const ex of [-L / 2, L / 2]) add(new THREE.BoxGeometry(0.12, 0.14, 2.7), frame, ex, 2.875, 0, Math.atan2(0.15, 2.5));
-  for (let i = -3; i <= 3; i += 1.5) add(new THREE.BoxGeometry(0.06, 0.08, 2.6), frame, i, 2.86, 0, Math.atan2(0.15, 2.5));
-  add(new THREE.BoxGeometry(L - 0.2, 0.03, 2.4), translucent, 0, 2.89, 0, Math.atan2(0.15, 2.5));
-  // slim rear columns (the roof cantilevers forward)
-  const colX = [-3.9, -1.3, 1.3, 3.9];
-  for (const cx of colX) add(new THREE.BoxGeometry(0.12, 2.8, 0.12), frame, cx, 1.4, -1.25);
-  // rear perforated panels
-  const perfTex = canvasTex(128, 128, (g) => {
-    g.fillStyle = '#9aa0a6';
-    g.fillRect(0, 0, 128, 128);
-    g.fillStyle = '#2a2d31';
-    for (let y = 4; y < 128; y += 8) for (let x = (y / 8) % 2 ? 8 : 4; x < 128; x += 8) { g.beginPath(); g.arc(x, y, 2.4, 0, Math.PI * 2); g.fill(); }
-  });
-  perfTex.repeat.set(6, 2);
-  const perf = new THREE.MeshStandardMaterial({ map: perfTex, metalness: 0.6, roughness: 0.45, side: THREE.DoubleSide });
-  add(new THREE.BoxGeometry(6.4, 1.9, 0.03), perf, -0.6, 1.25, -1.28);
-  // advertising lightbox at the downstream end (double-sided, lit)
-  // public-service poster (tray-return / table-cleanliness notice), no invented brands
-  const adTex = canvasTex(256, 384, (g) => {
-    g.fillStyle = '#f4f6f2';
-    g.fillRect(0, 0, 256, 384);
-    g.fillStyle = '#0d6b4a';
-    g.fillRect(0, 0, 256, 96);
-    g.fillStyle = '#ffffff';
-    g.textAlign = 'center';
-    g.font = 'bold 26px "Helvetica Neue", Arial, sans-serif';
-    g.fillText('Return your tray', 128, 42);
-    g.font = '18px "Helvetica Neue", Arial, sans-serif';
-    g.fillText('Keep our tables clean', 128, 74);
-    // tray with bowl and cup, flat pictogram
-    g.fillStyle = '#1f73b7';
-    g.fillRect(48, 214, 160, 16);
-    g.fillStyle = '#ffffff';
-    g.strokeStyle = '#1b2a36';
-    g.lineWidth = 4;
-    g.beginPath(); g.arc(104, 196, 30, 0, Math.PI); g.fill(); g.stroke();
-    g.beginPath(); g.moveTo(74, 196); g.lineTo(134, 196); g.stroke();
-    g.fillRect(150, 160, 34, 50); g.strokeRect(150, 160, 34, 50);
-    // arrow to a rack
-    g.strokeStyle = '#0d6b4a'; g.lineWidth = 8;
-    g.beginPath(); g.moveTo(128, 246); g.lineTo(128, 286); g.stroke();
-    g.fillStyle = '#0d6b4a';
-    g.beginPath(); g.moveTo(112, 282); g.lineTo(144, 282); g.lineTo(128, 300); g.fill();
-    g.fillStyle = '#1b2a36';
-    g.font = 'bold 22px "PingFang SC","Hiragino Sans GB",sans-serif';
-    g.fillText('请归还托盘', 128, 332);
-    g.font = '13px "Helvetica Neue", Arial, sans-serif';
-    g.fillText('Kembalikan dulang anda', 128, 356);
-    g.fillText('உங்கள் தட்டை திருப்பி வைக்கவும்', 128, 374);
-  });
-  add(new THREE.BoxGeometry(1.25, 1.9, 0.14), frame, 3.35, 1.25, -1.25);
-  const adMat = new THREE.MeshBasicMaterial({ map: adTex });
-  add(new THREE.PlaneGeometry(1.1, 1.75), adMat, 3.35, 1.25, -1.17);
-  add(new THREE.PlaneGeometry(1.1, 1.75), adMat, 3.35, 1.25, -1.33, 0, Math.PI);
-  // route information panel on the rear wall
-  const infoTex = canvasTex(256, 192, (g) => {
-    g.fillStyle = '#ffffff';
-    g.fillRect(0, 0, 256, 192);
-    g.fillStyle = '#1f2a44';
-    g.fillRect(0, 0, 256, 30);
-    g.fillStyle = '#fff';
-    g.font = 'bold 15px Arial';
-    g.fillText(`${info.code}  ${info.name}`, 8, 21);
-    info.services.forEach((s, i) => {
-      g.fillStyle = '#1f2a44';
-      g.fillRect(8, 38 + i * 25, 40, 20);
-      g.fillStyle = '#fff';
-      g.font = 'bold 14px Arial';
-      g.fillText(s, 14, 53 + i * 25);
-      g.fillStyle = '#333';
-      g.font = '11px Arial';
-      g.fillText('Chinatown · Outram · Tanjong Pagar', 56, 52 + i * 25);
+  const hero = heroObjectsEnabled();
+  if (hero) {
+    // ?heroObjects=1: shelter, totem sign and printed faces of objects/busStopKit.ts (three levels, by
+    // distance); the pad, the bin, the BUS box, the Maxwell link and the colliders stay as they were
+    const W = new THREE.Matrix4().makeRotationY(theta).setPosition(ox, 0.05, oz).multiply(new THREE.Matrix4().makeTranslation(0, 0.07, 0));
+    const nm = (_p: string, lod: number) => _p + (lod === 1 ? '' : 'L' + lod);
+    const shelter = (sharedShelter ??= buildBusShelter()), sign = (sharedSign ??= buildBusPoleSign());
+    addInstancedLods({ scene, obj: shelter, matrices: [W], name: nm, cell: 40 });
+    addInstancedLods({ scene, obj: sign, matrices: [W.clone().multiply(new THREE.Matrix4().makeTranslation(BUSSTOP.pole.x, 0, BUSSTOP.pole.z))], name: nm, cell: 40 });
+    const faces = buildBusStopFaces({ code: info.code, name: info.name, services: info.services });
+    faces.group.position.y = 0.07;
+    grp.add(faces.group);
+    if (!nightShared) { registerNightObject(shelter); nightShared = true; }
+    registerNightObject(faces);
+  } else {
+    // canopy: dark frame with a translucent centre panel, front edge slightly higher
+    add(new THREE.BoxGeometry(L, 0.12, 0.18), frame, 0, 2.95, 1.25);
+    add(new THREE.BoxGeometry(L, 0.14, 0.18), frame, 0, 2.8, -1.25);
+    for (const ex of [-L / 2, L / 2]) add(new THREE.BoxGeometry(0.12, 0.14, 2.7), frame, ex, 2.875, 0, Math.atan2(0.15, 2.5));
+    for (let i = -3; i <= 3; i += 1.5) add(new THREE.BoxGeometry(0.06, 0.08, 2.6), frame, i, 2.86, 0, Math.atan2(0.15, 2.5));
+    add(new THREE.BoxGeometry(L - 0.2, 0.03, 2.4), translucent, 0, 2.89, 0, Math.atan2(0.15, 2.5));
+    // slim rear columns (the roof cantilevers forward)
+    const colX = [-3.9, -1.3, 1.3, 3.9];
+    for (const cx of colX) add(new THREE.BoxGeometry(0.12, 2.8, 0.12), frame, cx, 1.4, -1.25);
+    // rear perforated panels
+    const perfTex = canvasTex(128, 128, (g) => {
+      g.fillStyle = '#9aa0a6';
+      g.fillRect(0, 0, 128, 128);
+      g.fillStyle = '#2a2d31';
+      for (let y = 4; y < 128; y += 8) for (let x = (y / 8) % 2 ? 8 : 4; x < 128; x += 8) { g.beginPath(); g.arc(x, y, 2.4, 0, Math.PI * 2); g.fill(); }
     });
-  });
-  add(new THREE.PlaneGeometry(1.0, 0.75), new THREE.MeshBasicMaterial({ map: infoTex }), -3.2, 1.55, -1.25);
-  // perforated metal bench with armrest dividers
-  add(new THREE.BoxGeometry(3.6, 0.05, 0.45), perf, -1.2, 0.46, -0.95);
-  for (const lx of [-2.9, -1.2, 0.5]) {
-    add(new THREE.BoxGeometry(0.05, 0.44, 0.38), silver, lx, 0.22, -0.95);
-    add(new THREE.BoxGeometry(0.04, 0.2, 0.3), silver, lx, 0.58, -0.95);
+    perfTex.repeat.set(6, 2);
+    const perf = new THREE.MeshStandardMaterial({ map: perfTex, metalness: 0.6, roughness: 0.45, side: THREE.DoubleSide });
+    add(new THREE.BoxGeometry(6.4, 1.9, 0.03), perf, -0.6, 1.25, -1.28);
+    // advertising lightbox at the downstream end (double-sided, lit)
+    // public-service poster (tray-return / table-cleanliness notice), no invented brands
+    const adTex = canvasTex(256, 384, (g) => {
+      g.fillStyle = '#f4f6f2';
+      g.fillRect(0, 0, 256, 384);
+      g.fillStyle = '#0d6b4a';
+      g.fillRect(0, 0, 256, 96);
+      g.fillStyle = '#ffffff';
+      g.textAlign = 'center';
+      g.font = 'bold 26px "Helvetica Neue", Arial, sans-serif';
+      g.fillText('Return your tray', 128, 42);
+      g.font = '18px "Helvetica Neue", Arial, sans-serif';
+      g.fillText('Keep our tables clean', 128, 74);
+      // tray with bowl and cup, flat pictogram
+      g.fillStyle = '#1f73b7';
+      g.fillRect(48, 214, 160, 16);
+      g.fillStyle = '#ffffff';
+      g.strokeStyle = '#1b2a36';
+      g.lineWidth = 4;
+      g.beginPath(); g.arc(104, 196, 30, 0, Math.PI); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(74, 196); g.lineTo(134, 196); g.stroke();
+      g.fillRect(150, 160, 34, 50); g.strokeRect(150, 160, 34, 50);
+      // arrow to a rack
+      g.strokeStyle = '#0d6b4a'; g.lineWidth = 8;
+      g.beginPath(); g.moveTo(128, 246); g.lineTo(128, 286); g.stroke();
+      g.fillStyle = '#0d6b4a';
+      g.beginPath(); g.moveTo(112, 282); g.lineTo(144, 282); g.lineTo(128, 300); g.fill();
+      g.fillStyle = '#1b2a36';
+      g.font = 'bold 22px "PingFang SC","Hiragino Sans GB",sans-serif';
+      g.fillText('请归还托盘', 128, 332);
+      g.font = '13px "Helvetica Neue", Arial, sans-serif';
+      g.fillText('Kembalikan dulang anda', 128, 356);
+      g.fillText('உங்கள் தட்டை திருப்பி வைக்கவும்', 128, 374);
+    });
+    add(new THREE.BoxGeometry(1.25, 1.9, 0.14), frame, 3.35, 1.25, -1.25);
+    const adMat = new THREE.MeshBasicMaterial({ map: adTex });
+    add(new THREE.PlaneGeometry(1.1, 1.75), adMat, 3.35, 1.25, -1.17);
+    add(new THREE.PlaneGeometry(1.1, 1.75), adMat, 3.35, 1.25, -1.33, 0, Math.PI);
+    // route information panel on the rear wall
+    const infoTex = canvasTex(256, 192, (g) => {
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, 256, 192);
+      g.fillStyle = '#1f2a44';
+      g.fillRect(0, 0, 256, 30);
+      g.fillStyle = '#fff';
+      g.font = 'bold 15px Arial';
+      g.fillText(`${info.code}  ${info.name}`, 8, 21);
+      info.services.forEach((s, i) => {
+        g.fillStyle = '#1f2a44';
+        g.fillRect(8, 38 + i * 25, 40, 20);
+        g.fillStyle = '#fff';
+        g.font = 'bold 14px Arial';
+        g.fillText(s, 14, 53 + i * 25);
+        g.fillStyle = '#333';
+        g.font = '11px Arial';
+        g.fillText('Chinatown · Outram · Tanjong Pagar', 56, 52 + i * 25);
+      });
+    });
+    add(new THREE.PlaneGeometry(1.0, 0.75), new THREE.MeshBasicMaterial({ map: infoTex }), -3.2, 1.55, -1.25);
+    // perforated metal bench with armrest dividers
+    add(new THREE.BoxGeometry(3.6, 0.05, 0.45), perf, -1.2, 0.46, -0.95);
+    for (const lx of [-2.9, -1.2, 0.5]) {
+      add(new THREE.BoxGeometry(0.05, 0.44, 0.38), silver, lx, 0.22, -0.95);
+      add(new THREE.BoxGeometry(0.04, 0.2, 0.3), silver, lx, 0.58, -0.95);
+    }
   }
   // dustbin
   add(new THREE.CylinderGeometry(0.24, 0.22, 0.9, 14), new THREE.MeshStandardMaterial({ color: '#1f6f45', roughness: 0.5 }), -4.9, 0.45, -0.7);
   add(new THREE.CylinderGeometry(0.26, 0.26, 0.06, 14), silver, -4.9, 0.93, -0.7);
 
-  // pole sign at the head of the stop, near the kerb
-  const plateCount = info.services.length;
-  const signTex = canvasTex(256, 256 + plateCount * 56, (g) => {
-    const H = 256 + plateCount * 56;
-    g.fillStyle = '#ffffff';
-    g.fillRect(0, 0, 256, H);
-    g.fillStyle = '#1f2a44';
-    g.fillRect(0, 0, 256, 96);
-    // bus pictogram
-    g.fillStyle = '#ffffff';
-    g.fillRect(70, 18, 116, 56);
-    g.fillStyle = '#1f2a44';
-    g.fillRect(80, 26, 44, 22);
-    g.fillRect(132, 26, 44, 22);
-    g.fillStyle = '#ffffff';
-    g.beginPath(); g.arc(92, 78, 9, 0, Math.PI * 2); g.arc(164, 78, 9, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#1f2a44';
-    g.textAlign = 'center';
-    g.font = 'bold 56px Arial';
-    g.fillText(info.code, 128, 160);
-    g.font = 'bold 24px Arial';
-    g.fillText(info.name, 128, 205, 240);
-    info.services.forEach((s, i) => {
-      g.fillStyle = '#20242a';
-      g.fillRect(28, 236 + i * 56, 200, 46);
+  if (!hero) {
+    // pole sign at the head of the stop, near the kerb
+    const plateCount = info.services.length;
+    const signTex = canvasTex(256, 256 + plateCount * 56, (g) => {
+      const H = 256 + plateCount * 56;
       g.fillStyle = '#ffffff';
-      g.font = 'bold 36px Arial';
-      g.fillText(s, 128, 272 + i * 56);
+      g.fillRect(0, 0, 256, H);
+      g.fillStyle = '#1f2a44';
+      g.fillRect(0, 0, 256, 96);
+      // bus pictogram
+      g.fillStyle = '#ffffff';
+      g.fillRect(70, 18, 116, 56);
+      g.fillStyle = '#1f2a44';
+      g.fillRect(80, 26, 44, 22);
+      g.fillRect(132, 26, 44, 22);
+      g.fillStyle = '#ffffff';
+      g.beginPath(); g.arc(92, 78, 9, 0, Math.PI * 2); g.arc(164, 78, 9, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#1f2a44';
+      g.textAlign = 'center';
+      g.font = 'bold 56px Arial';
+      g.fillText(info.code, 128, 160);
+      g.font = 'bold 24px Arial';
+      g.fillText(info.name, 128, 205, 240);
+      info.services.forEach((s, i) => {
+        g.fillStyle = '#20242a';
+        g.fillRect(28, 236 + i * 56, 200, 46);
+        g.fillStyle = '#ffffff';
+        g.font = 'bold 36px Arial';
+        g.fillText(s, 128, 272 + i * 56);
+      });
     });
-  });
-  const flagH = (256 + plateCount * 56) / 256 * 0.55;
-  add(new THREE.CylinderGeometry(0.04, 0.045, 3.3, 10), silver, 4.95, 1.65, 1.1);
-  add(new THREE.BoxGeometry(0.56, flagH + 0.04, 0.04), frame, 4.95, 3.2 - flagH / 2, 1.1);
-  const flag = new THREE.MeshBasicMaterial({ map: signTex });
-  add(new THREE.PlaneGeometry(0.55, flagH), flag, 4.95, 3.2 - flagH / 2, 1.125);
-  add(new THREE.PlaneGeometry(0.55, flagH), flag, 4.95, 3.2 - flagH / 2, 1.075, 0, Math.PI);
+    const flagH = (256 + plateCount * 56) / 256 * 0.55;
+    add(new THREE.CylinderGeometry(0.04, 0.045, 3.3, 10), silver, 4.95, 1.65, 1.1);
+    add(new THREE.BoxGeometry(0.56, flagH + 0.04, 0.04), frame, 4.95, 3.2 - flagH / 2, 1.1);
+    const flag = new THREE.MeshBasicMaterial({ map: signTex });
+    add(new THREE.PlaneGeometry(0.55, flagH), flag, 4.95, 3.2 - flagH / 2, 1.125);
+    add(new THREE.PlaneGeometry(0.55, flagH), flag, 4.95, 3.2 - flagH / 2, 1.075, 0, Math.PI);
+  }
 
   // yellow "BUS" box on the carriageway in front of the stop
   const busTex = canvasTex(512, 128, (g) => {
@@ -284,6 +308,8 @@ export function buildLtaBusStop(
   block(-4.2, -1.25, 4.0, -1.25, 0.12);
   block(-3.0, -0.95, 0.6, -0.95, 0.2);
   block(-4.9, -0.7, -4.9, -0.7, 0.25);
-  block(4.95, 1.1, 4.95, 1.1, 0.08);
+  // the hero totem is 0.74 m wide across the pavement (docs/objects/notes/busStop.md)
+  if (hero) block(4.95, 0.76, 4.95, 1.44, 0.06);
+  else block(4.95, 1.1, 4.95, 1.1, 0.08);
   return { x: ox, z: oz, code: info.code };
 }

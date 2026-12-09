@@ -100,7 +100,7 @@ const footprints = () => {
   return out;
 };
 const BREAK = fs.readFileSync(new URL('./membreak.js', import.meta.url), 'utf8');
-await p.goto(url(`skipTitle&tier=${TIER}&gfx=${TIER}`), { waitUntil: 'domcontentloaded' });
+await p.goto(url(`skipTitle&tier=${TIER}&gfx=${TIER}${process.env.ZB_QUERY ? '&' + process.env.ZB_QUERY : ''}`), { waitUntil: 'domcontentloaded' });
 await waitFor(`!!window.__zb && !!window.__prog`, 120000);
 if (!(await ev(`navigator.webdriver === true || location.hostname === 'localhost'`))) { console.log('NOT SILENT'); await b.close(); process.exit(2); }
 await ev(`window.__skipTitle && window.__skipTitle()`);
@@ -118,8 +118,16 @@ if (process.env.VIEW) {
     zb.updateCamera = () => { const dx = -Math.sin(a), dz = Math.cos(a); zb.playerPos.set(${x}, 0.12, ${z}); zb.camera.position.set(${x}, ${y}, ${z}); zb.camera.lookAt(${x} + dx * 10, ${y} + 0.35, ${z} + dz * 10); }; return 1; })()`);
   await W(12000);
   if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
+  if (process.env.FRAMES) {
+    // frame times at the pinned view (rAF deltas over FRAMES seconds); on SwiftShader these are CPU
+    // rasterisation times, useful only to compare two builds on the same machine
+    const secs = Number(process.env.FRAMES) || 10;
+    const ft = await ev(`new Promise((res) => { const f = []; let last = 0; const t0 = performance.now(); const tick = (t) => { if (last) f.push(t - last); last = t; if (t - t0 < ${secs * 1000}) requestAnimationFrame(tick); else { f.sort((a, b) => a - b); const q = (x) => f[Math.min(f.length - 1, Math.floor(x * f.length))]; res({ n: f.length, p50: +q(0.5).toFixed(1), p95: +q(0.95).toFixed(1), mean: +(f.reduce((a, b) => a + b, 0) / f.length).toFixed(1) }); } }; requestAnimationFrame(tick); })`);
+    console.log('frames-at-view', JSON.stringify(ft));
+    globalThis.__viewFrames = ft;
+  }
 }
-const res = { engine: ENGINE, samples: [] };
+const res = { engine: ENGINE, samples: [], viewFrames: globalThis.__viewFrames ?? null, query: process.env.ZB_QUERY ?? '' };
 const sample = async (tag) => {
   const r = rss();
   const fp = footprints();

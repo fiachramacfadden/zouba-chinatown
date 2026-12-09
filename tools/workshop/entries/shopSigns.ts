@@ -8,6 +8,11 @@ export default async function build(o: BuildOpts): Promise<THREE.Object3D> {
   const a = k.buildAFrame().lods[o.lod].toGroup();
   a.rotation.y = 0.35;
   g.add(a);
+  // a second stand with the ground rail (the black stand of lamp_post_1.jpg), behind the first
+  const a2 = k.buildAFrame({ rail: true }).lods[o.lod].toGroup();
+  a2.position.set(1.4, 0, -1.2);
+  a2.rotation.y = -0.5;
+  g.add(a2);
   const hs = k.buildHangSign();
   hs.setNight(o.night);
   const h = hs.lods[o.lod].toGroup();
