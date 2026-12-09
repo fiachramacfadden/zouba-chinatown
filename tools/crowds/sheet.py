@@ -4,7 +4,8 @@ list. Photos are look-only (refs-lookonly); they appear as crops inside the shee
 
   python3 tools/crowds/sheet.py <spec.json> <out.jpg>
 
-spec: {"title": str, "rows": [{"game": png, "ref": jpg or null, "label": str, "count": str, "notes": [str]}],
+spec: {"title": str, "rows": [{"game": png, "ref": jpg or null, "game2": png (a second game frame instead of a
+       photo), "label": str, "count": str, "refLabel": str, "refCount": str}],
        "numbers": [str], "differs": [str], "width": 1900}
 Paths in the spec are relative to the environment variables CROWD_RENDERS (game) and CROWD_REFS (photos).
 """
@@ -69,7 +70,10 @@ def main():
     for r in rows:
         g = Image.open(os.path.join(R, r['game'])).convert('RGB')
         sheet.paste(fit(g, pw, ph), (12, y))
-        if r.get('ref'):
+        if r.get('game2'):
+            g2 = Image.open(os.path.join(R, r['game2'])).convert('RGB')
+            sheet.paste(fit(g2, pw, ph), (24 + pw, y))
+        elif r.get('ref'):
             p = Image.open(os.path.join(P, r['ref'])).convert('RGB')
             sheet.paste(fit(p, pw, ph), (24 + pw, y))
         else:
@@ -99,7 +103,7 @@ def main():
         sheet = sheet.resize((int(sheet.width * k), int(sheet.height * k)), Image.LANCZOS)
     q = 86
     sheet.save(out, quality=q, optimize=True)
-    while os.path.getsize(out) > 900_000 and q > 50:
+    while os.path.getsize(out) > 590_000 and q > 50:
         q -= 6
         sheet.save(out, quality=q, optimize=True)
     print(out, sheet.size, os.path.getsize(out) // 1024, 'KB')
