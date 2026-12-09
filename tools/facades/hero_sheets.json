@@ -82,7 +82,7 @@
    "Capitals: 2 large (0.43 m) and 4 small (0.31 m), each leaf a 6 x 10 grid; 16 modillions and 2 end consoles; 41 dentils; three-step archivolts of 28 segments.",
    "Timber: {after-lod0.hero.byPart.hero:timber} triangles: 12 shutter leaves (each blade four faces, arrises eased 3.5 mm on stiles and rails), 3 fanlights, 6 glazed leaves, 15 balusters of 18 turned sections.",
    "Roof edge: {after-lod0.hero.byPart.hero:tiles} triangles of tiles: one pan-and-cover pair instanced 567 times, each with its own tint and seat.",
-   "Paints measured from the photograph: wall #f6e9e7, mouldings #f3f2ee, joinery #6b4235, panels #dbe1cf."
+   "Paints measured from the photograph: wall #f5eeeb, mouldings #f3f2ee, joinery #6b4235, panels #dbe1cf."
   ],
   "differs": [
    "Acanthus leaves are folded grids, not carved leaves: at under 1 m they read as stiff blades; the real capitals have undercut, overlapping leaves and a flower on the abacus.",

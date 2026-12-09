@@ -47,8 +47,8 @@ export const PAGODA_71: HeroUnit = {
   entablature: { y: 6.33, architrave: 0.03, dentil: 0.1, band: 0.012, modillion: 0.08, corona: 0.11, coronaOut: 0.3, modPitch: 0.25, modW: 0.13, dentilPitch: 0.101 },
   roof: { eave: 10.0, pitch: 0.47, overhang: 0.42, run: 5.6, upstand: 0.3, tileW: 0.2, tileL: 0.24 },
   paint: {
-    wall: '#f6e9e7', wallUnder: '#e9dfc4', trim: '#f3f2ee', joinery: '#6b4235', panel: '#dbe1cf', sash: '#eef0e8',
-    pier: '#f6e9e7', fascia: '#5a3a30', gutter: '#e9e8ec', downpipe: '#ecebf0',
+    wall: '#f5eeeb', wallUnder: '#e9dfc4', trim: '#f3f2ee', joinery: '#6b4235', panel: '#dbe1cf', sash: '#eef0e8',
+    pier: '#f5eeeb', fascia: '#5a3a30', gutter: '#e9e8ec', downpipe: '#ecebf0',
   },
   shopfront: {
     kind: 'folding-timber', openW: 3.3, headH: 2.45, trade: 'tea',
