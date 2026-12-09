@@ -683,17 +683,17 @@ export function bodyMaterial(
     // orange peel: the lacquer's surface is never quite flat, so its reflections wobble finely (no texture: a
     // value noise over the map's own coordinates, a few millimetres a cell)
     sh.fragmentShader = sh.fragmentShader
-      .replace('void main() {', `float zbHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
-      float zbNoise( vec2 p ) {
+      .replace('void main() {', `float zbCarHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
+      float zbCarNoise( vec2 p ) {
         vec2 i = floor( p ), f = fract( p );
         f = f * f * ( 3.0 - 2.0 * f );
-        return mix( mix( zbHash( i ), zbHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( zbHash( i + vec2( 0.0, 1.0 ) ), zbHash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y );
+        return mix( mix( zbCarHash( i ), zbCarHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( zbCarHash( i + vec2( 0.0, 1.0 ) ), zbCarHash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y );
       }
       void main() {`)
       .replace('#include <clearcoat_normal_fragment_begin>', `#include <clearcoat_normal_fragment_begin>
       #if defined( USE_CLEARCOAT ) && defined( USE_MAP )
         vec2 zbQ = vMapUv * vec2( 1500.0, 620.0 );
-        clearcoatNormal = normalize( clearcoatNormal + 0.013 * vec3( zbNoise( zbQ ) + 0.5 * zbNoise( zbQ * 2.3 ) - 0.75, zbNoise( zbQ + 37.0 ) + 0.5 * zbNoise( zbQ * 2.3 + 11.0 ) - 0.75, 0.0 ) );
+        clearcoatNormal = normalize( clearcoatNormal + 0.013 * vec3( zbCarNoise( zbQ ) + 0.5 * zbCarNoise( zbQ * 2.3 ) - 0.75, zbCarNoise( zbQ + 37.0 ) + 0.5 * zbCarNoise( zbQ * 2.3 + 11.0 ) - 0.75, 0.0 ) );
       #endif`);
     if (fleet?.hideAttr) {
       sh.vertexShader = sh.vertexShader
