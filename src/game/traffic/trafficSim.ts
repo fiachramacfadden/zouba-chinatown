@@ -666,9 +666,9 @@ export class TrafficSim {
       len = 6.0;
       wid = 2.0;
     } else if (kind === 'bus') {
-      // SBS Transit / SMRT / Tower Transit / Go-Ahead all run the same LTA lime-green livery; about
-      // two in five on the Chinatown routes are double-deckers (by eye from the dated street photos)
-      style = r.next() < 0.4 ? 'double' : 'single';
+      // SBS Transit / SMRT / Tower Transit / Go-Ahead all run the same LTA lime-green livery; LTA's
+      // fleet is roughly half double-deckers
+      style = r.next() < 0.5 ? 'double' : 'single';
       colour = '#8fcf2f';
       livery = '';
       len = style === 'double' ? 11.4 : 12.0;

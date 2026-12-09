@@ -421,6 +421,9 @@ export class HeroTraffic {
       group = bus.group;
       wheels = bus.wheels;
       group.userData.learn = { bus: run?.no, dest: run?.dest, double: v.style === 'double', plate };
+      group.name = 'heroTrafficBus';
+      // the captain's seat: front right (right-hand drive), raised cab floor (a pooled driver sits there)
+      group.userData.zbDoorInfo = { seat: new THREE.Vector3(-(bus.halfWid - 0.75), 0.25, bus.halfLen - 1.15) };
       this.busSeq++;
     } else if (v.kind === 'moto') {
       const m = buildMotorcycle(v.colour, { topBox: true, parked: false });
@@ -442,7 +445,7 @@ export class HeroTraffic {
       for (const m of far) m.visible = false;
       for (const d of [...parts.detail, ...parts.small]) d.visible = true;
     }
-    group.name = 'heroTrafficVehicle';
+    if (!bus) group.name = 'heroTrafficVehicle';
     group.userData.halfLen = v.len / 2;
     group.userData.halfWid = v.wid / 2;
     group.userData.fleetStyle = v.style;
@@ -488,7 +491,7 @@ export class HeroTraffic {
 
   /** Level-0 groups in use (the engine seats its pooled drivers and riders in them). */
   nearGroups(): THREE.Group[] {
-    return this.slots.filter((s) => s.by && s.group.visible && !s.bus).map((s) => s.group);
+    return this.slots.filter((s) => s.by && s.group.visible).map((s) => s.group);
   }
 
   /**
