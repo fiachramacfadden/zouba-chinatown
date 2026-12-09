@@ -80,3 +80,8 @@ Reference photos are looked at only. Nothing from them goes into the repo: `obje
 crop boxes (`refCrops`), and `ZB_REFS=<refs checkout> python3 tools/workshop/sheet.py <object>`
 pastes the crops beside the render in `out/workshop/<object>/sheet-with-refs.jpg`, which is not
 committed.
+
+The Maxwell hall has three sheets: `maxwellFloor` and `maxwellAisle` build the whole hall
+(`entries/maxwellHall.ts`; lod 0 = close-up dressing round the shot's camera, 1 = the same as seen
+from 12 m, 2 = far stand-in only), `maxwellStall` builds one bay alone
+(`src/game/hawker/stallWorkshop.ts`; `&bay=<trade|closed|index>` or a shot named `<shot>_<trade>`).

@@ -125,7 +125,7 @@ the close-up dressing (not in the list because they are created with it): chille
   strips were emissive 0.9 and are 0.3 by day, 0 at night (`mxSkylight`). The pendant's lit
   opening was an unlit white disc and is an emissive surface (`mxPendant`, 0.9 day, 2.0 night).
 - Trusses: unchanged, and orange as in every photograph (see the survey above).
-- Lanterns: 94 round red lanterns 45 cm across in two rows down each aisle, one per truss per row,
+- Lanterns: 92 round red lanterns 45 cm across in two rows down each aisle, one per truss per row,
   on cords from the bottom chords, bottoms about 3.5 m above the floor; a 22 cm one at each of the
   104 pilaster heads. Close-up: pleated paper (128 x 256 texture), gold collars, tassel; far:
   70 and 38 triangles in the zone's vertex-coloured mesh.
@@ -144,3 +144,71 @@ For the lighting agent: the eight `nightLights` point lights are where they were
 lantern paper in the close-up dressing (`mxLanternPaper`, emissive 0.1) is where a lit lantern
 would be raised at night if the hall's lanterns are to glow; in the photographs they are unlit
 decoration by day. Fans cast no shadow of their own motion.
+
+## Items 4 and 5: fixtures and static dressing
+
+`src/game/hawker/hallFixtures.ts`: `fixturePlan()` (through `maxwellHall.maxwellFixturePlan()`),
+`emitFixturesFar()` for the hall and `dressFixtures()` for the close-up dressing.
+
+| What | How many | Where |
+| --- | --- | --- |
+| Tray-return station: a general rack and a halal rack (green trays and crockery) under header boards | 4 | one in each end bay, facing down the aisle |
+| Cleaner's trolley: black, three shelves, cleared bowls, trays, cloth, spray | 4 | in the lanes between table rows |
+| Wheelie bins, dark green | 8 | in pairs at the end bays |
+| Hand-wash trough, two taps, soap, sign | 2 | against the outer row ends on the +x side |
+| Plastic chairs | 10 | outside shut stalls |
+| Fire extinguishers with their plates | 17 | every sixth pilaster |
+| Hose reels | 4 | on the orange columns in the side corridors |
+| Notices (no smoking, cameras, general) | 12 | on the corridor columns |
+| Umbrellas hooked on table rims, folding umbrellas, totes, backpacks, wheeled shopping bags | 64 | at about a third of the tables, between the stools |
+| Queue lines taped on the floor | 8 | at the named stalls; 6.4 m at the chicken-rice stall |
+
+Tables and stools are the am-table builder, untouched: orange tops with yellow stools, blue
+stools in some bays, green tops with red stools in the end bays; four stools a table (the
+photographs show five or six). Plates left on tables and tissue packets keeping seats are that
+builder's `left` and `chope` seat states, also untouched.
+
+`isBlockedInMaxwellHall()` now also refuses the 18 circles in `fixturePlan().blocks` (stations,
+trolleys, bins, basins), so nothing should walk through them. Chairs, queue poles, drums and tubs
+do not block.
+
+### For whoever wires people
+
+- Queue: each named stall's line starts at `fixturePlan().queues[i]` (hall-local x, z), runs along
+  the stall fronts in `dir` (+1 or -1 along z) for `len` metres; the tape on the floor marks it.
+  The engine's existing queue spawns (`hawkerStanding` in `maxwellHall.ts`) already stand on the
+  same line (0.85 m out from the front, 0.82 m apart). A queue pole with a "Please Q here" card
+  stands at the counter's end of the named stalls and of 30% of the others (`stallBay.bayPlan`).
+- Hawkers: the cook's spot is still stall-local (0.1, -1.25); the new sink is at the left wall
+  (x -0.9, z -1.2), stools at (-0.35, -1.35), so a hawker standing at x 0 to 0.6 is clear.
+- Diners: seats are unchanged. Bags and umbrellas sit on the table's axes, between the stools
+  (which are on the diagonals), at 0.5 to 0.74 m from the centre; a diner's feet may touch a bag.
+- Cleaners: the four trolleys are static; an animated cleaner would want to own one (remove it
+  from `fixturePlan().trolleys` and its block).
+- Evening: `shutsInEvening(unit)` says which stalls have their shutters down after
+  `setMaxwellNight(true)`; their hawkers and queues should go with them, and the ordering layer
+  should refuse them (it does not yet).
+- Fans: `ceilingFans` are now 46 single meshes; turn them as before.
+
+## Numbers, whole hall (workshop, camera mid-aisle, no people)
+
+| Level | Triangles | Draw calls | Textures | Texture MB (with mipmaps) |
+| --- | --- | --- | --- | --- |
+| 2 (far) before | 230,813 | 1,085 | 208 | 148.6 |
+| 2 (far) after | 227,562 | 275 | 42 | 111.0 |
+| 1 before | 539,444 | 1,014 | 240 | 240.3 |
+| 1 after | 632,393 | 454 | 75 | 184.2 |
+| 0 before | 1,054,932 | 1,078 | 243 | 243.3 |
+| 0 after | 1,151,307 | 531 | 77 | 187.0 |
+
+"Before" is this branch's starting point (am-integrate3 with am-objects and am-table merged).
+At most four samplers on any material. No third-party asset was added: every texture is painted
+in code at load. The workshop draws with software WebGL; none of this was measured on a GPU or in
+the running game, where the engine's static batcher and its own culling apply.
+
+## What still falls short of the photographs
+
+Listed on each sheet. The main ones: the look under the hall's real lighting is unverified (stall
+interiors need lights at their tubes); no people; the trusses' columns and the clerestory are not
+the real structure; no tall side menu panels; stall fronts are too uniform and too tidy; four
+stools a table; the far-to-near switch pops.
