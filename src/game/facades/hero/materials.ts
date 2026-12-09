@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadTexture } from '../../ktx';
 
 // Materials of the hero shophouse method. Every unit on every street shares these: the paint colour
 // rides on the vertices, the weathering weights ride on the vertices (attribute aw, written by
@@ -219,6 +220,20 @@ const KINDS: Record<PaintedKind, KindDef> = {
 
 const painted = new Map<string, THREE.MeshStandardMaterial>();
 
+/** scanned maps shared by every painted-render surface (KTX2 per tier: 2K on high, 1K below) */
+const scanTex = (f: string) =>
+  memo('scan:' + f, () => {
+    const t = loadTexture('/textures/pbr/' + f);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    return t;
+  });
+/** Poly Haven painted_plaster_wall (CC0): normal XY, and the paint's luminance detail in blue (linear, mean 0.5) */
+export const plasterScan = () => scanTex('plaster_scan_nr.jpg');
+/** macro stains and mottling (CC0 scans: R Poly Haven plastered_wall_04, G ambientCG Concrete034, B ambientCG
+ * PaintedPlaster017), each linear, mean 0.5 */
+export const grimeScan = () => scanTex('grime_macro.jpg');
+
 /**
  * Painted surface with weathering from the vertex weights. `fine` = false drops the mask texture and
  * the procedural bump (mid and far levels): the weights still tint the paint, so the stains stay in
@@ -236,7 +251,12 @@ export function paintedMaterial(kind: PaintedKind, fine = true, opts: { side?: T
     m.normalScale.set(K.normalScale, K.normalScale);
   }
   const mask = fine ? maskTile() : null;
-  if (mask) m.userData.extraSamplers = [mask];
+  // painted render: scanned surface and grime at both levels (the coarse level covers whole lower walls a few
+  // metres from the camera, where the v04 judges read flat, clean CG)
+  const scan = kind === 'plaster';
+  const sc = scan ? plasterScan() : null, gr = scan ? grimeScan() : null;
+  const extra = [mask, sc, gr].filter((t): t is THREE.Texture => !!t);
+  if (extra.length) m.userData.extraSamplers = extra;
   const uni = {
     uHM: { value: mask },
     uHUnder: { value: new THREE.Color(opts.under ?? K.under) },
@@ -244,12 +264,14 @@ export function paintedMaterial(kind: PaintedKind, fine = true, opts: { side?: T
     uHStain: { value: new THREE.Color(K.stain) },
     uHK: { value: new THREE.Vector4(...K.k) },
     uHPatch: { value: kind === 'plaster' ? 1 : 0 },
+    uHScan: { value: sc },
+    uHGrime: { value: gr },
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uni);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aw;\nattribute float ao;\nvarying vec4 vAw;\nvarying float vHAo;\nvarying vec2 vHuv;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAw = aw; vHAo = ao;\n#ifdef USE_UV\nvHuv = uv;\n#else\nvHuv = position.xy;\n#endif\n#ifdef USE_INSTANCING\nvHuv += vec2( instanceMatrix[3].x + instanceMatrix[3].z * 0.37, instanceMatrix[3].y * 1.9 + instanceMatrix[3].z );\n#endif');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAw = aw; vHAo = ao;\n// metres on the surface (geo.ts writes them for every part; three declares uv with or without a map)\nvHuv = uv;\n#ifdef USE_INSTANCING\nvHuv += vec2( instanceMatrix[3].x + instanceMatrix[3].z * 0.37, instanceMatrix[3].y * 1.9 + instanceMatrix[3].z );\n#endif');
     let f = sh.fragmentShader;
     f = f.replace(
       '#include <common>',
@@ -257,6 +279,7 @@ export function paintedMaterial(kind: PaintedKind, fine = true, opts: { side?: T
 varying vec4 vAw; varying float vHAo; varying vec2 vHuv;
 uniform vec3 uHUnder; uniform vec3 uHBare; uniform vec3 uHStain; uniform vec4 uHK; uniform float uHPatch;
 ${fine ? 'uniform sampler2D uHM;' : ''}
+${scan ? 'uniform sampler2D uHScan; uniform sampler2D uHGrime; vec2 hScanN = vec2(0.0);' : ''}
 float hHeight = 0.0; float hRough = 0.0;`
     );
     f = f.replace(
@@ -330,13 +353,34 @@ float hHeight = 0.0; float hRough = 0.0;`
   colr = mix( colr, vec3( 0.035, 0.04, 0.03 ), clamp( vAw.z * uHK.w * 0.45 * ( 0.25 + 1.1 * age ), 0.0, 1.0 ) * 0.88 );
   colr = mix( colr, colr * vec3( 0.58, 0.55, 0.5 ), clamp( vAw.y * 0.6 * ( 0.3 + 1.1 * age ), 0.0, 1.0 ) );`
   }
+  ${
+    scan
+      ? `// scanned render (Poly Haven painted_plaster_wall, 1.6 m a repeat, a second rotated lookup against the repeat)
+  vec4 hs = texture2D( uHScan, vHuv / 1.6 );
+  float hd = texture2D( uHScan, vec2( vHuv.y, -vHuv.x ) / 4.3 + 0.37 ).b;
+  colr *= clamp( 1.0 + ( hs.b / 0.5 - 1.0 ) * 0.9 + ( hd / 0.5 - 1.0 ) * 0.5, 0.7, 1.25 );
+  hScanN = hs.xy * 2.0 - 1.0;
+  hRough += ( hs.b / 0.5 - 1.0 ) * -0.1;
+  // grime from scanned stains: broad discolouring over the whole wall, and rain-run dirt drawn out downwards (the
+  // stain map stretched 3:1) where the vertex weights say water runs (under sills, cornices and ledges) or the
+  // baked occlusion says the wall is sheltered
+  vec3 gb = texture2D( uHGrime, vHuv / 6.0 + vec2( 0.21, 0.63 ) ).rgb;
+  colr *= clamp( 1.0 + ( gb.r - 0.5 ) * 2.4 + ( gb.g - 0.5 ) * 1.2, 0.75, 1.2 );
+  vec3 gs = texture2D( uHGrime, vec2( vHuv.x / 2.2, vHuv.y / 6.6 ) ).rgb;
+  float wet = clamp( vAw.x * 1.4 + ( 1.0 - clamp( vHAo, 0.0, 1.0 ) ) * 0.9, 0.0, 1.0 );
+  float gm = clamp( ( 0.5 - gs.r ) * 9.0 + ( 0.5 - gs.b ) * 4.0 + 0.35, 0.0, 1.0 ) * wet;
+  colr = mix( colr, colr * vec3( 0.6, 0.58, 0.54 ), gm * 0.75 );
+  hRough += gm * 0.06;`
+      : ''
+  }
   diffuseColor.rgb = colr;
 }`
     );
     f = f.replace(
       '#include <roughnessmap_fragment>',
       `#include <roughnessmap_fragment>
-${fine ? '#ifdef USE_NORMALMAP\nroughnessFactor = clamp( roughnessFactor + ( texture2D( normalMap, vNormalMapUv ).a - 0.5 ) * 0.35 + hRough, 0.08, 1.0 );\n#endif' : ''}`
+${fine ? '#ifdef USE_NORMALMAP\nroughnessFactor = clamp( roughnessFactor + ( texture2D( normalMap, vNormalMapUv ).a - 0.5 ) * 0.35 + hRough, 0.08, 1.0 );\n#endif' : ''}
+${!fine && scan ? 'roughnessFactor = clamp( roughnessFactor + hRough, 0.08, 1.0 );' : ''}`
     );
     if (fine)
       f = f.replace(
@@ -350,6 +394,21 @@ ${fine ? '#ifdef USE_NORMALMAP\nroughnessFactor = clamp( roughnessFactor + ( tex
   float hk = 0.0009;
   vec3 grad = sign( det ) * ( dFdx( hHeight * hk ) * r1 + dFdy( hHeight * hk ) * r2 );
   normal = normalize( abs( det ) * normal - grad );
+}`
+      );
+    if (scan)
+      f = f.replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+{
+  // the scan's normal, on a tangent frame from the screen-space derivatives of the metre UVs
+  vec3 q0 = dFdx( - vViewPosition ), q1 = dFdy( - vViewPosition );
+  vec2 st0 = dFdx( vHuv ), st1 = dFdy( vHuv );
+  vec3 q1p = cross( q1, normal ), q0p = cross( normal, q0 );
+  vec3 T = q1p * st0.x + q0p * st1.x, B = q1p * st0.y + q0p * st1.y;
+  float dd = max( dot( T, T ), dot( B, B ) );
+  float isc = dd == 0.0 ? 0.0 : inversesqrt( dd );
+  normal = normalize( normal + ( T * hScanN.x + B * hScanN.y ) * isc * 0.55 * faceDirection );
 }`
       );
     // baked ambient occlusion from the vertices dims the sky and bounce light only
@@ -368,7 +427,7 @@ ${fine ? '#ifdef USE_NORMALMAP\nroughnessFactor = clamp( roughnessFactor + ( tex
     );
     sh.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => `hero-painted-${fine ? 'fine' : 'coarse'}`;
+  m.customProgramCacheKey = () => `hero-painted-${fine ? 'fine' : 'coarse'}${scan ? '-scan' : ''}`;
   painted.set(key, m);
   return m;
 }

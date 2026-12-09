@@ -547,6 +547,85 @@ void main() {
   }
 }
 
+/**
+ * Depth of field for the photo camera (high tier, off unless its settings ask). A phone's lens is small, so its
+ * blur is slight: the circle of confusion is dof x 3.4 px m x |1/d - 1/focus| at 1280 px wide (main camera, about
+ * 6.9 mm f/1.8). Gathered over a 12-tap disc; a tap counts if its own blur reaches this pixel, or if it lies
+ * behind it and this pixel's blur reaches it, so sharp foreground edges never pick up a halo of background.
+ */
+class DofPass extends Pass {
+  private mat: THREE.ShaderMaterial;
+  private quad: FullScreenQuad;
+  constructor(
+    private camera: THREE.PerspectiveCamera,
+    private depth: () => THREE.Texture | null,
+    private params: () => { dof: number; focus: number | null }
+  ) {
+    super();
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: {
+        tColor: { value: null },
+        tDepth: { value: null },
+        uRes: { value: new THREE.Vector2(1, 1) },
+        uNF: { value: new THREE.Vector2(0.1, 1000) },
+        uK: { value: 3.4 },
+        uFocus: { value: 0 },
+      },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: /* glsl */ `
+uniform sampler2D tColor; uniform sampler2D tDepth; uniform vec2 uRes; uniform vec2 uNF; uniform float uK; uniform float uFocus;
+varying vec2 vUv;
+float vd(vec2 uv) { float z = texture2D(tDepth, uv).r * 2.0 - 1.0; return 2.0 * uNF.x * uNF.y / (uNF.y + uNF.x - z * (uNF.y - uNF.x)); }
+float focusD() {
+  if (uFocus > 0.0) return uFocus;
+  // autofocus: the median-ish of a few points round the middle of the frame
+  float a = vd(vec2(0.5, 0.45)), b = vd(vec2(0.42, 0.4)), c = vd(vec2(0.58, 0.4));
+  return clamp(max(min(a, b), min(max(a, b), c)), 2.0, 60.0);
+}
+float coc(float d, float f) { return uK * abs(1.0 / max(d, 0.05) - 1.0 / f); }
+void main() {
+  vec4 c0 = texture2D(tColor, vUv);
+  float f = focusD();
+  float d0 = vd(vUv);
+  float r0 = coc(d0, f);
+  vec4 acc = vec4(c0.rgb, 1.0);
+  for (int i = 0; i < 12; i++) {
+    float fi = float(i) + 0.5;
+    float rho = sqrt(fi / 12.0) * 1.6 * max(r0, 1.2);
+    float th = fi * 2.39996323;
+    vec2 o = vec2(cos(th), sin(th)) * rho / uRes;
+    float ds = vd(vUv + o);
+    float rs = coc(ds, f);
+    // a nearer tap counts by its own blur; a farther one only as far as this pixel's own blur reaches
+    float reach = ds < d0 ? rs : min(rs, r0);
+    float w = clamp(reach - rho + 0.5, 0.0, 1.0);
+    acc += vec4(texture2D(tColor, vUv + o).rgb * w, w);
+  }
+  gl_FragColor = vec4(acc.rgb / acc.a, c0.a);
+}`,
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.quad = new FullScreenQuad(this.mat);
+  }
+  render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget) {
+    const u = this.mat.uniforms;
+    const p = this.params();
+    u.tColor.value = readBuffer.texture;
+    u.tDepth.value = this.depth();
+    u.uRes.value.set(readBuffer.width, readBuffer.height);
+    u.uNF.value.set(this.camera.near, this.camera.far);
+    u.uK.value = 3.4 * p.dof * (readBuffer.width / 1280);
+    u.uFocus.value = p.focus ?? 0;
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
+    this.quad.render(renderer);
+  }
+  dispose() {
+    this.mat.dispose();
+    this.quad.dispose();
+  }
+}
+
 export class RenderPipeline {
   readonly composer: EffectComposer;
   readonly renderPass: RenderPass;
@@ -555,6 +634,8 @@ export class RenderPipeline {
   readonly meterPass = new MeterPass();
   /** screen-space reflections (high tier, with AO on: it reads the AO pass's depth) */
   readonly ssrPass: SsrPass;
+  /** photo camera depth of field (high tier, with AO on: it reads the AO pass's depth) */
+  readonly dofPass: DofPass;
   readonly bloomPass: UnrealBloomPass;
   readonly smaaPass: SMAAPass;
   readonly gradePass: ShaderPass;
@@ -612,6 +693,12 @@ export class RenderPipeline {
     this.composer.addPass(this.aoPass);
     this.ssrPass = new SsrPass(camera, () => (this.aoPass as unknown as { beautyRenderTarget?: THREE.WebGLRenderTarget }).beautyRenderTarget?.depthTexture ?? null);
     this.composer.addPass(this.ssrPass);
+    this.dofPass = new DofPass(
+      camera,
+      () => (this.aoPass as unknown as { beautyRenderTarget?: THREE.WebGLRenderTarget }).beautyRenderTarget?.depthTexture ?? null,
+      () => this.photoCam.settings
+    );
+    this.composer.addPass(this.dofPass);
     this.composer.addPass(this.meterPass);
 
     this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.16, 0.45, 0.9);
@@ -692,6 +779,7 @@ export class RenderPipeline {
     this.gradePass.enabled = high && !pc;
     this.fusedPass.enabled = !high && !pc;
     this.photoCam.pass.enabled = pc;
+    this.dofPass.enabled = pc && high && ao && this.photoCam.settings.dof > 0;
     if (pc) this.photoCam.setTier(this.quality);
   }
 
@@ -790,6 +878,8 @@ export class RenderPipeline {
       // the photo camera meters and exposes on its own: the base exposure of this light, without the
       // engine's eye adaptation (the camera's auto-exposure replaces it)
       this.photoCam.update(time, this.baseExposure * TONE_GAIN[this.tone], this.meterPass.lum, this.camera, this.speedBlur);
+      // (settings can change at runtime: the pass follows them every frame)
+      this.dofPass.enabled = this.quality === 'high' && this.aoPass.enabled && this.photoCam.settings.dof > 0;
     } else this.photoCam.applyLens(this.camera);
     this.composer.render();
     if (flag) flag.x = 0;
@@ -898,6 +988,7 @@ export class RenderPipeline {
   dispose() {
     this.meterPass.dispose();
     this.ssrPass.dispose();
+    this.dofPass.dispose();
     this.photoCam.dispose();
     this.composer.dispose();
   }

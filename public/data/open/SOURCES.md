@@ -336,6 +336,24 @@ reference photographs (Wikimedia Commons; CC BY / CC BY-SA / CC0, per file) are 
 `docs/realism/LANDMARK_REFS.md` and were viewed only, never shipped or traced.
 
 
+## Scanned material sets for render, paving and props (`public/textures/pbr/`, 2026-12-10, am-golden)
+
+Licences checked 2026-12-10: ambientCG states that all its assets are CC0 1.0 (https://docs.ambientcg.com/license/);
+Poly Haven states the same for all its assets (https://polyhaven.com/license). All downloaded as 2K JPG on 2026-12-10.
+Built by a one-off script (sharp): luminance normalised, maps packed. Encoded to KTX2 at 2K on high and 1K on medium
+and low (tools/textures/rules.mjs).
+
+| File | Source | Licence | Changes |
+|---|---|---|---|
+| `pagoda_pave_c.jpg`, `pagoda_pave_nr.jpg` | Poly Haven herringbone_pavement by Charlotte Baglioni (https://polyhaven.com/a/herringbone_pavement), photoscan | CC0 1.0 | Colour turned into neutral grey luminance, joints lifted by the AO map, mean set to 0.2 linear. Normal XY and roughness packed into one map. |
+| `plaster_scan_nr.jpg` | Poly Haven painted_plaster_wall by Amal Kumar (https://polyhaven.com/a/painted_plaster_wall), photoscan | CC0 1.0 | Normal XY in red and green; the colour's luminance, normalised to mean 0.5, in blue. |
+| `grime_macro.jpg` (red) | Poly Haven plastered_wall_04 by Rob Tuytel (https://polyhaven.com/a/plastered_wall_04), photoscan | CC0 1.0 | Luminance only, normalised to mean 0.5, 1K. |
+| `grime_macro.jpg` (green), `props_atlas_*.jpg` (bottom left) | ambientCG Concrete034 (https://ambientcg.com/view?id=Concrete034), photo-based | CC0 1.0 | Luminance normalised. In the atlas: normal XY and roughness. |
+| `grime_macro.jpg` (blue) | ambientCG PaintedPlaster017 (https://ambientcg.com/view?id=PaintedPlaster017), photogrammetry | CC0 1.0 | Luminance only, normalised to mean 0.5. |
+| `props_atlas_*.jpg` (top left) | ambientCG Plastic006 (https://ambientcg.com/view?id=Plastic006), procedural | CC0 1.0 | Scuffs and scratches as a luminance multiplier; normal XY and roughness. |
+| `props_atlas_*.jpg` (top right) | ambientCG Metal032 (https://ambientcg.com/view?id=Metal032), procedural | CC0 1.0 | Luminance multiplier; normal XY and roughness. |
+| `props_atlas_*.jpg` (bottom right) | Poly Haven blue_metal_plate by Rob Tuytel (https://polyhaven.com/a/blue_metal_plate), photoscan | CC0 1.0 | Luminance multiplier (the blue paint taken out); normal XY and roughness. |
+
 ## Kopitiams and the Keong Saik wedge
 
 Added 2026-12-08. Shop records in `src/game/shopfrontData.ts` (mirrored in `tools/shopfronts/shopfronts.json`, note field `r19`). Nothing here comes from Google Maps, Places, Street View or 3D Tiles.

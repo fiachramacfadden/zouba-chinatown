@@ -80,6 +80,11 @@ export interface PhotoCameraSettings {
   videoFps: number;
   /** Tests and offline captures: treat every rendered frame as this many seconds apart (null = real time). */
   fixedFrameDt: number | null;
+  /** Depth of field (high tier, needs the AO pass's depth): aperture as a multiple of a phone main camera's
+   * (about 6.9 mm at f/1.8, whose blur circle is about 3.4 px m x |1/d - 1/focus| at 1280 px wide); 0 = off. */
+  dof: number;
+  /** Focus distance in metres; null focuses on what is at the middle of the frame. */
+  focus: number | null;
 }
 
 /**
@@ -117,6 +122,8 @@ export const PHOTO_CAMERA_DEFAULTS: PhotoCameraSettings = {
   readoutMs: 22,
   videoFps: 30,
   fixedFrameDt: null,
+  dof: 0,
+  focus: null,
 };
 
 const vert = /* glsl */ `

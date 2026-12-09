@@ -1,0 +1,135 @@
+import * as THREE from 'three';
+import { loadTexture } from './ktx';
+
+// Scanned surface for hand-built props (MeshStandardMaterials made in code with a flat colour or a printed map):
+// world-space triplanar lookups into one 2K atlas of CC0 scans (public/textures/pbr/props_atlas_*.jpg, tools in
+// SOURCES.md), quadrants:
+//   paint    scuffed paint and plastic (ambientCG Plastic006)       steel   bare brushed steel (ambientCG Metal032)
+//   concrete cast concrete (ambientCG Concrete034)                  panel   sheet-metal panel (Poly Haven blue_metal_plate)
+// The colour map is a luminance multiplier (linear, mean 0.5) on the prop's own colour; the second map is normal XY
+// and roughness. On top: broad smudges from the shared grime scan, and splash dirt along the bottom 40 cm.
+
+export type PropScanSet = 'paint' | 'steel' | 'concrete' | 'panel';
+// (files load through loadTexture, flipped: the image's top half is v 0.5 to 1)
+const QUAD: Record<PropScanSet, [number, number]> = { paint: [0, 0.5], steel: [0.5, 0.5], concrete: [0, 0], panel: [0.5, 0] };
+
+const cache = new Map<string, THREE.Texture>();
+const tex = (f: string) => {
+  let t = cache.get(f);
+  if (!t) {
+    t = loadTexture('/textures/pbr/' + f);
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    t.anisotropy = 8;
+    cache.set(f, t);
+  }
+  return t;
+};
+const grimeTex = () => {
+  let t = cache.get('grime');
+  if (!t) {
+    t = loadTexture('/textures/pbr/grime_macro.jpg');
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    cache.set('grime', t);
+  }
+  return t;
+};
+
+export interface PropScanOpts {
+  /** metres per repeat of the scan */
+  scale?: number;
+  /** strength of the scan's luminance detail (1 = as scanned) */
+  detail?: number;
+  /** strength of the scan's normal */
+  bump?: number;
+  /** smudges and splash dirt (0 = none) */
+  dirt?: number;
+  /** height of the ground the splash band sits on */
+  groundY?: number;
+}
+
+/** Adds the scanned surface to a MeshStandardMaterial in place (chains any onBeforeCompile already set). */
+export function propScan<T extends THREE.MeshStandardMaterial>(m: T, set: PropScanSet, o: PropScanOpts = {}): T {
+  const c = tex('props_atlas_c.jpg'), nr = tex('props_atlas_nr.jpg'), g = grimeTex();
+  const uni = {
+    uPsC: { value: c },
+    uPsNR: { value: nr },
+    uPsG: { value: g },
+    uPsQ: { value: new THREE.Vector2(...QUAD[set]) },
+    uPsK: { value: new THREE.Vector4(1 / (o.scale ?? 0.8), o.detail ?? 1, o.bump ?? 0.6, o.dirt ?? 1) },
+    uPsY: { value: o.groundY ?? 0.1 },
+  };
+  m.userData.extraSamplers = [...(m.userData.extraSamplers ?? []), c, nr, g];
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev.call(m, sh, r);
+    Object.assign(sh.uniforms, uni);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPsW;\nvarying vec3 vPsN;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+{
+  vec4 psw = vec4(transformed, 1.0);
+  vec3 psn = objectNormal;
+  #ifdef USE_INSTANCING
+  psw = instanceMatrix * psw; psn = mat3(instanceMatrix) * psn;
+  #endif
+  vPsW = (modelMatrix * psw).xyz;
+  vPsN = normalize(mat3(modelMatrix) * psn);
+}`
+      );
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vPsW; varying vec3 vPsN;
+uniform sampler2D uPsC; uniform sampler2D uPsNR; uniform sampler2D uPsG;
+uniform vec2 uPsQ; uniform vec4 uPsK; uniform float uPsY;
+// one quadrant of the atlas, wrapped by hand; kept off the quadrant's edges by the footprint so coarse mips never
+// pull in the neighbour
+vec4 psAt(sampler2D t, vec2 uv) {
+  vec2 dx = dFdx(uv) * 0.5, dy = dFdy(uv) * 0.5;
+  float e = clamp(2.0 * max(length(dx), length(dy)), 0.002, 0.2);
+  return textureGrad(t, uPsQ + clamp(fract(uv), e, 1.0 - e) * 0.5, dx, dy);
+}
+vec3 psW3; vec4 psNR; float psDirt = 0.0;`
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+{
+  vec3 an = abs(vPsN);
+  psW3 = pow(an, vec3(4.0)); psW3 /= dot(psW3, vec3(1.0));
+  vec2 ux = vPsW.zy * uPsK.x, uy = vPsW.xz * uPsK.x + 0.31, uz = vPsW.xy * uPsK.x + 0.57;
+  float lc = psAt(uPsC, ux).r * psW3.x + psAt(uPsC, uy).r * psW3.y + psAt(uPsC, uz).r * psW3.z;
+  psNR = psAt(uPsNR, ux) * psW3.x + psAt(uPsNR, uy) * psW3.y + psAt(uPsNR, uz) * psW3.z;
+  diffuseColor.rgb *= clamp(1.0 + (lc - 0.5) * 2.0 * uPsK.y, 0.55, 1.6);
+  // smudges and handling marks (scanned stains at 0.9 m), and splash dirt thrown up from the paving
+  vec2 gp = vec2(dot(vPsW.xz, vec2(0.7, 0.7)), vPsW.y);
+  vec3 gs = texture2D(uPsG, gp / 0.9).rgb;
+  float sm = clamp((0.5 - gs.r) * 7.0 + (0.5 - gs.g) * 3.0, 0.0, 1.0);
+  float sp = (1.0 - smoothstep(0.0, 0.4 + 0.25 * gs.g, vPsW.y - uPsY)) * (0.6 + 0.8 * gs.b);
+  psDirt = clamp(sm * 0.45 + sp * 0.7, 0.0, 1.0) * uPsK.w;
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.58, 0.52) + vec3(0.012, 0.011, 0.009), psDirt);
+}`
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+roughnessFactor = clamp(roughnessFactor * (0.65 + 0.7 * psNR.b) + psDirt * 0.25, 0.04, 1.0);`
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+{
+  // triplanar: each projection's tangent-space XY lies along that plane's axes
+  vec2 n = psNR.xy * 2.0 - 1.0;
+  vec3 dw = (vec3(0.0, n.y, n.x) * psW3.x + vec3(n.x, 0.0, n.y) * psW3.y + vec3(n.x, n.y, 0.0) * psW3.z) * uPsK.z;
+  normal = normalize(normal + (viewMatrix * vec4(dw, 0.0)).xyz * faceDirection);
+}`
+      );
+  };
+  const prevKey = m.customProgramCacheKey.bind(m);
+  m.customProgramCacheKey = () => prevKey() + '|propScan';
+  return m;
+}

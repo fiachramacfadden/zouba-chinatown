@@ -18,6 +18,7 @@ const SAME = { high: 1, medium: 1, low: 1 };
 const LOW_HALF = { high: 1, medium: 1, low: 0.5 };
 const LOW_QUARTER = { high: 1, medium: 1, low: 0.25 };
 const MED_HALF = { high: 1, medium: 0.5, low: 0.25 };
+const HIGH_2K = { high: 1, medium: 0.5, low: 0.5 };
 
 export const IGNORE = [
   // superseded sources and photos no code loads
@@ -58,6 +59,12 @@ export const RULES = [
   // hawker dish photos: two sizes picked by the code
   { test: /^\/textures\/props\/dishes_\d+\.jpg$/, kind: 'color', mode: 'etc1s', quality: 255, scale: SAME, floor: 256 },
   // scanned paving atlas: colour, and normal XY with roughness in blue (data: not renormalised)
+  // scanned material sets of the v04 pass (pagoda pavers, painted render, macro grime, props atlas): 2K on high, 1K on
+  // medium and low. Colour of the pavers is sRGB; the rest are packed data (normal XY + roughness or a detail
+  // multiplier), not renormalised
+  { test: /^\/textures\/pbr\/pagoda_pave_c\.jpg$/, kind: 'color', mode: 'uastc', rdo: 2, scale: HIGH_2K, floor: 512, wrap: true },
+  { test: /^\/textures\/pbr\/(pagoda_pave_nr|plaster_scan_nr|props_atlas_nr)\.jpg$/, kind: 'data', mode: 'uastc', rdo: 2, scale: HIGH_2K, floor: 512, wrap: true },
+  { test: /^\/textures\/pbr\/(grime_macro|props_atlas_c)\.jpg$/, kind: 'data', mode: 'uastc', rdo: 2, scale: HIGH_2K, floor: 512, wrap: true },
   { test: /^\/textures\/pbr\/pave_atlas_nr\.jpg$/, kind: 'data', mode: 'uastc', rdo: 2, scale: LOW_HALF, floor: 512, wrap: true },
   { test: /^\/textures\/pbr\/pave_atlas_diff\.jpg$/, kind: 'color', mode: 'uastc', rdo: 2, scale: LOW_HALF, floor: 512, wrap: true },
 
