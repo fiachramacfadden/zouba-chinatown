@@ -252,13 +252,13 @@
   }
  ],
  "numbers": [
-  "the four lines above count everything the workshop draws for the whole hall with the camera mid-aisle (floor, roof, 104 bays, 144 tables, fixtures; no people)",
-  "level 2 (far, what the game draws until the player is within reach): 227,562 triangles, 275 draw calls, 42 textures, 111 MB with mipmaps. Before: 230,813 triangles, 1,085 draw calls, 208 textures, 148.6 MB",
-  "level 1 (zones round the camera dressed, small props culled): 632,393 triangles, 454 draw calls, 75 textures, 184 MB. Before: 539,444 / 1,014 / 240 textures / 240 MB",
-  "level 0 (camera in the aisle, high tier): 1,151,307 triangles, 531 draw calls, 77 textures, 187 MB. Before: 1,054,932 / 1,078 / 243 textures / 243 MB (the 'before' line above was captured on am-integrate3, whose table dressing was heavier: 1,360,469)",
-  "at most 4 samplers on any material (the tables' furniture atlas set from am-table); nothing new uses more than 3",
-  "new textures, all 1024 or smaller: nine 1024 stall-name atlases, one 1024 price-label atlas, the 1024 floor atlas with 512 normal and roughness, 512 floor decals, 512 printed cards, 512 hall signs, 128 x 256 lantern paper, three 256 tiles",
-  "the 2048 dish-photograph atlas the game already loaded is now shared by the hall's menu boards and the dressing (it was loaded twice while the dressing was up)"
+  "whole hall as the workshop draws it with the camera mid-aisle (floor, roof, 104 bays, 144 tables, fixtures; no people). Hall triangles / draw calls / textures / MB decoded with mipmaps:",
+  "level 2 (far, what the game draws until the player is near): 230,806 / 253 / 36 / 110.4 MB. Previous pass 227,562 / 275 / 42 / 111.0. Before (am-integrate3) 230,813 / 1,085 / 208 / 148.6",
+  "level 1: 677,455 / 452 / 70 / 183.9 MB. Previous pass 632,393 / 454 / 75 / 184.2. Before 539,444 / 1,014 / 240 / 240.3",
+  "level 0 (high tier): 1,229,961 / 532 / 73 / 187.1 MB. Previous pass 1,151,307 / 531 / 77 / 187.0. Before 1,360,469 / 1,170 / 239 / 198.7",
+  "at most 4 samplers on any material (the am-table furniture set); nothing new uses more than 2",
+  "new textures this pass, all 512 or smaller: roof steel paint 256, hood grease 256, wall spatter 256, press boards 512; the floor decal atlas grew from 512 x 512 to 512 x 1024. Faded menus share the dish atlas through a shader tweak (no copy)",
+  "what is near-level only: spill detail (far: blocks), press board and grease overlays, bottle tops in crates; the far level carries the spill as plain blocks"
  ],
  "checked": [
   "2024 (02), (05), (06), (08): truss colour under the roof, median (106, 55, 20); the previous pass rendered (106, 28, 0), saturated -> paint #bc7040 over a weathered texture, purlins #c67a48; now (94, 44, 21) median in the aisle shot",
@@ -392,19 +392,19 @@
    ]
   ],
   [
-   "Wear and grime: grease on the hood and tiles, scuffed and cracked tiles in the queue, stained table top, litter and prints",
+   "Wear and grime: scuffed and cracked tiles and rubbed glaze in the queue, a stained table top, litter; the named stall's press board",
    [
-    [
-     "after-lod0-hood",
-     "hood and wall"
-    ],
     [
      "after-lod0-queueFloor",
      "queue floor, table top"
     ],
     [
      "after-lod0-tableTop",
-     "under the tables"
+     "under a table: prints, litter, brass cap"
+    ],
+    [
+     "after-lod0-hood",
+     "press board, counter front"
     ],
     [
      "after-lod0-loose",

@@ -263,3 +263,25 @@ unchanged in its arguments; new exports `baySpill`, `emitBaySide`, `stallSpill.*
   spill stands 0.25 to 0.9 m out from the fronts on the side away from the queue pole; it does not
   block walking (`isBlockedInMaxwellHall` ignores it), so a walker may clip a crate stack.
 - The row-end side counters are new places a hawker could stand behind (0.3 m in from the side wall).
+
+### Numbers after the second pass (whole hall, workshop, camera mid-aisle, no people)
+
+| Level | Triangles | Draw calls | Textures | Texture MB (with mipmaps) |
+| --- | --- | --- | --- | --- |
+| 2 (far) before (am-integrate3) | 230,813 | 1,085 | 208 | 148.6 |
+| 2 (far) previous pass | 227,562 | 275 | 42 | 111.0 |
+| 2 (far) now | 230,806 | 253 | 36 | 110.4 |
+| 1 previous pass | 632,393 | 454 | 75 | 184.2 |
+| 1 now | 677,455 | 452 | 70 | 183.9 |
+| 0 previous pass | 1,151,307 | 531 | 77 | 187.0 |
+| 0 now | 1,229,961 | 532 | 73 | 187.1 |
+
+The far level stays inside the before figure: the truss web members are bars and the chords two
+boxes (the ends of members and of the bay walls, never seen, are left out), gussets are plates, the
+far lanterns are leaner. New textures: roof paint, hood grease and wall spatter at 256, press boards
+at 512; the floor decal atlas is now 512 x 1024. At most four samplers on any material.
+
+Still short of the photographs, worst first: the exposure inside the hall (see the lighting list);
+no people; the real column and clerestory structure; four stools a table; clutter from a fixed list;
+the row-end sides show a tiled wall rather than the unit's interior; grime as decals only; lanterns
+and banners clean; the far-to-near switch pops.
