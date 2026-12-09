@@ -1,0 +1,204 @@
+{
+ "title": "Street set: every object together on 30 m of paved street",
+ "noBefore": true,
+ "shots": {
+  "context": {
+   "pos": [
+    -17.5,
+    1.72,
+    5.6
+   ],
+   "target": [
+    -3,
+    1.9,
+    -2.2
+   ],
+   "fov": 58
+  },
+  "threeq": {
+   "pos": [
+    -12.6,
+    1.72,
+    4.2
+   ],
+   "target": [
+    -7.2,
+    1.7,
+    -2.4
+   ],
+   "fov": 55
+  },
+  "close": {
+   "pos": [
+    -1.6,
+    1.72,
+    1.4
+   ],
+   "target": [
+    -3.6,
+    1.5,
+    -3.6
+   ],
+   "fov": 55
+  },
+  "rake": {
+   "pos": [
+    -15.6,
+    1.72,
+    -3.2
+   ],
+   "target": [
+    -9,
+    1.5,
+    -1.2
+   ],
+   "fov": 55,
+   "sun": {
+    "az": 1.2,
+    "el": 0.35
+   },
+   "envScale": 0.6,
+   "sunScale": 1.2
+  },
+  "east": {
+   "pos": [
+    16.5,
+    1.72,
+    4.8
+   ],
+   "target": [
+    5,
+    1.9,
+    -2.2
+   ],
+   "fov": 58
+  },
+  "busstop": {
+   "pos": [
+    1.6,
+    1.72,
+    3.6
+   ],
+   "target": [
+    8,
+    1.7,
+    -2
+   ],
+   "fov": 55
+  },
+  "footway": {
+   "pos": [
+    -15.4,
+    1.72,
+    -2.6
+   ],
+   "target": [
+    0,
+    1.6,
+    -2.4
+   ],
+   "fov": 60
+  },
+  "doorway": {
+   "pos": [
+    1.4,
+    1.72,
+    -1.2
+   ],
+   "target": [
+    -0.6,
+    1.7,
+    -4.8
+   ],
+   "fov": 55
+  },
+  "across": {
+   "pos": [
+    0,
+    1.72,
+    9.5
+   ],
+   "target": [
+    0,
+    2.2,
+    -3
+   ],
+   "fov": 75
+  }
+ },
+ "refs": [],
+ "sheetExtra": [
+  "east",
+  "busstop",
+  "footway",
+  "doorway"
+ ],
+ "numbers": [
+  "the counts above include the workshop scenery (road, footway, wall, door: a few dozen triangles) and every object once, as placed: signal pole with vehicle and pedestrian heads and push button; heritage lamp with festive fixings and the Pagoda St plates; litter bin; kiosk; A-frame; light-box sign; two kumquats; five lanterns and tassel; bus stop with totem; standard column; 50 kerb units, gully, cover, 22 tactile tiles, 3 bollards",
+  "of the 447,202 triangles at LOD 0, the kiosk is 155,060 and the two kumquats 94,216; in the game only what stands within each object's first switch distance (6 to 16 m) is at LOD 0",
+  "night: every lit object's own setNight() plus the lights its workshop entry adds where the game would supply a pooled light (lamp heads, kiosk battens, shelter fittings, lantern string)",
+  "spacing: lamp to lamp 23.8 m; crossing 3 m wide with a dropped kerb; kiosk 4.2 m; bus shelter 9 m; footway 5 m deep; kerb units 0.6 m"
+ ],
+ "fallsShort": [
+  "This is a workshop scene, not the game's street: the wall, the paving and the road are plain scenery, and a real Chinatown street would not hold a market kiosk, a bus stop and a signalised crossing in one 30 m length. It is for judging the objects together, in scale and in one light.",
+  "The litter bin is the first-pass hooded box; a bus-stop photograph shows the real one is a round drum (docs/objects/notes/litterBin.md).",
+  "The kiosk dominates the triangle count at LOD 0 and the kumquats are heavy for their size; see their notes.",
+  "The standard column is 9.84 m tall as the game places it; a background photograph suggests 7 to 8 m.",
+  "By day the light-box sign and the lantern string read small against a blank wall; on a shophouse front they sit among windows and shutters.",
+  "Night ground light comes from stand-in lights in the entries; in the game it comes from the lamp-light pool, so brightness there will differ.",
+  "Rendered with a software rasteriser; not seen on a GPU or in the running game."
+ ],
+ "sheetTop": [
+  {
+   "label": "EYE HEIGHT (1.72 m), DAY and NIGHT from the same cameras: across the street (30 m in view), from the crossing",
+   "items": [
+    {
+     "img": "after-lod0-across",
+     "cap": "across, day"
+    },
+    {
+     "img": "after-lod0-across-night",
+     "cap": "across, night"
+    }
+   ]
+  },
+  {
+   "label": "",
+   "items": [
+    {
+     "img": "after-lod0-context",
+     "cap": "from the crossing, day"
+    },
+    {
+     "img": "after-lod0-context-night",
+     "cap": "from the crossing, night"
+    }
+   ]
+  },
+  {
+   "label": "NIGHT: lamp post, kiosk and lanterns; from the east end; bus stop; doorway",
+   "items": [
+    {
+     "img": "after-lod0-threeq-night",
+     "w": "small",
+     "cap": "night"
+    },
+    {
+     "img": "after-lod0-east-night",
+     "w": "small",
+     "cap": "east, night"
+    },
+    {
+     "img": "after-lod0-busstop-night",
+     "w": "small",
+     "cap": "bus stop, night"
+    },
+    {
+     "img": "after-lod0-doorway-night",
+     "w": "small",
+     "cap": "doorway, night"
+    }
+   ]
+  }
+ ]
+}
