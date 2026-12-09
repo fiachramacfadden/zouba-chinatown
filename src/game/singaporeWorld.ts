@@ -1,4 +1,4 @@
-import { buildPagoda2026 } from './pagoda2026';
+import { buildPagoda2026, pagoda2026Trees } from './pagoda2026';
 import { lowTierNow } from './objects/switch';
 import { resetObjectLods } from './objects/lod';
 import * as THREE from 'three';
@@ -1999,6 +1999,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
               }
           }
           const inShophouse = (x: number, z: number) => (shopGrid.get((Math.floor(x / 16) + 4096) * 8192 + Math.floor(z / 16) + 4096) ?? []).some((r) => inRing(r, x, z));
+          // trees in the street's own planters that the NParks inventory does not list (pagoda2026.ts)
+          if (!survey.items.some((it) => it[10] === 'pagoda2026-0')) survey.items.push(...pagoda2026Trees());
           const st = buildSurveyTrees(scene, survey, {
             parks: data.parks,
             planters: green.rings,

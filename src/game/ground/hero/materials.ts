@@ -376,7 +376,9 @@ ${clay ? `
   // sunlit Pagoda St paving reads sRGB 186 186 178 at midday (Commons 2025-02-24): albedo about 0.36
   float tone = 0.86 + 0.22 * rnd + 0.12 * (hgF(p * 0.4) - 0.5);
   // (0.34: the game adds its baked bounce light on top of what the bench shows; 0.39 read too bright there)
-  col = vec3(0.335, 0.34, 0.34) * tone;
+  // (warmed a little: the 2026 midday photo's sunlit units read sRGB 181 168 166, a pinkish grey, under a
+  // neutral white balance; the 2025 ones 186 186 178)
+  col = vec3(0.345, 0.333, 0.326) * tone;
   col = mix(col, col * vec3(0.8, 0.81, 0.83), step(0.9, rnd2));       // a darker batch
   col = mix(col, col * vec3(1.08, 1.07, 1.04), step(0.95, rnd3));      // a newer replacement unit
   col *= 0.82 + 0.36 * face;
@@ -409,6 +411,9 @@ ${clay ? `
   // stains: spilled drink, food oil, rust from a stall leg
   float st = L2.r;
   col *= 1.0 - 0.35 * st;
+  // years of traffic: broad, soft patches a few metres across, darker and browner (cleaned unevenly, oil soaked in)
+  float wear = smoothstep(0.45, 0.85, hgF(p * 0.16 + 3.7)) * (0.6 + 0.4 * hgF(p * 0.9 + 1.3));
+  col = mix(col, col * vec3(0.8, 0.76, 0.72), wear * 0.55);
   // grime and sand gathered at the edges and round things
   vec3 dirt = vec3(0.14, 0.125, 0.10) * (0.8 + 0.4 * sandA);
   col = mix(col, dirt, clamp(L2.b * (0.4 + 0.6 * inJoint + 0.3 * bev), 0.0, 0.9));

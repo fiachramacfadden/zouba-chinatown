@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeCanvas, tex } from './procTex';
 import { drawDishPhoto, onDishPhotos } from './hawker/dishPhotos';
-import { addHangingMedallion, addLanternString, addScaffoldNet } from './chinatownKit';
+import { addABoard, addFiveFootClutter, addHangingMedallion, addLanternString, addLedSign, addMural, addPavilionBooth, addScaffoldNet, addStandee } from './chinatownKit';
 
 export function pagoda2026On(): boolean {
   try {
@@ -45,12 +45,25 @@ function yawOf(ds: number, dt: number) {
   return Math.atan2(x, z);
 }
 
+// Planter trees in the street (photo: two broad crowns down the street, one in the north stall line and one
+// at the terrace's far end), which the NParks inventory does not list: Angsana, about 6 m.
+const TREES: [number, number][] = [[24, 4.8], [37, -1.5]];
+/** The planter trees as NParks survey rows (x, z, species index 45 = Pterocarpus indicus, girth, band, height). */
+export function pagoda2026Trees(): [number, number, number, number | null, string, number | null, number | null, string, number | null, string, string][] {
+  if (!pagoda2026On()) return [];
+  return TREES.map(([s, t], i) => {
+    const [x, z] = W(s, t);
+    return [x, z, 45, 0.6, '0.5 - 1.0', 4, 5, 'S', 12, 'S', 'pagoda2026-' + i];
+  });
+}
+
 /** Kiosk bays that this dressing replaces (the cup's spot and the terrace). */
 export function pagoda2026SkipKiosk(x: number, z: number): boolean {
   if (!pagoda2026On()) return false;
   const [s, t] = ST(x, z);
   if (t > 0 && s > -4 && s < 12) return true; // the cup and its deck
   if (t < 0 && s > -3 && s < 23.5) return true; // the terrace
+  if (TREES.some(([a, b]) => Math.hypot(s - a, t - b) < 2.6)) return true; // a planter tree
   return false;
 }
 
@@ -390,6 +403,25 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
     const [ax, az] = W(s0, 6.2), [bx, bz] = W(s0 + 1.5, -7.9);
     addLanternString(root, { a: [ax, y, az], b: [bx, y - 0.3, bz], sag, kind: 'icicle', seed: s0 });
   }
+
+  // ---- 7. the north five-foot way and its kerb: the heritage centre's standee and booth, a massage parlour's
+  // A-board, the money changer's LED sign, and the everyday pile of cartons, crates and stools
+  {
+    const face = yawOf(-0.35, -1); // towards the street, turned a little to people walking up from New Bridge Rd
+    const [ax, az] = W(4.6, 5.9);
+    addStandee(root, { x: ax, z: az, yaw: face, seed: 3 });
+    const [bx, bz] = W(6.1, 6.1);
+    addPavilionBooth(root, { x: bx, z: bz, yaw: face });
+    const [cx, cz] = W(11.2, 5.2);
+    addABoard(root, { x: cx, z: cz, yaw: yawOf(-1, -0.25), colour: '#f2c230', title: 'Traditional massage' });
+    const [dx, dz] = W(12.3, 6.4);
+    addLedSign(root, { x: dx, y: 3.05, z: dz, yaw: yawOf(-1, 0), glyph: '$', colour: '#3b7bff', size: 0.62 });
+    addFiveFootClutter(root, { a: W(13.5, 7.6), b: W(22, 7.6), depth: 1.2, seed: 11, y: Y0 + 0.03 });
+  }
+
+  // ---- 8. the mural on the gable of the taller block behind the south row (photo: a cream wall with a blue
+  // roundel, white flowers and a row of cartoon figures, above the orange shophouses)
+  addMural(root, { a: W(27.2, -8.6), b: W(27.2, -15.5), yBottom: 9.6, yTop: 15.8, out: 0.05, seed: 4 });
 
   scene.add(root);
   return root;

@@ -12,6 +12,7 @@
 //   addLanternString(parent, { a: [60, 7.6, 297], b: [66, 7.6, 285], sag: 0.6, kind: 'icicle' })
 //   addHangingSignboard(parent, { x: 45, y: 5.5, z: 288, yaw: 2.1, text: '茶', w: 0.5, h: 1.6, colour: '#7a1f1f' })
 //   addFiveFootClutter(parent, { a: [42, 289], b: [35, 285], depth: 1.4, seed: 7 })
+//   addMural(parent, { a: [40, 270], b: [40, 258], yBottom: 9.5, yTop: 16, seed: 2 })
 //   addPintuPagar(parent, { x: 44, z: 289, yaw: 2.1, w: 1.4, h: 1.5, colour: '#2f5d50' })
 //   addJalousieShutter(parent, { x: 44, y: 6, z: 289, yaw: 2.1, w: 0.9, h: 2.2, colour: '#3f6f5f', open: 0.3 })
 //
@@ -48,7 +49,7 @@ export function frontage(a: V2, b: V2) {
 function nettingTexture(): THREE.Texture {
   return once('tex:netting', () => {
     const { c, g } = makeCanvas(512, 512);
-    g.fillStyle = '#41a8a0';
+    g.fillStyle = '#5aa8a2';
     g.fillRect(0, 0, 512, 512);
     for (let x = 0; x < 512; x += 2) {
       const v = Math.sin(x * 0.11) * 0.5 + Math.sin(x * 0.037 + 1.3) * 0.7 + (kitHash(x) - 0.5) * 0.4;
@@ -94,8 +95,20 @@ export function addScaffoldNet(parent: THREE.Object3D, o: { a: V2; b: V2; yBotto
   const t = nettingTexture().clone();
   t.needsUpdate = true;
   t.repeat.set(f.len / 3.6, h / 3.6);
+  // folds: the cloth hangs in soft vertical pleats between its ties (about 0.9 m, with a finer ripple), so it
+  // shades in bands under the sun instead of reading as a flat panel
+  const ng = new THREE.PlaneGeometry(f.len, h, Math.max(8, Math.round(f.len * 8)), Math.max(2, Math.round(h / 2)));
+  {
+    const pa = ng.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pa.count; i++) {
+      const x = pa.getX(i), y = pa.getY(i);
+      const tie = 0.5 + 0.5 * Math.cos(((y + h / 2) / 2) * Math.PI * 2); // pulled in at each ledger, bellied between
+      pa.setZ(i, (0.07 * Math.sin((x / 0.9) * Math.PI * 2 + kitHash(Math.floor(x / 0.9)) * 2) + 0.03 * Math.sin((x / 0.37) * Math.PI * 2)) * (0.6 + 0.4 * tie));
+    }
+    ng.computeVertexNormals();
+  }
   const net = new THREE.Mesh(
-    new THREE.PlaneGeometry(f.len, h),
+    ng,
     new THREE.MeshStandardMaterial({ map: t, color: o.colour ?? '#ffffff', alphaTest: 0.3, roughness: 0.9, side: THREE.DoubleSide })
   );
   net.position.set(mx, o.yBottom + h / 2, mz);
@@ -537,6 +550,290 @@ export function addFiveFootClutter(parent: THREE.Object3D, o: { a: V2; b: V2; de
     s += (0.2 + kitHash(i * 11 + seed) * 0.8) / dens;
     i++;
   }
+  parent.add(grp);
+  return grp;
+}
+
+// ------------------------------------------------------------------ murals
+
+function muralTexture(seed: number, aspect: number): THREE.Texture {
+  return once(`tex:mural:${seed}:${aspect.toFixed(2)}`, () => {
+    const W = 1024, H = Math.max(256, Math.min(2048, Math.round(1024 / aspect)));
+    const { c, g } = makeCanvas(W, H);
+    const r = (k: number) => kitHash(seed * 97.1 + k);
+    // a cream-yellow ground with soft painted clouds (exterior emulsion, sun-faded)
+    g.fillStyle = '#efe2b8';
+    g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 14; i++) {
+      g.fillStyle = `rgba(255,250,235,${0.25 + r(i) * 0.3})`;
+      g.beginPath();
+      g.ellipse(r(i + 1) * W, r(i + 2) * H, 60 + r(i + 3) * 160, 30 + r(i + 4) * 70, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    // a big blue roundel with a white botanical pattern (no lettering)
+    const rx = W * 0.72, ry = H * 0.62, rr = Math.min(W, H) * 0.3;
+    g.fillStyle = '#1f5fa8';
+    g.beginPath();
+    g.arc(rx, ry, rr, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = '#f4f1e6';
+    g.lineWidth = 6;
+    for (let k = 0; k < 9; k++) {
+      const a = -Math.PI / 2 + (k - 4) * 0.28;
+      g.beginPath();
+      g.moveTo(rx, ry + rr * 0.55);
+      g.quadraticCurveTo(rx + Math.cos(a) * rr * 0.4, ry + Math.sin(a) * rr * 0.2, rx + Math.cos(a) * rr * 0.8, ry + Math.sin(a) * rr * 0.8);
+      g.stroke();
+      g.fillStyle = '#f4f1e6';
+      g.beginPath();
+      g.ellipse(rx + Math.cos(a) * rr * 0.8, ry + Math.sin(a) * rr * 0.8, 14, 7, a, 0, Math.PI * 2);
+      g.fill();
+    }
+    // large white frangipani-like flowers with yellow hearts
+    for (let i = 0; i < 5; i++) {
+      const fx = W * (0.15 + 0.45 * r(20 + i)), fy = H * (0.45 + 0.45 * r(30 + i)), fr = 40 + r(40 + i) * 50;
+      for (let p = 0; p < 5; p++) {
+        const a = (p / 5) * Math.PI * 2 + r(50 + i);
+        g.fillStyle = '#fbf8f0';
+        g.beginPath();
+        g.ellipse(fx + Math.cos(a) * fr * 0.55, fy + Math.sin(a) * fr * 0.55, fr * 0.6, fr * 0.3, a, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = 'rgba(120,110,80,0.35)';
+        g.lineWidth = 2;
+        g.stroke();
+      }
+      g.fillStyle = '#f2c43a';
+      g.beginPath();
+      g.arc(fx, fy, fr * 0.22, 0, Math.PI * 2);
+      g.fill();
+      // leaves
+      g.fillStyle = '#4f8a3a';
+      g.beginPath();
+      g.ellipse(fx - fr, fy + fr * 0.6, fr * 0.7, fr * 0.22, -0.6, 0, Math.PI * 2);
+      g.fill();
+    }
+    // a row of cartoon figures across the top (a family outing): heads, hair, coloured shirts
+    const cols = ['#e2574c', '#3d9bd6', '#f2b33d', '#6cbf6a', '#c873b8', '#ef8f3a'];
+    for (let i = 0; i < 7; i++) {
+      const px = W * (0.08 + 0.13 * i + 0.03 * (r(60 + i) - 0.5)), py = H * 0.2 + (r(70 + i) - 0.5) * 30, s = 34 + r(80 + i) * 14;
+      g.fillStyle = cols[i % cols.length];
+      g.beginPath();
+      g.ellipse(px, py + s * 1.4, s * 0.8, s * 1.1, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#f3c9a3';
+      g.beginPath();
+      g.arc(px, py, s * 0.55, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#2b2320';
+      g.beginPath();
+      g.arc(px, py - s * 0.18, s * 0.56, Math.PI, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#2b2320';
+      g.fillRect(px - s * 0.22, py - s * 0.02, 4, 4);
+      g.fillRect(px + s * 0.14, py - s * 0.02, 4, 4);
+    }
+    // weathering: streaks from the parapet and a dusty bottom edge
+    for (let i = 0; i < 40; i++) {
+      const x = r(100 + i) * W, l = 40 + r(140 + i) * H * 0.4;
+      const gr = g.createLinearGradient(0, 0, 0, l);
+      gr.addColorStop(0, 'rgba(60,50,40,0.18)');
+      gr.addColorStop(1, 'rgba(60,50,40,0)');
+      g.fillStyle = gr;
+      g.fillRect(x, 0, 3 + r(180 + i) * 8, l);
+    }
+    const t = tex(c, true, false);
+    return t;
+  });
+}
+
+/** A painted mural on a gable or party wall, a hair proud of it: a -> b along the wall, from yBottom to yTop. */
+export function addMural(parent: THREE.Object3D, o: { a: V2; b: V2; yBottom: number; yTop: number; out?: number; seed?: number }) {
+  const f = frontage(o.a, o.b);
+  const h = o.yTop - o.yBottom;
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(f.len, h),
+    new THREE.MeshStandardMaterial({ map: muralTexture(o.seed ?? 1, f.len / h), roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2 })
+  );
+  const out = o.out ?? 0.04;
+  m.position.set((o.a[0] + o.b[0]) / 2 + f.nx * out, o.yBottom + h / 2, (o.a[1] + o.b[1]) / 2 + f.nz * out);
+  m.rotation.y = f.yawNormal;
+  m.receiveShadow = true;
+  m.name = 'kit:mural';
+  parent.add(m);
+  return m;
+}
+
+// ------------------------------------------------------------------ street-front advertising
+
+function wrapText(g: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, lh: number) {
+  const words = text.split(' ');
+  let line = '';
+  for (const w of words) {
+    const t = line ? line + ' ' + w : w;
+    if (g.measureText(t).width > maxW && line) {
+      g.fillText(line, x, y);
+      y += lh;
+      line = w;
+    } else line = t;
+  }
+  if (line) g.fillText(line, x, y);
+  return y + lh;
+}
+
+/** A printed pull-up banner standee (aluminium foot, printed fabric): title, an illustration, a code square. */
+export function addStandee(parent: THREE.Object3D, o: { x: number; z: number; yaw: number; w?: number; h?: number; title?: string; seed?: number; bg?: string; y?: number }) {
+  const w = o.w ?? 0.85, h = o.h ?? 2.0, seed = o.seed ?? 1;
+  const { c, g } = makeCanvas(256, Math.round((256 * h) / w));
+  g.fillStyle = o.bg ?? '#f4f1ea';
+  g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#1b1b1b';
+  g.font = 'bold 30px sans-serif';
+  let y = wrapText(g, (o.title ?? 'Chinatown stories, told by its people').toUpperCase(), 14, 50, 228, 32);
+  g.font = '15px sans-serif';
+  g.fillStyle = '#444';
+  y = wrapText(g, 'Step inside for the stories of the people who lived here', 14, y + 6, 228, 18);
+  // illustration: a figure in a red jacket and a big leaf motif
+  const r = (k: number) => kitHash(seed * 13 + k);
+  g.fillStyle = '#e8743b';
+  g.beginPath();
+  g.arc(70, y + 120, 54, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#c62828';
+  g.fillRect(52 + r(1) * 10, y + 70, 36, 70);
+  g.fillStyle = '#f0c8a0';
+  g.beginPath();
+  g.arc(70, y + 58, 14, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#d9a42b';
+  for (let k = 0; k < 3; k++) {
+    g.beginPath();
+    g.arc(170 + k * 22, c.height - 120 + (k % 2) * 20, 26, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = '#111';
+  g.fillRect(180, y + 4, 56, 56);
+  g.fillStyle = '#fff';
+  for (let k = 0; k < 40; k++) if (r(10 + k) < 0.5) g.fillRect(183 + (k % 7) * 7.5, y + 7 + Math.floor(k / 7) * 7.5, 6, 6);
+  const t = tex(c, true, false);
+  const grp = new THREE.Group();
+  grp.name = 'kit:standee';
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.7, side: THREE.DoubleSide }));
+  face.position.y = (o.y ?? 0.1) + 0.06 + h / 2;
+  face.castShadow = true;
+  grp.add(face);
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.06, 0.22), once('mat:alu', () => new THREE.MeshStandardMaterial({ color: '#b8bcc0', metalness: 0.8, roughness: 0.35 })));
+  foot.position.y = (o.y ?? 0.1) + 0.03;
+  grp.add(foot);
+  grp.position.set(o.x, 0, o.z);
+  grp.rotation.y = o.yaw;
+  parent.add(grp);
+  return grp;
+}
+
+/** A folding A-frame pavement board, printed both sides (bright header, a photo block, a few lines). */
+export function addABoard(parent: THREE.Object3D, o: { x: number; z: number; yaw: number; colour?: string; title?: string; y?: number; seed?: number }) {
+  const { c, g } = makeCanvas(128, 224);
+  g.fillStyle = o.colour ?? '#f2c230';
+  g.fillRect(0, 0, 128, 224);
+  g.fillStyle = '#c62828';
+  g.fillRect(8, 10, 112, 10);
+  g.fillStyle = '#1b1b1b';
+  g.font = 'bold 17px sans-serif';
+  wrapText(g, (o.title ?? 'Foot reflexology 30 min').toUpperCase(), 10, 42, 108, 18);
+  g.fillStyle = '#7a8a9a';
+  g.fillRect(10, 90, 108, 70);
+  g.fillStyle = '#d8b090';
+  g.beginPath();
+  g.arc(50, 125, 22, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#c62828';
+  g.font = 'bold 22px sans-serif';
+  g.fillText('PROMO', 18, 200);
+  const t = tex(c, true, false);
+  const mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, side: THREE.DoubleSide });
+  const grp = new THREE.Group();
+  grp.name = 'kit:aboard';
+  for (const side of [-1, 1]) {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 1.05), mat);
+    p.position.set(0, (o.y ?? 0.1) + 0.5, side * 0.12);
+    p.rotation.x = side * 0.22;
+    if (side < 0) p.rotation.y = Math.PI;
+    p.castShadow = true;
+    grp.add(p);
+  }
+  grp.position.set(o.x, 0, o.z);
+  grp.rotation.y = o.yaw;
+  parent.add(grp);
+  return grp;
+}
+
+/** A small LED box sign on a wall bracket: dark face, one glyph or short word in lit LED dots. */
+export function addLedSign(parent: THREE.Object3D, o: { x: number; y: number; z: number; yaw: number; glyph?: string; colour?: string; size?: number }) {
+  const sz = o.size ?? 0.6;
+  const { c, g } = makeCanvas(128, 128);
+  g.fillStyle = '#0d0f14';
+  g.fillRect(0, 0, 128, 128);
+  g.fillStyle = o.colour ?? '#3b7bff';
+  g.font = 'bold 110px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(o.glyph ?? '$', 64, 70);
+  // dot screen over the glyph
+  const id = g.getImageData(0, 0, 128, 128);
+  for (let y = 0; y < 128; y++)
+    for (let x = 0; x < 128; x++) if (x % 4 === 3 || y % 4 === 3) {
+      const i = (y * 128 + x) * 4;
+      id.data[i] *= 0.25;
+      id.data[i + 1] *= 0.25;
+      id.data[i + 2] *= 0.25;
+    }
+  g.putImageData(id, 0, 0);
+  const t = tex(c, true, false);
+  const grp = new THREE.Group();
+  grp.name = 'kit:ledSign';
+  const box = new THREE.Mesh(new THREE.BoxGeometry(sz, sz, 0.12), once('mat:signBox', () => new THREE.MeshStandardMaterial({ color: '#1a1a1a', roughness: 0.5 })));
+  grp.add(box);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(sz * 0.92, sz * 0.92), new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: 1.2, roughness: 0.3 }));
+  face.position.z = 0.061;
+  grp.add(face);
+  const back = face.clone();
+  back.rotation.y = Math.PI;
+  back.position.z = -0.061;
+  grp.add(back);
+  grp.position.set(o.x, o.y, o.z);
+  grp.rotation.y = o.yaw;
+  parent.add(grp);
+  return grp;
+}
+
+/** A red-lacquered timber kiosk booth with a little tiled gable, a printed panel inside (an information point). */
+export function addPavilionBooth(parent: THREE.Object3D, o: { x: number; z: number; yaw: number; y?: number }) {
+  const red = once('mat:lacquer', () => new THREE.MeshStandardMaterial({ color: '#b5341f', roughness: 0.45 }));
+  const gold = once('mat:boothGold', () => new THREE.MeshStandardMaterial({ color: '#c9a04a', roughness: 0.4, metalness: 0.5 }));
+  const grp = new THREE.Group();
+  grp.name = 'kit:pavilionBooth';
+  const y0 = o.y ?? 0.1;
+  for (const sx of [-0.5, 0.5]) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.2, 0.08), red);
+    p.position.set(sx, y0 + 1.1, 0);
+    grp.add(p);
+  }
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.12, 0.14), red);
+  lintel.position.set(0, y0 + 2.2, 0);
+  grp.add(lintel);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(0.85, 0.35, 4, 1), red);
+  roof.rotation.y = Math.PI / 4;
+  roof.scale.set(1, 1, 0.45);
+  roof.position.set(0, y0 + 2.45, 0);
+  grp.add(roof);
+  const panel = addStandee(grp, { x: 0, z: -0.02, yaw: 0, w: 0.86, h: 1.25, title: 'Ask about our heritage trails', seed: 5, bg: '#f6d9d0', y: y0 + 0.5 });
+  void panel;
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 0.4), gold);
+  base.position.set(0, y0 + 0.06, 0);
+  grp.add(base);
+  grp.traverse((m) => ((m as THREE.Mesh).castShadow = true));
+  grp.position.set(o.x, 0, o.z);
+  grp.rotation.y = o.yaw;
   parent.add(grp);
   return grp;
 }

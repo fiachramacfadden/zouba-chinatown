@@ -53,6 +53,7 @@ check('addLanternString red', K.addLanternString(root, { a: [60, 7.6, 297], b: [
 check('addHangingSignboard', K.addHangingSignboard(root, { x: 45, y: 5.5, z: 288, yaw: 2.1, text: '茶行', w: 0.5, h: 1.6 }), new THREE.Vector3(45, 5.5, 288), 100);
 check('addPintuPagar', K.addPintuPagar(root, { x: 44, z: 289, yaw: 2.1, w: 1.4, h: 1.5 }), new THREE.Vector3(44, 1, 289), 100);
 check('addJalousieShutter', K.addJalousieShutter(root, { x: 44, y: 6, z: 289, yaw: 2.1, w: 0.9, h: 2.2, open: 0.3 }), new THREE.Vector3(44, 6, 289), 100);
+check('addMural', K.addMural(root, { a, b, yBottom: 9, yTop: 16, seed: 2 }), mid.clone().setY(12), 10);
 const clutter = K.addFiveFootClutter(root, { a, b, depth: 1.4, seed: 7 });
 check('addFiveFootClutter', clutter, mid.clone().setY(0.4), 20000, 4.5);
 // clutter stays within the five-foot way: in front of the facade, no deeper than asked

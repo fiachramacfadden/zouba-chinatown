@@ -54,6 +54,23 @@ const SPEC: Record<Style, { w: number; storeys: number; storey: number; tints: s
   low: { w: 8.8, storeys: 3, storey: 3.6, tints: ['#efe3c4', '#e8d6c0', '#dfe7de', '#e9dfd2', '#f2ece0', '#dcd2e0'] },
 };
 
+// Aerial perspective for the far massing: by day the air between the street and a tower 300 m off is a veil of
+// bright, blue-white haze (the CBD towers in the dated midday photos read sRGB about 117 142 165, a third of the
+// way to the sky). Mixed in the lit colour by view distance, gone at night.
+const HAZE_DAY = new THREE.Color(0.42, 0.5, 0.6);
+const HAZE = { value: HAZE_DAY.clone() };
+function addAerialHaze(m: THREE.Material) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    sh.uniforms.uZbHaze = HAZE;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uZbHaze;')
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, uZbHaze, (1.0 - exp(-length(vViewPosition) / 700.0)) * step(0.001, dot(uZbHaze, vec3(1.0))));\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'zb-skyline-haze';
+}
+
 function rnd(s: number) {
   const x = Math.sin(s * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
@@ -586,9 +603,11 @@ export function buildSkyline(scene: THREE.Scene, list: SkylineInput[]): THREE.Gr
       } else {
         const f = facade(key);
         const glass = key === 'office';
-        mat = new THREE.MeshStandardMaterial({ map: f.map, emissiveMap: f.emissiveMap, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0, vertexColors: true, roughness: glass ? 0.25 : 0.85, metalness: glass ? 0.3 : 0 });
+        mat = new THREE.MeshStandardMaterial({ map: f.map, emissiveMap: f.emissiveMap, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0, vertexColors: true, roughness: glass ? 0.12 : 0.85, metalness: glass ? 0.65 : 0 });
+        // (curtain walls are mirrors of a bright, hazy sky at midday: the CBD towers in the dated photos read pale blue-grey)
         nightMats.push(mat);
       }
+      addAerialHaze(mat);
       const mesh = new THREE.Mesh(m.geometry(), mat);
       mesh.name = 'skyline-' + key;
       mesh.castShadow = false;
@@ -636,6 +655,7 @@ export function buildSkyline(scene: THREE.Scene, list: SkylineInput[]): THREE.Gr
     if (n === last) return;
     last = n;
     for (const m of nightMats) m.emissiveIntensity = 1.3 * n;
+    HAZE.value.copy(HAZE_DAY).multiplyScalar(1 - n);
   };
   for (const grp of [group, always]) for (const c of grp.children) (c as THREE.Mesh).onBeforeRender = upd;
   void first;
