@@ -3,6 +3,7 @@
 // (menu boards, clock, calendar, licences, labels, contact-shadow blobs). All original work: nothing here
 // is traced or sampled from a photo. Sizes halve on the low tier.
 import * as THREE from 'three';
+import { releaseAfterUpload } from '../gpuMemory';
 import { RoomAtlas, CN_FONT, EN_FONT, type AtlasRegion } from '../../interiors/kit';
 import { KOPITIAM_DISHES, KOPITIAM_DRINKS } from '../../food/boards';
 
@@ -57,6 +58,8 @@ function texOf(c: HTMLCanvasElement, srgb: boolean) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 8;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  // painted once and shared by every room: the canvas goes once it is on the GPU (nothing disposes these)
+  releaseAfterUpload(t);
   return t;
 }
 

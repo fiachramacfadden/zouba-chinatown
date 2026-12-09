@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { loadTexture } from './ktx';
+import { releaseAfterUpload } from './gpuMemory';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { queueStaticCollider } from './busStop';
 import { buildStreetFurniture } from './streetFurniture';
@@ -975,6 +976,9 @@ export function buildStreetscape(
   maskTex.magFilter = THREE.LinearFilter;
   maskTex.wrapS = maskTex.wrapT = THREE.ClampToEdgeWrapping;
   maskTex.needsUpdate = true;
+  // 36 MB of canvas in the page and as much again in the GPU process: the shaders sample the GPU copy and
+  // the CPU side reads `carr` (above), so the canvas goes after the upload
+  releaseAfterUpload(maskTex);
   ground.setMask(maskTex);
 
   const onCarriageway = (x: number, z: number) => {

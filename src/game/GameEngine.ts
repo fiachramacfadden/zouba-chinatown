@@ -1379,7 +1379,20 @@ export class GameEngine {
     this.sunLight.position.set(tx + SUN_OFFSET.x, ty + SUN_OFFSET.y, tz + SUN_OFFSET.z);
   }
 
+  /** One blob texture per opacity, shared by every person and car that casts that blob (they were one canvas each). */
+  private softShadowTex = new Map<number, THREE.CanvasTexture>();
   private makeSoftShadow(w: number, d: number, opacity = 0.6): THREE.Mesh {
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, d),
+      new THREE.MeshBasicMaterial({ map: this.softShadowTexture(opacity), transparent: true, depthWrite: false })
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.y = 0.04;
+    return mesh;
+  }
+  private softShadowTexture(opacity: number) {
+    const hit = this.softShadowTex.get(opacity);
+    if (hit) return hit;
     const sc = document.createElement('canvas');
     sc.width = 128;
     sc.height = 128;
@@ -1390,14 +1403,10 @@ export class GameEngine {
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     sctx.fillStyle = grad;
     sctx.fillRect(0, 0, 128, 128);
+    // the canvas stays: a disposed blob (a person or car leaving) uploads again from it
     const tex = new THREE.CanvasTexture(sc);
-    const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(w, d),
-      new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
-    );
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.y = 0.04;
-    return mesh;
+    this.softShadowTex.set(opacity, tex);
+    return tex;
   }
 
   private initSpotAnchors() {
