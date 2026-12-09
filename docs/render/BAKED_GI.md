@@ -112,7 +112,14 @@ Options: `--zones=a,b` (a zone can be clipped to a stretch of probes along it: `
 build before baking), `--batch` (zones per browser session). It writes `public/gi/*.bin`,
 `index.json` (what the runtime may fetch) and `bake-log.json` (timings).
 
-Expected time: TIME_TABLE
+Expected time. The work is 748,133 probes x 64 direction cells x 64 samples x 2 states = 6.1
+billion paths (4 bounces), plus per zone a scene gather and BVH (here 18–30 s each on the CPU) and a
+distance pass (cheap). Measured here on SwiftShader (4 CPU cores, no GPU): 12,800–22,500 paths/s, so
+the full default bake would take months here; that is why only a test zone was baked. Not measured on a
+GPU here: assuming the Mac's GPU traces on the order of 1–2 million of these paths a second (a few
+hundred times SwiftShader on 4 cores, an estimate), the full bake is **about 1–2 hours** at the
+defaults and about half that at `--spp=32`. Every zone logs its `raysPerSec` (paths/s) when it finishes: after the first zone,
+time left is about 6.1e9 / that rate. Night zones trace a little slower (more lights).
 
 ## Test bake in this environment (SwiftShader, no GPU)
 
@@ -124,4 +131,33 @@ SHEETS
 
 ## Still short
 
-STILL_SHORT
+- **Lightmaps are not built.** The brief asked for optional lightmaps (second UV set, packed KTX2
+  atlases) on facades, floors, five-foot-way ceilings and the hall roof. None exist: the runtime
+  has no UV2 path, the tier table has no lightmap budget, and high differs from medium only in pool
+  size and streaming reach. At 1 m (0.5 m indoors) the probes cannot draw a sharp contact line where
+  a wall meets the floor or the bright band where sun enters a five-foot way; the existing contact
+  shade and SSAO still do that part.
+- **Only the test zones are baked**, at test quality (10 spp x 64 cells = 640 paths a probe, 3
+  bounces, SwiftShader): the kaya-toast room and a 40 m stretch of South Bridge Rd five-foot way
+  (`sbr3:55-95`). The other 16 zones and the rest of sbr3 need the full bake on a GPU. At 640 paths
+  a probe there is visible noise from probe to probe in dim corners; the default 4096 removes it.
+- **Probes are L1.** One colour gradient per probe: a probe beside a bright doorway and a dark wall
+  cannot hold both. L2 (27 numbers) would cost 2.25x the SH memory.
+- **Visibility is six lobes, not an octahedral depth map.** It stops most leaks through walls
+  thicker than about a third of the probe spacing; thin partitions and the edges of roofs can still
+  let a little light through. A probe that lands inside a wall is only caught if more than 20 % of
+  its rays meet back faces; the shophouses' hollow shells mean some probes inside buildings count as
+  valid (the visibility test then keeps them away from outside surfaces).
+- **The direct sun is still the game's**: one shadow map and the height-field far shadows. The probes
+  hold the sun's bounce but not its direct contribution, so a sun penumbra is as soft or as hard as
+  the shadow map makes it. Photo mode's sun has a physical disc; the live sun does not.
+- **Specular** reflections are still the open sky's environment map, now dimmed by how much sky the
+  probes see (a ratio of diffuse irradiances). They are not reflections of the street.
+- **Night lamp strengths are inferred** from the game's light-pool settings (irradiance below a lamp
+  = pi x power), not from photometry; the night bake is as right as those settings are.
+- **Dusk is a blend** of the day and night bakes, not a third bake.
+- **Moving things do not cast GI shadows**: a bus parked in front of a shop does not darken the five-
+  foot way's bounce, and people do not occlude the probes (they are lit by them).
+- **Doors and shutters** are baked in the state they were in during the bake.
+- **Performance is not measured on a GPU** here. Cost per lit pixel: one zone loop with at most two
+  zones covering a point, 8 probes x 6–9 texel fetches.
