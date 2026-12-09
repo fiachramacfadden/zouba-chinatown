@@ -240,7 +240,8 @@ export class OrderRunner {
     let usual: { item: MenuItem; times: number; here: boolean } | null = null;
     for (const it of stall.menu) {
       const n = this.timesAt(stall.id, it.dish);
-      if (n >= 2 && (!usual || n > usual.times)) usual = { item: it, times: n, here: h.count(`pack:${stall.id}:${it.dish}`) * 2 < n };
+      // eaten here unless it was taken away more often than not (a tie is eaten here)
+      if (n >= 2 && (!usual || n > usual.times)) usual = { item: it, times: n, here: h.count(`pack:${stall.id}:${it.dish}`) * 2 <= n };
     }
     h.play(greet.hz, greet.py);
     const choice = await this.wait({ kind: 'menu', stall, greet, usual });

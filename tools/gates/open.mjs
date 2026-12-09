@@ -79,6 +79,9 @@ async function session(name, fn) {
   await key('KeyW', 1200);
   const p1 = await pos();
   ok(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 1.5, `can walk while her card is up (${Math.hypot(p1[0] - p0[0], p1[1] - p0[1]).toFixed(1)} m in 1.2 s)`);
+  // her card closes 3 m from where it was shown: keep walking (a slow frame rate in a headless browser walks
+  // fewer metres in 1.2 s, the game clamping each frame's step to 50 ms)
+  for (let k = 0; k < 6 && (await ev(`!!document.getElementById('opening-card')`)); k++) await key('KeyW', 400);
   await W(600);
   ok(!(await ev(`!!document.getElementById('opening-card')`)) && (await has('zou')), '走 learned by walking off her card (card closed)');
   const s = await st();
@@ -103,8 +106,11 @@ await session('A', async ({ ev, ok, st, has, say, answer, key, tp, shot, teachAn
   ok(!!(await ev(`window.__lessons.target()`)), 'her map marker stays after the line fades');
   // A passing SG bus can be nearer than the parked taxi for a moment: wait for the taxi's own prompt.
   let bc = null;
-  for (let k = 0; k < 8; k++) { await tp('car-blue-taxi', 2.4); bc = await ev(`window.__prog.bubble()`); if (bc && !bc.id.startsWith('vehicle-bus')) break; await W(1500); }
-  ok(bc && bc.lines[0].startsWith('F'), `car bubble: ${JSON.stringify(bc)}`);
+  // (people chatting by the taxi keep their own bubble; the car's F prompt shows over the player's head beside it)
+  const taxiPrompt = `(() => { const v = window.__zb.vehiclePrompt(); return v ? { kind: v.kind, what: v.what, line: 'F ' + v.verb + ' ' + v.cn } : null; })()`;
+  for (let i = 0; i < 120 && !(await ev(`!!window.__zb.spots.find((s) => s.spot.id === 'car-blue-taxi')?.vehicleState`)); i++) await W(500);
+  for (let k = 0; k < 8; k++) { await tp('car-blue-taxi', 2.4); bc = await ev(taxiPrompt); if (bc && !String(bc.kind).startsWith('bus')) break; await W(1500); }
+  ok(bc && bc.line.startsWith('F'), `car prompt: ${JSON.stringify(bc)} (bubble: ${JSON.stringify(await ev(`window.__prog.bubble()`))})`);
   await shot('1-near-car');
   await key('KeyF');
   ok(!(await ev(`window.__prog.quiz()`)), 'F at a car opens no quiz or card (GTA-style)');

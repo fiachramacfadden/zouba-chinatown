@@ -443,14 +443,20 @@ export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked: blockedIn,
       return;
     }
     // Wait until the street is actually playable (people and cars in), then a short beat.
+    // Playable also means smooth: what streams in just after the people and cars (the crowd, the shop
+    // fronts) can hold the frame rate down for a few seconds, and her card is a walking lesson.
     const t0 = performance.now();
     let fired = false;
+    let frame = 1000, last = performance.now(), raf = 0;
+    const tick = () => { const now = performance.now(); frame += (now - last - frame) * 0.15; last = now; raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
     const iv = setInterval(() => {
       const m = (engine as unknown as { loadMarks?: Record<string, number> } | null)?.loadMarks;
-      const playable = Boolean(m?.world && m?.people && m?.cars) || performance.now() - t0 > 25_000;
+      const playable = (Boolean(m?.world && m?.people && m?.cars) && frame < 50) || performance.now() - t0 > 25_000;
       if (!playable || fired) return;
       fired = true;
       clearInterval(iv);
+      cancelAnimationFrame(raf);
       setTimeout(() => {
         lessons.openingDue = false;
         if (lessons.act) return;
@@ -459,7 +465,7 @@ export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked: blockedIn,
         lessons.startLesson('first-steps');
       }, 1500);
     }, 400);
-    return () => clearInterval(iv);
+    return () => { clearInterval(iv); cancelAnimationFrame(raf); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
