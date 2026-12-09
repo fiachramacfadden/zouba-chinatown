@@ -60,9 +60,12 @@ const SWEE_N = (() => {
   return { x: dz / d, z: -dx / d }; // outward, towards Cecil St
 })();
 const SWEE_MID: P = { x: (SWEE_EDGE[0].x + SWEE_EDGE[1].x) / 2, z: (SWEE_EDGE[0].z + SWEE_EDGE[1].z) / 2 };
+// The lobby door sits in a bay of the tower's colonnade, not behind the pillar at the middle of the face.
+const SWEE_BAY = 1.65;
+const SWEE_LOBBY: P = { x: SWEE_MID.x - SWEE_N.z * SWEE_BAY, z: SWEE_MID.z + SWEE_N.x * SWEE_BAY };
 /** where you stand at the lobby door, outside (and the facing into the building) */
-export const SWEE_DOOR: P & { yaw: number } = { x: SWEE_MID.x + SWEE_N.x * 1.6, z: SWEE_MID.z + SWEE_N.z * 1.6, yaw: Math.atan2(-SWEE_N.x, -SWEE_N.z) };
-export const SWEE_FACADE = { mid: SWEE_MID, n: SWEE_N };
+export const SWEE_DOOR: P & { yaw: number } = { x: SWEE_LOBBY.x + SWEE_N.x * 1.6, z: SWEE_LOBBY.z + SWEE_N.z * 1.6, yaw: Math.atan2(-SWEE_N.x, -SWEE_N.z) };
+export const SWEE_FACADE = { mid: SWEE_LOBBY, n: SWEE_N };
 export const OFFICE_W = 11;
 export const OFFICE_D = 14;
 /** Unit 08-08 is on the 8th floor: the room floor sits 30 m up inside the tower. */

@@ -1,6 +1,6 @@
 /**
  * The look and everyday life of Chinatown's people, all Microsoft Rocketbox avatars (MIT): street crowds,
- * shop staff, hawkers, diners, drivers, police, and the cut-outs seen through shop windows (peopleSprites.ts).
+ * shop staff, hawkers, diners, drivers and police.
  *
  * pickLook(): a Singapore crowd. Mostly Chinese, with Malay and Indian Singaporeans and some tourists,
  * by archetype (uncle, auntie, office worker, student...), with realistic clothing colours, hairstyles,
@@ -18,6 +18,10 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { attachLongHair } from './longHair';
 import { attachRectGlasses } from './rectGlasses';
 import { dressRbAttire, type RbAttire } from './rbAttire';
+import {
+  CrowdPicker, RB_POOL, RB_LEGACY_MASK, RESIDENT_CAP, PALETTE, SCHOOL_TOP, SCHOOL_BOTTOM, DELIVERY_TOP, chooseResident,
+  hairColour, type PoolBody, type PickWant, type Ethnicity, type RbCrowdEntry,
+} from './crowdCatalog';
 
 export type Archetype =
   | 'uncle' | 'auntie' | 'office' | 'officeF' | 'student' | 'studentF' | 'youngM' | 'youngF'
@@ -42,7 +46,11 @@ export interface Look {
   /** frame colour (default near-black) */
   glassesColor?: string;
   /** a named story character with a fixed design (see hongleLook) */
-  special?: 'hongle';
+  special?: 'hongle' | 'teacher';
+  /** a child (the wider crowd): no props, never knocked down by cars */
+  child?: boolean;
+  /** the wider crowd's body (crowdCatalog.ts), when the picker chose one */
+  body?: string;
   beard: boolean;
   /** Height multiplier and build (x/z) multiplier. */
   height: number;
@@ -529,6 +537,15 @@ export class PeopleLife {
     this.scene = scene;
   }
 
+  /** Forget a person who has left the world (shop-room people come and go with distance): their prop goes too. */
+  release(p: LivingPerson) {
+    const gone = this.all.filter((e) => e.p === p);
+    if (!gone.length) return;
+    for (const e of gone) e.prop?.removeFromParent();
+    this.all = this.all.filter((e) => e.p !== p);
+    this.list = this.list.filter((e) => e.p !== p);
+  }
+
   /** Give a person an everyday activity (with its prop) suited to who they are and what they are doing. */
   adopt(p: LivingPerson, model: THREE.Object3D, look: Look, seed: number, walking: boolean) {
     const r = rng(seed * 131 + 17);
@@ -546,7 +563,8 @@ export class PeopleLife {
     // Rocketbox rigs are in centimetres with Biped bone axes: props there live in world space instead.
     const rbRig = !!model.userData.rocketbox;
     // Activities.
-    if (p.kind === 'diner') e.act = 'eat';
+    if (look.child) e.act = 'none';
+    else if (p.kind === 'diner') e.act = model.userData.zbTablePose ? 'none' : 'eat'; // shop-room diners are posed onto their own table (shopRooms/roomPose.ts)
     // staff behind counters (aprons, uniforms) keep their hands free
     else if (p.kind === 'cook' || p.kind === 'npc' || p.kind === 'chat' || model.userData.zbStaff) e.act = 'none';
     else if (walking) {
@@ -863,7 +881,8 @@ const RB_BY_TYPE: Record<Archetype, RbName[]> = {
   malayM: ['Male_Adult_15'],
   indianM: ['Male_Adult_11_MaleAdult17'],
   auntie: ['Female_Adult_17_BusinessFemale03', 'Female_Adult_08_FemaleAdult03'],
-  officeF: ['Business_Female_03', 'Female_Adult_08_FemaleAdult03'],
+  // Business_Female_03 is reserved for the teacher (teacherLook)
+  officeF: ['Female_Adult_08_FemaleAdult03', 'Female_Adult_17_BusinessFemale03'],
   youngF: ['Female_Adult_03', 'Female_Adult_08_FemaleAdult03'],
   studentF: ['Female_Adult_08_FemaleAdult03'],
   touristF: ['Female_Adult_03'],
@@ -950,7 +969,112 @@ function teeJeansMaterial(src: THREE.MeshStandardMaterial, tee: string, jeans: s
 
 /** Glasses for a Rocketbox head, fitted from its eye bones. Call in the rest pose, before attachLongHair. */
 function dressRocketboxHead(model: THREE.Object3D, L: Look) {
-  if (L.glasses) attachRectGlasses(model);
+  if (L.glasses) attachRectGlasses(model, L.glassesColor ?? '#ffffff');
+}
+
+/** A staff ID card for the lanyard: white sleeve, a navy band, a photo block and two name lines. */
+let idCardTex: THREE.CanvasTexture | null = null;
+function idCardTexture() {
+  if (idCardTex) return idCardTex;
+  const cv = document.createElement('canvas');
+  cv.width = 128;
+  cv.height = 200;
+  const c = cv.getContext('2d')!;
+  c.fillStyle = '#f4f5f2';
+  c.fillRect(0, 0, 128, 200);
+  c.fillStyle = '#1f3a6b';
+  c.fillRect(0, 0, 128, 46);
+  c.fillStyle = '#c9ced6';
+  c.fillRect(34, 60, 60, 70);
+  c.fillStyle = '#3b3f46';
+  c.fillRect(22, 144, 84, 10);
+  c.fillStyle = '#8a9099';
+  c.fillRect(30, 162, 68, 7);
+  idCardTex = new THREE.CanvasTexture(cv);
+  idCardTex.colorSpace = THREE.SRGBColorSpace;
+  return idCardTex;
+}
+
+/**
+ * A school lanyard with a staff card for the teacher: a navy strap from either side of the neck down to a
+ * card at the breastbone. Built in the rest pose in model axes (+z forward) and parented to the upper-spine
+ * bone, so it moves with the chest. Returns false if the rig lacks the bones.
+ */
+function attachLanyard(model: THREE.Object3D): boolean {
+  model.updateMatrixWorld(true);
+  const chest = model.getObjectByName('Spine2') ?? model.getObjectByName('Spine1');
+  const neck = model.getObjectByName('Neck');
+  const head = model.getObjectByName('Head');
+  if (!chest || !neck || !head) return false;
+  const q = new THREE.Quaternion();
+  model.matrixWorld.decompose(new THREE.Vector3(), q, new THREE.Vector3());
+  const holder = new THREE.Object3D();
+  holder.name = 'lanyard';
+  holder.matrixAutoUpdate = false;
+  const want = new THREE.Matrix4().compose(chest.getWorldPosition(new THREE.Vector3()), q, new THREE.Vector3(1, 1, 1));
+  holder.matrix.copy(new THREE.Matrix4().copy(chest.matrixWorld).invert().multiply(want));
+  chest.add(holder);
+  holder.updateMatrixWorld(true);
+  const n = holder.worldToLocal(neck.getWorldPosition(new THREE.Vector3()));
+  const h = holder.worldToLocal(head.getWorldPosition(new THREE.Vector3()));
+  const s = Math.max(0.6, Math.min(1.4, (h.y - n.y) / 0.1)); // body scale from the neck length
+  // The clothes' front surface, measured: cast rays from in front of the body back towards it (rest pose).
+  const bodyMeshes: THREE.Object3D[] = [];
+  model.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh && o.name !== 'glasses' && !o.parent?.name.includes('glasses')) bodyMeshes.push(o);
+  });
+  const ray = new THREE.Raycaster();
+  const back = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
+  const front = (x: number, y: number, fallback: number) => {
+    ray.set(holder.localToWorld(new THREE.Vector3(x, y, n.z + 0.6)), back);
+    ray.far = 1.2;
+    const hit = ray.intersectObjects(bodyMeshes, false)[0];
+    return hit ? holder.worldToLocal(hit.point.clone()).z : fallback;
+  };
+  const strap = new THREE.MeshStandardMaterial({ color: '#22345e', roughness: 0.85, side: THREE.DoubleSide, name: 'zb_lanyard' });
+  const card = new THREE.Mesh(new THREE.PlaneGeometry(0.054, 0.086), new THREE.MeshStandardMaterial({ map: idCardTexture(), roughness: 0.35, name: 'zb_idcard' }));
+  // the card hangs at the breastbone, a finger's width off the clothes
+  const cy = n.y - 0.24 * s;
+  const cz = Math.max(front(0, cy - 0.04, n.z + 0.13), front(0, cy, n.z + 0.13)) + 0.012;
+  const cardTop = new THREE.Vector3(0, cy, cz);
+  card.position.set(0, cy - 0.043, cz + 0.002);
+  card.rotation.x = -0.05;
+  holder.add(card);
+  // two strap runs from the back of the collar, over the collarbone and down the lapel edge to the clip
+  for (const side of [-1, 1]) {
+    const pts: THREE.Vector3[] = [];
+    const steps = 6;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const x = side * THREE.MathUtils.lerp(0.06, 0.008, t) * s;
+      const y = THREE.MathUtils.lerp(n.y + 0.02 * s, cy + 0.004, t);
+      const z = i === 0 ? front(x, y, n.z + 0.05) - 0.02 : front(x, y, THREE.MathUtils.lerp(n.z + 0.06, cz, t)) + 0.006;
+      pts.push(new THREE.Vector3(x, y, Math.max(z, i === steps ? cz : -Infinity)));
+    }
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.0035, 4, false), strap);
+    tube.name = 'zb_lanyard_strap';
+    holder.add(tube);
+  }
+  const clip = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.016, 0.006), new THREE.MeshStandardMaterial({ color: '#b9bcc2', metalness: 0.8, roughness: 0.3 }));
+  clip.position.copy(cardTop);
+  holder.add(clip);
+  holder.traverse((o) => {
+    o.castShadow = false;
+  });
+  return true;
+}
+
+/**
+ * 黄老师 Mdm Ng, the player's Mandarin teacher (src/lessons): a retired secondary-school teacher, early
+ * sixties, neat bob, glasses, a brown suit jacket over a blouse, and her old school lanyard. The body
+ * (Business_Female_03) is hers alone: the crowd never wears it, so she is recognisable every time.
+ */
+export function teacherLook(): Look {
+  return {
+    archetype: 'officeF', female: true, top: '#6b5443', bottom: '#5a4a3c', shoe: '#1b1714', pattern: 'plain',
+    skin: [1.5, 1.32, 1.18], hair: '#16120f', hairStyle: 'orig', glasses: true, glassesColor: '#3a2a22', beard: false,
+    height: 1, build: 1, special: 'teacher',
+  };
 }
 
 /**
@@ -1068,10 +1192,186 @@ function teeMaterial(src: THREE.MeshStandardMaterial, colour: string) {
   });
 }
 
-export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
-  const [anims, ...avatars] = await Promise.all([
+/** Mask-driven recolour for the wider crowd (crowdCatalog.ts): up to two garments or hair / headscarf per material. */
+interface Slot { colour: THREE.Color | null; lum: number; channel: [number, number, number] }
+const WHITE_MASK = (() => {
+  const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  t.needsUpdate = true;
+  return t;
+})();
+function crowdMaterial(src: THREE.MeshStandardMaterial, mask: THREE.Texture | null, a: Slot, b: Slot | null) {
+  const hex = (x: Slot | null) => (x?.colour ? x.colour.getHexString() : '-');
+  return cached(`rbx|${src.uuid}|${hex(a)}|${hex(b)}`, () => {
+    const m = src.clone();
+    const u = {
+      uZbMask: { value: mask ?? WHITE_MASK },
+      uZbA: { value: a.colour ?? new THREE.Color() }, uZbALum: { value: Math.max(a.lum, 0.004) },
+      uZbAOn: { value: new THREE.Vector3(...a.channel).multiplyScalar(a.colour ? 1 : 0) },
+      uZbB: { value: b?.colour ?? new THREE.Color() }, uZbBLum: { value: Math.max(b?.lum ?? 1, 0.004) },
+      uZbBOn: { value: new THREE.Vector3(...(b?.channel ?? [0, 0, 0])).multiplyScalar(b?.colour ? 1 : 0) },
+    };
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, u);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uZbMask;\nuniform vec3 uZbA;\nuniform vec3 uZbB;\nuniform float uZbALum;\nuniform float uZbBLum;\nuniform vec3 uZbAOn;\nuniform vec3 uZbBOn;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef USE_MAP
+{
+  // the garment's own folds and print carried by its luminance relative to the garment's average
+  vec3 zm = texture2D(uZbMask, vMapUv).rgb;
+  vec3 c = diffuseColor.rgb;
+  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  float wa = clamp(dot(zm, uZbAOn), 0.0, 1.0);
+  float wb = clamp(dot(zm, uZbBOn), 0.0, 1.0);
+  c = mix(c, uZbA * clamp(lum / uZbALum, 0.3, 1.7), wa);
+  diffuseColor.rgb = mix(c, uZbB * clamp(lum / uZbBLum, 0.3, 1.7), wb);
+}
+#endif`);
+    };
+    m.customProgramCacheKey = () => 'rb-crowd';
+    if (mask) m.userData.zbMask = mask; // (memory accounting in tests)
+    return withSkin(m);
+  });
+}
+
+/**
+ * A headscarf's crochet fringe (Female_Adult_06's alpha cards) closed into solid cloth with a fringed hem: its lace
+ * holes show the dress beneath, which in other colours reads as torn patches. Alpha is blurred and re-thresholded.
+ */
+function solidLace(t: THREE.Texture): THREE.Texture {
+  const img = t.image as CanvasImageSource & { width: number; height: number };
+  if (!img?.width) return t;
+  try {
+    const w = img.width, h = img.height;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, w, h);
+    const a = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) a[i] = d.data[i * 4 + 3] / 255;
+    const r = Math.max(1, Math.round(w / 128)); // ~2 px at 256
+    const blur = (src: Float32Array, dx: number, dy: number) => {
+      const out = new Float32Array(w * h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        let s = 0, n = 0;
+        for (let k = -r; k <= r; k++) {
+          const xx = x + k * dx, yy = y + k * dy;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          s += src[yy * w + xx];
+          n++;
+        }
+        out[y * w + x] = s / n;
+      }
+      return out;
+    };
+    const b = blur(blur(a, 1, 0), 0, 1);
+    for (let i = 0; i < w * h; i++) {
+      const closed = b[i] > 0.42 ? 1 : 0;
+      d.data[i * 4 + 3] = Math.round(255 * Math.max(a[i], closed));
+    }
+    g.putImageData(d, 0, 0);
+    const out = new THREE.CanvasTexture(c);
+    out.flipY = t.flipY;
+    out.colorSpace = t.colorSpace;
+    out.wrapS = t.wrapS;
+    out.wrapT = t.wrapT;
+    return out;
+  } catch {
+    return t;
+  }
+}
+
+/** Mean linear luminance of a texture's opaque texels (hair cards), read once from a 32 px copy. */
+function meanLum(t: THREE.Texture | null | undefined): number {
+  const img = t?.image as CanvasImageSource | undefined;
+  if (!img) return 0.02;
+  try {
+    const c = document.createElement('canvas');
+    c.width = c.height = 32;
+    const g = c.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(img, 0, 0, 32, 32);
+    const d = g.getImageData(0, 0, 32, 32).data;
+    let sum = 0, w = 0;
+    const lin = (v: number) => ((v /= 255) <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3] / 255;
+      if (a < 0.4) continue;
+      sum += (0.2126 * lin(d[i]) + 0.7152 * lin(d[i + 1]) + 0.0722 * lin(d[i + 2])) * a;
+      w += a;
+    }
+    return w ? Math.max(sum / w, 0.004) : 0.02;
+  } catch {
+    return 0.02;
+  }
+}
+
+export type CrowdTier = 'low' | 'medium' | 'high';
+
+/** Where a person will be and who they are with, for the picker (crowdCatalog.ts). */
+export interface RbMakeOpts {
+  at?: { x: number; z: number };
+  /** a child (walking beside a parent) */
+  child?: boolean;
+  /** same ethnicity as this (a child beside a parent) */
+  eth?: Ethnicity;
+  /** a named local: keep to the look's archetype (an "uncle" stays an older Chinese man) */
+  keepArchetype?: boolean;
+  /** this body (debug sheets) */
+  force?: string;
+  /** work clothes (apron, cap, headscarf, uniform shirt) for hawkers and shop staff */
+  attire?: RbAttire;
+}
+
+const ARCH_FILTER: Record<Archetype, Pick<PickWant, 'eth' | 'age'>> = {
+  uncle: { eth: ['chinese'], age: ['elder'] }, auntie: { eth: ['chinese'], age: ['elder'] },
+  office: { eth: ['chinese'], age: ['adult', 'young'] }, officeF: { eth: ['chinese'], age: ['adult', 'young'] },
+  student: { eth: ['chinese'], age: ['young'] }, studentF: { eth: ['chinese'], age: ['young'] },
+  youngM: { eth: ['chinese'], age: ['young', 'adult'] }, youngF: { eth: ['chinese'], age: ['young', 'adult'] },
+  malayM: { eth: ['malay'] }, malayF: { eth: ['malay'] }, indianM: { eth: ['indian'] }, indianF: { eth: ['indian'] },
+  tourist: { eth: ['white', 'black', 'eurasian'] }, touristF: { eth: ['white', 'black', 'eurasian'] },
+};
+
+/** The archetype a picked body reads as (props, walking pace, the inspect layer). */
+function archetypeOf(b: PoolBody): Archetype {
+  const f = b.sex === 'f';
+  if (b.eth === 'malay') return f ? 'malayF' : 'malayM';
+  if (b.eth === 'indian') return f ? 'indianF' : 'indianM';
+  if (b.eth === 'white' || b.eth === 'black') return f ? 'touristF' : 'tourist';
+  if (b.age === 'elder') return f ? 'auntie' : 'uncle';
+  if (b.roles.includes('office')) return f ? 'officeF' : 'office';
+  return f ? 'youngF' : 'youngM';
+}
+
+/** The graphics tier for the crowd: ?tier= (or ?gfx=) first, else the engine's. */
+export function crowdTier(engineTier?: string): CrowdTier {
+  const q = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
+  const t = q.get('tier') ?? q.get('gfx') ?? engineTier;
+  return t === 'low' || t === 'high' ? t : 'medium';
+}
+
+export async function loadRocketbox(loadGltf: (url: string) => Promise<any>, opts: { tier?: string } = {}) {
+  // Only this tier's share of the pool is downloaded (crowdCatalog.ts RESIDENT_CAP): the bodies the engine names
+  // (player, police, hawkers, 红乐) and a spread over the crowd mix.
+  const tier = crowdTier(opts.tier);
+  const wanted = chooseResident(RESIDENT_CAP[tier]);
+  const texLoader = new THREE.TextureLoader();
+  const loadMask = (url: string) =>
+    texLoader.loadAsync(url).then((t) => {
+      t.flipY = false;
+      t.colorSpace = THREE.NoColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      return t;
+    });
+  const [anims, ...loaded] = await Promise.all([
     Promise.all([loadGltf('/models/rb/rb_m_anims.glb'), loadGltf('/models/rb/rb_f_anims.glb')]),
-    ...RB_FILES.map((n) => loadGltf(`/models/rb/${n}.glb`)),
+    ...wanted.map((b) =>
+      Promise.all([loadGltf(b.url), b.maskUrl ? loadMask(b.maskUrl).catch(() => null) : Promise.resolve(null)]).catch((e) => {
+        console.warn('rocketbox body', b.name, e);
+        return null;
+      }),
+    ),
   ]);
   const clipSet = (g: any): RbClips => {
     const get = (n: string) => g.animations.find((a: THREE.AnimationClip) => a.name === n) as THREE.AnimationClip;
@@ -1079,63 +1379,157 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
   };
   const M = clipSet(anims[0]);
   const F = clipSet(anims[1]);
-  const scenes = new Map<RbName, { scene: THREE.Object3D; height: number; hip: number }>();
+  // hip height of the clips' own skeleton (centimetres): a body whose hips sit much lower (children) gets clips
+  // with the root's height scaled to match, or it would float
+  const animHip = (g: any) => (g.scene.getObjectByName('Bip01') as THREE.Object3D | undefined)?.position.y ?? 0;
+  const hipM = animHip(anims[0]), hipF = animHip(anims[1]);
+  const scaledClips = (set: RbClips, k: number): RbClips => {
+    const one = (c: THREE.AnimationClip) => {
+      const cc = c.clone();
+      for (const t of cc.tracks) if (t.name === 'Bip01.position') for (let i = 1; i < t.values.length; i += 3) t.values[i] *= k;
+      return cc;
+    };
+    const idle = one(set.idle), talk = one(set.talk);
+    return { idle, walk: one(set.walk), jog: one(set.jog), talk, cook: talk, phone: one(set.phone) };
+  };
+  interface Loaded { scene: THREE.Object3D; height: number; hip: number; body: PoolBody; mask: THREE.Texture | null; hairLum: number; clips: RbClips | null; crowd: RbCrowdEntry | null }
+  const scenes = new Map<string, Loaded>();
   const hd = new RbHd();
-  RB_FILES.forEach((n, i) => {
-    const sc = avatars[i].scene as THREE.Object3D;
+  wanted.forEach((b, i) => {
+    const got = loaded[i];
+    if (!got) return;
+    const sc = got[0].scene as THREE.Object3D;
+    let hairLum = 0.02;
     sc.traverse((o: any) => {
       if (!o.isMesh) return;
       const m = o.material as THREE.MeshStandardMaterial;
       // Skin and cloth both read better slightly matte under the tropical sun.
       if (m.name === 'rb_head') m.roughness = 0.62;
       if (m.name === 'rb_body') m.roughness = 0.82;
+      if (m.name === 'rb_hair' && (b.crowd?.headSlot ?? RB_LEGACY_MASK.get(b.name)?.headSlot) === 'scarf' && m.map) m.map = solidLace(m.map);
       if (m.name === 'rb_hair') {
         m.roughness = 0.55;
-        if (RB_DARK_HAIR.has(n)) m.color.setRGB(0.16, 0.12, 0.1);
+        if (RB_DARK_HAIR.has(b.name as RbName)) m.color.setRGB(0.16, 0.12, 0.1);
+        hairLum = meanLum(m.map) * (RB_DARK_HAIR.has(b.name as RbName) ? 0.025 : 1);
       }
     });
-    hd.registerBody(n, sc);
+    hd.registerBody(b.name, sc, b.crowd?.hd);
     sc.updateMatrixWorld(true);
     // Bind-pose height (head top bone) and hip height, in metres.
     const p = new THREE.Vector3();
     const top = sc.getObjectByName('HeadTop_End');
     const hip = sc.getObjectByName('Bip01');
     const height = top ? top.getWorldPosition(p).y + 0.02 : 1.8;
-    scenes.set(n, { scene: sc, height, hip: hip ? hip.getWorldPosition(p).y : 0.9 });
+    const k = hip ? hip.position.y / (b.sex === 'f' ? hipF : hipM) : 1;
+    const clips = hip && Math.abs(k - 1) > 0.06 ? scaledClips(b.sex === 'f' ? F : M, k) : null;
+    scenes.set(b.name, { scene: sc, height, hip: hip ? hip.getWorldPosition(p).y : 0.9, body: b, mask: got[1], hairLum, clips, crowd: b.crowd ?? RB_LEGACY_MASK.get(b.name) ?? null });
   });
+  const residentStreet = [...scenes.values()].map((s) => s.body).filter((b) => b.street);
+  const picker = new CrowdPicker(residentStreet);
+  const anyOf = (female: boolean) => residentStreet.find((b) => b.sex === (female ? 'f' : 'm') && b.age !== 'child')?.name ?? 'Male_Adult_16_MaleAdult10';
   return {
-    /** `attire`: work clothes for staff and hawkers (rbAttire.ts); a headscarf or uniform shirt picks the body. */
-    make(female: boolean, v: number, look: Look | null, role: LookRole, attire?: RbAttire) {
-      let name: RbName;
+    tier,
+    picker,
+    /** names of the bodies loaded this session */
+    resident: [...scenes.keys()],
+    /** `mo.attire`: work clothes for staff and hawkers (rbAttire.ts); a headscarf or uniform shirt picks the body,
+     *  otherwise hawkers and staff come from the shared crowd pool like everyone else. */
+    make(female: boolean, v: number, look: Look | null, role: LookRole, mo: RbMakeOpts = {}) {
+      let name: string;
+      let picked: PoolBody | null = null;
+      const attire = mo.attire;
       // The player: young Singaporean Chinese man, short black hair, plain tee, jeans, white sneakers.
       if (!look) name = 'Male_Adult_16_MaleAdult10';
       else if (look.special === 'hongle') name = 'Female_Adult_11_Hongle';
+      else if (look.special === 'teacher') name = 'Business_Female_03';
       else if (role === 'police') name = policeBody(female, v, look);
       else if (role === 'cook' && attire?.headscarf && female) name = 'Female_Adult_06';
       else if (role === 'cook' && attire?.shirt) name = female ? RB_UNIFORM_F[v % RB_UNIFORM_F.length] : RB_UNIFORM_M[v % RB_UNIFORM_M.length];
-      else if (role === 'cook') name = female ? (attire ? (v % 2 ? 'Chef_Female_01' : 'Female_Adult_08_FemaleAdult03') : v % 3 === 2 ? 'Female_Adult_06' : 'Chef_Female_01') : RB_COOK_M[v % RB_COOK_M.length];
-      else {
-        const opts = RB_BY_TYPE[look.archetype];
-        name = opts[v % opts.length];
+      else if (role === 'cook' && !(picked =
+        picker.pick({ female, role: 'cook', at: mo.at }, rng(v * 5113 + (female ? 17 : 5)))
+        // (the low and medium tiers may hold few older locals in everyday clothes: any local adult then)
+        ?? picker.pick({ female, role: 'npc', eth: ['chinese', 'malay', 'indian', 'eurasian'], age: ['adult', 'elder', 'young'], at: mo.at }, rng(v * 5113 + 3))))
+        name = female ? (v % 3 === 2 ? 'Female_Adult_06' : 'Chef_Female_01') : v % 2 ? 'Male_Adult_01_BusinessMale06' : 'Male_Adult_11_MaleAdult17';
+      else if (role === 'cook' && picked) {
+        // hawkers come from the same pool as everyone else, so no two stalls share a cook
+        name = picked.name;
+        look.body = picked.name;
+      } else {
+        // Everyone else (walkers, queues, diners, drivers, locals): the anti-repeat picker over the resident pool.
+        const r0 = rng(v * 7349 + (female ? 31 : 0) + 11);
+        const want: PickWant = { female, role: mo.keepArchetype ? 'npc' : role === 'diner' ? 'diner' : 'ped', child: mo.child, at: mo.at };
+        if (mo.keepArchetype) Object.assign(want, ARCH_FILTER[look.archetype]);
+        if (mo.eth) want.eth = [mo.eth];
+        picked = mo.force ? scenes.get(mo.force)?.body ?? null
+          : picker.pick(want, r0) ?? (mo.keepArchetype ? picker.pick({ ...want, eth: undefined, age: undefined }, r0) : null);
+        if (picked) {
+          name = picked.name;
+          female = picked.sex === 'f'; // (forced bodies) clips and heights follow the body
+          look.archetype = archetypeOf(picked);
+          look.body = picked.name;
+          look.child = picked.age === 'child';
+          if (look.hairStyle === 'long' && !RB_LONG_HAIR.has(name as RbName)) look.hairStyle = 'orig';
+        } else {
+          const opts = RB_BY_TYPE[look.archetype];
+          name = opts[v % opts.length];
+        }
       }
+      if (!scenes.has(name)) name = anyOf(female);
       const src = scenes.get(name)!;
       const model = cloneSkinned(src.scene);
-      // Real Singaporean heights: men about 1.64-1.78 m, women 1.53-1.66 m.
+      // Real Singaporean heights: men about 1.64-1.78 m, women 1.53-1.66 m; children 1.08-1.38 m.
       const r = rng(v * 977 + (female ? 7 : 3));
-      const target = !look ? 1.74 : look.special === 'hongle' ? 1.63 : female ? 1.53 + r() * 0.13 : 1.64 + r() * 0.14;
+      const child = src.body.age === 'child';
+      const target = !look ? 1.74 : look.special === 'hongle' ? 1.63 : look.special === 'teacher' ? 1.58 : child ? 1.08 + r() * 0.3 : female ? 1.53 + r() * 0.13 : 1.64 + r() * 0.14;
       const f = target / src.height;
       const inner = model.getObjectByName('rb_scale');
       if (inner) inner.scale.multiplyScalar(f);
       if (look) {
         look.height = 1;
-        look.build = 0.96 + r() * 0.1;
+        look.build = 0.96 + r() * 0.08; // +-4%
       }
       const cop = role === 'police' && look ? look : null;
-      const tee = RB_TEE.has(name) ? (!look ? PLAYER_TEE : (attire?.shirt ?? TEE_COLOURS[Math.floor(r() * TEE_COLOURS.length)])) : null;
+      const tee = RB_TEE.has(name as RbName) ? (!look ? PLAYER_TEE : (attire?.shirt ?? TEE_COLOURS[Math.floor(r() * TEE_COLOURS.length)])) : null;
       const jeans = name === 'Male_Adult_16_MaleAdult10' ? (!look ? PLAYER_JEANS : JEANS_COLOURS[Math.floor(r() * JEANS_COLOURS.length)]) : null;
       const hongle = look?.special === 'hongle';
+      // The wider crowd's own colours: top, bottom, hair or headscarf (masks from tools/rocketbox-crowd.py).
+      const cw = look && (picked || role === 'diner' || role === 'ped') ? src.crowd : null;
+      let slots: { top: Slot; bottom: Slot | null; head: Slot | null; hair: Slot | null } | null = null;
+      let extra: 'delivery' | 'school' | null = null;
+      if (cw && look && src.body.street) {
+        const pk = (a: string[] | undefined, k: number, keep = 0) => {
+          if (!a) return null;
+          const i = Math.floor(r() * (a.length + keep) + k * 5) % (a.length + keep);
+          return i < a.length ? a[i] : null; // `keep` extra chances of the garment's own colour
+        };
+        const eth = src.body.eth;
+        const roll = r();
+        if (src.body.roles.includes('student') && src.body.age !== 'elder' && roll < 0.3 && (role === 'ped' || role === 'diner')) extra = 'school';
+        else if (!female && cw.top && /tee|polo|hoodie/.test(cw.top) && src.body.age !== 'child' && roll > 0.9 && role === 'ped') extra = 'delivery';
+        const hc = cw.headSlot === 'hair' ? hairColour(r, eth, src.body.age) : cw.headSlot === 'scarf' ? pk(PALETTE.scarf, 0) : null;
+        const base = Math.floor(r() * 997);
+        const variant = picker.variant(src.body, mo.at, (k) => {
+          const top = extra === 'school' ? SCHOOL_TOP : extra === 'delivery' ? DELIVERY_TOP[(base + k) % 3] : pk(cw.top ? PALETTE[cw.top] : undefined, k + base, 2);
+          const bottom = extra === 'school' ? SCHOOL_BOTTOM[(base + k) % SCHOOL_BOTTOM.length] : pk(cw.bottom ? PALETTE[cw.bottom] : undefined, k * 3 + base, 2);
+          return `${top ?? '-'}|${bottom ?? '-'}|${hc ?? '-'}`;
+        });
+        const [top, bottom] = variant.split('|').map((x) => (x === '-' ? null : new THREE.Color(x)));
+        const hcol = hc ? new THREE.Color(hc) : null;
+        slots = {
+          top: { colour: cw.top ? top : null, lum: cw.topLum, channel: [1, 0, 0] },
+          bottom: { colour: cw.bottom ? bottom : null, lum: cw.bottomLum, channel: [0, 1, 0] },
+          head: hcol ? { colour: hcol, lum: cw.headLum, channel: [0, 0, 1] } : null,
+          // alpha cards: hair and lashes, or the headscarf's lace fringe (Female_Adult_06); Female_Adult_10's cards are
+          // only her lashes
+          hair: hcol ? { colour: hcol, lum: src.hairLum, channel: [1, 1, 1] } : null,
+        };
+        picker.record(src.body, variant, mo.at);
+      } else if (picked) picker.record(picked, `${tee ?? ''}|${jeans ?? ''}`, mo.at);
       const recolour = (m: any) =>
         hongle && (m?.name === 'rb_body' || m?.name === 'rb_head') ? silkMaterial(m) // the head mesh carries her collar
+        : slots && m?.name === 'rb_body' ? (slots.top.colour || slots.bottom?.colour ? crowdMaterial(m, src.mask, slots.top, slots.bottom) : m)
+        : slots && m?.name === 'rb_head' ? (slots.head ? crowdMaterial(m, src.mask, slots.head, null) : m)
+        : slots && m?.name === 'rb_hair' ? (slots.hair ? crowdMaterial(m, null, slots.hair, null) : m)
         : m?.name !== 'rb_body' ? m
         : cop ? uniformMaterial(m, female ? 'f08' : 'm11', cop.top, cop.bottom)
         : !tee ? m : jeans ? teeJeansMaterial(m, tee, jeans) : teeMaterial(m, tee);
@@ -1147,10 +1541,24 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
         o.material = Array.isArray(o.material) ? o.material.map(recolour) : recolour(o.material);
       });
       if (hongle) dressRocketboxHead(model, look!);
+      // Glasses now and then on the street crowd (more of the elders); never children or 红乐's look-alikes.
+      else if (look && picked && !child) {
+        const gp = src.body.age === 'elder' ? 0.42 : src.body.age === 'young' ? 0.16 : 0.24;
+        if (r() < gp) attachRectGlasses(model, pick(r, ['#ffffff', '#3a3a3a', '#ffffff', '#8c8c8c', '#5a4030']));
+      }
+      // work clothes after the glasses: the cap is fitted to the head and hair as they are now
       if (attire && (attire.apron || attire.cap)) dressRbAttire(model, name, attire, female);
       if (attire) model.userData.zbStaff = true;
+      if (extra === 'delivery' || (picked && !child && !attire && (src.body.roles.includes('student') || src.body.roles.includes('tourist')) && r() < 0.35 && role === 'ped')) {
+        attachBackpack(model, extra === 'delivery' ? 'box' : 'pack', extra === 'delivery' ? '#202326' : pick(r, ['#1f2937', '#334155', '#3f3f46', '#14532d', '#7c2d12', '#1e3a8a', '#6b7280']));
+      }
+      if (extra === 'school' && look) look.archetype = female ? 'studentF' : 'student';
+      if (look?.special === 'teacher') {
+        dressRocketboxHead(model, look);
+        attachLanyard(model);
+      }
       // Long hair replaces the body's own (short, bun or ponytail) hair mesh.
-      if (look?.hairStyle === 'long' && female && RB_LONG_HAIR.has(name)) {
+      if (look?.hairStyle === 'long' && female && RB_LONG_HAIR.has(name as RbName)) {
         model.traverse((o: any) => {
           if (o.isMesh && (o.material as THREE.Material)?.name === 'rb_hair') o.visible = false;
         });
@@ -1164,12 +1572,79 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
         model.userData.longHair = true;
       }
       model.userData.rocketbox = name;
+      if (child) model.userData.child = true;
       hd.track(model);
-      return { model, clips: female ? F : M, hip: src.hip * f };
+      return { model, clips: src.clips ?? (female ? F : M), hip: src.hip * f, child };
     },
     /** Close-up 2048 px maps for the bodies nearest the camera (peopleHd.ts); call update() every frame. */
     hd,
   };
+}
+
+/**
+ * A backpack (students, tourists) or a food-delivery rider's insulated box, fitted in the rest pose to the
+ * upper spine: a holder bone-child aligned with the model's own axes (+z forward), so the bag sits on the back
+ * whatever the Biped bone axes are, and follows the spine as they walk.
+ */
+function attachBackpack(model: THREE.Object3D, kind: 'pack' | 'box', colour: string) {
+  model.updateMatrixWorld(true);
+  const spine = model.getObjectByName('Spine2') ?? model.getObjectByName('Spine1');
+  const neck = model.getObjectByName('Neck');
+  if (!spine || !neck) return;
+  const q = new THREE.Quaternion();
+  model.matrixWorld.decompose(new THREE.Vector3(), q, new THREE.Vector3());
+  const sp = spine.getWorldPosition(new THREE.Vector3());
+  const np = neck.getWorldPosition(new THREE.Vector3());
+  const want = new THREE.Matrix4().compose(sp, q, new THREE.Vector3(1, 1, 1));
+  const holder = new THREE.Object3D();
+  holder.name = kind === 'box' ? 'deliveryBox' : 'backpack';
+  holder.matrixAutoUpdate = false;
+  holder.matrix.copy(new THREE.Matrix4().copy(spine.matrixWorld).invert().multiply(want));
+  spine.add(holder);
+  // torso depth from the rest pose: the back is about 11-13 cm behind the spine bones
+  const up = Math.max(0.05, np.y - sp.y); // spine to neck, metres
+  const g = geo();
+  if (kind === 'pack') {
+    const m = new THREE.Mesh(g.backpack, clothMat(colour, 0.8));
+    m.position.set(0, up * 0.15 - 0.05, 0.1);
+    m.scale.setScalar(0.92);
+    m.castShadow = true;
+    holder.add(m);
+  } else {
+    const box = new THREE.Mesh(deliveryBoxGeo(), cached('delivery-box', () => new THREE.MeshStandardMaterial({ color: colour, roughness: 0.7 })));
+    box.position.set(0, up * 0.5 - 0.1, -0.31);
+    box.castShadow = true;
+    holder.add(box);
+  }
+}
+
+let DELIVERY_BOX: THREE.BufferGeometry | null = null;
+/** An insulated food-delivery box: 40 x 40 x 30 cm, rounded edges, two shoulder straps. */
+function deliveryBoxGeo() {
+  if (DELIVERY_BOX) return DELIVERY_BOX;
+  const s = new THREE.Shape();
+  const w = 0.2, h = 0.2, r = 0.035;
+  s.moveTo(-w + r, -h);
+  s.lineTo(w - r, -h);
+  s.quadraticCurveTo(w, -h, w, -h + r);
+  s.lineTo(w, h - r);
+  s.quadraticCurveTo(w, h, w - r, h);
+  s.lineTo(-w + r, h);
+  s.quadraticCurveTo(-w, h, -w, h - r);
+  s.lineTo(-w, -h + r);
+  s.quadraticCurveTo(-w, -h, -w + r, -h);
+  const box = new THREE.ExtrudeGeometry(s, { depth: 0.26, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.015, bevelSegments: 2, curveSegments: 4 });
+  box.translate(0, 0, -0.13);
+  const strap = (x: number) => {
+    const t = new THREE.TorusGeometry(0.13, 0.012, 4, 16, Math.PI * 0.95);
+    t.rotateY(Math.PI / 2);
+    t.scale(1, 1.3, 0.9);
+    t.translate(x, 0.02, 0.2);
+    return t.toNonIndexed();
+  };
+  DELIVERY_BOX = mergeGeometries([box.toNonIndexed(), strap(-0.09), strap(0.09)])!;
+  DELIVERY_BOX.computeVertexNormals();
+  return DELIVERY_BOX;
 }
 
 const cloneSkinned = (o: THREE.Object3D) => SkeletonUtils.clone(o) as THREE.Object3D;

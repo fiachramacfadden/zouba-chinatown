@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { KOPITIAM_DISHES, KOPITIAM_DRINKS } from '../food/boards';
-import { drawPersonSprite } from './peopleSprites';
 
 // Shared facade materials for the shophouse and plain-building layers:
 //  - world-space weathered lime plaster (Poly Haven painted_plaster_wall, CC0) with normal + roughness maps,
@@ -23,6 +22,18 @@ function pbr(name: string, srgb: boolean) {
   return t;
 }
 
+/** Rain-run grime mask (generated, see SOURCES.md): white = grime, tiles across, runs down from the top edge. */
+let streakTex: THREE.Texture | null = null;
+function rainStreaks() {
+  if (!streakTex) {
+    streakTex = loader.load('/textures/gen/rain_streaks.webp');
+    streakTex.wrapS = THREE.RepeatWrapping;
+    streakTex.wrapT = THREE.ClampToEdgeWrapping;
+    streakTex.anisotropy = 8;
+  }
+  return streakTex;
+}
+
 /** 0 by day, 1 at night: drives lit rooms and interior brightness. */
 export const FACADE_NIGHT = { value: 0 };
 let nightPoll = 0;
@@ -31,7 +42,16 @@ export function pollNight() {
   if (++nightPoll % 4) return;
   const zb = (window as unknown as { __zb?: { timeOfDay?: string } }).__zb;
   FACADE_NIGHT.value = zb?.timeOfDay === 'night' ? 1 : 0;
+  FACADE_TIME.value = performance.now() / 1000;
+  // after midnight most rooms are dark: from the game clock where one exists (clockHour, 0-24), or ?late=1
+  const hr = (zb as { clockHour?: number } | undefined)?.clockHour;
+  FACADE_LATE.value = typeof hr === 'number' ? (hr < 5.5 || hr >= 23.75 ? 1 : hr >= 22.5 ? (hr - 22.5) / 1.25 : 0) : LATE_FORCED;
 }
+/** 0 in the evening, 1 in the small hours: most lit rooms go dark. */
+export const FACADE_LATE = { value: 0 };
+/** seconds, for television flicker */
+export const FACADE_TIME = { value: 0 };
+const LATE_FORCED = typeof location !== 'undefined' && /[?&]late=1\b/.test(location.search) ? 1 : 0;
 
 const NOISE_GLSL = `
 float fkHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -72,25 +92,31 @@ export function plasterize<T extends THREE.MeshStandardMaterial>(mat: T, opts: P
   const dMap = pbr('facade_plaster_diff', true);
   const nMap = pbr('facade_plaster_nor_gl', false);
   const rMap = pbr('facade_plaster_rough', false);
+  const sMap = rainStreaks();
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     prev.call(mat, sh, r);
     sh.uniforms.fkD = { value: dMap };
     sh.uniforms.fkN = { value: nMap };
     sh.uniforms.fkR = { value: rMap };
+    sh.uniforms.fkS = { value: sMap };
     sh.uniforms.fkNight = FACADE_NIGHT;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vFkW;\nvarying vec3 vFkN;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFkW;\nvarying vec3 vFkN;\nvarying vec2 vFkS;')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
 {
   vec4 fkw = vec4(transformed, 1.0);
+  vec3 fkn = objectNormal;
   #ifdef USE_INSTANCING
   fkw = instanceMatrix * fkw;
+  mat3 fkm = mat3(instanceMatrix);
+  fkn = fkm * (fkn / vec3(dot(fkm[0], fkm[0]), dot(fkm[1], fkm[1]), dot(fkm[2], fkm[2])));
   #endif
   vFkW = (modelMatrix * fkw).xyz;
-  vFkN = normalize(mat3(modelMatrix) * objectNormal);
+  vFkN = normalize(mat3(modelMatrix) * fkn);
+  vFkS = uv;
 }`
       );
     sh.fragmentShader = sh.fragmentShader
@@ -99,9 +125,11 @@ export function plasterize<T extends THREE.MeshStandardMaterial>(mat: T, opts: P
         `#include <common>
 varying vec3 vFkW;
 varying vec3 vFkN;
+varying vec2 vFkS;
 uniform sampler2D fkD;
 uniform sampler2D fkN;
 uniform sampler2D fkR;
+uniform sampler2D fkS;
 uniform float fkNight;
 ${NOISE_GLSL}
 vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
@@ -136,20 +164,52 @@ vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
   float col = smoothstep(0.45, 0.9, fkNoise(vec2(wc.x * 3.1, wc.y * 0.08 + 3.1))) * (0.6 + 0.4 * fkNoise(vec2(wc.x * 17.0, wc.y * 0.6)));
   float streak = col * topStreak * vert * ${(0.12 * streaks).toFixed(3)};
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.56, 0.52), streak);
+  // rain-run grime hanging from each sill and cornice line: the generated streak mask, offset per storey,
+  // its strength swelling and fading along the street so neighbouring units weather differently
+  if (hh >= -0.2) {
+    float k = floor((hh + 0.2) / ${storey.toFixed(2)});
+    float dv = (${storey.toFixed(2)} - fl) / 2.7;
+    float sm = texture2D(fkS, vec2(wc.x / 3.6 + k * 0.371 + fkHash(vec2(k, 1.7)), clamp(dv, 0.0, 1.0))).r;
+    float sa = (0.12 + 0.5 * smoothstep(0.3, 0.8, fkNoise(vec2(wc.x * 0.11 + 4.0, k * 2.3)))) * vert * ${(1.0 * streaks).toFixed(3)};
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.51, 0.46), clamp(sm * sa, 0.0, 0.75));
+  }
   float haze = smoothstep(0.3, 0.8, fkNoise(vec2(wc.x * 0.7, wc.y * 0.15))) * topStreak * vert * ${(0.07 * streaks).toFixed(3)};
   diffuseColor.rgb *= 1.0 - haze;
   // splash-darkened base and dirt line at the foot of the walls
   float g = (1.0 - smoothstep(0.1, 0.55 + 0.6 * b, vFkW.y)) * vert * ${(0.38 * base).toFixed(3)};
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.58, 0.52), g);
   below *= 1.0;
+  // Staining placed by the facade builder (uv = amount, -7): the wash under sills, string courses and
+  // cornices. Dark runs of mould break out of a general soiling, each run its own length.
+  if (vFkS.y < -6.0 && vFkS.x > 0.002) {
+    float am = vFkS.x;
+    float runs = smoothstep(0.35, 0.8, fkNoise(vec2(wc.x * 9.0, wc.y * 0.35 + 1.7))) * smoothstep(0.25, 0.7, fkNoise(vec2(wc.x * 31.0, wc.y * 0.9)));
+    float soil = 0.5 + 0.5 * fkNoise(vec2(wc.x * 1.7, wc.y * 0.6 + 9.0));
+    float st = clamp(am * am * (0.3 * soil + 1.1 * runs * smoothstep(0.1, 0.55, am + 0.25 * soil)), 0.0, 0.8);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.4, 0.42, 0.37) + vec3(0.012, 0.014, 0.011), st * ${(1.0 * streaks).toFixed(3)});
+  }
+  // repainted patches: the odd rectangle of newer or cheaper paint that never quite matches
+  if (vert > 0.5) {
+    vec2 pc = floor(wc / vec2(2.3, 1.45));
+    float ph = fkHash(pc + 3.7);
+    if (ph > 0.9) {
+      vec2 pf = fract(wc / vec2(2.3, 1.45));
+      vec2 ps = vec2(0.25 + 0.5 * fkHash(pc + 1.1), 0.3 + 0.5 * fkHash(pc + 2.2)), po = vec2(fkHash(pc + 5.5), fkHash(pc + 6.6)) * (1.0 - ps);
+      vec2 e = smoothstep(vec2(0.0), vec2(0.02, 0.03), pf - po) * smoothstep(vec2(0.0), vec2(0.02, 0.03), po + ps - pf);
+      float pm = e.x * e.y * ${(0.9 * detail).toFixed(2)};
+      float pl = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, vec3(pl), 0.22) * (ph > 0.95 ? 1.07 : 0.93), pm);
+    }
+  }
 }`
       )
       .replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
 // daytime bounce from the sunlit street and the facades opposite: lifts shaded render so white and
-// cream plaster read as paint colour rather than concrete grey (small next to direct sun)
-totalEmissiveRadiance += diffuseColor.rgb * 0.13 * (1.0 - fkNight);`
+// cream plaster read as paint colour rather than concrete grey (small next to direct sun). Indirect
+// light, so the world AO (worldAO.ts) takes it away again deep in a five-foot way.
+reflectedLight.indirectDiffuse += diffuseColor.rgb * 0.13 * (1.0 - fkNight);`
       )      .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
@@ -171,6 +231,28 @@ roughnessFactor = clamp(roughnessFactor * mix(1.0, 0.75 + 0.45 * fkRough, ${(0.9
   };
   const prevKey = mat.customProgramCacheKey.bind(mat);
   mat.customProgramCacheKey = () => `${prevKey()}|fk${detail}_${streaks}_${base}_${floor0}_${storey}_${scale}`;
+  mat.needsUpdate = true;
+  return mat;
+}
+
+/**
+ * For materials that used a constant emissive as fake daylight bounce (shopfronts, signboards, goods):
+ * by day the same amount becomes indirect light, which the world AO (worldAO.ts) takes away in a
+ * five-foot way's shade; after dark the emissive glow is kept as it was.
+ */
+export function dayBounce<T extends THREE.MeshStandardMaterial>(mat: T): T {
+  const k = mat.emissiveIntensity;
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    prev.call(mat, sh, r);
+    sh.uniforms.fkNight = FACADE_NIGHT;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float fkNight;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= fkNight;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * ${k.toFixed(3)} * (1.0 - fkNight);`);
+  };
+  const prevKey = mat.customProgramCacheKey.bind(mat);
+  mat.customProgramCacheKey = () => `${prevKey()}|db${k}`;
   mat.needsUpdate = true;
   return mat;
 }
@@ -297,11 +379,6 @@ function counter(ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
   }
 }
 
-/** Shopkeeper behind a counter whose top is at y (Rocketbox cut-out, peopleSprites.ts). */
-function person(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, shirt: string) {
-  drawPersonSprite(ctx, shirt === '#ffffff' || shirt === '#f2f2f2' ? 'staff' : 'stand', x, y + 33 * s, 56 * s, x * 0.29 + y * 0.91, { clipY: y });
-}
-
 const BACK: Record<string, string> = {
   herbs: '#5e4129', kopitiam: '#d6ccb2', tailor: '#e4dccf', counter: '#7a1d1d', souvenir: '#efe4cc', mart: '#f0f2f2',
   textiles: '#6d2a2a', restaurant: '#a9402c', glass: '#eef2f4', bakery: '#f1dfbd', bakkwa: '#9c2a1e', bar: '#2a1b12',
@@ -425,7 +502,6 @@ export function paintBackWall(ctx: CanvasRenderingContext2D, X: number, Y: numbe
         for (let k = 0; k < 18; k++) ctx.fillRect(X + 28 + i * 98 + (k % 6) * 12, Y + 60 + Math.floor(k / 6) * 90, 7, 26);
       }
       counter(ctx, X + 16, Y + 380, 480, 132, '#d9d4c8', '#2a2a2a', gold ? '#f5c542' : '#e0e0e0');
-      person(ctx, X + 300, Y + 380, 1.6, '#f2f2f2');
       break;
     case 'mart':
     case 'glass':
@@ -483,7 +559,6 @@ export function paintBackWall(ctx: CanvasRenderingContext2D, X: number, Y: numbe
     case 'bakkwa':
       shelving(ctx, X + 10, Y + 60, 492, 260, 4, wood, PRODUCT_PAL.bakery, seed, 'box');
       counter(ctx, X + 20, Y + 360, 472, 152, '#e9e4d8', front === 'bakkwa' ? '#8b1a1a' : '#6b4a2e', '#e0a458');
-      person(ctx, X + 140, Y + 360, 1.7, '#ffffff');
       break;
     case 'bar':
     case 'izakaya':
@@ -501,7 +576,6 @@ export function paintBackWall(ctx: CanvasRenderingContext2D, X: number, Y: numbe
       shelving(ctx, X + 260, Y + 60, 230, 240, 3, wood, PRODUCT_PAL.bakery, seed, 'tin');
       chalkMenu(ctx, X + 30, Y + 70, 190, 120, seed); // menu blackboard
       counter(ctx, X + 20, Y + 360, 472, 152, '#d9d4c8', front === 'hotel' ? '#2a1b12' : '#6b4a2e', null);
-      person(ctx, X + 360, Y + 360, 1.7, '#2f4f3e');
       break;
     case 'tailor':
       for (let i = 0; i < 14; i++) {
@@ -524,8 +598,6 @@ export function paintBackWall(ctx: CanvasRenderingContext2D, X: number, Y: numbe
       }
       menuLightbox(ctx, X + 40, Y + 110, 430, 140, front === 'kopitiam', seed);
       counter(ctx, X + 20, Y + 330, 472, 182, '#c9c3b5', front === 'kopitiam' ? '#7a8a80' : '#5a2a1a', null);
-      person(ctx, X + 160, Y + 330, 1.6, '#ffffff');
-      person(ctx, X + 330, Y + 330, 1.6, '#c1121f');
       break;
     }
     default:
@@ -571,6 +643,8 @@ export function interiorMaterial(mode: 'room' | 'shop', opts: { atlas?: THREE.Te
   const atlas = opts.atlas;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.fkNight = FACADE_NIGHT;
+    sh.uniforms.fkLate = FACADE_LATE;
+    sh.uniforms.fkTime = FACADE_TIME;
     if (atlas) sh.uniforms.fkAtlas = { value: atlas };
     if (opts.mid) sh.uniforms.fkMid = { value: opts.mid };
     sh.vertexShader = sh.vertexShader
@@ -592,6 +666,8 @@ varying vec3 vIN;
 varying vec2 vIUv;
 varying vec3 vICol;
 uniform float fkNight;
+uniform float fkLate;
+uniform float fkTime;
 ${atlas ? 'uniform sampler2D fkAtlas;' : ''}
 ${opts.mid ? 'uniform sampler2D fkMid;' : ''}
 ${NOISE_GLSL}`
@@ -660,11 +736,30 @@ ${NOISE_GLSL}`
       col = cc * (0.75 + 0.25 * sin(hc.x * 40.0));
     }
   }
-  float lit = step(0.55, fkHash(vec2(idx * 0.13, seed * 3.7)));
+  // the room's light, set by the builder in the code's low bits: 0 dark, 1 warm bulb, 2 cool-white tube, 3 television
+  float kind = mod(idx, 4.0);
+  float lit = step(0.5, kind) * (1.0 - fkLate * step(0.2, fract(seed * 43.0)));
+  // the fitting itself on the ceiling: a tube or a round shade
+  if (t == ty && d.y > 0.0 && kind > 0.5 && kind < 2.5) {
+    vec2 lc = vec2(h.x - (x0 + x1) * 0.5, h.z - D * 0.45);
+    if (kind > 1.5 ? (abs(lc.x) < 0.6 && abs(lc.y) < 0.04) : length(lc) < 0.17) col = vec3(5.0) * lit * fkNight + col * (1.0 - lit * fkNight);
+  }
+  // roller blind part-way down, behind the curtains' plane
+  float bl = fract(seed * 61.0);
+  if (bl > 0.72 && hc.y > sz.y * (0.35 + 0.5 * fract(seed * 23.0))) col = vec3(0.8, 0.77, 0.7) * (0.85 + 0.15 * step(0.5, fract(hc.y * 22.0)));
+  vec3 lampC = kind < 1.5 ? vec3(1.0, 0.78, 0.5) : (kind < 2.5 ? vec3(0.86, 0.95, 1.0) : vec3(0.5, 0.64, 1.0));
+  float flick = kind > 2.5 ? 0.4 + 0.6 * fkHash(vec2(floor(fkTime * 6.0), seed * 9.0)) : 1.0;
   float day = 0.16;
-  float night = lit * 1.1 + (1.0 - lit) * 0.02;
-  vec3 lightC = mix(vec3(0.95, 0.97, 1.0), vec3(1.0, 0.82, 0.58), fkNight);
-  totalEmissiveRadiance = col * lightC * mix(day, night, fkNight);`
+  float night = lit * (kind > 2.5 ? 0.42 : 1.05) * flick + (1.0 - lit) * 0.015;
+  vec3 lightC = mix(vec3(0.95, 0.97, 1.0), lampC, fkNight);
+  vec3 em = col * lightC * mix(day, night, fkNight);
+  // steel window grille just inside the glass on some windows: bars and two flats, always in silhouette
+  if (fract(seed * 71.0) > 0.62) {
+    vec3 hg = p + d * (0.05 / d.z);
+    float bar = step(abs(fract(hg.x / 0.115) - 0.5), 0.06) + step(abs(hg.y - sz.y * 0.33), 0.012) + step(abs(hg.y - sz.y * 0.67), 0.012);
+    if (bar > 0.5 && hg.x > 0.0 && hg.x < sz.x) em = vec3(0.012);
+  }
+  totalEmissiveRadiance = em;`
       : `
   if (t == tz) {
     vec2 au = vec2((h.x - x0) / (x1 - x0), (h.y - y0) / (y1 - y0));
@@ -702,13 +797,11 @@ ${NOISE_GLSL}`
         // the far layer reuses the tile mirrored: furniture only there, or every person would have a twin
         if (mc.a > 0.5 && !(L == 1 && mc.a < 0.86)) {
           if (mc.a < 0.86) {
-            // a person (a Rocketbox cut-out, peopleSprites.ts): in their own colours in the room's light, faded
-            // out up close (dithered, 4.5-6.5 m) where a flat cut-out would read as one
-            float camD = length(cameraPosition - vIW);
-            if (fkHash(gl_FragCoord.xy) < smoothstep(4.5, 6.5, camD)) {
-              col = mc.rgb * 0.8;
-              fall = mix(1.0, 0.6, zm / D);
-            }
+            // a person: a baked Rocketbox sprite (peopleSprites.ts: real faces and clothes) in its own colours,
+            // lit by the room light below. Always solid: a dither or distance fade left speckled or half-transparent
+            // ghosts at the ordering distance in front of open shops.
+            col = mc.rgb * 0.85;
+            fall = mix(1.0, 0.6, zm / D);
           } else { col = mc.rgb; fall = mix(1.0, 0.55, zm / D); }
         }
       }

@@ -49,6 +49,8 @@ export const LESSON_WORDS: W[] = [
   // ---------------------------------------------------------------- the classroom survival kit
   ...w('grammar', [
     { id: 'dong', hz: '懂', py: 'dǒng', en: 'understand' },
+    { id: 'shangke', hz: '上课', py: 'shàng kè', en: 'class begins; to have class', lit: 'go up + lesson', how: 'What a teacher says to start the class. In Singapore schools the class stands and answers 老师好!', sg: 'Every Singapore student has heard 上课！ a thousand times; it means "settle down, we are starting".', ex: ['上课了！', 'shàng kè le!', "Class is starting!"] },
+    { id: 'xiake', hz: '下课', py: 'xià kè', en: 'class is over; to finish class', lit: 'go down + lesson', how: '上 up and 下 down pair a lot: 上课 class starts, 下课 class ends; 上车 get on, 下车 get off.', ex: ['下课了，我们走吧！', 'xià kè le, wǒ men zǒu ba!', "Class is over, let's go!"] },
     { id: 'shuo', hz: '说', py: 'shuō', en: 'to say; to speak', ex: ['你会说华语吗？', 'nǐ huì shuō huá yǔ ma?', 'Can you speak Mandarin?'] },
     { id: 'tingbudong', hz: '听不懂', py: 'tīng bu dǒng', en: "I don't understand (what I hear)", lit: 'listen + not + understand', how: 'The most useful sentence a beginner has. 不 in the middle is light and quick. Follow it with 慢一点 "a bit slower".' },
     { id: 'man', hz: '慢', py: 'màn', en: 'slow' },
@@ -123,6 +125,7 @@ export const LESSON_CHARS: Record<string, [string, string, string]> = {
   以: ['yǐ', 'by means of (in 可以)', 'Once a picture of a plough or a tool: "using".'],
   知: ['zhī', 'know', '矢 arrow + 口 mouth: speaking as straight as an arrow.'],
   懂: ['dǒng', 'understand', '忄 heart + 董 dǒng for the sound.'],
+  课: ['kè', 'lesson; class', '讠 speech + 果 guǒ (fruit) for the sound: lessons are words.'],
   说: ['shuō', 'say; speak', '讠 speech + 兑 for the sound.'],
   慢: ['màn', 'slow', '忄 heart + 曼 màn for the sound: an unhurried heart.'],
   次: ['cì', 'time (one occurrence)', '冫 + 欠 a person with an open mouth.'],

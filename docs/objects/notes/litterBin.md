@@ -1,0 +1,56 @@
+# 4. Green public litter bin (`litterBin`)
+
+- Geometry: `src/game/objects/litterBin.ts` (`buildLitterBin()`, `litterBinGeometry(q)`), helpers in `src/game/objects/kitExtra.ts` (`loftRR`, `capRR`, `smoothRings`).
+- Surfaces: `tools/workshop/bake/recipes/lbin.ts` -> `public/textures/objects/lbin_a.webp`, `lbin_n.webp`, `lbin_o.webp` (1024).
+- Workshop: `tools/workshop/objects/litterBin.json`, `tools/workshop/entries/litterBin.ts`. Sheet: `docs/objects/shots/litterBin.jpg`.
+
+## Reference photographs
+
+None. Every folder of the look-only set was searched (lamp_post 1-5, traffic_light, bus_double, bus_single, bus_interior, taxi, police_car). The only bin anywhere is a red and yellow resort bin behind the car in taxi_6 (https://commons.wikimedia.org/wiki/File:ComfortDelGro_SHC8715H(Singapore_Taxi)_12-11-2023.jpg, 2023-11-12, CC BY-SA 4.0, LN9267), which is a different object and was not used. Image sites cannot be reached from the build machine. So nothing was measured from a photograph and the render was not compared with one.
+
+## What was built
+
+Kept from the earlier model (`litterBin()` in `src/game/streetFurniture.ts`): footprint 0.5 x 0.42 m, height just under 1 m, dark green, a hood with an opening front and back, a grey plinth, a white label on the front.
+
+Added, as construction such a bin has:
+- one-piece moulded body (rounded-rectangle loft, slight taper to the foot) on a recessed plinth;
+- separate hood: 5 mm skirt lapping over the body, vertical wall, rounded shoulder and crown; two cut openings 300 x 130 mm with a 22 mm returned lip and a moulded bead; the inside of the hood is modelled, so the far opening shows through;
+- inner container with a black bag folded over its rim and a bag floor 0.3 m down;
+- front service door: a 3 mm joint (relief and dirt in the texture), two stainless butt hinges with knuckle and four rivets each, a round budget lock with a triangular spindle;
+- pressed stainless stub-out dish on the crown with a perforated plate (5 mm holes at 10 mm pitch, in the texture);
+- one printed label on the door (340 x 240 px for 240 x 170 mm).
+
+Surfaces: through-coloured green polyethylene (chalking on top, pigment mottle, level rub marks, slanting scratches, pale knocks, rain runs from the skirt, sticky brown runs under the openings, damp growth at the foot, mould parting line on the sides, ash and melted stub burns round the dish, the ghost of a removed notice on the back); brushed stainless with ash and stub smears on the dish; creased black film for the bag; the label fades, yellows, is scratched and has a torn corner.
+
+## Numbers (measured)
+
+| Level | Triangles | Samplers per material |
+| --- | --- | --- |
+| LOD 0 (to 9 m) | 7,710 | 4 (albedo, normal, ORM, detail tile) |
+| LOD 1 (to 30 m) | 698 | 3 |
+| LOD 2 | 164 | 1 |
+
+One part (`litterBin`), one material, one draw call per level. Textures: `lbin` 1024 x 3 maps, plus the shared `detail_plastic` 256 tile. The far level has no cut openings; the baker paints them dark into the hood's unused texels.
+
+## Names
+
+New: `buildLitterBin`, `litterBinGeometry`, `LBIN`, `LBIN_RECTS`, `lbinFrontZ`, `lbinHoodLen`; in kitExtra `loftRR`, `capRR`, `smoothRings`, `tube`, `blade`, `strip`, `rng`. Nothing existing was changed.
+
+## Game
+
+Not wired in. `streetFurniture.ts` still draws the old merged mesh `litterBins`. The swap is small (replace `inst(litterBin(), mat, bins, 'litterBins')` by `addInstancedLods({ scene, obj: buildLitterBin(), matrices, name: (_p, lod) => 'litterBins' + (lod === 1 ? '' : 'L' + lod) })` and add `litterBinsL0`, `litterBinsL2` as companions of the `bin` kind in `props/propCatalog.ts`), but `buildStreetscape()` runs before `buildLtaFurniture()`, which calls `resetObjectLods()` and would drop the set, so the reset has to move to the start of the world build first. Both files are shared, so this is left for integration.
+
+## Still differs / unverified
+
+- NO reference photograph: none of the look-only photos shows a Singapore public litter bin (the only bin in the set is a red and yellow resort bin in the background of a taxi photo, a different object), and the build machine cannot reach any image site. Nothing here was judged beside a photograph.
+- Envelope (0.5 x 0.42 m, just under 1 m, dark green, hooded, opening front and back) is the earlier model's. Exact shape of the real bin (hood profile, opening size and which faces carry openings, taper) is unverified.
+- Service door with two hinges and a triangular budget lock, the bagged inner container and the moulded bead round the openings are generic construction for a serviced street bin, not copied from the real one.
+- Stub-out dish on the crown is from memory of such bins; its size, perforation and fixing are unverified, and bins in no-smoking zones have none.
+- Label: wording (KEEP SINGAPORE CLEAN, a Chinese do-not-litter line, 'Littering is an offence'), pictogram and layout are generic. No agency logo, fine amount or bin number is shown because none could be checked.
+- Colour is a guess at the usual dark green; wear (rub marks, runs under the openings, stub burns, damp growth at the foot, the ghost of a removed notice) is plausible, not observed.
+- Not wired into the game: street furniture is built before buildLtaFurniture(), which calls resetObjectLods(), so an instanced-LOD set added in streetFurniture.ts would be dropped. The swap needs that reset moved; see the notes.
+- Not yet seen in the running game on a GPU.
+
+## Later: wired into the game
+
+`streetFurniture.ts` now places the bins with `addInstancedLods()` (`litterBins` at the street level, `litterBinsL0` and `litterBinsL2` new, listed as companions of the bin prop). `resetObjectLods()` moved from `buildLtaFurniture()` to the start of `buildPhotorealisticSingapore()`, so sets added by any builder survive. The private `litterBin()` in `streetFurniture.ts` is no longer called.

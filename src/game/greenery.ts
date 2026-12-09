@@ -1717,11 +1717,30 @@ export function buildPagodaStalls(
           }
         // roof slab and the canopy over the front, with the fascia under its lip
         {
+          // Roof as built (Commons, Pagoda St 2025-02-24): a thin metal deck inside a steel channel frame that
+          // carries on 0.75 m past the front as the canopy, a raised glazed lantern over the back half, a
+          // gutter along the rear edge, and the fascia sign hung under the canopy lip.
+          const RC = '#6c7073', DK = '#a9acad';
           const [rx, rz] = at(0, 0.25);
-          box(W + 0.08, 0.12, D + 0.5, rx, Y0 + H + 0.06, rz, yaw, FR);
+          box(W + 0.02, 0.035, D + 0.46, rx, Y0 + H + 0.05, rz, yaw, DK); // deck
+          for (const a of [-W / 2 - 0.02, W / 2 + 0.02]) { const [ex, ez] = at(a, 0.25); box(0.05, 0.14, D + 0.5, ex, Y0 + H + 0.03, ez, yaw, RC); } // side channels
+          for (const f of [-D / 2, D / 2 + 0.5]) { const [ex, ez] = at(0, f); box(W + 0.09, 0.14, 0.05, ex, Y0 + H + 0.03, ez, yaw, RC); } // front and rear channels
+          for (let q = 1; q < 3; q++) { const [ex, ez] = at(-W / 2 + (W * q) / 3, 0.25); box(0.04, 0.08, D + 0.44, ex, Y0 + H - 0.01, ez, yaw, RC); } // purlins under the deck
+          { const [gx2, gz2] = at(0, -D / 2 - 0.07); box(W + 0.09, 0.09, 0.1, gx2, Y0 + H - 0.04, gz2, yaw, '#8e9294'); } // rear gutter
+          // lantern: low glazed box that lets daylight into the kiosk
+          {
+            const LW = W - 0.7, LD = D * 0.42, LH = 0.34;
+            const [lx, lz] = at(0, -D * 0.12);
+            for (const a of [-LW / 2, LW / 2]) for (const f of [-LD / 2, LD / 2]) { const [qx, qz] = at(a, -D * 0.12 + f); box(0.05, LH, 0.05, qx, Y0 + H + 0.07 + LH / 2, qz, yaw, RC); }
+            box(LW + 0.14, 0.04, LD + 0.14, lx, Y0 + H + 0.09 + LH, lz, yaw, DK);
+            for (const f of [-LD / 2, LD / 2]) { const [qx, qz] = at(0, -D * 0.12 + f); glassQuad(qx, Y0 + H + 0.07 + LH / 2, qz, yaw, LW - 0.06, LH - 0.04); }
+            for (const a of [-LW / 2, LW / 2]) { const [qx, qz] = at(a, -D * 0.12); glassQuad(qx, Y0 + H + 0.07 + LH / 2, qz, yaw + Math.PI / 2, LD - 0.06, LH - 0.04); }
+          }
+          // two canopy brackets back to the front posts
+          for (const a of [-W / 2 + 0.05, W / 2 - 0.05]) { const [qx, qz] = at(a, D / 2 + 0.24); box(0.05, 0.05, 0.5, qx, Y0 + H - 0.06, qz, yaw, RC); }
           const [cx, cz] = at(0, D / 2 + 0.47);
-          box(W + 0.08, 0.36, 0.06, cx, Y0 + H - 0.12, cz, yaw, FR);
-          signQuad(cx, Y0 + H - 0.12, cz, yaw, W - 0.1, 0.3, 0.032, Math.floor(hash(h * 5.3) * 8));
+          box(W + 0.08, 0.36, 0.06, cx, Y0 + H - 0.14, cz, yaw, FR);
+          signQuad(cx, Y0 + H - 0.14, cz, yaw, W - 0.1, 0.3, 0.032, Math.floor(hash(h * 5.3) * 8));
         }
         // solid back (against the five-foot way) and side walls: dark plinth, glass above
         {

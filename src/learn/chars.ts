@@ -77,6 +77,7 @@ const C: Record<string, [string, string, string]> = {
   有: ['yǒu', 'have; there is', 'A hand holding meat (月 here is 肉 meat).'],
   路: ['lù', 'road', '足 foot + 各 (sound).'],
   街: ['jiē', 'street', '行 crossroads with 圭 (sound) inside.'],
+  段: ['duàn', 'section; stretch', '殳 (a hand with a tool) striking: cutting into lengths.'],
   马: ['mǎ', 'horse', 'A picture of a horse (traditional 馬 shows legs and mane).'],
   过: ['guò', 'pass; cross', '辶 movement + 寸.'],
   灯: ['dēng', 'lamp; light', '火 fire + 丁 (sound).'],

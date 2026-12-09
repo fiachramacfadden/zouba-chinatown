@@ -164,7 +164,7 @@ class StoryWorld {
       c.fillText('LOBBY · LIFTS 1–8', 256, 104);
     });
     const glass = new THREE.MeshStandardMaterial({ color: '#1a2730', roughness: 0.08, metalness: 0.6, emissive: '#2a3640', emissiveIntensity: 0.4 });
-    front(SWEE_FACADE, 3.2, 3.0, swee, glass, 3.4, 0.85, 3.6);
+    front(SWEE_FACADE, 2.2, 2.9, swee, glass, 2.4, 0.6, 3.35);
     const dc1 = canvasTex(256, 96, (c) => {
       c.fillStyle = '#e5e7eb';
       c.fillRect(0, 0, 256, 96);
@@ -173,8 +173,8 @@ class StoryWorld {
       c.textBaseline = 'middle';
       c.font = `700 44px ${EN}`;
       c.fillText('DC1', 128, 40);
-      c.font = `500 16px ${EN}`;
-      c.fillText('LOADING BAY · NO PARKING', 128, 78);
+      c.font = `600 12.5px ${EN}`;
+      c.fillText('LOADING BAY · NO PARKING · NO DURIANS', 128, 78);
     });
     const shutter = canvasTex(64, 64, (c) => {
       c.fillStyle = '#9ca3af';
@@ -200,7 +200,7 @@ class StoryWorld {
       c.font = `800 70px ${CN}`;
       c.fillText('空气炸锅', 256, 58);
       c.font = `700 30px ${EN}`;
-      c.fillText('↑ THIS SIDE UP ↑', 256, 126);
+      c.fillText('NOTHING SUSPICIOUS INSIDE', 256, 126);
     });
     const dm = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
     for (const side of [-1, 1]) {
@@ -277,6 +277,35 @@ class StoryWorld {
       this.raf = requestAnimationFrame(tick);
     }
     return this.crates.length;
+  }
+
+  /** A parking space choped Singapore-style: a traffic cone with a tissue packet balanced on top (null removes it). */
+  private chope: THREE.Group | null = null;
+  placeChope(p: P | null, yaw = 0) {
+    if (this.chope) this.root.remove(this.chope);
+    this.chope = null;
+    if (!p) return;
+    const g = new THREE.Group();
+    const orange = new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.6 });
+    const white = new THREE.MeshStandardMaterial({ color: '#f4f4f0', roughness: 0.8 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.42), orange);
+    base.position.y = 0.02;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.72, 20), orange);
+    cone.position.y = 0.4;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.11, 0.1, 20), white);
+    band.position.y = 0.48;
+    // the packet: white, a blue stripe, balanced on the tip
+    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.06, 0.11), white);
+    pack.position.y = 0.79;
+    pack.rotation.z = 0.06;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.212, 0.008, 0.04), new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.6 }));
+    stripe.position.y = 0.823;
+    stripe.rotation.z = 0.06;
+    g.add(base, cone, band, pack, stripe);
+    g.position.set(p.x, this.y(p.x, p.z), p.z);
+    g.rotation.y = yaw;
+    this.root.add(g);
+    this.chope = g;
   }
 
   /** Clear the crates (a replay starts clean). */

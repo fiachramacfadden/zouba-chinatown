@@ -1,0 +1,189 @@
+{
+  "title": "7. A-frame menu board and hanging shop sign with its brackets",
+  "noBefore": true,
+  "shots": {
+    "context": {
+      "pos": [
+        2.6,
+        1.65,
+        4.4
+      ],
+      "target": [
+        -0.6,
+        1.7,
+        0
+      ],
+      "fov": 50
+    },
+    "threeq": {
+      "pos": [
+        1.25,
+        1.2,
+        1.75
+      ],
+      "target": [
+        0,
+        0.62,
+        0
+      ],
+      "fov": 46
+    },
+    "close": {
+      "pos": [
+        0.42,
+        0.95,
+        0.78
+      ],
+      "target": [
+        0.1,
+        0.86,
+        0.2
+      ],
+      "fov": 46
+    },
+    "rake": {
+      "pos": [
+        0.75,
+        0.35,
+        0.7
+      ],
+      "target": [
+        0.2,
+        0.15,
+        0.2
+      ],
+      "fov": 46,
+      "sun": {
+        "az": 1.9,
+        "el": 0.25
+      },
+      "envScale": 0.5,
+      "sunScale": 1.3
+    },
+    "menu": {
+      "pos": [
+        0.75,
+        0.95,
+        1.9
+      ],
+      "target": [
+        0.05,
+        0.72,
+        0.2
+      ],
+      "fov": 30
+    },
+    "back": {
+      "pos": [
+        -0.9,
+        1.0,
+        -1.9
+      ],
+      "target": [
+        0,
+        0.7,
+        -0.2
+      ],
+      "fov": 34
+    },
+    "sign": {
+      "pos": [
+        0.2,
+        2.6,
+        2.6
+      ],
+      "target": [
+        -1.1,
+        3.4,
+        -0.4
+      ],
+      "fov": 40
+    },
+    "bracket": {
+      "pos": [
+        -0.9,
+        3.75,
+        0.5
+      ],
+      "target": [
+        -1.5,
+        4.0,
+        -0.4
+      ],
+      "fov": 40
+    }
+  },
+  "refs": [
+    {
+      "page": "https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(03).jpg",
+      "date": "2025-02-24",
+      "licence": "CC BY-SA 4.0 (Bahnfrend)",
+      "note": "two A-frame poster stands, right of centre: snap frames, legs, top hinge, stays"
+    },
+    {
+      "page": "https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(01).jpg",
+      "date": "2025-02-24",
+      "licence": "CC BY-SA 4.0 (Bahnfrend)",
+      "note": "black A-frame with a printed price list, bottom right"
+    },
+    {
+      "page": "https://commons.wikimedia.org/wiki/File:Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4505.jpg",
+      "date": "2019-11-04",
+      "licence": "CC BY-SA 4.0 (Dietmar Rabich)",
+      "note": "vertical blue light-box sign on a shophouse front: frame, faces, cap, fixings"
+    }
+  ],
+  "refCrops": [
+    {
+      "file": "lamp_post/lamp_post_3.jpg",
+      "box": [
+        1090,
+        800,
+        1330,
+        1160
+      ],
+      "credit": "Pagoda Street, Singapore, 2025 (03), Bahnfrend, CC BY-SA 4.0"
+    },
+    {
+      "file": "lamp_post/lamp_post_1.jpg",
+      "box": [
+        1630,
+        980,
+        1920,
+        1435
+      ],
+      "credit": "Pagoda Street, Singapore, 2025 (01), Bahnfrend, CC BY-SA 4.0"
+    },
+    {
+      "file": "traffic_light/traffic_light_3.jpg",
+      "box": [
+        270,
+        360,
+        610,
+        1150
+      ],
+      "credit": "Singapore, China Town, Pagoda Street 2019 4505, Dietmar Rabich, CC BY-SA 4.0"
+    }
+  ],
+  "refBeside": [
+    "threeq"
+  ],
+  "sheetExtra": [
+    "menu",
+    "back",
+    "sign",
+    "bracket"
+  ],
+  "numbers": [
+    "A-frame: LOD 0 7,096 triangles, LOD 1 2,600, LOD 2 220; hanging sign: 3,140 / 868 / 112 (the sheet totals both plus the stand-in wall)",
+    "textures: one shared 1024 set ssigns (albedo, normal, ORM); the light-box faces reuse the albedo as their glow map; detail_powder 256 shared; at most 4 samplers per material"
+  ],
+  "fallsShort": [
+    "A-frame: the photographed stands are aluminium snap frames with visible mitre joints, a clear cover that bows and reflects, and looser, bent legs; here the frame is a plain rounded bar with corner buttons, the cover is only a glossier surface, and nothing is bent or out of square.",
+    "The folding stays are two flat bars with rivets; the real ones could not be seen clearly enough to copy their linkage.",
+    "Menus are invented (restaurant name, dishes and prices are plausible, bilingual and correctly written, but not a real shop).",
+    "Hanging sign: one photograph of one sign. The frame profile, cap and face are from it; the two wall arms, plates, bolts and conduit are a standard fixing, since the real fixings are mostly hidden behind a downpipe. The shop name is invented.",
+    "The light box glows at night by reusing its print as the glow map; there is no visible tube pattern or uneven lighting.",
+    "LOD 1 of the A-frame is 2,600 triangles, more than it needs. Not wired into the game (the street keeps its existing boards and signs); no names changed."
+  ]
+}

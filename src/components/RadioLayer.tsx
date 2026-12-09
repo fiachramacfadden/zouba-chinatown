@@ -2,8 +2,7 @@ import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } fro
 import { radio, LyricLine, StationId, STATION_ORDER } from '../game/radio/radio';
 import { LEX_BY_HZ } from '../learn/lexicon';
 import { phrasebook } from '../learn/phrasebook';
-import { TONE_COLOR, isHan, zipHanPy } from '../learn/pinyin';
-import { GTA_FONT, GtaKey, KEY_GREEN, KEY_YELLOW } from './GtaTopLeftMenu';
+import { isHan, zipHanPy } from '../learn/pinyin';
 
 /*
  * The car radio's on-screen parts: the GTA-style station banner (station name and song when you
@@ -38,14 +37,6 @@ function segment(hz: string): { text: string; lex?: string }[] {
   return out;
 }
 
-const BANNER_CSS = `
-@keyframes zb-radio-in { 0% { opacity: 0; transform: translate(-50%, -8px) } 100% { opacity: 1; transform: translate(-50%, 0) } }
-#radio-banner { animation: zb-radio-in .25s ease-out }
-/* While karaoke lyrics are up they take the objective's place at the bottom centre; it comes back when they go. */
-body.zb-karaoke #hud-objective { opacity: 0; transition: opacity .2s }
-@media (prefers-reduced-motion: reduce) { #radio-banner, #karaoke-ball { animation: none !important; transition: none !important } }
-`;
-
 export const RadioLayer: React.FC<{ suppressed?: boolean }> = ({ suppressed }) => {
   useRadio();
   const [, force] = useState(0);
@@ -67,27 +58,25 @@ export const RadioLayer: React.FC<{ suppressed?: boolean }> = ({ suppressed }) =
 
   return (
     <>
-      <style>{BANNER_CSS}</style>
       {showBanner && station && (
-        <div
-          id="radio-banner"
-          className="fixed left-1/2 top-[64px] z-[40] pointer-events-none text-center"
-          style={{ transform: 'translateX(-50%)', fontFamily: GTA_FONT, textShadow: '0 2px 4px #000, 0 0 2px #000' }}
-        >
-          {station.freq && <div className="text-[11px] font-bold tracking-[0.25em] text-white/70">{station.freq}</div>}
-          <div className="text-[26px] font-black leading-tight" style={{ color: KEY_YELLOW }}>
-            {station.cn} <span className="text-white">{station.en}</span>
-          </div>
-          {track && radio.station !== 'off' && (
-            <div className="text-[13px] text-white/90 font-semibold">
-              {track.cn} · {track.title}
+        <div id="radio-banner" className="zb-radio">
+          <div key={station.en}>
+            <div style={{ fontSize: 18, fontWeight: 600, lineHeight: 1.3 }}>
+              <span className="zb-hz" lang="zh-Hans">{station.cn}</span> <span style={{ color: 'var(--zb-text-2)', fontSize: 15 }}>{station.en}</span>
             </div>
-          )}
+            {track && radio.station !== 'off' && (
+              <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--zb-text-2)' }}>
+                <span className="zb-hz" lang="zh-Hans">{track.cn}</span>
+              </div>
+            )}
+          </div>
         </div>
       )}
       {karaoke && !suppressed && stopped && !radio.lyricsOn && (
-        <div id="karaoke-hint" className="fixed left-1/2 bottom-[118px] z-[40] -translate-x-1/2 pointer-events-none bg-black/80 px-3 py-1.5 text-[12px] text-white" style={{ fontFamily: GTA_FONT }}>
-          <GtaKey>I</GtaKey> Show lyrics <span style={{ color: KEY_YELLOW }}>歌词 gēcí</span>
+        <div id="karaoke-hint" className="zb-ui zb-halo fixed left-1/2 z-[40] -translate-x-1/2 pointer-events-none" style={{ bottom: 118, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span className="zb-key">I</span>
+          <span className="zb-hz" lang="zh-Hans" style={{ fontSize: 18 }}>歌词</span>
+          <span className="zb-en" style={{ fontSize: 13, color: 'var(--zb-text-2)' }}>lyrics</span>
         </div>
       )}
       {radio.lyricsVisible() && !suppressed && track?.lyrics && <Karaoke lines={track.lyrics} />}
@@ -117,20 +106,11 @@ const Karaoke: React.FC<{ lines: LyricLine[] }> = ({ lines }) => {
   const next = lines[li + 1] && lines[li + 1].t - lines[li].t < 30 ? lines[li + 1] : null;
   const done = t > line.end + 1.5 && !next;
   return (
-    <div
-      id="karaoke-lyrics"
-      className="fixed left-1/2 bottom-[96px] z-[40] -translate-x-1/2 pointer-events-none text-center px-6 py-3 max-w-[92vw]"
-      style={{ fontFamily: GTA_FONT, background: 'linear-gradient(180deg, rgba(0,0,0,0.55), rgba(0,0,0,0.8))', borderRadius: 6, opacity: done ? 0.4 : 1 }}
-    >
-      <div className="flex items-center justify-center gap-2 text-[10px] tracking-[0.2em] text-white/60 mb-1">
-        <span style={{ color: KEY_YELLOW }}>卡拉OK</span> KARAOKE <span className="text-white/40">·</span> <GtaKey small>I</GtaKey> hide
-        <span className="text-white/40">·</span>
-        <span style={{ color: KEY_GREEN }}>green</span> = words you know
-      </div>
+    <div id="karaoke-lyrics" className="zb-ui zb-halo fixed left-1/2 z-[40] -translate-x-1/2 pointer-events-none text-center" style={{ bottom: 70, padding: '0 24px', maxWidth: '92vw', opacity: done ? 0.4 : 1 }}>
       <SungLine key={li} line={line} t={t} />
-      {radio.english && <div className="text-[13px] text-white/85 mt-1 italic">{line.en}</div>}
+      {radio.english && <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--zb-text-2)', marginTop: 4 }}>{line.en}</div>}
       {next && (
-        <div className="text-[15px] text-white/45 mt-1.5" style={{ letterSpacing: '0.08em' }}>
+        <div className="zb-hz" lang="zh-Hans" style={{ fontSize: 17, color: 'var(--zb-text-3)', marginTop: 6 }}>
           {next.hz}
         </div>
       )}
@@ -178,7 +158,7 @@ const SungLine: React.FC<{ line: LyricLine; t: number }> = ({ line, t }) => {
         <div
           id="karaoke-ball"
           className="absolute top-0 w-[11px] h-[11px] rounded-full"
-          style={{ left: ball.x - 5.5, transform: `translateY(${ball.y}px)`, background: KEY_YELLOW, boxShadow: '0 0 8px #ffd23f' }}
+          style={{ left: ball.x - 5.5, transform: `translateY(${ball.y}px)`, background: 'var(--zb-acc)' }}
         />
       )}
       {cells.map((c, i) => {
@@ -192,19 +172,11 @@ const SungLine: React.FC<{ line: LyricLine; t: number }> = ({ line, t }) => {
             }}
             className="inline-flex flex-col items-center mx-[2px]"
             data-known={c.known ? '1' : undefined}
-            title={c.lex ? (c.known ? 'You know this word' : 'In the lexicon') : undefined}
           >
-            <span className="text-[12px] leading-none h-[14px]" style={{ color: c.tone ? TONE_COLOR[c.tone] : 'transparent', opacity: sung ? 1 : 0.6 }}>
+            <span style={{ fontSize: 12, fontWeight: 500, lineHeight: 1, height: 14, color: c.py ? 'var(--zb-text-2)' : 'transparent', opacity: sung ? 1 : 0.6 }}>
               {c.py ?? ''}
             </span>
-            <span
-              className="text-[30px] leading-[1.15] font-bold"
-              style={{
-                color: sung ? (c.known ? KEY_GREEN : KEY_YELLOW) : c.known ? '#bfe9c4' : '#ffffff',
-                textShadow: isNow ? '0 0 10px rgba(255,210,63,0.8)' : '0 2px 3px #000',
-                borderBottom: c.known ? `2px solid ${KEY_GREEN}` : c.lex ? '1px dotted rgba(255,255,255,0.35)' : '2px solid transparent',
-              }}
-            >
+            <span className={`zb-hz${c.known ? ' zb-u-thin' : ''}`} lang="zh-Hans" style={{ fontSize: 30, lineHeight: 1.25, color: sung ? 'var(--zb-acc)' : 'var(--zb-text)' }}>
               {c.c}
             </span>
           </span>
@@ -214,41 +186,29 @@ const SungLine: React.FC<{ line: LyricLine; t: number }> = ({ line, t }) => {
   );
 };
 
-/** Phone > Settings: radio volume, mute, last station, karaoke English line. */
+/** Phone > Settings: radio on or muted, volume, station, the karaoke English line, and the music credits. */
 export const RadioSettings: React.FC = () => {
   useRadio();
   const names: Record<StationId, string> = { classic: '古韵 Classic FM', karaoke: '卡拉OK Karaoke 88', getai: '歌台 Getai Radio', lofi: '夜猫 Night Cat Lo-fi', off: 'Off' };
   return (
-    <div id="radio-settings" className="w-full p-3 rounded-xl bg-zinc-900 border border-zinc-800 space-y-2">
-      <div className="flex items-center justify-between">
-        <div className="text-left">
-          <div className="text-xs font-bold text-white">Car radio 收音机</div>
-          <div className="text-[10px] text-zinc-400">In a car: , / . or mouse wheel</div>
-        </div>
-        <button
-          onClick={() => radio.setMuted(!radio.muted)}
-          className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${radio.muted ? 'bg-red-500/20 text-red-300' : 'bg-emerald-500/20 text-emerald-300'}`}
-        >
-          {radio.muted ? 'Muted' : 'On'}
-        </button>
+    <div id="radio-settings">
+      <div className="zb-label">
+        <span className="zb-hz" lang="zh-Hans">收音机</span> Radio
       </div>
-      <label className="flex items-center gap-2 text-[10px] text-zinc-300">
-        Volume
-        <input
-          id="radio-volume"
-          type="range"
-          min={0}
-          max={100}
-          value={Math.round(radio.volume * 100)}
-          onChange={(e) => radio.setVolume(Number(e.target.value) / 100)}
-          className="flex-1 accent-amber-400"
-          aria-label="Radio volume"
-        />
-        <span className="w-7 text-right">{Math.round(radio.volume * 100)}</span>
+      <button type="button" className="zb-row-ctl" onClick={() => radio.setMuted(!radio.muted)}>
+        <span>Sound</span>
+        <span className="zb-row-val">{radio.muted ? 'Muted' : 'On'}</span>
+      </button>
+      <label className="zb-row-ctl">
+        <span>Volume</span>
+        <input id="radio-volume" type="range" min={0} max={100} value={Math.round(radio.volume * 100)} onChange={(e) => radio.setVolume(Number(e.target.value) / 100)} style={{ flex: 1, maxWidth: 160 }} aria-label="Radio volume" />
       </label>
-      <label className="flex items-center gap-2 text-[10px] text-zinc-300">
-        Station
-        <select value={radio.station} onChange={(e) => radio.tune(e.target.value as StationId)} className="flex-1 bg-zinc-800 text-white rounded px-1 py-0.5">
+      <label className="zb-row-ctl">
+        <span>
+          Station <span className="zb-k">,</span>
+          <span className="zb-k">.</span>
+        </span>
+        <select value={radio.station} onChange={(e) => radio.tune(e.target.value as StationId)}>
           {STATION_ORDER.map((id) => (
             <option key={id} value={id}>
               {names[id]}
@@ -256,9 +216,9 @@ export const RadioSettings: React.FC = () => {
           ))}
         </select>
       </label>
-      <label className="flex items-center gap-2 text-[10px] text-zinc-300 cursor-pointer">
-        <input type="checkbox" checked={radio.english} onChange={(e) => radio.setEnglish(e.target.checked)} className="accent-amber-400" />
-        Karaoke: show the English line
+      <label className="zb-row-ctl">
+        <span>Karaoke in English</span>
+        <input type="checkbox" checked={radio.english} onChange={(e) => radio.setEnglish(e.target.checked)} />
       </label>
       <MusicCredits />
     </div>
@@ -270,27 +230,30 @@ const MusicCredits: React.FC = () => {
   useRadio();
   const [open, setOpen] = useState(false);
   return (
-    <div className="text-[10px] text-zinc-400">
+    <>
       <button
+        type="button"
+        className="zb-row-ctl"
+        aria-expanded={open}
         onClick={() => {
           setOpen(!open);
           void radio.loadManifest();
         }}
-        className="underline cursor-pointer"
       >
-        {open ? 'Hide music credits' : 'Music credits'}
+        <span>Music credits</span>
+        <span className="zb-row-val">{open ? '−' : '+'}</span>
       </button>
       {open && (
-        <div id="radio-credits" className="mt-1 max-h-48 overflow-y-auto space-y-1.5 pr-1">
+        <div id="radio-credits" className="zb-en" style={{ padding: '0 14px 12px', fontSize: 12, lineHeight: 1.5, userSelect: 'text' }}>
           <div>All radio music is original to ZǒuBa: arrangements of public-domain melodies and new compositions, synthesised in code. No third-party recordings.</div>
           {radio.stations().map((st) => (
-            <div key={st.id}>
-              <div className="text-zinc-200 font-bold">
+            <div key={st.id} style={{ marginTop: 8 }}>
+              <div style={{ color: 'var(--zb-text)', fontWeight: 600 }}>
                 {st.cn} {st.en}
               </div>
               {st.tracks.map((t) => (
-                <div key={t.id} className="pl-2">
-                  <span className="text-zinc-200">
+                <div key={t.id}>
+                  <span style={{ color: 'var(--zb-text-2)' }}>
                     {t.cn} {t.title}
                   </span>{' '}
                   ({t.instruments}). Melody: {t.credit.melody}.{t.credit.lyrics ? ` Lyrics: ${t.credit.lyrics}.` : ''}
@@ -300,6 +263,6 @@ const MusicCredits: React.FC = () => {
           ))}
         </div>
       )}
-    </div>
+    </>
   );
 };

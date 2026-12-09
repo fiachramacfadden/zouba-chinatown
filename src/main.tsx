@@ -4,6 +4,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
+import { ErrorBoundary, SystemStates } from './ui/states';
 
 // Automated test browsers (navigator.webdriver) and every local build (localhost, used only by
 // development and tests) stay silent; add ?sound to a local URL to hear it. The browser voice goes
@@ -66,6 +67,9 @@ fetch('/api/build', { cache: 'no-store' })
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
+    <SystemStates />
   </React.StrictMode>
 );

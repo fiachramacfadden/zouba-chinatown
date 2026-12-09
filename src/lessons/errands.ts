@@ -48,7 +48,7 @@ export const ERRANDS: ErrandDef[] = [
       kind: 'talk',
       who: 'Uncle Lim',
       place: { spot: 'npc-bakkwa', caption: 'Uncle Lim · bak kwa', r: 5 },
-      text: "Find out the price of bak kwa at Uncle Lim's for Mum",
+      text: "Get Mum the price of bak kwa at Uncle Lim's",
       hl: '多少钱',
       beats: [
         { line: L('Uncle Lim', '你好！', 'nǐ hǎo!', 'Hello!') },
@@ -71,7 +71,7 @@ export const ERRANDS: ErrandDef[] = [
       kind: 'talk',
       who: 'Tian Tian auntie',
       place: { spot: 'stall-tiantian', caption: 'Tian Tian #10', r: 6.5 },
-      text: 'Order a takeaway chicken rice at Tian Tian for your cousin',
+      text: 'Order takeaway chicken rice at Tian Tian for your cousin',
       hl: '打包',
       beats: [
         { line: L('Tian Tian auntie', '要什么？', 'yào shén me?', 'What would you like?', false) },
@@ -99,14 +99,14 @@ export const ERRANDS: ErrandDef[] = [
     id: 'teacher-bus',
     from: 'Mdm Ng',
     fromCn: T,
-    msg: L(T, '明天我去港湾。我坐几号巴士？你看看巴士站。', 'míng tiān wǒ qù gǎng wān. wǒ zuò jǐ hào bā shì? nǐ kàn kan bā shì zhàn.', "Tomorrow I'm going to HarbourFront. Which bus do I take? Have a look at the bus stop."),
+    msg: L(T, '明天我去港湾。我坐几号巴士？你看看巴士站。', 'míng tiān wǒ qù gǎng wān. wǒ zuò jǐ hào bā shì? nǐ kàn kan bā shì zhàn.', "Tomorrow I go to HarbourFront. Which bus? Look at the bus stop."),
     after: ['bus'],
     uses: ['gangwan', 'jihao', 'bashi', 'bashizhan', 'bus80'],
     task: {
       kind: 'talk',
       who: '黄老师 (by text)',
       place: { spot: 'npc-bus-auntie', caption: 'Bus stop · South Bridge Rd', r: 7 },
-      text: 'Read the route board at the South Bridge Road bus stop',
+      text: 'Read the route board at the South Bridge Road stop',
       hl: '几号',
       beats: [
         { line: L('Route board', '八十号：港湾', 'bā shí hào: gǎng wān', 'Service 80: HarbourFront') },

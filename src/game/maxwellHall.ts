@@ -467,7 +467,8 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
 
   const beige = floorTileTex([186, 150, 112], '#6e5640', 3);
   beige.repeat.set(39.2 / 1.2, (HALL_HALF_LEN * 2) / 1.2);
-  const terra = floorTileTex([172, 128, 92], '#634631', 5);
+  // terracotta quarry tiles under the table zones, beige aisles (accuracy AUDIT, Maxwell floor; Commons photos 2019-2025)
+  const terra = floorTileTex([160, 92, 64], '#5a3626', 5);
   terra.repeat.set(5.0 / 1.2, 64 / 1.2);
 
   // ---------------- Floors ----------------

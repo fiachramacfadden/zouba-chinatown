@@ -1,32 +1,16 @@
 import React, { useEffect, useRef } from 'react';
-import { Volume2 } from 'lucide-react';
+import { Mic, Volume2 } from 'lucide-react';
 
 /*
  * HeadCard: the one "say this word" card, pinned just above the player's head.
- * Flat dark card, hanzi + pinyin + meaning, a tiny tone-contour glyph, and a measuring strip
- * (live mic level while SPACE is held, then score meter + tone overlay).
+ * A speech bubble (src/ui/ui.css) with its tail on you: hanzi, pinyin and a tiny tone contour under it,
+ * the meaning as a quiet third line, then a measuring strip (live mic level while Space is held, then
+ * the score meter and your pitch over the target tone). Layout: src/ui/ui-learn.css (.hc-*).
  */
 
-export const HC_PASS = '#5fd38a';
-export const HC_FAIL = '#ff7b6b';
-const SANS = "'Plus Jakarta Sans', system-ui, sans-serif";
-const BG = 'rgba(0,0,0,0.72)';
-
-const CSS = `
-@keyframes hc-in { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
-@keyframes hc-out { from { opacity: 1; transform: none } to { opacity: 0; transform: translateY(-6px) } }
-@keyframes hc-check { from { stroke-dashoffset: 14 } to { stroke-dashoffset: 0 } }
-@keyframes hc-dot { 0%,100% { opacity: 1 } 50% { opacity: 0.3 } }
-.hc-in { animation: hc-in 180ms cubic-bezier(0.2,0.8,0.2,1) both }
-.hc-out { animation: hc-out 180ms ease-in 900ms both }
-.hc-fill { transition: transform 420ms cubic-bezier(0.2,0.8,0.2,1), background-color 200ms ease-out }
-@media (prefers-reduced-motion: reduce) {
-  .hc-in, .hc-out { animation-name: none !important }
-  .hc-out { opacity: 0; transition: opacity 1ms 900ms }
-  .hc-fill { transition: none !important }
-  .hc-card svg path { animation: none !important }
-}
-`;
+// One accent: a pass is the accent, a miss is a quiet white (the names are kept for the files that import them).
+export const HC_PASS = '#f2b33d';
+export const HC_FAIL = 'rgba(255,255,255,0.74)';
 
 /* ---------------------------------------------------------------- head anchor */
 
@@ -77,23 +61,9 @@ export const HeadCard: React.FC<{
   const ref = useRef<HTMLDivElement | null>(null);
   useHeadAnchor(ref);
   return (
-    <div
-      id={id}
-      ref={ref}
-      {...rest}
-      className="hc-card fixed left-0 top-0 z-40 select-none"
-      style={{ willChange: 'transform', transform: 'translate(-9999px,-9999px)' }}
-    >
-      <style>{CSS}</style>
-      <div
-        className={leaving ? 'hc-out' : 'hc-in'}
-        style={{ zoom: 'clamp(1, calc(var(--hud, 1.35) * 0.78), 1.12)' as unknown as number, fontFamily: SANS }}
-      >
-        <div className="pointer-events-auto text-white" style={{ width: 248, background: BG, borderRadius: 8, padding: '12px 14px 11px' }}>
-          {children}
-        </div>
-        {/* caret */}
-        <div className="mx-auto" style={{ width: 0, height: 0, borderLeft: '6px solid transparent', borderRight: '6px solid transparent', borderTop: `6px solid ${BG}` }} />
+    <div id={id} ref={ref} {...rest} className="hc-card fixed left-0 top-0 z-40 select-none" style={{ willChange: 'transform', transform: 'translate(-9999px,-9999px)', paddingBottom: 8 }}>
+      <div className={`zb-bubble hc-bubble${leaving ? ' hc-out' : ''}`} data-tail="down">
+        {children}
       </div>
     </div>
   );
@@ -110,45 +80,34 @@ export const WordRow: React.FC<{ hanzi: string; pinyin: string; english: string;
 }) => {
   const tones = tonesOf(pinyin, hanzi.length);
   return (
-    <div className="flex items-center gap-3">
-      <span className="font-cn leading-none shrink-0" style={{ fontSize: hanzi.length > 2 ? 34 : 42, fontWeight: 900, letterSpacing: '0.02em' }}>
+    <div className="hc-word">
+      <span className="zb-bubble-hz" lang="zh-Hans" data-size={[...hanzi].length <= 4 ? 'word' : undefined}>
         {hanzi}
       </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          <span className="text-[17px] font-bold leading-none whitespace-nowrap">{pinyin}</span>
-          <ToneGlyph tones={tones} />
-        </div>
-        <div className="text-[12px] leading-tight mt-1 text-white/55 truncate">{english}</div>
-      </div>
-      {status ?? (onListen && (
-        <button
-          onClick={onListen}
-          className="w-6 h-6 -mr-1 flex items-center justify-center shrink-0 cursor-pointer text-white/45 hover:text-white"
-          title="Listen"
-          aria-label="Listen"
-        >
-          <Volume2 className="w-[15px] h-[15px]" />
-        </button>
-      ))}
+      <span className="zb-bubble-py hc-py">
+        {pinyin} <ToneGlyph tones={tones} />
+      </span>
+      <span className="zb-bubble-en">{english}</span>
+      {status ? (
+        <span className="hc-corner">{status}</span>
+      ) : (
+        onListen && (
+          <button type="button" onClick={onListen} className="hc-corner hc-listen" title="Listen" aria-label="Listen">
+            <Volume2 size={15} strokeWidth={1.75} />
+          </button>
+        )
+      )}
     </div>
   );
 };
 
-/** Subtle keycap, e.g. SPACE / 1. */
-export const Keycap: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <span
-    className="inline-flex items-center justify-center leading-none text-white/80 align-middle"
-    style={{ minWidth: 18, height: 17, padding: '0 5px', fontSize: 9.5, fontWeight: 700, letterSpacing: '0.06em', border: '1px solid rgba(255,255,255,0.28)', borderBottomWidth: 2, borderRadius: 4 }}
-  >
-    {children}
-  </span>
-);
+/** A key hint (the shared look: src/ui/ui.css .zb-k). */
+export const Keycap: React.FC<{ children: React.ReactNode }> = ({ children }) => <span className="zb-k zb-k-keep">{children}</span>;
 
 /** The animated check used on a pass. */
 export const Check: React.FC = () => (
   <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
-    <path d="M2.5 7.4l2.8 2.8L11.5 4" fill="none" stroke={HC_PASS} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="14" style={{ animation: 'hc-check 260ms ease-out 120ms both' }} />
+    <path d="M2.5 7.4l2.8 2.8L11.5 4" fill="none" stroke={HC_PASS} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="14" className="hc-check" />
   </svg>
 );
 
@@ -255,13 +214,13 @@ export function drawLevel(canvas: HTMLCanvasElement | null, history: number[]) {
 }
 
 export const LevelStrip = React.forwardRef<HTMLCanvasElement, { dim?: boolean }>(({ dim }, ref) => (
-  <canvas ref={ref} className="block w-full" style={{ height: 22, opacity: dim ? 0.3 : 1, transition: 'opacity 160ms ease-out' }} />
+  <canvas ref={ref} className="hc-level" data-dim={dim ? '' : undefined} />
 ));
 LevelStrip.displayName = 'LevelStrip';
 
 /* ---------------------------------------------------------------- result */
 
-/** Slim score meter with a hairline pass tick. */
+/** Slim score meter with a tick at the pass mark. */
 export const ScoreMeter: React.FC<{ score: number; pass: number; passed: boolean }> = ({ score, pass, passed }) => {
   const [shown, setShown] = React.useState(0);
   useEffect(() => {
@@ -269,15 +228,12 @@ export const ScoreMeter: React.FC<{ score: number; pass: number; passed: boolean
     return () => cancelAnimationFrame(r);
   }, [score]);
   return (
-    <div className="flex items-center gap-2.5">
-      <div className="relative flex-1 h-[3px]" style={{ background: 'rgba(255,255,255,0.14)', borderRadius: 2 }}>
-        <div
-          className="hc-fill absolute inset-0 origin-left"
-          style={{ transform: `scaleX(${shown / 100})`, background: passed ? HC_PASS : HC_FAIL, borderRadius: 2 }}
-        />
-        <div className="absolute w-px bg-white/80" style={{ left: `${pass}%`, top: -4, bottom: -4 }} title={`${pass}% to pass`} />
+    <div className="hc-meter">
+      <div className="hc-track">
+        <div className="hc-fill" style={{ transform: `scaleX(${shown / 100})`, background: passed ? HC_PASS : HC_FAIL }} />
+        <div className="hc-tick" style={{ left: `${pass}%` }} title={`${pass}% to pass`} />
       </div>
-      <span className="text-[12px] font-bold tabular-nums leading-none w-7 text-right" style={{ color: passed ? HC_PASS : HC_FAIL }}>
+      <span className="zb-num hc-score" style={{ color: passed ? HC_PASS : HC_FAIL }}>
         {score}
       </span>
     </div>
@@ -346,7 +302,7 @@ export const ToneOverlay: React.FC<{ pinyin: string; count: number; pitch?: Pitc
 
 const SHAPE: Record<number, string> = { 1: 'stays high', 2: 'rises', 3: 'dips', 4: 'falls', 5: 'is light' };
 
-/** One short line on a miss, e.g. "Tone 3 dips — try again". */
+/** One short line on a miss, e.g. "Tone 3 dips". */
 export function missLine(
   syllables: { hanzi: string; target: string; heard: string | null; issue: string }[] | undefined,
   fallback: string
@@ -354,12 +310,12 @@ export function missLine(
   const bad = syllables?.find((s) => s.issue === 'tone') ?? syllables?.find((s) => s.issue !== 'ok');
   if (bad) {
     const tone = tonesOf(bad.target, 1)[0];
-    if (bad.issue === 'tone') return `Tone ${tone} ${SHAPE[tone]} — try again`;
-    if (bad.issue === 'missing') return `Say all of it — try again`;
-    if (bad.heard) return `Heard ${bad.heard}, not ${bad.target} — try again`;
+    if (bad.issue === 'tone') return `Tone ${tone} ${SHAPE[tone]}`;
+    if (bad.issue === 'missing') return 'Say all of it';
+    if (bad.heard) return `Heard ${bad.heard}, not ${bad.target}`;
   }
   const first = (fallback || '').split(/(?<=[.!?。])\s/)[0].trim();
-  return first && first.length <= 60 ? first : 'Not quite — try again';
+  return first && first.length <= 60 ? first : 'Not quite';
 }
 
 /** The word card before any attempt (e.g. the 走 gate): pressing SPACE opens the live card listening. */
@@ -384,9 +340,10 @@ export const IdleWordCard: React.FC<{ hanzi: string; pinyin: string; english: st
   return (
     <HeadCard data-target-hanzi={hanzi}>
       <WordRow hanzi={hanzi} pinyin={pinyin} english={english} onListen={onListen} />
-      <div className="mt-2.5 flex items-center text-[11.5px] leading-tight min-h-[17px]">
-        <button onClick={onSpeak} className="flex items-center gap-1.5 text-white/50 hover:text-white/80 cursor-pointer">
-          Hold <Keycap>SPACE</Keycap>
+      <div className="hc-foot">
+        <button type="button" onClick={onSpeak} className="zb-act" aria-label="Hold Space and say it">
+          <Keycap>Space</Keycap>
+          <Mic size={16} strokeWidth={1.75} />
         </button>
       </div>
     </HeadCard>

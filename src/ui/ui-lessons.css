@@ -1,0 +1,567 @@
+/* Styles for one area of the UI, built on the tokens and primitives in ./ui.css. */
+
+/* ------------------------------------------------------------------ lessons, the teacher, the class (src/components/lessons) */
+
+/* a lesson step or a small check: the shared dock, capped to a reading width */
+.ls-dock {
+  width: max-content;
+  max-width: min(520px, calc(100vw - 24px));
+}
+/* the one small card of a lesson step: reading text, so left-aligned */
+.ls-card {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: min(300px, calc(100vw - 24px));
+  max-height: 44vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  text-align: left;
+  color: var(--zb-text);
+  font: 500 var(--zb-t-15) / 1.45 var(--zb-font);
+}
+.ls-card::-webkit-scrollbar {
+  display: none;
+}
+.ls-title {
+  font: 600 var(--zb-t-15) / 1.35 var(--zb-font);
+  margin-bottom: 4px;
+}
+.ls-title .zb-hz {
+  font-size: var(--zb-t-18);
+}
+.ls-text {
+  margin: 0;
+  font: 500 var(--zb-t-15) / 1.5 var(--zb-font);
+  color: var(--zb-text-2);
+  text-wrap: pretty;
+}
+.ls-text[data-quiet] {
+  margin-top: 8px;
+  font-size: var(--zb-t-13);
+  color: var(--zb-text-3);
+}
+* + .ls-text {
+  margin-top: 8px;
+}
+/* long notes are held to a few lines (the whole text is in the title, and in the phone) */
+.ls-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+.ls-clamp[data-lines='4'] {
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+}
+
+/* progress through a lesson: small dots, straight on the world */
+.ls-dots {
+  display: flex;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: 99px;
+  background: var(--zb-ink);
+}
+.ls-dots > i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--zb-raise-2);
+}
+.ls-dots > i[data-on] {
+  background: var(--zb-text);
+}
+
+/* a spoken line inside a card or a subtitle */
+.ls-lines {
+  display: grid;
+  gap: 8px;
+}
+.ls-who {
+  font: 500 var(--zb-t-12) / 1.3 var(--zb-font);
+  color: var(--zb-text-3);
+  margin-bottom: 2px;
+}
+.ls-line-hz {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--zb-font-hz);
+  text-align: inherit;
+  cursor: pointer;
+}
+.zb-sub .ls-line-hz {
+  margin: 0 auto;
+}
+.ls-line-py {
+  display: block;
+  font: 500 var(--zb-t-13) / 1.35 var(--zb-font);
+}
+.ls-line-en {
+  font: 500 var(--zb-t-13) / 1.35 var(--zb-font);
+  color: var(--zb-text-3);
+}
+.zb-sub .ls-line-en {
+  color: var(--zb-text-2);
+  font-size: var(--zb-t-15);
+}
+.ls-example {
+  display: block;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* a word being taught: hanzi, pinyin, meaning (one alone is large) */
+.ls-words {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 22px;
+}
+.ls-word {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 72px;
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 0;
+  background: none;
+  color: var(--zb-text);
+  font-family: var(--zb-font);
+  text-align: center;
+  cursor: pointer;
+}
+.ls-word.zb-card {
+  padding: 12px 24px 14px;
+  background: var(--zb-ink);
+}
+.ls-word-hz {
+  font-family: var(--zb-font-hz);
+  font-weight: 500;
+  font-size: var(--zb-t-28);
+  line-height: 1.2;
+}
+.ls-word[data-big] .ls-word-hz {
+  font-size: var(--zb-t-44);
+  font-weight: 700;
+  line-height: 1.15;
+}
+.ls-word-py {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 500 var(--zb-t-15) / 1.3 var(--zb-font);
+}
+.ls-word-en {
+  font: 500 var(--zb-t-13) / 1.35 var(--zb-font);
+  color: var(--zb-text-3);
+}
+.ls-word-note {
+  max-width: 34ch;
+  margin-top: 6px;
+  font: 500 var(--zb-t-13) / 1.4 var(--zb-font);
+  color: var(--zb-text-2);
+  text-wrap: pretty;
+}
+
+/* a shop sign a question is about */
+.ls-sign {
+  padding: 8px 18px 10px;
+  border-radius: var(--zb-r-s);
+  font-weight: 700;
+  font-size: var(--zb-t-28);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* the walk keys beside a pill */
+.ls-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  align-self: center;
+}
+
+.ls-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  background: var(--zb-raise-2);
+  color: var(--zb-text);
+  font-weight: 500;
+  line-height: 1;
+}
+.ls-avatar[data-live] {
+  background: var(--zb-acc);
+  color: var(--zb-on-acc);
+}
+
+/* top right, under the clock and the money: the task's words, a text from the teacher */
+.ls-side {
+  position: fixed;
+  top: calc(92px + var(--zb-safe-t));
+  right: 16px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: min(300px, calc(100vw - 32px));
+  font-family: var(--zb-font);
+  color: var(--zb-text);
+}
+.ls-side-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  padding: 4px;
+  border-radius: var(--zb-r-m);
+  background: var(--zb-ink);
+}
+.ls-side-card .zb-chip {
+  animation: none;
+  background: none;
+  padding: 6px 10px;
+}
+.ls-toast {
+  display: block;
+  padding: 10px 12px 8px 14px;
+}
+.ls-toast {
+  position: relative;
+  padding-right: 40px;
+}
+.ls-toast-x {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}
+.ls-toast .ls-text {
+  font-size: var(--zb-t-13);
+  line-height: 1.4;
+}
+
+/* ------------------------------------------------------------------ the class (Z) */
+.cl-hud {
+  position: fixed;
+  top: calc(14px + var(--zb-safe-t));
+  left: 50%;
+  z-index: 30;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 24px);
+  font-family: var(--zb-font);
+  pointer-events: none;
+  user-select: none;
+}
+.cl-hud > * {
+  pointer-events: auto;
+}
+.cl-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 12px;
+  border-radius: 99px;
+  background: var(--zb-ink);
+  color: var(--zb-text);
+  font: 500 var(--zb-t-13) / 1 var(--zb-font);
+}
+.cl-bar .ls-dots {
+  background: none;
+  padding: 0 4px;
+}
+.cl-bar .zb-icon {
+  background: none;
+  animation: none;
+}
+
+/* ------------------------------------------------------------------ the teacher's page in the phone */
+.ta-app {
+  font-family: var(--zb-font);
+  color: var(--zb-text);
+}
+.ta-label {
+  margin: 14px 0 4px;
+  font: 500 var(--zb-t-12) / 1.3 var(--zb-font);
+  color: var(--zb-text-3);
+}
+.ta-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--zb-r-m);
+  background: none;
+  color: inherit;
+  font-family: var(--zb-font);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+.ta-row:disabled {
+  cursor: default;
+}
+.ta-row[data-on] {
+  background: var(--zb-raise);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ta-row:not(:disabled):hover {
+    background: var(--zb-raise);
+  }
+}
+.ta-row[data-dim] {
+  opacity: 0.45;
+}
+.ta-row-hz {
+  font-family: var(--zb-font-hz);
+  font-size: var(--zb-t-15);
+  line-height: 1.3;
+}
+.ta-row-sub {
+  font: 500 var(--zb-t-12) / 1.3 var(--zb-font);
+  color: var(--zb-text-3);
+}
+.ta-row-fig {
+  flex: none;
+  margin-left: auto;
+  font: 500 var(--zb-t-12) / 1 var(--zb-font);
+  font-variant-numeric: tabular-nums;
+  color: var(--zb-text-3);
+}
+.ta-row-fig[data-acc] {
+  color: var(--zb-acc);
+}
+.ta-seg {
+  display: flex;
+  gap: 4px;
+}
+.ta-seg > button {
+  flex: 1;
+  min-height: 36px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--zb-r-s);
+  background: var(--zb-raise);
+  color: var(--zb-text-2);
+  font: 500 var(--zb-t-12) / 1 var(--zb-font);
+  cursor: pointer;
+}
+.ta-seg > button[data-on] {
+  background: var(--zb-acc);
+  color: var(--zb-on-acc);
+}
+@media (pointer: coarse) {
+  .ta-seg > button {
+    min-height: 44px;
+  }
+}
+
+/* ------------------------------------------------------------------ missions (src/components/missions) */
+.ms-marker-lab {
+  margin-bottom: 4px;
+  padding: 3px 8px 4px;
+  border-radius: var(--zb-r-s);
+  background: var(--zb-ink);
+  color: var(--zb-text);
+  font: 500 var(--zb-t-12) / 1.2 var(--zb-font);
+  white-space: nowrap;
+}
+.ms-marker {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  background: var(--zb-acc);
+  color: var(--zb-on-acc);
+  transform: rotate(45deg);
+}
+.ms-marker[data-done] {
+  background: var(--zb-text-3);
+}
+.ms-marker > span {
+  transform: rotate(-45deg);
+  font: 700 13px / 1 var(--zb-font-hz);
+}
+.ms-marker-dist {
+  margin-top: 5px;
+  font: 600 var(--zb-t-12) / 1 var(--zb-font);
+  font-variant-numeric: tabular-nums;
+  color: var(--zb-text);
+  text-shadow: var(--zb-halo);
+}
+/* a mission card that waits for you: briefing, fail, summary */
+.ms-brief {
+  box-sizing: border-box;
+  max-width: min(520px, calc(100vw - 24px));
+  padding: 12px 18px 14px;
+  border-radius: var(--zb-r-m);
+  background: var(--zb-ink);
+  color: var(--zb-text);
+  font-family: var(--zb-font);
+  text-align: center;
+  animation: zb-rise var(--zb-in) var(--zb-ease) both;
+}
+.ms-brief-label {
+  font: 500 var(--zb-t-13) / 1.3 var(--zb-font);
+  color: var(--zb-text-3);
+}
+.ms-brief-main {
+  margin-top: 2px;
+  font: 600 var(--zb-t-18) / 1.35 var(--zb-font);
+  text-wrap: balance;
+}
+.ms-brief-words {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 16px;
+  margin-top: 8px;
+}
+.ms-brief-words .zb-hz {
+  font-size: var(--zb-t-22);
+}
+.ms-brief-words .zb-en {
+  margin-left: 6px;
+  font-size: var(--zb-t-13);
+}
+/* the end of a mission: the reward, large, on the world; the phrases you used as chips */
+.ms-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: var(--zb-font);
+  color: var(--zb-text);
+  text-align: center;
+}
+.ms-done-name {
+  font: 600 var(--zb-t-15) / 1.3 var(--zb-font);
+  color: var(--zb-text);
+  animation: zb-rise var(--zb-in) var(--zb-ease) both;
+}
+.ms-done-name .zb-hz {
+  font-size: var(--zb-t-22);
+  font-weight: 700;
+}
+.ms-done-cash {
+  margin-top: 2px;
+  font: 800 64px / 1 var(--zb-font);
+  letter-spacing: -0.02em;
+  color: var(--zb-acc);
+  animation: ms-cash 420ms var(--zb-ease) both;
+}
+.ms-done-bonus {
+  margin-top: 6px;
+  font: 600 var(--zb-t-13) / 1.3 var(--zb-font);
+  color: var(--zb-text-2);
+}
+.ms-done-words {
+  margin-top: 14px;
+}
+.ms-done-words .zb-chip {
+  animation-delay: calc(120ms + var(--i, 0) * 60ms);
+}
+@keyframes ms-cash {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.92);
+  }
+}
+/* the summary is the moment: the banner and the badge toast do not talk over it */
+body:has(#mission-card[data-view='summary']) :is(#hud-banner, .zb-badge-toast) {
+  display: none;
+}
+@media (max-width: 520px) {
+  .ms-done-cash {
+    font-size: 52px;
+  }
+}
+.ms-keypad {
+  display: flex;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--zb-r-m);
+  background: var(--zb-ink);
+}
+.ms-keypad > span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 44px;
+  border-radius: var(--zb-r-s);
+  background: var(--zb-raise);
+  color: var(--zb-text);
+  font: 600 var(--zb-t-22) / 1 var(--zb-font);
+  font-variant-numeric: tabular-nums;
+}
+/* the story's fiction notice: a full page, read once */
+.ms-notice {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--zb-ink-solid);
+  color: var(--zb-text);
+  font-family: var(--zb-font);
+  overflow-y: auto;
+}
+.ms-notice-body {
+  width: min(600px, 100%);
+  animation: zb-rise var(--zb-in) var(--zb-ease) both;
+}
+.ms-notice-body h2 {
+  margin: 0;
+  font: 600 26px / 1.2 var(--zb-font);
+  text-wrap: balance;
+}
+.ms-notice-body p {
+  margin: 12px 0 0;
+  max-width: 65ch;
+  font: 500 var(--zb-t-15) / 1.6 var(--zb-font);
+  color: var(--zb-text-2);
+}
+.ms-notice-cn {
+  margin-top: 24px;
+}
+.ms-notice-cn .zb-hz {
+  font-size: var(--zb-t-18);
+  line-height: 1.5;
+}
+.ms-notice-cn .zb-py {
+  margin-top: 2px;
+  font-size: var(--zb-t-13);
+  color: var(--zb-text-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ms-brief,
+  .ms-notice-body {
+    animation: none !important;
+  }
+}
