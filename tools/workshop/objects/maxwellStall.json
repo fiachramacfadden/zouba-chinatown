@@ -216,12 +216,13 @@
   "2024 (11): a queue pole with a card -> a 0.97 m stanchion with a two-sided 'Please Q here' card at the counter's end (named stalls and 30% of the others)"
  ],
  "fallsShort": [
-  "Seen only in the workshop (software WebGL, open daylight, no roof over it). The interior is lit by the sky here; in the hall it needs the lighting agent's lights at the tube positions (maxwellHall out.stallTubes) to read as 'brightly lit from inside'. The night frames use workshop point lights at those positions.",
-  "The tall lit menu panel that fills the side of many real stalls (2024 (07): about 1.0 x 1.3 m with thirty dishes) is not built: the game's counter runs the full width of the bay. Boards show at most six to eight dishes because that is what each stall's data lists.",
+  "Second pass (after the owner's review of the aisle sheet): this bay now differs from its neighbours (fascia size, height, tilt, frame; shutter-box cream; side panel; faded menu at 40% of stalls) and has stock out in front of it (stallSpill.ts); a named stall carries an invented press board. See maxwellAisle.jpg for the bay among the others.",
+  "Seen only in the workshop, alone in open daylight with no roof over it; the hall sheets now use the hall's own light field (am-realism) and the game's eye adaptation, this single-bay sheet does not. The night frames use workshop point lights at the tube positions.",
+  "Second pass: a tall lit menu panel beside the counter is now built at about a third of the stalls (bayPlan().sidePanel), but at 0.62 m wide with at most ten dishes, smaller than the 1.0 x 1.3 m, thirty-dish panel in 2024 (07); the stall data lists six to eight dishes.",
   "Lightbox artwork is the game's own painted sign for each stall at 512 x 170 px (it was 640 x 214): about 5 mm a pixel, soft from under 1.5 m. Real fascias are denser and busier, with many dish photographs and phone numbers.",
   "Stall names with only two or three dishes leave most of the menu strip empty; a named stall whose three dishes share one photograph shows that photograph three times.",
   "No orange column stands at the stall line: the game's roof is carried on columns behind the stalls, and that structure was not moved.",
-  "The stall interior has no ceiling grime, no extractor grease, no pipework or gas hose; the sink has a tap but no plumbing; cloths and bags are single shapes, not cloth simulation.",
+  "Second pass: grease film on the hood and spatter with soot on the tiles behind the burner are built; still no ceiling grime, pipework or gas hose; the sink has a tap but no plumbing; cloths and bags are single shapes.",
   "The hanging birds, chiller stock, crockery and cooking kit are the earlier close-up dressing, kept; new in this pass are the shell, lightboxes, boards, hood, sink, shelves, trays, bins, payment stand, cash box, queue pole, stools, drums, tubs, cloths, bags, the kopi stall's sock filters and mug rack.",
   "Level 2 draws the trade kit as plain shapes without glass or labels; the change to level 1 is visible as a pop at the zone boundary (11 to 16 m by graphics tier).",
   "The QR card is a made-up pattern, the payment tabs are unlabelled colours and every drink label is invented; nothing was checked against a real stall's notices."
