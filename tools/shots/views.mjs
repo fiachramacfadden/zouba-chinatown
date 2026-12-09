@@ -35,6 +35,9 @@ for (const v of views) {
       z.camera.position.set(V.x, V.h, V.z);
       z.camera.lookAt(V.x + dx * 10, V.h + Math.tan(V.pitch) * 10, V.z + dz * 10);
       z.skyDome && z.skyDome.mesh.position.copy(z.camera.position);
+      // the engine moves the sun's shadow box from its own updateCamera: without this every view away
+      // from the start point is drawn with no sun shadows at all
+      z.updateSunShadowFollow && z.updateSunShadowFollow();
     };
   }, v);
   await new Promise((r) => setTimeout(r, v.wait ?? 6000));
