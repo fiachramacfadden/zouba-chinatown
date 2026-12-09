@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { MatKey } from './types';
 import { DRIVE } from './types';
-import { G, Kit, ax, bezel, box, cmat, cyl, decal, lathe, path, prism, rbox, ribbon, rng, rrect, sstep, tex, tube } from './seats';
+import { G, Kit, ax, bezel, box, cmat, cyl, decal, lathe, path, prism, rbox, ribbon, rng, rrect, screenIn, shelfTop, sstep, tex, tube } from './seats';
 import type { V3 } from './seats';
 import { M4, SCR, dashPoint, deckY, frame, key, label, mScreen, px } from './dash';
 
@@ -224,21 +224,23 @@ export function buildTaxiKit(k: Kit) {
   }
   // ---- in-car camera pod by the mirror
   {
-    const M = frame([0.1, 1.318, 0.345], [0.1, -0.5, -1]);
+    const cy = screenIn(0.1, 0.37) + 0.003 - 1.335;
+    const M = frame([0.1, 1.318 + cy, 0.345], [0.1, -0.5, -1]);
     k.put('blackSatin', box(ax(-0.03, 0.03, 2, 0.012, 2), ax(-0.018, 0.018, 1, 0.012, 2), ax(-0.03, 0, 1, 0.01, 2), 0.012).xf(M));
     k.put('blackGloss', lathe([[0.0105, 0], [0.0105, 0.002], [0.0085, 0.0034], [0.0, 0.0044]], hero ? 20 : 8).cr(50).rx(Math.PI / 2).at(-0.008, 0, 0).xf(M));
     if (hero) { k.put('satinMetal', lathe([[0.0118, 0], [0.0118, 0.0018], [0.0106, 0.0024]], 20).rx(Math.PI / 2).at(-0.008, 0, 0).xf(M)); k.put('emitRed', cyl(0.0016, 0.0008, 8).rx(Math.PI / 2).at(0.014, 0.006, 0).xf(M)); k.put('primerBlack', rbox(0.006, 0.0014, 0.0006, 0, 1, 1).at(0.014, -0.006, 0.0002).xf(M)); }
-    k.put('blackGrain', tube([[0.1, 1.335, 0.37], [0.1, 1.322, 0.36]], 0.007, 8));
+    k.put('blackGrain', tube([[0.1, 1.335 + cy, 0.37], [0.1, 1.322 + cy, 0.36]], 0.007, 8));
   }
   // ---- air freshener card hanging from the mirror stalk
   {
-    const P = path([[0.004, 1.318, 0.325], [0.008, 1.27, 0.318], [0.006, 1.215, 0.322]], 10);
+    const dy = screenIn(0, 0.342) - 1.338;
+    const P = path([[0.004, 1.318 + dy, 0.325], [0.008, 1.27 + dy, 0.318], [0.006, 1.215 + dy, 0.322]], 10);
     k.put('whitePlastic', tube(P, 0.0006, 4, false));
-    k.put(mPrint(), decal(0.07, 0.095, prn('fresh')).ry(Math.PI + 0.5).at(0.006, 1.176, 0.322));
+    k.put(mPrint(), decal(0.07, 0.095, prn('fresh')).ry(Math.PI + 0.5).at(0.006, 1.176 + dy, 0.322));
   }
   // ---- tissue box on the parcel shelf
   {
-    const M = T4(tr(-0.2, 1.0315, -1.68), rotX(0.1), rotY(0.18));
+    const M = T4(tr(-0.2, shelfTop(-1.68) + 0.043, -1.68), rotX(Math.atan((shelfTop(-1.73) - shelfTop(-1.63)) / 0.1)), rotY(0.18));
     const w = 0.23, h = 0.075, d = 0.118;
     const side = (g: G, m: THREE.Matrix4, n: keyof typeof PRN) => k.put(mPrint(), g.uvFit(prn(n)).xf(T4(M, m)));
     side(decal(w, d), T4(tr(0, h / 2, 0), rotX(-Math.PI / 2)), 'tissueTop');

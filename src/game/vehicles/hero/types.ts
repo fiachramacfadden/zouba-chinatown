@@ -33,6 +33,8 @@ export interface HeroPart {
   castShadow?: boolean;
   /** Draw after opaque parts (glass, lenses). */
   transparent?: boolean;
+  /** A part merged from several (lod.ts): the names of the parts it was made of. */
+  sources?: string[];
 }
 
 /** The shared driving position (the game's cockpit for the taxi; do not move). */

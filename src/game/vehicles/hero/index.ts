@@ -11,14 +11,31 @@ import { buildDecals } from './decals';
 import { buildWheel } from './wheels';
 import { buildInterior, wheelMatrix } from './interior';
 import { AXLE_F, AXLE_R, SPEC, WHEEL_Y } from './spec';
+import { LOD_SKIN, levelStats, nodeMatrix, planLevel, type HeroStats, type Lod, type LodPlan } from './lod';
 import type { HeroPart, NodeKey } from './types';
+
+export type { HeroStats, Lod } from './lod';
 
 export interface HeroOpts {
   /** 'surfaces': the three bare master patches (for the smoothness check). */
   stage?: 'surfaces' | 'full';
-  /** Chord tolerance of the tessellation in metres (hero 0.00015). */
+  /** Level of detail (lod.ts): 0 hero, 1 near, 2 mid, 3 far. Left out: the workshop's studio build, which is
+   *  level 0's parts with the skin at 0.15 mm and the tyres with their full tread (over a million triangles). */
+  lod?: Lod;
+  /** Chord tolerance and longest edge of the skin's tessellation in metres. Default: the level's own (LOD_SKIN). */
   tol?: number;
   maxLen?: number;
+  /** Level 0 only. 'full': tread blocks, sipes and raised sidewall lettering as geometry (39,000 triangles a
+   *  tyre; the studio default). 'near': the near level's tyre, grooved but plain (2,640), which is what keeps
+   *  level 0 inside its budget (the default when `lod` is 0). */
+  tyres?: 'full' | 'near';
+  /** Merge the parts by node and material (default: from level 1 down; the game also merges level 0). */
+  merge?: boolean;
+  /** Which nodes stay movable groups (default: all at level 0; front doors, steering wheel and wheels at 1;
+   *  wheels at 2; none at 3). The rest is baked into the body. */
+  keep?: LodPlan['keep'];
+  /** false: nothing casts a shadow and casters merge with the rest (the game casts the shadow from a stand-in). */
+  shadows?: boolean;
   plate?: string;
   sign?: 'TAXI' | 'HIRED' | 'BUSY';
 }
@@ -76,7 +93,14 @@ export const HINGES: Partial<Record<NodeKey, { p: [number, number, number]; axis
   fuelFlap: { p: [0.855, 0.95, -1.415], axis: [0, 1, 0], max: 1.6 },
 };
 
-export interface HeroCar { group: THREE.Group; nodes: Partial<Record<NodeKey, THREE.Group>>; tris: number; open(node: NodeKey, amount: number): void }
+export interface HeroCar {
+  group: THREE.Group;
+  nodes: Partial<Record<NodeKey, THREE.Group>>;
+  tris: number;
+  open(node: NodeKey, amount: number): void;
+  /** Triangles, draw calls, geometry and texture memory of what was built (filled in by buildHeroTaxi). */
+  stats?: HeroStats;
+}
 
 /** Assemble parts into node groups (each opening node pivots on its hinge). */
 export function assemble(parts: HeroPart[], override?: THREE.Material): HeroCar {
@@ -89,14 +113,9 @@ export function assemble(parts: HeroPart[], override?: THREE.Material): HeroCar 
       n.name = 'hero_' + k;
       const h = HINGES[k];
       if (h) n.position.set(...h.p);
-      const w = /^(wheel|hub)([FR])([LR])$/.exec(k);
-      if (w) {
-        // wheel and hub nodes sit on the wheel centre; right-hand ones are the left-hand build mirrored
-        const tr = w[2] === 'F' ? SPEC.trackFront : SPEC.trackRear;
-        n.position.set((w[3] === 'L' ? 1 : -1) * (tr / 2), WHEEL_Y, w[2] === 'F' ? AXLE_F : AXLE_R);
-        if (w[3] === 'R') n.scale.x = -1;
-      }
-      if (k === 'steeringWheel') wheelMatrix().decompose(n.position, n.quaternion, n.scale);
+      // wheel and hub nodes sit on the wheel centre (right-hand ones are the left-hand build mirrored); the
+      // steering wheel on its hub with the column's rake
+      if (/^(wheel|hub)[FR][LR]$/.test(k) || k === 'steeringWheel') nodeMatrix(k, wheelMatrix()).decompose(n.position, n.quaternion, n.scale);
       group.add(n);
       nodes[k] = n;
     }
@@ -128,13 +147,42 @@ export function assemble(parts: HeroPart[], override?: THREE.Material): HeroCar 
   return { group, nodes, tris, open };
 }
 
-export function buildHeroTaxi(o: HeroOpts & { override?: THREE.Material } = {}): HeroCar {
-  const shell = buildShell({ tol: o.tol, maxLen: o.maxLen });
-  const parts = [...shell.parts, ...buildLamps(shell.fine, shell.coarse), ...buildTrim(shell.fine, shell.coarse, { plate: o.plate ?? 'SHD 3187M', sign: o.sign ?? 'TAXI' }), ...buildDecals(shell.fine)];
+/** The builders of one level, one step at a time (the game spreads the steps over idle frames; each `yield`
+ *  names the step just finished). Returns the level's parts: dropped by `maxLod`, thinned and merged. */
+export function* heroLevelSteps(o: HeroOpts = {}): Generator<string, HeroPart[]> {
+  const lod = o.lod ?? 0, studio = o.lod === undefined;
+  const shell = buildShell({ tol: o.tol ?? (studio ? undefined : LOD_SKIN[lod].tol), maxLen: o.maxLen ?? (studio ? undefined : LOD_SKIN[lod].maxLen), lod });
+  yield 'shell';
+  const parts = [...shell.parts, ...buildLamps(shell.fine, shell.coarse)];
+  yield 'lamps';
+  parts.push(...buildTrim(shell.fine, shell.coarse, { plate: o.plate ?? 'SHD 3187M', sign: o.sign ?? 'TAXI', lod }));
+  yield 'trim';
+  if (lod <= 2) parts.push(...buildDecals(shell.fine));
   for (const front of [true, false]) for (const left of [true, false]) {
     const c: [number, number, number] = [(left ? 1 : -1) * ((front ? SPEC.trackFront : SPEC.trackRear) / 2), WHEEL_Y, front ? AXLE_F : AXLE_R];
-    parts.push(...buildWheel({ front, left, lod: 0, cover: true, rash: front && left }, c));
+    const wheel = buildWheel({ front, left, lod, cover: true, rash: front && left }, c);
+    if (lod === 0 && (o.tyres ?? (studio ? 'full' : 'near')) === 'near') {
+      const isTyre = (p: HeroPart) => typeof p.mat !== 'string' && p.mat.name === 'hero_tyreRubber';
+      const plain = buildWheel({ front, left, lod: 1, cover: true }, c).find(isTyre), i = wheel.findIndex(isTyre);
+      if (plain && i >= 0) wheel[i] = { ...plain, maxLod: 0 };
+    }
+    parts.push(...wheel);
+    yield 'wheel';
   }
-  parts.push(...buildInterior(0));
-  return assemble(parts, o.override);
+  parts.push(...buildInterior(lod));
+  yield 'cabin';
+  return planLevel(parts, { lod, merge: o.merge, keep: o.keep, shadows: o.shadows }, wheelMatrix(), shell.skin);
+}
+
+/** The parts of one level, ready for assemble(). */
+export function buildHeroParts(o: HeroOpts = {}): HeroPart[] {
+  const it = heroLevelSteps(o);
+  for (;;) { const r = it.next(); if (r.done) return r.value; }
+}
+
+export function buildHeroTaxi(o: HeroOpts & { override?: THREE.Material } = {}): HeroCar {
+  const parts = buildHeroParts(o);
+  const car = assemble(parts, o.override);
+  car.stats = levelStats(o.lod ?? 0, parts);
+  return car;
 }

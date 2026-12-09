@@ -3,6 +3,9 @@
 import * as THREE from 'three';
 import type { HeroPart, MatKey, NodeKey } from './types';
 import { DRIVE } from './types';
+import { behind, cast, type Frame } from './place';
+import { ROW, priusSkin } from './skin';
+import { LINES } from './panels';
 
 export type V3 = [number, number, number];
 export type P2 = [number, number];
@@ -468,12 +471,100 @@ export class Kit {
     for (const [key, e] of this.map) {
       if (!e.g.nt) continue;
       const p: HeroPart = { name: `${this.prefix}_${key.replace('hero_int_', '')}`, geometry: e.g.geo(), mat: e.mat, maxLod: this.lod };
-      if (e.node) { p.node = e.node; p.local = true; }
+      if (e.node) { p.node = e.node; p.local = e.node === 'steeringWheel'; }
       if (e.transparent) { p.transparent = true; p.castShadow = false; }
       out.push(p);
     }
     return out;
   }
+}
+
+// ---------------------------------------------------------------- fitting to the body shell
+// The cabin follows the shell by reading the skin (place.ts) instead of carrying its own copy of the body's shape.
+const frames = new Map<string, Frame>();
+/** Frame of the skin (left half) seen from the side at (z, y). */
+export function sideF(z: number, y: number): Frame {
+  const k = 's' + Math.round(z * 1e4) + ',' + Math.round(y * 1e4);
+  let f = frames.get(k);
+  if (!f) frames.set(k, (f = cast('side', z, y)));
+  return f;
+}
+/** Frame of the skin (left half, x >= 0) seen from above at (x, z). */
+export function topF(x: number, z: number): Frame {
+  const k = 't' + Math.round(x * 1e4) + ',' + Math.round(z * 1e4);
+  let f = frames.get(k);
+  if (!f) frames.set(k, (f = cast('top', x, z)));
+  return f;
+}
+/** A point `d` inside the skin at side-view position (z, y), on the left side. */
+export const sideIn = (z: number, y: number, d: number): V3 => behind(sideF(z, y), d);
+/** Thickness of the shell's roof lining below the roof skin. */
+export const LINING = 0.032;
+/** Height of the visible face of the roof lining at plan position (x, z). */
+export function liningY(x: number, z: number) { const f = topF(Math.abs(x), z); return f.p[1] - LINING / Math.max(0.6, f.n[1]); }
+/** Slope of the lining along the car at (x, z): dy/dz. */
+export function liningSlope(x: number, z: number, h = 0.04) { return (liningY(x, z + h) - liningY(x, z - h)) / (2 * h); }
+
+const SZ0 = -2.15, SNZ = 72, SY0 = 0.2, SNY = 25, SD = 0.05;
+let sideTab: Float32Array | null = null;
+function sideTable() {
+  if (sideTab) return sideTab;
+  const t = new Float32Array(SNZ * SNY), ok = new Uint8Array(SNZ * SNY);
+  for (let j = 0; j < SNY; j++) for (let i = 0; i < SNZ; i++) {
+    const z = SZ0 + i * SD, y = SY0 + j * SD, f = cast('side', z, y);
+    t[j * SNZ + i] = f.p[0];
+    ok[j * SNZ + i] = Math.abs(f.p[2] - z) + Math.abs(f.p[1] - y) < 0.004 ? 1 : 0;
+  }
+  // where the skin is open (wheel arches, above the roof) carry the nearest real value along the car, then up
+  for (let j = 0; j < SNY; j++) for (let i = 0; i < SNZ; i++) {
+    if (ok[j * SNZ + i]) continue;
+    let best = -1, bd = 1e9;
+    for (let q = 0; q < SNZ; q++) if (ok[j * SNZ + q] && Math.abs(q - i) < bd) { bd = Math.abs(q - i); best = j * SNZ + q; }
+    if (best < 0) for (let q = 0; q < SNY; q++) if (ok[q * SNZ + i] && Math.abs(q - j) < bd) { bd = Math.abs(q - j); best = q * SNZ + i; }
+    t[j * SNZ + i] = best >= 0 ? t[best] : 0.86;
+  }
+  return (sideTab = t);
+}
+/** Half-width of the body skin at side-view position (z, y) (a table of the skin, 5 cm pitch). */
+export function skinX(z: number, y: number) {
+  const t = sideTable(), fz = clamp((z - SZ0) / SD, 0, SNZ - 1.001), fy = clamp((y - SY0) / SD, 0, SNY - 1.001), i = Math.floor(fz), j = Math.floor(fy), a = fz - i, b = fy - j;
+  return lerp(lerp(t[j * SNZ + i], t[j * SNZ + i + 1], a), lerp(t[(j + 1) * SNZ + i], t[(j + 1) * SNZ + i + 1], a), b);
+}
+/** How far the shell's door cards stand in from the skin, by height (the same relief shell.ts gives them). */
+export function cardDepth(y: number) {
+  const arm = sstep(0.6, 0.66, y) * (1 - sstep(0.71, 0.75, y)), upper = sstep(0.74, 0.9, y), pocket = (1 - sstep(0.36, 0.44, y)) * 0.6;
+  return 0.085 + 0.055 * arm + 0.012 * upper + 0.03 * pocket;
+}
+/** Inboard face of the cabin's side wall at (z, y), left side: the door cards, and ahead of the front door the hinge pillar. */
+export function cabinX(z: number, y: number) { return skinX(z, y) - lerp(cardDepth(y), 0.04, sstep(0.97, 1.07, z)); }
+const lineZ = (pts: number[][]) => { const q = pts.map((p) => [p[1], p[0]]).sort((a, b) => a[0] - b[0]); return (y: number) => { for (let i = 0; i < q.length - 1; i++) if (y <= q[i + 1][0]) { const f = clamp((y - q[i][0]) / (q[i + 1][0] - q[i][0])); return lerp(q[i][1], q[i + 1][1], f); } return q[q.length - 1][1]; }; };
+/** The shell's door cuts in side view: z of the cut at height y (front edge of the front door, B line, rear edge of the rear door). */
+export const doorFrontZ = lineZ(LINES.doorFront as number[][]), doorBZ = lineZ(LINES.doorB as number[][]), doorRearZ = lineZ(LINES.doorRear as number[][]);
+/** A point `d` inside the body side at (z, y); where the skin is open (wheel arches) the body's width is carried across. */
+export function sidePt(z: number, y: number, d: number): V3 {
+  const f = sideF(z, y);
+  if (Math.abs(f.p[2] - z) + Math.abs(f.p[1] - y) > 0.006) return [skinX(z, y) - d, y, z];
+  return behind(f, d);
+}
+/** Depth of the fixed side trims (pillars, quarters) inside the skin: level with the door cards below the belt, slim above it. */
+export const trimDepth = (y: number) => lerp(0.075 + 0.018 * (1 - sstep(0.36, 0.44, y)), 0.062, sstep(0.9, 1.02, y));
+/** Top of the luggage cover behind the rear seat, rising to the foot of the backlight. */
+export const shelfTop = (z: number) => 0.972 + 0.15 * sstep(-1.5, -1.98, z);
+/** Height of the inside face of the windscreen glass at plan position (x, z). */
+export function screenIn(x: number, z: number) { const f = topF(Math.abs(x), z); return f.p[1] - 0.0056 / Math.max(0.6, f.n[1]); }
+let footTab: number[][] | null = null;
+/** Foot of the windscreen glass at half-width x: [z, y]. Past the glass corner it carries on along the pillar base. */
+export function screenFoot(x: number): P2 {
+  if (!footTab) {
+    const net = priusSkin();
+    footTab = [];
+    for (let k = 0; k <= 12; k++) { const p = net.at(ROW.FK + 0.62, (3 * k) / 12); footTab.push([Math.abs(p[0]), p[2], p[1]]); }
+    for (let k = 1; k <= 4; k++) { const p = net.at(ROW.FK + 0.62 + 0.16 * (k / 4), 3 + 0.62 * (k / 4)); footTab.push([p[0], p[2], p[1]]); }
+  }
+  const a = Math.abs(x), t = footTab;
+  for (let i = 0; i < t.length - 1; i++) if (a <= t[i + 1][0]) { const f = clamp((a - t[i][0]) / (t[i + 1][0] - t[i][0] || 1)); return [lerp(t[i][1], t[i + 1][1], f), lerp(t[i][2], t[i + 1][2], f)]; }
+  const e = t[t.length - 1];
+  return [e[1], e[2]];
 }
 
 // ---------------------------------------------------------------- upholstery materials
@@ -702,18 +793,21 @@ function belts(k: Kit) {
   if (k.lod > 1) return;
   const hero = k.hero;
   for (const s of [-1, 1]) {
-    // front: B-pillar loop down to the sill anchor, stowed flat against the pillar
-    const x = s * 0.686, top: V3 = [x, 1.15, -0.275], pts = path([top, [x - s * 0.004, 0.9, -0.268], [x - s * 0.003, 0.62, -0.262], [x + s * 0.002, 0.4, -0.262], [x + s * 0.004, 0.335, -0.27]], k.n(28, 6));
+    // front: B-pillar loop down to the sill anchor, stowed flat against the pillar trim
+    const bp = (y: number, dz = 0, off = 0.004): V3 => { const z = doorBZ(y) - 0.006 + dz, q = sidePt(z, y, trimDepth(y) + off); return [s * q[0], y, z]; };
+    const top = bp(1.15), x = top[0], pts = path([top, bp(0.9), bp(0.62), bp(0.4), bp(0.335)], k.n(28, 6));
     k.put(mBelt(), ribbon(pts, pts.map(() => [0, 0, 1] as V3), 0.047, 1 / 0.047));
     if (hero) {
       // height adjuster loop: bolt cover, steel loop with plastic slot liner
-      k.put('blackGrain', rbox(0.014, 0.06, 0.05, 0.008, 1, 2).at(x + s * 0.004, 1.2, -0.275));
-      k.put('satinMetal', tube(path([[x - s * 0.006, 1.175, -0.303], [x - s * 0.008, 1.146, -0.305], [x - s * 0.008, 1.14, -0.275], [x - s * 0.008, 1.146, -0.245], [x - s * 0.006, 1.175, -0.247]], 16), 0.0042, 8));
-      k.put('blackSatin', tube([[x - s * 0.008, 1.141, -0.302], [x - s * 0.008, 1.141, -0.248]], 0.0062, 8));
-      k.put('blackGrain', rbox(0.016, 0.05, 0.04, 0.007, 1, 2).at(x + s * 0.004, 0.335, -0.27));
-      k.put('zinc', lathe([[0, 0], [0.009, 0], [0.009, 0.004], [0, 0.005]], 6).cr(20).rz(s * Math.PI / 2).at(x - s * 0.004, 0.335, -0.27));
+      const a = bp(1.2, 0, -0.004), l = bp(1.146, 0, 0.008), u = bp(1.175, 0, 0.006), lo = bp(0.335, 0, -0.004);
+      k.put('blackGrain', rbox(0.014, 0.06, 0.05, 0.008, 1, 2).at(a[0], a[1], a[2]));
+      k.put('satinMetal', tube(path([[u[0], 1.175, u[2] - 0.028], [l[0], 1.146, l[2] - 0.03], [l[0], 1.14, l[2]], [l[0], 1.146, l[2] + 0.03], [u[0], 1.175, u[2] + 0.028]], 16), 0.0042, 8));
+      k.put('blackSatin', tube([[l[0], 1.141, l[2] - 0.027], [l[0], 1.141, l[2] + 0.027]], 0.0062, 8));
+      k.put('blackGrain', rbox(0.016, 0.05, 0.04, 0.007, 1, 2).at(lo[0], 0.335, lo[2]));
+      k.put('zinc', lathe([[0, 0], [0.009, 0], [0.009, 0.004], [0, 0.005]], 6).cr(20).rz(s * Math.PI / 2).at(lo[0] - s * 0.008, 0.335, lo[2]));
     }
-    tongue(k, new THREE.Matrix4().makeTranslation(x - s * 0.006, 0.83, -0.266).multiply(new THREE.Matrix4().makeRotationY(-s * Math.PI / 2)));
+    void x;
+    { const t = bp(0.83, 0, 0.006); tongue(k, new THREE.Matrix4().makeTranslation(t[0], 0.83, t[2]).multiply(new THREE.Matrix4().makeRotationY(-s * Math.PI / 2))); }
     // front buckles beside the console
     const bx = s * 0.107;
     buckle(k, new THREE.Matrix4().makeTranslation(bx, 0.478, -0.235).multiply(new THREE.Matrix4().makeRotationX(0.45)).multiply(new THREE.Matrix4().makeRotationY(s * 0.3)), 0.12);
@@ -732,7 +826,8 @@ function belts(k: Kit) {
 /** Rear bench: one cushion, 60/40 split backrest, three head restraints, armrest outline, anchor slots. */
 function rearBench(k: Kit) {
   const hero = k.hero, rs = hero ? 3 : 2;
-  const HW = 0.655, S1 = 0.175, S2 = 0.545;
+  // the bench fills the cabin at the shoulders and narrows between the wheel housings toward its rear edge
+  const HW = 0.7, S1 = 0.175, S2 = 0.585, NARROW = 0.075;
   const dz = (c: number): number[] => [c, 0.011, 4];
   const cush = box(
     ax(-HW, HW, k.n(13, 6), 0.05, rs, hero ? [dz(-S2), dz(-S1), dz(S1), dz(S2)] : []),
@@ -748,7 +843,7 @@ function rearBench(k: Kit) {
     y -= 0.007 * (bump(axx, S1, 0.0058) + bump(axx, S2, 0.0058)) * t * sstep(-0.665, -0.7, p[2]);
     y -= 0.0045 * ins * bump(p[2], -0.96, 0.005) * t;
     y += 0.003 * ins * t * (Math.abs(Math.sin(((p[2] + 0.96) / 0.26) * Math.PI)) - 0.5) * sstep(-0.7, -0.76, p[2]);
-    return [p[0], y, p[2] + 0.02 * sstep(0.4, 0.26, p[1]) * sstep(-0.75, -0.66, p[2])];
+    return [p[0] * (1 - NARROW * sstep(-0.88, -1.04, p[2])), y, p[2] + 0.02 * sstep(0.4, 0.26, p[1]) * sstep(-0.75, -0.66, p[2])];
   };
   cush.paint((c) => (c[1] > 0.4145 && Math.abs(c[0]) > S1 && Math.abs(c[0]) < S2 && c[2] < -0.705 ? 1 : 0)).warp(WC);
   k.put(mFabricBolster(), cush.part(0));
@@ -759,7 +854,7 @@ function rearBench(k: Kit) {
   const back = box(
     ax(-HW, HW, k.n(14, 6), 0.045, rs, hero ? [dz(-S2), dz(S2), dz(SPLIT), [-AW, 0.01, 5], [AW, 0.01, 5]] : []),
     ax(0, BH, k.n(10, 4), 0.045, rs, hero ? [[0.15, 0.008, 4], [0.36, 0.008, 4], [0.48, 0.008, 4]] : []),
-    ax(-0.12, 0, k.n(2, 1), 0.045, 2), 0.045, 'xXyYZ');
+    ax(-0.12, 0, k.n(2, 1), 0.045, 2), 0.045);
   const RB = new THREE.Matrix4().makeTranslation(0, 0.4, -1.175).multiply(new THREE.Matrix4().makeRotationX(-rec));
   const tv = new THREE.Vector3();
   const WB = (p: V3): V3 => {
@@ -777,7 +872,7 @@ function rearBench(k: Kit) {
     z -= 0.014 * bump(p[0], SPLIT, 0.0045) * (0.4 + 0.6 * f);
     z -= 0.0045 * seatIn * f * bump(p[1], 0.36, 0.005);
     const yy = p[1] - 0.012 * bump(p[0], SPLIT, 0.0045) * sstep(BH - 0.05, BH, p[1]);
-    tv.set(p[0], yy, z).applyMatrix4(RB);
+    tv.set(p[0] * (1 - NARROW * sstep(0.44, 0.24, p[1])), yy, z).applyMatrix4(RB);
     return [tv.x, tv.y, tv.z];
   };
   back.paint((c) => (c[2] > -0.0005 && Math.abs(c[0]) > AW && Math.abs(c[0]) < S2 && c[1] < BH - 0.06 && c[1] > 0.03 ? 1 : 0)).warp(WB);
@@ -807,7 +902,7 @@ function rearBench(k: Kit) {
   const hm = (x: number, w: number, h: number, post: number) => headrest(k, new THREE.Matrix4().copy(RB).multiply(new THREE.Matrix4().makeTranslation(x, BH - 0.005, -0.06)).multiply(new THREE.Matrix4().makeRotationX(0.33)), w, h, post);
   hm(-0.4, 0.25, 0.15, 0.03); hm(0.4, 0.25, 0.15, 0.03); hm(0.01, 0.2, 0.12, 0.022);
   // plinth under the cushion's front edge
-  k.put('carpet', rbox(1.36, 0.1, 0.06, 0.02, [k.n(6, 1), 1, 1], 2).at(0, 0.27, -0.7));
+  k.put('carpet', rbox(1.44, 0.1, 0.06, 0.02, [k.n(6, 1), 1, 1], 2).at(0, 0.27, -0.7));
 }
 
 export function buildSeats(k: Kit) {

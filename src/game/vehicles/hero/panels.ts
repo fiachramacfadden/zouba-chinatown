@@ -216,7 +216,10 @@ export function buildPanels(o: { tol?: number; maxLen?: number } = {}): PanelSet
 
   // ---- roof, glass, tailgate above the spoiler edge
   const aboveBelt = not(belowBeltCol);
-  add('roof', [aboveBelt, not(dlo), not(screen), not(tailgate), not(bonnet), rowAfter(r.FK), not(tailLamp), or(not(rowAfter(r.R3)), colAfter(c.CR))], 'paint', body);
+  // the trough between the bonnet's rear edge and the foot of the screen (the black cowl panel sits in it)
+  const cowl = cloop([[r.FK, -1], [r.FK, c.CD - 0.05], [r.FK + 0.78, c.CD - 0.38], [r.FK + 0.62, c.CR], [r.FK + 0.62, -1]], false);
+  add('roof', [aboveBelt, not(dlo), not(screen), not(tailgate), not(bonnet), not(cowl), rowAfter(r.FK), not(tailLamp), or(not(rowAfter(r.R3)), colAfter(c.CR))], 'paint', body);
+  raw('cowl', [cowl]);
   add('windscreen', [screen], 'glassScreen', body, { noHem: true });
   add('tailgate_upper', [tailgate, not(spoilerEdge), not(backlight)], 'paint', 'tailgate', { hem: 0.025 });
   add('backlight', [backlight], 'glassTint', 'tailgate', { noHem: true });

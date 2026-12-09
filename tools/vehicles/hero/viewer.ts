@@ -3,6 +3,7 @@
 //   /tools/vehicles/hero/viewer.html?stage=surfaces&mat=zebra&cam=persp:-4,1.4,5,0,0.6,0,32
 //
 // stage: surfaces | full          mat: final | zebra | clay | normals
+// lod:   0 | 1 | 2 | 3 (stage=full): that level of detail; left out, the studio build. __stats.lod has its numbers.
 // cam:   persp:x,y,z,tx,ty,tz,fov   or   ortho:side|front|rear|top[,halfHeight[,cx,cy]]
 // env:   studio | day             pts=1 draws the measured points (docs/vehicles/REFS.md) over the picture
 // Sets window.__ready and window.__stats.
@@ -50,6 +51,7 @@ const paint = new THREE.MeshPhysicalMaterial({ color: '#1f6ee8', roughness: 0.45
 const mat = MAT === 'zebra' ? zebraMaterial() : MAT === 'normals' ? normalsMaterial() : MAT === 'clay' ? clay : paint;
 
 const t0 = performance.now();
+let lodStats: unknown;
 // stage=parts&mod=<file under src/game/vehicles/hero>&fn=<export>&args=<json array>: show the HeroPart[] one builder returns
 async function partsPreview() {
   const mods = import.meta.glob('../../../src/game/vehicles/hero/*.ts');
@@ -67,7 +69,11 @@ async function partsPreview() {
   return g;
 }
 const car = STAGE === 'parts' ? await partsPreview() : STAGE === 'surfaces' ? buildHeroSurfaces(mat, { tol: Number(q.get('tol') ?? 0.00015) })         : STAGE === 'full' ? (() => {
-            const c = buildHeroTaxi({ override: MAT === 'final' ? undefined : mat, tol: Number(q.get('tol') ?? 0.00015) });
+            // lod=0..3 builds that level of detail (src/game/vehicles/hero/lod.ts) at its own tolerance; without it
+            // the studio build. merge=1 merges level 0 by node and material, as the game does.
+            const lod = q.has('lod') ? (Number(q.get('lod')) as 0 | 1 | 2 | 3) : undefined;
+            const c = buildHeroTaxi({ override: MAT === 'final' ? undefined : mat, lod, tol: q.has('tol') ? Number(q.get('tol')) : undefined, merge: q.has('merge') ? q.get('merge') === '1' : undefined });
+            lodStats = c.stats;
             // open=doorFL:0.8,bonnet:1 swings opening panels (0 shut, 1 fully open)
             for (const kv of (q.get('open') ?? '').split(',').filter(Boolean)) { const [k, v] = kv.split(':'); c.open(k as never, Number(v ?? 1)); }
             return c.group;
@@ -144,6 +150,6 @@ if (q.get('pts')) {
   renderer.render(scene, camera);
   let tris = 0;
   car.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry) tris += (m.geometry.index ? m.geometry.index.count : m.geometry.getAttribute('position').count) / 3; });
-  (window as unknown as Record<string, unknown>).__stats = { tris, buildMs: Math.round(buildMs), calls: renderer.info.render.calls, errs };
+  (window as unknown as Record<string, unknown>).__stats = { tris, buildMs: Math.round(buildMs), calls: renderer.info.render.calls, errs, lod: lodStats };
   (window as unknown as Record<string, unknown>).__ready = true;
 })();

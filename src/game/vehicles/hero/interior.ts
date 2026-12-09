@@ -3,10 +3,13 @@
 import * as THREE from 'three';
 import type { HeroPart, MatKey } from './types';
 import { DRIVE } from './types';
-import { G, Kit, ax, bezel, box, bump, cmat, cyl, decal, grid, lathe, lerp, normalTex, path, prism, rbox, rng, rpoly, rrect, sstep, tex, tnoise, tube, buildSeats } from './seats';
+import { G, Kit, ax, bezel, box, bump, cardDepth, clamp, cmat, cyl, decal, doorBZ, doorFrontZ, doorRearZ, grid, lathe, lerp, liningSlope, liningY, normalTex, path, prism, rbox, rng, rpoly, rrect, screenIn, shelfTop, sidePt, skinX, sstep, tex, tnoise, topF, trimDepth, tube, buildSeats } from './seats';
 import type { P2, V3 } from './seats';
 import { M4, buildDash, key, label, mDashLow, wheelMatrix } from './dash';
 import { buildTaxiKit, mPrint, prn } from './taxiKit';
+import { behind, cast, skinFrame } from './place';
+import { ROW } from './skin';
+import { AXLE_R, WHEEL_Y } from './spec';
 
 export { setSpeedDisplay, wheelMatrix } from './dash';
 
@@ -36,18 +39,168 @@ const mMirror = () => cmat('mirrorGlass', () => new THREE.MeshPhysicalMaterial({
 const mLampLens = () => cmat('lampLens', () => new THREE.MeshPhysicalMaterial({ color: '#f4f2ea', roughness: 0.25, transmission: 0, emissive: '#fff6e0', emissiveIntensity: 0.08, clearcoat: 1, clearcoatRoughness: 0.1, normalMap: normalTex('lensN', 64, (x, y) => Math.sin(x * Math.PI * 16) * 0.5 + Math.sin(y * Math.PI * 16) * 0.5, 1.4, 1 / 0.012) }));
 const mVisor = () => cmat('visorCloth', () => new THREE.MeshPhysicalMaterial({ color: '#b3b1aa', roughness: 0.96, normalMap: normalTex('visorN', 128, (() => { const a = tnoise(128, 61); return (x: number, y: number) => a(x, y); })(), 1.6, 1 / 0.03) }));
 
-/** Carpeted floor: footwells, tunnel, toe board up to the firewall. */
+/** Hard trim of the pillars and roof rails: pale grey with a fine grain, like the lining it meets. */
+const mPillar = () => cmat('pillarTrim', () => { const a = tnoise(180, 71), b = tnoise(47, 72); return new THREE.MeshPhysicalMaterial({ color: '#b3b1aa', roughness: 0.8, normalMap: normalTex('pillarN', 256, (x, y) => a(x, y) * 0.6 + b(x, y) * 0.4, 1.6, 1 / 0.04), normalScale: new THREE.Vector2(0.3, 0.3) }); });
+/** Lower hard trim (kick panels, B-pillar foot, sill plates): dark grained plastic. */
+const mLower = () => mDashLow();
+/** Felt lining of the luggage space. */
+const mFelt = () => cmat('bootFelt', () => { const a = tnoise(200, 81); return new THREE.MeshPhysicalMaterial({ color: '#1d1e20', roughness: 1, sheen: 0.25, sheenRoughness: 0.9, sheenColor: new THREE.Color('#45474b'), normalMap: normalTex('feltN', 256, (x, y) => a(x, y), 2.2, 1 / 0.05) }); });
+
+/** Ribbed tread strip of the sill plates. */
+const mTread = () => cmat('sillTread', () => new THREE.MeshPhysicalMaterial({ color: '#2b2c2f', roughness: 0.55, normalMap: normalTex('treadN', 64, (x, y) => Math.min(1, Math.abs(Math.sin(y * Math.PI * 8)) * 2.4), 3, 1 / 0.04) }));
+/** Door waist capping: the soft-touch skin of the door cards. */
+const mCapping = () => cmat('doorCapping', () => { const a = tnoise(96, 91), b = tnoise(200, 92); return new THREE.MeshPhysicalMaterial({ color: '#1d1e21', roughness: 0.85, normalMap: normalTex('cappingN', 256, (x, y) => a(x, y) * 0.5 + b(x, y) * 0.5, 2, 1 / 0.045), normalScale: new THREE.Vector2(0.4, 0.4) }); });
+
+const FLOOR_HW = 0.805, LINING_IN = 0.033;
+/** Height of the carpet at (x, z): footwells, tunnel, the toe board rising to the firewall, the inner sills. */
+function floorY(x: number, z: number) {
+  const rear = sstep(-0.1, -0.3, z), a = Math.abs(x);
+  let y = lerp(DRIVE.floorY, 0.25, rear) - 0.003;
+  y += 0.062 * sstep(0.135, 0.085, a);
+  y += Math.max(0, z - 0.74) * 1.15 + 0.03 * sstep(0.7, 0.78, z) - 0.03;
+  y += 0.02 * sstep(0.7, 0.745, a);
+  return y;
+}
+/** Carpeted floor: footwells, tunnel, toe board up to the firewall, out to the sills and back under the rear seat. */
 function floor(k: Kit) {
-  const f = (x: number, z: number) => {
-    const rear = sstep(-0.1, -0.3, z);
-    let y = lerp(DRIVE.floorY, 0.25, rear) - 0.003;
-    y += 0.062 * sstep(0.135, 0.085, Math.abs(x));
-    y += Math.max(0, z - 0.74) * 1.15 + 0.03 * sstep(0.7, 0.78, z) - 0.03;
-    y += 0.03 * sstep(0.62, 0.7, Math.abs(x));
-    return y + (z > 0.7 ? 0.03 * sstep(0.7, 0.74, z) * 0 : 0);
-  };
-  const g = grid((u, v) => { const x = lerp(-0.7, 0.7, u), z = lerp(1.04, -0.72, v); return [x, f(x, z), z]; }, k.n(30, 8), k.n(34, 8), false, (u, v) => [u * 1.4, v * 1.76]);
+  const g = grid((u, v) => { const x = lerp(-FLOOR_HW, FLOOR_HW, u), z = lerp(1.3, -1.02, v); return [x, floorY(x, z), z]; }, k.n(36, 8), k.n(44, 8), false, (u, v) => [u * 1.61, v * 2.32]);
   k.put(mCarpet(), g);
+  // the pan under it, so nothing shows through from below the car
+  k.put('underbody', grid((u, v) => { const z = lerp(1.32, -2.18, v), hw = z > 1.0 || (z < -1.0 && z > -1.75) ? 0.6 : 0.84; return [lerp(-hw, hw, u), 0.205 + Math.max(0, z - 0.8) * 0.9, z]; }, 2, 40, true));
+}
+
+/** 0 in the middle of a strip, rising like the quarter of a circle to 1 over the last `w` of it at either end (t = 0..1). */
+const edgeRoll = (t: number, w: number) => { const e = clamp(1 - Math.min(t, 1 - t) / w), c = 1 - Math.sqrt(Math.max(0, 1 - e * e)); return c; };
+const endRoll = (t: number, w: number) => { const e = clamp(1 - (1 - t) / w); return 1 - Math.sqrt(Math.max(0, 1 - e * e)); };
+/** Row of the skin's chart that passes height/length z on column J. */
+function rowAt(z: number, J: number) {
+  let a: number = ROW.FK, b: number = ROW.R5;
+  for (let i = 0; i < 26; i++) { const m = (a + b) / 2; if (skinFrame(m, J).p[2] > z) a = m; else b = m; }
+  return (a + b) / 2;
+}
+/** Put a left-hand part on both sides. */
+const both = (k: Kit, m: Mat, g: G) => { k.put(m, g.mirror()); k.put(m, g); };
+
+/** Fixed side trims that close the cabin against the shell: screen pillars, roof rails, centre pillars, kick
+ *  panels, quarter trims, sill plates. All lie a set depth inside the skin (place.ts), overlapping the door
+ *  aperture flanges, so they follow the body wherever it is re-measured. */
+function sideTrims(k: Kit) {
+  const hero = k.hero;
+  // ---- screen pillar: from under the edge of the glass, round the pillar, to the door frame
+  {
+    const I0 = ROW.FK + 0.7, I1 = ROW.M1 + 0.5;
+    const g = grid((u, v) => {
+      // flat over the door-frame flange (to J 4.47), then rolled back to the glass
+      const I = lerp(I0, I1, u), J = v < 0.8 ? lerp(3.47, 4.47, v / 0.8) : lerp(4.47, 4.57, (v - 0.8) / 0.2);
+      const d = lerp(0.012, 0.062, sstep(0, 0.45, v)) - 0.044 * endRoll(v, 0.2);
+      return behind(skinFrame(I, J), d);
+    }, k.n(40, 10), k.n(20, 6), false, (u, v) => [u * 1.1, v * 0.14]);
+    both(k, mPillar(), g);
+  }
+  // ---- roof rail: from the lining down over the head of the door apertures, back to the tailgate opening
+  {
+    const I0 = ROW.M1 + 0.3, I1 = ROW.R3 - 0.02;
+    const g = grid((u, v) => {
+      const I = lerp(I0, I1, u), tg = sstep(ROW.RK + 0.3, ROW.RK + 0.85, I);
+      const Jf = lerp(4.42, 4.72, tg), J = v < 0.8 ? lerp(lerp(3.78, 3.2, tg), Jf, v / 0.8) : lerp(Jf, Jf + 0.09, (v - 0.8) / 0.2);
+      const d = lerp(0.034, 0.062, sstep(0, 0.4, v)) - 0.044 * endRoll(v, 0.2) * (1 - tg);
+      return behind(skinFrame(I, J), d);
+    }, k.n(64, 12), k.n(16, 5), false, (u, v) => [u * 2.2, v * 0.12]);
+    both(k, mPillar(), g);
+  }
+  // ---- rear header: the lining carried down over the head of the tailgate opening to the glass
+  {
+    const I0 = ROW.RK + 0.22, I1 = ROW.RK + 0.8;
+    const g = grid((u, v) => behind(skinFrame(lerp(I0, I1, u), lerp(0, 3.3, v)), lerp(0.033, 0.047, sstep(0, 0.4, u)) - 0.033 * endRoll(u, 0.25)), k.n(8, 3), k.n(24, 6), false, (u, v) => [u * 0.16, v * 0.62]);
+    both(k, mPillar(), g);
+  }
+  // ---- centre pillar: pale above the belt, dark below, behind the edges of both door cards
+  {
+    const hw = (y: number) => lerp(0.092, 0.064, sstep(0.75, 1.02, y));
+    const pt = (u: number, y: number): V3 => {
+      const w = hw(y), z = doorBZ(y) - 0.004 + lerp(w, -w, u);
+      return sidePt(z, y, trimDepth(y) - (trimDepth(y) - 0.022) * edgeRoll(u, 0.16));
+    };
+    const piece = (y1: number, y0: number, n: number, m: Mat) => both(k, m, grid((u, v) => pt(u, lerp(y1, y0, v)), k.n(10, 4), k.n(n, 4), false, (u, v) => [u * 0.14, v * (y1 - y0)]));
+    piece(1.345, 0.925, 16, mPillar());
+    piece(0.925, 0.262, 18, mLower());
+    if (hero) both(k, 'primerBlack', tube(Array.from({ length: 9 }, (_, i) => { const q = pt(0.1 + 0.1 * i, 0.925); return [q[0] - 0.0004, q[1], q[2]] as V3; }), 0.0009, 4, false));
+  }
+  // ---- divider post at the leading edge of the front door glass, from the belt up into the screen pillar
+  {
+    const g = grid((u, v) => { const y = lerp(1.1, 0.846, v), z = doorFrontZ(y) + lerp(0.05, -0.05, u); return sidePt(z, y, 0.06 - 0.04 * edgeRoll(u, 0.2)); }, k.n(8, 4), k.n(10, 4), false, (u, v) => [u * 0.1, v * 0.26]);
+    both(k, 'blackGrain', g);
+  }
+  // ---- kick panel ahead of the front door, drawing in round the wheel housing under the dashboard
+  {
+    const g = grid((u, v) => {
+      const y = lerp(0.842, 0.262, v), zd = doorFrontZ(y) - 0.02, z = lerp(1.32, zd, u);
+      const q = sidePt(Math.min(z, 1.05), y, trimDepth(y) - (trimDepth(y) - 0.03) * endRoll(u, 0.12));
+      return [lerp(q[0], Math.min(q[0], 0.7), sstep(1.02, 1.16, z)), y, z];
+    }, k.n(14, 5), k.n(14, 5), false, (u, v) => [u * 0.4, v * 0.64]);
+    both(k, mLower(), g);
+  }
+  // ---- quarter trim behind the rear door: pillar above the luggage cover, felt below it, round the wheel housing
+  {
+    const zr = -2.06;
+    const top = (z: number) => skinFrame(rowAt(z, 4.7), 4.7).p[1] - 0.004;
+    const pt = (u: number, v: number, y1: (z: number) => number, y0: number): V3 => {
+      let y = lerp(y1(-1.5), y0, v), z = 0;
+      for (let i = 0; i < 3; i++) { z = lerp(doorRearZ(y) + 0.042, zr, u); y = lerp(y1(z), y0, v); }
+      const d = trimDepth(y) - (trimDepth(y) - 0.03) * (1 - Math.sqrt(Math.max(0, 1 - clamp(1 - u / 0.07) ** 2)));
+      return sidePt(z, y, d);
+    };
+    both(k, mPillar(), grid((u, v) => pt(u, v, top, 0.99), k.n(22, 6), k.n(8, 3), false, (u, v) => [u * 0.8, v * 0.2]));
+    both(k, mFelt(), grid((u, v) => pt(u, v, () => 0.99, 0.5), k.n(22, 6), k.n(10, 3), false, (u, v) => [u * 0.9, v * 0.5]));
+  }
+  // ---- rear wheel housings: a felt-covered drum over each wheel, standing in from the body side
+  {
+    const R = 0.405, x0 = 0.655, x1 = 0.86, n = k.n(28, 8);
+    const drum = grid((u, v) => { const a = lerp(-0.25, Math.PI + 0.25, u); return [lerp(x0 + 0.02, x1, v), WHEEL_Y + R * Math.sin(a), AXLE_R + R * Math.cos(a)]; }, n, 2, true, (u, v) => [u * 1.3, v * 0.2]);
+    const cap = new G(), c = cap.v(x0, WHEEL_Y, AXLE_R, 0, 0);
+    for (let i = 0; i <= n; i++) { const a = lerp(-0.25, Math.PI + 0.25, i / n); cap.v(x0, WHEEL_Y + (R - 0.02) * Math.sin(a), AXLE_R + (R - 0.02) * Math.cos(a), Math.cos(a) * 0.4, Math.sin(a) * 0.4); }
+    for (let i = 0; i < n; i++) cap.tri(c, c + 1 + i, c + 2 + i);
+    const lip = grid((u, v) => { const a = lerp(-0.25, Math.PI + 0.25, u), t = (v * Math.PI) / 2, r = R - 0.02 + 0.02 * Math.sin(t), x = x0 + 0.02 * (1 - Math.cos(t)); return [x, WHEEL_Y + r * Math.sin(a), AXLE_R + r * Math.cos(a)]; }, n, 4, true, (u, v) => [u * 1.3, v * 0.03]);
+    both(k, mFelt(), drum); both(k, mFelt(), cap); both(k, mFelt(), lip);
+  }
+  // ---- sill plates in the door openings: grained, with a ribbed tread strip
+  for (const [z0, z1] of [[-0.215, 0.875], [-0.94, -0.275]]) {
+    const len = z0 - z1, zc = (z0 + z1) / 2;
+    const plate = box(ax(0.7, 0.834, 3, 0.007, 2), ax(0.238, 0.268, 1, 0.007, 2), ax(-Math.abs(len) / 2, Math.abs(len) / 2, k.n(10, 2), 0.01, 2), 0.007).warp((p) => [p[0], p[1] + 0.003 * sstep(0.83, 0.72, p[0]), p[2] + zc]);
+    both(k, mLower(), plate);
+    if (k.lod <= 1) both(k, mTread(), rbox(0.05, 0.003, Math.abs(len) - 0.12, 0.001, 1, 1).at(0.775, 0.2705, zc));
+  }
+}
+
+/** Luggage space behind the rear seat: floor, the wall under the tailgate opening. */
+function boot(k: Kit) {
+  const wallZ = (x: number, y: number) => cast('rear', Math.abs(x), y).p[2] + 0.05;
+  const FY = 0.56;
+  k.put(mFelt(), grid((u, v) => { const x = lerp(-0.8, 0.8, u), zb = wallZ(x, FY + 0.04); return [x, FY, lerp(-1.24, zb, v)]; }, k.n(16, 6), k.n(8, 3), false, (u, v) => [u * 1.7, v * 0.9]));
+  k.put('blackGrain', grid((u, v) => { const x = lerp(-0.8, 0.8, u), y = lerp(0.7, FY - 0.01, v); return [x, y, wallZ(Math.min(0.78, Math.abs(x)), Math.min(y, 0.66))]; }, k.n(16, 6), 3, true, (u, v) => [u * 1.6, v * 0.14]));
+}
+
+/** Waist cappings of the doors: the inner glass seal and the roll of trim that carries the door card up to the
+ *  glass, covering the door's inner panel. They belong to the doors and swing with them. */
+function doorCappings(k: Kit) {
+  const JT = 5.79, J1 = 6.46;
+  const cap = (zf: number, zb: number, node: 'doorFL' | 'doorRL') => {
+    const I0 = rowAt(zf, 6.1), I1 = rowAt(zb, 6.1), n = k.n(Math.round(Math.abs(zf - zb) / 0.035), 6);
+    // v 0..0.22: the top face from the glass in to the roll; then down the inner face to the head of the door card
+    const pt = (u: number, v: number): V3 => {
+      const I = lerp(I0, I1, u);
+      if (v < 0.22) { const t = (v / 0.22) * (Math.PI / 2); return behind(skinFrame(I, JT + 0.035 * (1 - Math.cos(t))), 0.0075 + 0.0505 * Math.sin(t)); }
+      const w = (v - 0.22) / 0.78, f = skinFrame(I, lerp(JT + 0.035, J1, w));
+      return behind(f, 0.058 + Math.max(0, cardDepth(f.p[1]) + 0.004 - 0.058) * sstep(0.3, 0.78, w));
+    };
+    const mk = (v0: number, v1: number, nv: number) => grid((u, v) => pt(u, lerp(v0, v1, v)), n, nv, false, (u, v) => [u * Math.abs(zf - zb), lerp(v0, v1, v) * 0.14]);
+    // the dark backing seen through the glass from outside
+    const backing = grid((u, v) => behind(skinFrame(lerp(I0, I1, u), lerp(JT - 0.02, 5.93, v)), 0.011), n, 1, true);
+    const right = (node === 'doorFL' ? 'doorFR' : 'doorRR') as 'doorFR' | 'doorRR';
+    for (const [m, g] of [['rubber', mk(0, 0.1, 2)], [mCapping(), mk(0.1, 1, k.n(14, 5))], ['primerBlack', backing]] as [Mat, G][]) { k.put(m, g.mirror(), right); k.put(m, g, node); }
+  };
+  cap(doorFrontZ(0.86) - 0.04, doorBZ(0.96) + 0.036, 'doorFL');
+  cap(doorBZ(0.99) - 0.036, doorRearZ(1.09) + 0.05, 'doorRL');
 }
 
 function mats(k: Kit) {
@@ -82,7 +235,7 @@ function roofTrim(k: Kit) {
   const hero = k.hero;
   // sun visors, folded up against the lining
   for (const s of [-1, 1]) {
-    const M = T4(tr(s * 0.385, 1.392, 0.2), rotX(0.12));
+    const VZ = 0.222, M = T4(tr(s * 0.385, liningY(0.385, VZ) - 0.0155, VZ), rotX(Math.atan(-liningSlope(0.385, VZ - 0.08, 0.07))));
     const pad = box(ax(-0.185, 0.185, k.n(8, 2), 0.012, hero ? 3 : 2), ax(-0.0115, 0.0115, 1, 0.01, hero ? 3 : 2), ax(-0.16, 0, k.n(5, 2), 0.012, hero ? 3 : 2), 0.012).warp((p) => [p[0] + (p[2] < -0.1 ? -s * 0.02 * sstep(-0.1, -0.16, p[2]) * sstep(-s * 0.05, s * 0.18, p[0]) : 0), p[1], p[2]]);
     k.put(mVisor(), pad.xf(M));
     // hinge arm at the outboard end, clip inboard
@@ -104,7 +257,7 @@ function roofTrim(k: Kit) {
   }
   // overhead console: map lights, switches, sunglasses bin
   {
-    const M = T4(tr(0, 1.395, 0.09), rotX(Math.PI / 2 + 0.1));
+    const M = T4(tr(0, liningY(0, 0.085) + 0.007, 0.085), rotX(Math.PI / 2 + Math.atan(-liningSlope(0, 0.085, 0.1))));
     k.put('plasticLight', box(ax(-0.085, 0.085, 3, 0.02, hero ? 3 : 2), ax(-0.12, 0.12, 4, 0.02, hero ? 3 : 2), ax(-0.02, 0.016, 1, 0.012, 2), 0.02).xf(M));
     for (const s of [-1, 1]) {
       k.put(mLampLens(), prism(rrect(0.045, 0.034, 0.008, 4), 0.012, 0.0172, 0.001).at(s * 0.04, 0.075, 0).xf(M));
@@ -120,37 +273,39 @@ function roofTrim(k: Kit) {
   }
   // dome lamp over the rear seat
   {
-    const M = T4(tr(0, 1.378, -0.72), rotX(Math.PI / 2 - 0.05));
+    const M = T4(tr(0, liningY(0, -0.72) + 0.002, -0.72), rotX(Math.PI / 2 + Math.atan(-liningSlope(0, -0.72, 0.06))));
     k.put('plasticLight', prism(rrect(0.16, 0.085, 0.02, 5), -0.006, 0.006, 0.004).xf(M));
     k.put(mLampLens(), prism(rrect(0.1, 0.06, 0.012, 4), 0.004, 0.0085, 0.0015).at(-0.018, 0, 0).xf(M));
     k.put('blackGrain', rbox(0.014, 0.024, 0.006, 0.002, 1, 1).at(0.058, 0, 0.006).xf(M));
   }
   // grab handles (none over the driver) and coat hooks
-  const handle = (x: number, y: number, z: number) => {
-    const s = Math.sign(x);
-    const M = T4(tr(x, y, z), rotZ(s * 0.5));
+  // each is set on the lining just inboard of the roof rail, square to it
+  const onRail = (x: number, z: number) => { const s = Math.sign(x), f = topF(Math.abs(x), z), q = behind(f, LINING_IN); return T4(tr(s * q[0], q[1], q[2]), rotZ(-s * Math.atan2(f.n[0], f.n[1]))); };
+  const handle = (x: number, z: number) => {
+    const s = Math.sign(x), M = onRail(x, z);
     const P = path([[0, 0, -0.085], [-s * 0.012, -0.012, -0.08], [-s * 0.02, -0.026, -0.06], [-s * 0.022, -0.03, 0], [-s * 0.02, -0.026, 0.06], [-s * 0.012, -0.012, 0.08], [0, 0, 0.085]], k.n(28, 10));
     k.put('plasticLight', tube(P, (t) => 0.0085 + 0.0025 * bump(t, 0.5, 0.3), hero ? 10 : 6, true, 0.8).xf(M));
     for (const e of [-1, 1]) k.put('plasticLight', rbox(0.028, 0.014, 0.034, 0.006, 1, 2).at(0.002 * s, 0.004, e * 0.085).xf(M));
   };
-  handle(0.615, 1.325, -0.03);
+  handle(0.6, -0.03);
   for (const s of [-1, 1]) {
-    handle(s * 0.6, 1.285, -0.93);
-    k.put('plasticLight', box(ax(-0.008, 0.008, 1, 0.004, 2), ax(-0.02, 0, 2, 0.004, 2), ax(-0.011, 0.011, 1, 0.004, 2), 0.004).warp((p) => [p[0] - s * 0.014 * sstep(-0.006, -0.02, p[1]), p[1], p[2]]).xf(T4(tr(s * 0.602, 1.278, -1.05), rotZ(s * 0.5))));
+    handle(s * 0.6, -0.93);
+    k.put('plasticLight', box(ax(-0.008, 0.008, 1, 0.004, 2), ax(-0.02, 0, 2, 0.004, 2), ax(-0.011, 0.011, 1, 0.004, 2), 0.004).warp((p) => [p[0] - s * 0.014 * sstep(-0.006, -0.02, p[1]), p[1], p[2]]).xf(onRail(s * 0.6, -1.07)));
   }
 }
 
 /** Rear-view mirror on its ball stalk, with the sensor shroud on the screen behind it. */
 function mirror(k: Kit) {
   if (k.lod > 1) return;
-  const hero = k.hero, slope = Math.atan2(0.46, 0.98);
-  // shroud hugging the glass (the screen falls forward at about 25 degrees)
-  const S = T4(tr(0, 1.338, 0.342), rotX(slope));
+  const hero = k.hero;
+  // shroud hugging the inside of the glass, read off the shell at the centreline
+  const f = topF(0, 0.342), slope = Math.atan2(f.n[2], f.n[1]), yg = screenIn(0, 0.342), dy = yg - 1.338;
+  const S = T4(tr(0, yg, 0.342), rotX(slope));
   k.put('blackGrain', box(ax(-0.04, 0.04, 2, 0.016, hero ? 3 : 2), ax(-0.03, 0, 1, 0.014, hero ? 3 : 2), ax(-0.02, 0.1, 4, 0.016, hero ? 3 : 2), 0.016).warp((p) => [p[0] * (1 - 0.3 * sstep(0.02, 0.1, p[2])), p[1] * (1 - 0.45 * sstep(0.0, 0.1, p[2])), p[2]]).xf(S));
   if (hero) for (let i = 0; i < 4; i++) k.put('primerBlack', rbox(0.03, 0.0012, 0.002, 0, 1, 1).at(0, -0.0302, 0.03 + i * 0.008).xf(S));
-  k.put('blackSatin', tube([[0, 1.318, 0.334], [0, 1.296, 0.318]], 0.0065, 10));
-  k.put('blackSatin', lathe([[0, -0.011], [0.008, -0.008], [0.011, 0], [0.008, 0.008], [0, 0.011]], 12).cr(60).at(0, 1.294, 0.316));
-  const c: V3 = [0, 1.288, 0.3];
+  k.put('blackSatin', tube([[0, 1.318 + dy, 0.334], [0, 1.296 + dy, 0.318]], 0.0065, 10));
+  k.put('blackSatin', lathe([[0, -0.011], [0.008, -0.008], [0.011, 0], [0.008, 0.008], [0, 0.011]], 12).cr(60).at(0, 1.294 + dy, 0.316));
+  const c: V3 = [0, 1.288 + dy, 0.3];
   const M = T4(tr(c[0], c[1], c[2]), rotY(Math.PI + 0.36), rotX(-0.1));
   const body = box(ax(-0.122, 0.122, k.n(8, 2), 0.022, hero ? 4 : 2), ax(-0.036, 0.036, 2, 0.022, hero ? 4 : 2), ax(-0.03, 0, 1, 0.012, 2), 0.022).warp((p) => [p[0], p[1] * (1 - 0.1 * (p[0] / 0.122) ** 2), p[2] < -0.01 ? p[2] * (1 - 0.5 * (p[0] / 0.122) ** 2) : p[2]]);
   k.put('blackGrain', body.xf(M));
@@ -162,17 +317,18 @@ function mirror(k: Kit) {
   }
 }
 
-/** Luggage cover behind the rear seat: a taut vinyl blind in a cassette, with side wings. */
+/** Luggage cover behind the rear seat: a taut vinyl blind in a cassette, out to the quarter trims and back to the
+ *  foot of the backlight. */
 function parcelShelf(k: Kit) {
-  const top = (z: number) => 0.976 + 0.05 * sstep(-1.5, -2.0, z);
-  const half = (z: number) => 0.64 - 0.1 * sstep(-1.55, -2.0, z);
-  const g = box(ax(-1, 1, k.n(12, 2), 0.04, 2), ax(-0.02, 0, 1, 0.008, 2), ax(-2.0, -1.5, k.n(10, 2), 0.02, 2), 0.01).warp((p) => [p[0] * half(p[2]), p[1] + top(p[2]) + 0.004 * (1 - p[0] * p[0]) * bump(p[2], -1.75, 0.2), p[2]]);
+  const top = shelfTop, Z0 = -2.0, Z1 = -1.5;
+  const half = (z: number) => skinX(z, top(z)) - 0.068;
+  const g = box(ax(-1, 1, k.n(12, 2), 0.04, 2), ax(-0.02, 0, 1, 0.008, 2), ax(Z0, Z1, k.n(12, 2), 0.02, 2), 0.01).warp((p) => [p[0] * half(p[2]), p[1] + top(p[2]) + 0.004 * (1 - p[0] * p[0]) * bump(p[2], -1.75, 0.2), p[2]]);
   k.put('fabricDark', g);
   if (k.lod > 1) return;
   // cassette along the front edge and the pull handle at the rear
-  k.put('blackGrain', rbox(1.24, 0.04, 0.05, 0.014, [k.n(4, 1), 1, 1], 2).at(0, 0.972, -1.508));
-  k.put('blackGrain', rbox(0.16, 0.012, 0.024, 0.005, 1, 2).at(0, top(-1.985) + 0.004, -1.985));
-  if (k.hero) for (const s of [-1, 1]) k.put('blackGrain', rbox(0.02, 0.03, 0.03, 0.006, 1, 1).at(s * 0.54, top(-1.99) - 0.008, -1.99));
+  k.put('blackGrain', rbox(1.5, 0.04, 0.05, 0.014, [k.n(4, 1), 1, 1], 2).at(0, 0.972, -1.508));
+  k.put('blackGrain', rbox(0.16, 0.012, 0.024, 0.005, 1, 2).rx(0.3).at(0, top(-1.975) + 0.004, -1.975));
+  if (k.hero) for (const s of [-1, 1]) k.put('blackGrain', rbox(0.02, 0.03, 0.03, 0.006, 1, 1).at(s * 0.54, top(-1.985) - 0.008, -1.985));
 }
 
 export function buildInterior(lod: 0 | 1 | 2 | 3): HeroPart[] {
@@ -182,6 +338,9 @@ export function buildInterior(lod: 0 | 1 | 2 | 3): HeroPart[] {
   buildDash(k);
   if (lod <= 1) {
     floor(k);
+    sideTrims(k);
+    boot(k);
+    doorCappings(k);
     mats(k);
     roofTrim(k);
     mirror(k);

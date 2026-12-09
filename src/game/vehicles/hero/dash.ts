@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { MatKey } from './types';
 import { DRIVE } from './types';
-import { G, Kit, ax, bezel, box, bump, clamp, cmat, cyl, decal, ellipse, grid, inset, lathe, lerp, normalTex, path, prism, rbox, ribbon, rng, rpoly, rrect, sstep, tex, tnoise, tube } from './seats';
+import { G, Kit, ax, bezel, box, bump, cabinX, clamp, cmat, cyl, decal, ellipse, grid, inset, lathe, lerp, normalTex, path, prism, rbox, ribbon, rng, rpoly, rrect, screenFoot, sstep, tex, tnoise, tube } from './seats';
 import type { P2, V3 } from './seats';
 
 type Mat = MatKey | THREE.Material;
@@ -13,7 +13,7 @@ const grainN = () => { const a = tnoise(96, 5), b = tnoise(200, 6), c = tnoise(3
 /** Soft-touch dash skin with a fine leather-like grain. */
 export const mDash = () => cmat('dashSkin', () => new THREE.MeshPhysicalMaterial({ color: '#18191b', roughness: 0.74, normalMap: grainN(), normalScale: new THREE.Vector2(0.55, 0.55) }));
 /** Harder lower plastics, slightly greyer. */
-export const mDashLow = () => cmat('dashLow', () => new THREE.MeshPhysicalMaterial({ color: '#232427', roughness: 0.68, normalMap: grainN(), normalScale: new THREE.Vector2(0.35, 0.35) }));
+export const mDashLow = () => cmat('dashLow', () => new THREE.MeshPhysicalMaterial({ color: '#3b3d41', roughness: 0.7, normalMap: grainN(), normalScale: new THREE.Vector2(0.35, 0.35) }));
 export const mTrim = () => cmat('dashTrim', () => new THREE.MeshPhysicalMaterial({ color: '#34363a', roughness: 0.5, normalMap: grainN(), normalScale: new THREE.Vector2(0.15, 0.15) }));
 const leatherN = () => {
   const r = rng(21), pts: number[] = [];
@@ -288,12 +288,18 @@ export function vent(k: Kit, M: THREE.Matrix4, o: P2[], slats: number, tilt = 0.
 }
 
 // ---------------------------------------------------------------- dashboard body
-const DW = 0.74;
-const screenBaseZ = (x: number) => 1.165 - 0.2 * (x / 0.78) * (x / 0.78);
-const cowlZ = (x: number) => 0.605 - 0.055 * (x / DW) * (x / DW) - 0.012 * bump(x, DRIVE.hub[0], 0.2);
+// The dash top runs forward under the foot of the windscreen (read off the shell) and out past the glass corners
+// to the pillar bases; its ends are trimmed to the door cards and hinge pillars (cabinX).
+const DW = 0.8, GC = 0.72;
+/** Foot of the screen glass over the dash: z, and the height of the dash top where it tucks under it. */
+const screenBaseZ = (x: number) => { const a = Math.abs(x); return screenFoot(Math.min(a, GC))[0] - 0.004 + 0.5 * Math.max(0, a - GC); };
+const screenBaseY = (x: number) => { const a = Math.abs(x); return screenFoot(Math.min(a, GC))[1] - 0.012 - 1.6 * Math.max(0, a - GC); };
+const cowlZ = (x: number) => 0.605 - 0.055 * Math.min(1.1, (x / 0.74) * (x / 0.74)) - 0.012 * bump(x, DRIVE.hub[0], 0.2);
+/** Trim a dash vertex to the cabin's side wall. */
+const fitX = (x: number, y: number, z: number) => { const lim = cabinX(z, y) - 0.004; return x > lim ? lim : x < -lim ? -lim : x; };
 /** Dash section at x: [z, y] key points from the screen base, over the brow, down the face to the underside. */
 function section(x: number): P2[] {
-  const a = Math.abs(x), sb = screenBaseZ(x), zc = cowlZ(x), yb = 0.922 + 0.024 * (a / 0.78) * (a / 0.78);
+  const a = Math.abs(x), sb = screenBaseZ(x), zc = cowlZ(x), yb = screenBaseY(x);
   const drv = bump(x, DRIVE.hub[0], 0.21), pas = sstep(0.16, 0.24, x) * sstep(0.7, 0.62, x), ctr = 1 - sstep(0.13, 0.2, a);
   const deck = 0.953 + 0.004 * drv - 0.006 * ctr, tray = 0.05 * pas, knee = 0.09 * sstep(0.26, 0.12, Math.abs(x - DRIVE.hub[0])) + 0.0 * ctr;
   const end = sstep(0.6, 0.74, a);
@@ -327,7 +333,7 @@ function dashBody(k: Kit) {
   for (let i = 0; i <= nu; i++) {
     const x = lerp(-DW, DW, i / nu), s = section(x);
     let L = 0, prev: P2 | null = null;
-    for (let j = 0; j <= nv; j++) { const q = cr(s, j / nv); if (prev) L += Math.hypot(q[0] - prev[0], q[1] - prev[1]); prev = q; g.v(x, q[1], q[0], x, L); }
+    for (let j = 0; j <= nv; j++) { const q = cr(s, j / nv); if (prev) L += Math.hypot(q[0] - prev[0], q[1] - prev[1]); prev = q; g.v(fitX(x, q[1], q[0]), q[1], q[0], x, L); }
   }
   g.grp = [];
   const w = nv + 1;
@@ -346,7 +352,7 @@ function dashBody(k: Kit) {
     const sec = section(s * DW), ring: P2[] = [];
     for (let j = 0; j <= nv; j += k.hero ? 1 : 2) ring.push(cr(sec, j / nv));
     const cap = new G(), base = 0;
-    for (const p of ring) cap.v(s * DW, p[1], p[0], p[0], p[1]);
+    for (const p of ring) cap.v(fitX(s * DW, p[1], p[0]), p[1], p[0], p[0], p[1]);
     const tris = THREE.ShapeUtils.triangulateShape(ring.map((p) => new THREE.Vector2(p[0], p[1])), []);
     for (const t of tris) {
       const A = ring[t[0]], B = ring[t[1]], C = ring[t[2]];
@@ -412,7 +418,7 @@ function dashDetails(k: Kit) {
     const o = rrect(0.17, 0.09, 0.03, 5);
     k.put(mGrille(), prism(o, -0.002, 0.0014, 0.0012).xf(M));
     k.put('blackGrain', bezel(o, [[-0.003, -0.002], [-0.003, 0.0008], [-0.002, 0.0016], [-0.0005, 0.0016], [0.0004, 0.001]]).xf(M));
-    const t = dashPoint(s * 0.69, 3.5 / SEG);
+    const t = dashPoint(s * 0.64, 3.5 / SEG);
     k.put(mGrille(), lathe([[0.024, 0], [0.023, 0.004], [0.018, 0.0085], [0.009, 0.011], [0, 0.0115]], hero ? 24 : 10).cr(60).at(t[0], t[1] - 0.001, t[2]));
     k.put('blackGrain', lathe([[0.027, -0.002], [0.027, 0.002], [0.0245, 0.0032], [0.0235, 0.002]], hero ? 24 : 10).at(t[0], t[1] - 0.001, t[2]));
   }
