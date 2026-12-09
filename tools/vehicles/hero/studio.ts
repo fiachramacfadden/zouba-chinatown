@@ -51,7 +51,7 @@ export function studioEnvironment(renderer: THREE.WebGLRenderer, scene: THREE.Sc
 }
 
 /** Soft contact shadow: the car's depth seen from below, blurred, laid on the floor. */
-export function contactShadow(renderer: THREE.WebGLRenderer, scene: THREE.Scene, car: THREE.Object3D): THREE.Object3D {
+export function contactShadow(renderer: THREE.WebGLRenderer, scene: THREE.Scene, car: THREE.Object3D, opt: { road?: boolean; skip?: THREE.Object3D } = {}): THREE.Object3D {
   const size = 1024, ext = 3.2;
   const rt = new THREE.WebGLRenderTarget(size, size), rt2 = new THREE.WebGLRenderTarget(size, size);
   const cam = new THREE.OrthographicCamera(-ext, ext, ext, -ext, 0, 0.42);
@@ -102,7 +102,7 @@ export function contactShadow(renderer: THREE.WebGLRenderer, scene: THREE.Scene,
   plane.renderOrder = 2;
   // under the outdoor sky (the background is the HDR, not a colour) the car would hang in the air: lay a
   // patch of worn asphalt under it, speckled from the position and faded out into the panorama
-  if (bg && !(bg as THREE.Color).isColor) {
+  if (opt.road !== false && bg && !(bg as THREE.Color).isColor) {
     const road = new THREE.MeshStandardMaterial({ color: '#77787a', roughness: 0.93, metalness: 0, transparent: true });
     road.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRoadP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoadP = (modelMatrix * vec4(position, 1.0)).xyz;');

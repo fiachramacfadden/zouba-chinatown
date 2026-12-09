@@ -5,12 +5,14 @@ import type { MatKey } from './types';
 const cache = new Map<string, THREE.Material>();
 type Def = THREE.MeshPhysicalMaterialParameters;
 const DEFS: Record<MatKey, Def> = {
-  paint: { color: '#0452da', roughness: 0.55, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03 },
+  paint: { color: '#0049d0', roughness: 0.5, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03 },
   paintJamb: { color: '#0a47c4', roughness: 0.42, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.2 },
   primerBlack: { color: '#0b0c0d', roughness: 0.75 },
-  glass: { color: '#dfe9e6', roughness: 0.02, metalness: 0, transmission: 0, transparent: true, opacity: 0.22, ior: 1.52, specularIntensity: 1, envMapIntensity: 1.2, depthWrite: false },
-  glassScreen: { color: '#dfe9e6', roughness: 0.02, metalness: 0, transparent: true, opacity: 0.16, ior: 1.52, envMapIntensity: 1.2, depthWrite: false },
-  glassTint: { color: '#28322f', roughness: 0.02, transparent: true, opacity: 0.55, envMapIntensity: 1.2, depthWrite: false },
+  // casts a shadow, draws nothing (shell.ts, shadow_hull)
+  shadowOnly: { color: '#000000', colorWrite: false, depthWrite: false },
+  glass: { color: '#dfe9e6', roughness: 0.02, metalness: 0, transmission: 0, transparent: true, opacity: 0.22, ior: 1.52, specularIntensity: 1, envMapIntensity: 2.6, depthWrite: false },
+  glassScreen: { color: '#dfe9e6', roughness: 0.02, metalness: 0, transparent: true, opacity: 0.16, ior: 1.52, envMapIntensity: 2.6, depthWrite: false },
+  glassTint: { color: '#28322f', roughness: 0.02, transparent: true, opacity: 0.34, envMapIntensity: 2.6, depthWrite: false },
   frit: { color: '#050505', roughness: 0.35 },
   blackGloss: { color: '#050506', roughness: 0.08, clearcoat: 0.6, clearcoatRoughness: 0.05 },
   blackSatin: { color: '#0d0e0f', roughness: 0.42 },
@@ -149,7 +151,8 @@ function glassHooks(m: THREE.MeshPhysicalMaterial, screen: boolean) {
           float lip = (smoothstep(0.672, 0.688, ra) * smoothstep(0.704, 0.69, ra) * step(0.0, a.y) * step(a.x, 0.0) + smoothstep(0.572, 0.588, rb) * smoothstep(0.604, 0.59, rb) * step(0.0, b.y) * step(b.x, 0.0)) * 0.5;
           dust = (0.05 * (1.0 - swept * 0.85) + lip * 0.035) * (0.7 + 0.3 * heroN(vHeroPos * 60.0)) * heroWear;` : 'dust = 0.02 * heroWear * heroN(vHeroPos * 50.0);'}
           vec3 spec = totalSpecular;
-          float s = clamp(max(spec.r, max(spec.g, spec.b)), 0.0, 1.0);
+          // what the pane hides of the scene behind it is its Fresnel reflectance, not how bright the reflection happens to be
+          float s = 0.04 + 0.96 * pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 5.0);
           float base = clamp(diffuseColor.a + dust, 0.0, 1.0);
           float al = base + (1.0 - base) * s;
           vec3 body = mix(totalDiffuse, vec3(0.62, 0.6, 0.56) * (0.35 + totalDiffuse * 0.0 + 0.65 * clamp(dot(normal, vec3(0.0, 1.0, 0.0)) * 0.5 + 0.6, 0.0, 1.0)), clamp(dust / max(base, 1e-3), 0.0, 1.0));

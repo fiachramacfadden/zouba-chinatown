@@ -6,6 +6,7 @@ import { DRIVE } from './types';
 import { behind, cast, type Frame } from './place';
 import { ROW, priusSkin } from './skin';
 import { LINES } from './panels';
+import { cabinHooks, cabinMaterial, type Wear } from './cabinLight';
 
 export type V3 = [number, number, number];
 export type P2 = [number, number];
@@ -446,11 +447,15 @@ export function tnoise(cells: number, seed: number) {
   };
 }
 const matCache = new Map<string, THREE.Material>();
-export function cmat(name: string, make: () => THREE.Material): THREE.Material {
+/** A cabin material of its own, made once. Every one reads the baked occlusion (cabinLight.ts); `wear` adds
+ *  one kind of use to it. */
+export function cmat(name: string, make: () => THREE.Material, wear: Wear = ''): THREE.Material {
   let m = matCache.get(name);
-  if (!m) { m = make(); m.name = 'hero_int_' + name; matCache.set(name, m); }
+  if (!m) { m = cabinHooks(make(), wear); m.name = 'hero_int_' + name; matCache.set(name, m); }
   return m;
 }
+/** A shared hero material with one kind of wear on it. */
+export const worn = (key: MatKey, wear: Wear) => cabinMaterial(key, wear);
 
 // ---------------------------------------------------------------- part collector
 export class Kit {
@@ -470,7 +475,9 @@ export class Kit {
     const out: HeroPart[] = [];
     for (const [key, e] of this.map) {
       if (!e.g.nt) continue;
-      const p: HeroPart = { name: `${this.prefix}_${key.replace('hero_int_', '')}`, geometry: e.g.geo(), mat: e.mat, maxLod: this.lod };
+      // shared hero materials are drawn by their cabin twins at the hero level (occluded as cabin parts); the
+      // lower levels fold them into the plain material, whose vertex colour carries the same occlusion
+      const p: HeroPart = { name: `${this.prefix}_${key.replace('hero_int_', '')}`, geometry: e.g.geo(), mat: typeof e.mat === 'string' && this.lod === 0 ? cabinMaterial(e.mat) : e.mat, maxLod: this.lod };
       if (e.node) { p.node = e.node; p.local = e.node === 'steeringWheel'; }
       if (e.transparent) { p.transparent = true; p.castShadow = false; }
       out.push(p);

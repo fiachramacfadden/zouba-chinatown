@@ -7,6 +7,8 @@ import { G, Kit, ax, bezel, box, bump, cardDepth, clamp, cmat, cyl, decal, doorB
 import type { P2, V3 } from './seats';
 import { M4, buildDash, key, label, mDashLow, wheelMatrix } from './dash';
 import { buildTaxiKit, mPrint, prn } from './taxiKit';
+import { buildDoorCards } from './doorCards';
+import { bakeCabinLight } from './cabinLight';
 import { behind, cast, skinFrame } from './place';
 import { ROW } from './skin';
 import { AXLE_R, WHEEL_Y } from './spec';
@@ -339,7 +341,8 @@ function parcelShelf(k: Kit) {
   if (k.hero) for (const s of [-1, 1]) k.put('blackGrain', rbox(0.02, 0.03, 0.03, 0.006, 1, 1).at(s * 0.54, top(-1.985) - 0.008, -1.985));
 }
 
-export function buildInterior(lod: 0 | 1 | 2 | 3): HeroPart[] {
+/** `shell`: the rest of the car as built so far; its opaque parts shut the daylight out of the cabin (cabinLight.ts). */
+export function buildInterior(lod: 0 | 1 | 2 | 3, shell?: HeroPart[]): HeroPart[] {
   if (lod === 3) return [];
   const k = new Kit(lod);
   buildSeats(k);
@@ -353,9 +356,12 @@ export function buildInterior(lod: 0 | 1 | 2 | 3): HeroPart[] {
     roofTrim(k);
     mirror(k);
     parcelShelf(k);
+    buildDoorCards(k);
     buildTaxiKit(k);
   }
-  return k.parts();
+  const parts = k.parts();
+  bakeCabinLight(parts, shell, wheelMatrix(), lod);
+  return parts;
 }
 /** The whole cabin with the steering wheel baked into vehicle space (for viewing without the assembler). */
 export function preview(lod: 0 | 1 | 2 | 3 = 0): HeroPart[] {

@@ -16,7 +16,7 @@ const geo = (m: SMesh) => m.toGeometry();
 const both = (m: SMesh) => m.clone().append(m.mirrored());
 const notCentre = (a: V3, b: V3) => !(Math.abs(a[0]) < 1e-5 && Math.abs(b[0]) < 1e-5);
 
-export interface ShellOpts { tol?: number; maxLen?: number; lod?: 0 | 1 | 2 | 3 }
+export interface ShellOpts { tol?: number; maxLen?: number; lod?: 0 | 1 | 2 | 3; /** Add the unseen shadow-casting sheet behind the skin (stills). */ shadowHull?: boolean }
 
 /** Door-card relief: how far in from the outer skin the trim panel sits, by position on the door (side view). */
 function cardDepth(p: V3) {
@@ -84,6 +84,10 @@ export function buildShell(o: ShellOpts = {}): { parts: HeroPart[]; fine: PanelS
   push('windscreen_frit', coarse.regions.windscreen_frit.offset(-0.0045), 'frit', 'body', 'LR', { maxLod: 2 });
   push('backlight_frit', coarse.regions.backlight_frit.offset(-0.0045), 'frit', 'tailgate', 'LR', { maxLod: 2 });
   if (lod === 3) return { parts, fine, coarse, skin };
+
+  // ---- stills only: a sheet 6 mm behind the skin that casts the body's shadow and is never drawn, so the
+  //      sun does not draw every shut line as a bright thread across the car's shadow on the road
+  if (o.shadowHull && coarse.regions.shadowHull) push('shadow_hull', coarse.regions.shadowHull.offset(-0.006), 'shadowOnly', 'body', 'LR', { maxLod: 0 });
 
   // ---- inner shells
   const inner = (name: string, depth: number, mat: MatKey, node: NodeKey, side: 'L' | 'R' | 'LR' = 'LR') => {

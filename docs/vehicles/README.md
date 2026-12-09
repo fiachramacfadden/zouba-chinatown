@@ -330,6 +330,32 @@ no hero taxi and the module is not loaded.
 - Level 0 goes to the taxi nearest the camera, not to a "player is inside" flag.
 - The by-name rules in `lod.ts` (`MAXLOD_RULES`) must follow the builders' part names.
 
+### Judging the hero taxi beside photographs (2026-12-09)
+
+Sheets: `shots/hero/hero_studio.jpg` (the assembled car through the two solved photograph cameras, beside
+the photographs) and `shots/hero/hero_interior.jpg` (the cabin beside the dated cabin photographs of
+`refs-lookonly` set9/prius_interior). Each states a score out of 10 and the gap to 10.
+
+- **Roadside set** (`tools/vehicles/hero/street.ts`, `env=street` in the hero viewer; workshop only, not in
+  the game). Asphalt with worn lane lines and double yellow lines, a granite kerb, a paved footpath behind a
+  green pedestrian railing, a verge with trees, slab blocks beyond, and a sun (`sun=azimuth,elevation,power`).
+  The car's reflections are a cube map photographed from the car's own place in that set. Sun to sky is set
+  near 5:1 on the road (sun 9, sky 0.45). The set is a backdrop: its trees and blocks are crude and are named
+  as such on the sheet.
+- **Panes that were opaque.** The black printed band round the windscreen and the rear glass was asked to be
+  50 and 40 mm wide, but a chart outline only knows its distance out to 30 mm (the size of its hash cells), so
+  the band covered the whole pane and both looked like dark sheets. The bands are now 28 and 26 mm and the
+  cabin is seen through both. Anything else cut with `inset(<chart outline>, d)` must keep `d` under 30 mm.
+- **Glass.** How much a pane hides of what is behind it is now its Fresnel reflectance (4 % face on, rising
+  toward grazing), not the brightness of whatever it reflects; the side and rear tint is lighter (0.34).
+- **Shut lines in the shadow.** In a still the sun drew every 3 mm gap as a bright thread across the car's
+  shadow. The studio build (no `lod`) now carries `shadow_hull`: the skin less its glazing, 6 mm behind the
+  panels, drawn to nothing and casting the shadow (about 28,000 triangles; not in any game level, where the
+  hero taxi's shadow comes from the lofted body as before). It does not follow an opened door.
+- **Paint noise names.** The paint and glass shaders use their own `heroH` / `heroN` / `heroG`; they do not
+  share a name with the world's occlusion shader or with the `zbCarHash` / `zbCarNoise` pair of the lofted
+  cars, so the clash fixed on `am-vehicles` cannot occur here.
+
 ## Still short of the bar
 
 - Reference: nothing was compared with a photograph.
