@@ -151,3 +151,7 @@ collar at the foot (0.188 m, 30 mm high: unverified, below every frame), the doo
 fixings (one in each end), the red-brown blotching. `HLAMP_DOOR` now carries `w`; `DRUM`,
 `drumRadial`, `rows` and `BASE_GIRTH` are gone; the `hlamp_base` set keeps its rects. Post with
 fixings: 28,014 / 6,350 / 404 triangles.
+
+Corroboration: `set4/shop_signs/shop_signs_29.jpg` (New Bridge Rd side of Chinatown) shows two
+posts of this family from the outrigger rods down: the near one plain to the bottom of the frame,
+the far one plain to the paving beside a concrete planter, with no cast base widening at the foot.

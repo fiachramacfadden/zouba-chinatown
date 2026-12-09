@@ -34,8 +34,8 @@ below disagree, the note is current.
 | 6 market kiosk | `notes/kiosk.md` | stock rebuilt as real items to `set3/kiosk_goods/kiosk_goods_03.jpg` and `lamp_post_2.jpg` (bagged keyring cards on pegboard hooks, magnets, plush, tote bags, T-shirts, fans, charms, snacks, beam lanterns: 869 items in 190 designs, `objects/kioskGoods.ts`), stool, cash box, wall fan, LED battens with a night state, cables, flaking posts; far levels are painted panels; second sheet `shots/kiosk_goods.jpg` | 155,060 / 1,364 / 440 |
 | 7 A-frame, hanging sign | `notes/shopSigns.md` | A-frame as a mitred aluminium snap frame with a bowed reflective cover (`aframeCover`) and bent legs; hanging sign unchanged | A-frame 3,836 / 236 / 32; sign 3,140 / 868 / 112 |
 | 8 bus stop | `notes/busStop.md` | pole sign rebuilt as the two-post totem of `set3/bus_stop_sg/bus_stop_sg_01.jpg` with colours from `_07`; route panel laid out as `_05` with a route per service; roof on its own texture set; glass, benches, light fittings, night state | one stop 29,580 / 3,186 / 544 |
-| 9 potted kumquat | `notes/pottedKumquat.md` | denser, darker column canopy, light through the leaves, cheaper middle level | 47,108 / 2,432 / 196 |
-| 10 red lantern | `notes/redLantern.md` | light through the skin by day, lamp with a hot spot at night (`setRedLanternsNight`), stepped bronze collar under the foot as in `lamp_post_4.jpg`; lit look from `set2/lantern_signs` 01 and 06 | 6,612 / 496 / 144 |
+| 9 potted kumquat | `notes/pottedKumquat.md` | third pass: curved waxy leaves with matt undersides, yellowing and damaged leaves, dimpled fruit with a calyx, crumpled bows, glazed stoneware pot | 92,584 / 2,752 / 196 |
+| 10 red lantern | `notes/redLantern.md` | third pass: cloth skin (sag between ribs, weave tile, fading, tide marks, dust), a real woven knot, frayed tassel | string of five: 52,484 / 2,624 / 720 |
 
 All of them together on a street: workshop scene `street_set`, sheet `shots/street_set.jpg`.
 
@@ -278,5 +278,5 @@ since moved to the start of `buildPhotorealisticSingapore()`, so any builder may
 ## Objects with no photograph at all
 
 After the second pass: the push-button unit, the lit countdown, an arrow aspect and the post foot
-(2a), tactile paving and the dropped kerb (5), and the bottom metre of the heritage lamp post (1).
+(2a), tactile paving and the dropped kerb (5), and the last half metre of the heritage lamp post (1).
 These were built from what such objects certainly have and are marked unverified on their sheets.
