@@ -1,6 +1,6 @@
 // Hero taxi: assembles the Toyota Prius (XW50) built from surfaces. See docs/vehicles/HERO_METHOD.md.
 import * as THREE from 'three';
-import { priusBody } from './body';
+import { priusSkin } from './skin';
 import { SMesh, tessellate } from './surf';
 import { buildPanels } from './panels';
 import { heroMaterial, isTransparent } from './materials';
@@ -21,13 +21,8 @@ export interface HeroOpts {
 }
 
 export function bareSurfaces(o: HeroOpts = {}): { name: string; mesh: SMesh }[] {
-  const b = priusBody();
   const t = { tol: o.tol ?? 0.00015, maxLen: o.maxLen ?? 0.03 };
-  return [
-    { name: 'tub', mesh: tessellate(b.tub, t) },
-    { name: 'bonnet', mesh: tessellate(b.bonnet, t) },
-    { name: 'canopy', mesh: tessellate(b.canopy, t) },
-  ];
+  return [{ name: 'skin', mesh: tessellate(priusSkin().surface, t) }];
 }
 
 export function buildHeroSurfaces(mat: THREE.Material, o: HeroOpts = {}) {

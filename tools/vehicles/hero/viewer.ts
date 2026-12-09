@@ -32,12 +32,12 @@ const scene = new THREE.Scene();
 function zebraMaterial() {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms: { k: { value: Number(q.get('zk') ?? 26) } },
+    uniforms: { k: { value: Number(q.get('zk') ?? 26) }, ax: { value: q.get('zax') === 'x' ? 1 : 0 } },
     vertexShader: 'varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position,1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform float k; varying vec3 vN; varying vec3 vP;
+    fragmentShader: `uniform float k; uniform float ax; varying vec3 vN; varying vec3 vP;
       void main(){ vec3 n = normalize(vN); vec3 v = normalize(vP - cameraPosition); vec3 r = reflect(v, n);
-        // light tubes running along the car overhead and beside it: stripes by the reflection's angle about z
-        float a = atan(r.y, r.x); float s = fract(a * k / 6.2831853);
+        // light tubes running along the car (or, zax=x, across it): stripes by the reflection's angle about that axis
+        float a = ax > 0.5 ? atan(r.y, r.z) : atan(r.y, r.x); float s = fract(a * k / 6.2831853);
         float w = fwidth(a * k / 6.2831853); float z = smoothstep(0.5 - w, 0.5 + w, abs(s - 0.5) * 2.0);
         float lam = 0.5 + 0.5 * dot(n, normalize(vec3(-0.3, 0.8, 0.5)));
         gl_FragColor = vec4(mix(vec3(0.03), vec3(0.96), z) * (0.75 + 0.25 * lam), 1.0); }`,

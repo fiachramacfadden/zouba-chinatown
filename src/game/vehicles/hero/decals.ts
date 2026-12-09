@@ -1,10 +1,13 @@
 // The operator's livery as a decal layer: vinyl laid on the panels, so it follows their surface and breaks at
-// the shut lines exactly where the panels do. The design, wording, colours and placement rules are the game's
-// own (carModels.ts sideLayer for the Prius): wordmark on the front door, the booking tile with BOOK NOW and
-// the two store badges on the rear door, the licence sticker low on the rear door, PETROL ONLY on the fuel
-// flap, HYBRID on the front wings. One 2048 x 1024 atlas at 1.5 px per mm serves both sides.
+// the shut lines exactly where the panels do. The design, wording and colours are the game's own (carModels.ts
+// sideLayer for the Prius); each piece sits where the operator puts it on this car: wordmark on the front
+// door under the handle, the booking tile with BOOK NOW and the two store badges on the rear door, the
+// licence sticker low on the rear door, PETROL ONLY on the fuel flap, HYBRID on the front wings, and on the
+// tail the small wordmark and the hotline either side of the emblem and a small booking tile beside the plate.
+// One 2048 x 1024 atlas at 1.5 px per mm serves every placement; side pieces are laid in side view, tail
+// pieces in rear view, and the words read the right way round on both sides of the car.
 import * as THREE from 'three';
-import { LINES, type PanelSet } from './panels';
+import { ENDS, LINES, type PanelSet } from './panels';
 import { SMesh, clip, type V3 } from './surf';
 import type { HeroPart, NodeKey } from './types';
 
@@ -91,24 +94,27 @@ function storeBadge(ctx: Ctx, a: number, b: number, w: number, h: number, label:
 
 /** A decal: its rectangle in the atlas (metres from the atlas's lower left) and how to draw it there. */
 interface Art { x: number; y: number; w: number; h: number; draw(ctx: Ctx): void }
+const WORD_W = 0.74; // drawn length of the big wordmark, swoosh included
+const TILE_W = 0.27, TILE_H = 0.3;
 const ART = {
-  wordmark: { x: 0.01, y: 0.47, w: 1.08, h: 0.2, draw: (c) => { wordmark(c, 0.03, 0.085, 0.13); } } as Art,
-  // the tile block for the left side (badges behind the tile, i.e. to its right) and for the right side (to its left)
-  tileL: { x: 0.01, y: 0.005, w: 0.44, h: 0.45, draw: (c) => tileBlock(c, false) } as Art,
-  tileR: { x: 0.47, y: 0.005, w: 0.44, h: 0.45, draw: (c) => tileBlock(c, true) } as Art,
-  lta: { x: 0.93, y: 0.4, w: 0.07, h: 0.045, draw: (c) => { c.fillStyle = 'rgba(255,255,255,0.92)'; c.fillRect(0, 0, 0.07, 0.045); c.fillStyle = '#1a1a1a'; text(c, 'LTA', 0.035, 0.015, 0.018, "700 $ 'Arial', sans-serif", { align: 'center' }); } } as Art,
-  petrol: { x: 0.93, y: 0.3, w: 0.14, h: 0.07, draw: (c) => { c.fillStyle = '#ffffff'; text(c, 'PETROL', 0.07, 0.041, 0.02, "700 $ 'Arial', sans-serif", { align: 'center' }); text(c, 'ONLY', 0.07, 0.015, 0.02, "700 $ 'Arial', sans-serif", { align: 'center' }); } } as Art,
-  hybrid: { x: 0.93, y: 0.22, w: 0.13, h: 0.04, draw: (c) => { const g = c.createLinearGradient(0, 0.005, 0, 0.035); g.addColorStop(0, '#7d848c'); g.addColorStop(0.5, '#f3f5f7'); g.addColorStop(1, '#8c939b'); c.fillStyle = g; text(c, 'HYBRID', 0.065, 0.008, 0.026, "600 $ 'Arial', sans-serif", { align: 'center' }); } } as Art,
+  // the wordmark is sized to its measured length (the fallback fonts differ in width), centred in its box
+  wordmark: { x: 0.005, y: 0.515, w: WORD_W + 0.02, h: 0.16, draw: (c) => {
+    const probe = 0.1;
+    c.save(); c.beginPath(); c.rect(0, 0, 0, 0); c.clip();
+    const w0 = wordmark(c, 0, 0, probe) + probe * 0.05;
+    c.restore();
+    const h = (probe * WORD_W) / w0;
+    wordmark(c, 0.01, 0.08 - 0.03 * h, h);
+  } } as Art,
+  tile: { x: 0.005, y: 0.18, w: TILE_W + 0.02, h: TILE_H + 0.02, draw: (c) => zigTile(c, 0.01, TILE_H + 0.01, TILE_W, TILE_H) } as Art,
+  bookNow: { x: 0.005, y: 0.1, w: TILE_W, h: 0.07, draw: (c) => { c.fillStyle = '#ffffff'; text(c, 'BOOK NOW', TILE_W / 2, 0.012, 0.058, "500 $ 'Arial Narrow', 'Arial', sans-serif", { align: 'center', maxW: 0.24 }); } } as Art,
+  play: { x: 0.31, y: 0.45, w: 0.124, h: 0.044, draw: (c) => storeBadge(c, 0.002, 0.002, 0.12, 0.04, 'Google Play', 'GET IT ON') } as Art,
+  store: { x: 0.31, y: 0.4, w: 0.124, h: 0.044, draw: (c) => storeBadge(c, 0.002, 0.002, 0.12, 0.04, 'App Store', 'Download on the') } as Art,
+  lta: { x: 0.31, y: 0.34, w: 0.07, h: 0.045, draw: (c) => { c.fillStyle = 'rgba(255,255,255,0.92)'; c.fillRect(0, 0, 0.07, 0.045); c.fillStyle = '#1a1a1a'; text(c, 'LTA', 0.035, 0.015, 0.018, "700 $ 'Arial', sans-serif", { align: 'center' }); } } as Art,
+  petrol: { x: 0.31, y: 0.26, w: 0.14, h: 0.07, draw: (c) => { c.fillStyle = '#ffffff'; text(c, 'PETROL', 0.07, 0.041, 0.02, "700 $ 'Arial', sans-serif", { align: 'center' }); text(c, 'ONLY', 0.07, 0.015, 0.02, "700 $ 'Arial', sans-serif", { align: 'center' }); } } as Art,
+  hybrid: { x: 0.31, y: 0.21, w: 0.13, h: 0.04, draw: (c) => { const g = c.createLinearGradient(0, 0.005, 0, 0.035); g.addColorStop(0, '#7d848c'); g.addColorStop(0.5, '#f3f5f7'); g.addColorStop(1, '#8c939b'); c.fillStyle = g; text(c, 'HYBRID', 0.065, 0.008, 0.026, "600 $ 'Arial', sans-serif", { align: 'center' }); } } as Art,
+  hotline: { x: 0.46, y: 0.43, w: 0.22, h: 0.05, draw: (c) => { c.fillStyle = '#ffffff'; text(c, '6552 1111', 0.11, 0.011, 0.038, "600 $ 'Arial', sans-serif", { align: 'center', maxW: 0.2 }); } } as Art,
 };
-function tileBlock(c: Ctx, badgesLeft: boolean) {
-  const tw = 0.25, th = 0.32, ta = badgesLeft ? 0.17 : 0.02;
-  zigTile(c, ta, 0.43, tw, th);
-  c.fillStyle = '#ffffff';
-  text(c, 'BOOK NOW', ta + tw / 2, 0.045, 0.058, "500 $ 'Arial Narrow', 'Arial', sans-serif", { align: 'center', maxW: 0.24 });
-  const bw = 0.12, bh = 0.04, ba = badgesLeft ? ta - 0.03 - bw : ta + tw + 0.03;
-  storeBadge(c, ba, 0.33, bw, bh, 'Google Play', 'GET IT ON');
-  storeBadge(c, ba, 0.278, bw, bh, 'App Store', 'Download on the');
-}
 
 const AW = 2048, AH = 1024;
 let mat: THREE.Material | null = null;
@@ -135,59 +141,85 @@ function decalMaterial() {
   return mat;
 }
 
-/** Where each decal sits on the body side: the art, its front edge z and lower edge y on the left side. */
-function placements() {
-  const fdF = LINES.doorFront[0][0], fdR = LINES.doorB[1][0];
-  const doorMid = (fdF + fdR) / 2 - 0.04;
-  const tz = fdR - 0.34; // centre of the tile
+/** One piece of vinyl: the art, the view it is laid in, the centre of the art's box in that view (side: [z, y]
+ *  on the left side; rear: [x, y]), the laid width of the box (its height follows the art), and the panels it
+ *  may lie on. `slope` leans a side piece with its panel (rise per metre toward the nose). */
+interface Place { art: Art; view: 'side' | 'rear'; c: [number, number]; w: number; on: string[]; leftOnly?: boolean; slope?: number }
+function placements(): Place[] {
+  const fdF = LINES.doorFront[0][0];
   const ff = LINES.fuelFlap;
+  const doors = ['doorF_skin', 'doorR_skin'], tail = ['tailgate_lower', 'bumperR', 'quarterR'];
+  const box = (a: Art, contentW: number, laidW: number) => (a.w * laidW) / contentW; // laid box width for a laid content width
+  // ---- sides (left-side coordinates)
+  const tz = -0.465, ty = 0.65; // centre of the booking tile on the rear door
+  const bz = tz - TILE_W / 2 - 0.03 - 0.06; // store badges just behind it
+  // ---- tail: emblem and plate centres, tile to the left of the plate (the car's left is the viewer's left)
+  const [, ey] = ENDS.emblemR, py = ENDS.plateR.y;
+  const k = 0.11 / TILE_W, sx = ENDS.plateR.w / 2 + 0.13 + 0.055, sy = py + 0.012;
   return [
-    // [art for the left, art for the right, z of the art's centre, y of its lower edge, panels it may lie on, left only]
-    { L: ART.wordmark, R: ART.wordmark, zc: doorMid - 0.51 + 0.54 - 0.03, y0: 0.58 - 0.085, on: ['doorF_skin', 'doorR_skin'] },
-    { L: ART.tileL, R: ART.tileR, zc: tz, y0: 0.43, on: ['doorR_skin', 'doorF_skin'], tile: true },
-    { L: ART.lta, R: ART.lta, zc: -0.62, y0: 0.33, on: ['doorR_skin'] },
-    { L: ART.petrol, R: null, zc: (ff.z0 + ff.z1) / 2, y0: (ff.y0 + ff.y1) / 2 - 0.035, on: ['fuelFlap'] },
-    { L: ART.hybrid, R: ART.hybrid, zc: fdF + 0.17, y0: 0.705 - 0.012, on: ['wingF'] },
+    { art: ART.wordmark, view: 'side', c: [0.25, 0.665], w: ART.wordmark.w, on: doors },
+    { art: ART.tile, view: 'side', c: [tz, ty], w: ART.tile.w, on: doors },
+    { art: ART.bookNow, view: 'side', c: [tz, ty - TILE_H / 2 - 0.065 + 0.023], w: ART.bookNow.w, on: doors },
+    { art: ART.play, view: 'side', c: [bz, 0.58], w: ART.play.w, on: doors },
+    { art: ART.store, view: 'side', c: [bz, 0.525], w: ART.store.w, on: doors },
+    { art: ART.lta, view: 'side', c: [-0.62, 0.3525], w: ART.lta.w, on: ['doorR_skin'] },
+    { art: ART.petrol, view: 'side', c: [(ff.z0 + ff.z1) / 2, (ff.y0 + ff.y1) / 2], w: ART.petrol.w, on: ['fuelFlap'], leftOnly: true, slope: -0.14 },
+    { art: ART.hybrid, view: 'side', c: [fdF + 0.17, 0.713], w: ART.hybrid.w, on: ['wingF'] },
+    { art: ART.wordmark, view: 'rear', c: [0.225, ey - 0.019], w: box(ART.wordmark, WORD_W, 0.27), on: tail },
+    { art: ART.hotline, view: 'rear', c: [-0.187, ey], w: ART.hotline.w, on: tail },
+    { art: ART.tile, view: 'rear', c: [sx, sy], w: ART.tile.w * k, on: tail },
+    { art: ART.bookNow, view: 'rear', c: [sx, sy - (TILE_H / 2 + 0.065 - 0.023) * k], w: ART.bookNow.w * k, on: tail },
   ];
 }
 
-const NODE: Record<string, NodeKey> = { doorF_skin: 'doorFL', doorR_skin: 'doorRL', fuelFlap: 'fuelFlap', wingF: 'body' };
+const NODE: Record<string, NodeKey> = { doorF_skin: 'doorFL', doorR_skin: 'doorRL', fuelFlap: 'fuelFlap', tailgate_lower: 'tailgate' };
+const LIFT = 0.00015;
 
 export function buildDecals(fine: PanelSet): HeroPart[] {
   if (typeof document === 'undefined') return [];
   const parts: HeroPart[] = [];
   const m = decalMaterial();
-  for (const pl of placements()) {
-    for (const side of ['L', 'R'] as const) {
-      const art = side === 'L' ? pl.L : pl.R;
-      if (!art) continue;
-      // art x runs front-to-rear on the left side, rear-to-front on the right, so the words always read
-      // z extent of the art on the body: the left side's art starts at its front edge
-      let zFront: number;
-      if (pl.tile) {
-        // tile centred on tz; the block's own layout puts the tile at ta..ta+tw
-        const ta = side === 'L' ? 0.02 : 0.17, tileMid = ta + 0.125;
-        zFront = side === 'L' ? pl.zc + tileMid : pl.zc + (art.w - tileMid);
-      } else zFront = pl.zc + art.w / 2;
-      const zRear = zFront - art.w, y0 = pl.y0, y1 = pl.y0 + art.h;
+  const push = (name: string, node: NodeKey, piece: SMesh, uv: (p: V3) => [number, number]) => {
+    parts.push({ name, geometry: piece.toGeometry({ uv }), mat: m, node, transparent: true, castShadow: false, maxLod: 1 });
+  };
+  /** Cut a region to the art's box: `a` runs along the art (0 at its left edge as read), `b` up it. */
+  const cut = (reg: SMesh, a: (p: V3) => number, b: (p: V3) => number) => {
+    let piece = reg;
+    for (const f of [(p: V3) => -a(p), (p: V3) => a(p) - 1, (p: V3) => -b(p), (p: V3) => b(p) - 1]) piece = clip(piece, f);
+    return piece.compact();
+  };
+  placements().forEach((pl, i) => {
+    const art = pl.art, w = pl.w, h = (art.h * w) / art.w, [ca, cb] = pl.c;
+    const uvOf = (a: (p: V3) => number, b: (p: V3) => number) => (p: V3): [number, number] => [((art.x + a(p) * art.w) * PPM) / AW, ((art.y + b(p) * art.h) * PPM) / AH];
+    if (pl.view === 'side') {
+      const slope = pl.slope ?? 0;
+      // left side: read from the nose toward the tail; right side (mirrored panels): from the tail toward the nose
+      const b = (p: V3) => (p[1] - (p[2] - ca) * slope - (cb - h / 2)) / h;
+      const aL = (p: V3) => (ca + w / 2 - p[2]) / w, aR = (p: V3) => (p[2] - (ca - w / 2)) / w;
       for (const name of pl.on) {
         const reg = fine.regions[name];
         if (!reg) continue;
-        let piece: SMesh = reg;
-        for (const f of [(p: V3) => p[2] - zFront, (p: V3) => zRear - p[2], (p: V3) => y0 - p[1], (p: V3) => p[1] - y1]) piece = clip(piece, f);
-        piece = piece.compact();
+        const piece = cut(reg, aL, b);
         if (piece.nt === 0) continue;
-        const lifted = piece.offset(0.00015);
-        const geo = (side === 'L' ? lifted : lifted.mirrored()).toGeometry({
-          uv: (p) => {
-            const s = side === 'L' ? (zFront - p[2]) / art.w : (p[2] - zRear) / art.w, t = (p[1] - y0) / art.h;
-            return [(art.x + s * art.w) * PPM / AW, (art.y + t * art.h) * PPM / AH];
-          },
-        });
-        const node = NODE[name] ?? 'body';
-        parts.push({ name: `decal_${name}_${side}`, geometry: geo, mat: m, node: side === 'R' ? (node.replace(/L$/, 'R') as NodeKey) : node, transparent: true, castShadow: false, maxLod: 1 });
+        const lifted = piece.offset(LIFT), node = NODE[name] ?? 'body';
+        push(`decal${i}_${name}_L`, node, lifted, uvOf(aL, b));
+        if (!pl.leftOnly) push(`decal${i}_${name}_R`, node.replace(/L$/, 'R') as NodeKey, lifted.mirrored(), uvOf(aR, b));
+      }
+    } else {
+      // tail, seen from behind: the car's left (+x) is on the reader's left
+      const a = (p: V3) => (ca + w / 2 - p[0]) / w, b = (p: V3) => (p[1] - (cb - h / 2)) / h;
+      const onTail = (p: V3) => p[2] + 1.6; // only the tail's own faces
+      for (const name of pl.on) {
+        const reg = fine.regions[name];
+        if (!reg) continue;
+        for (const side of ['L', 'R'] as const) {
+          if (side === 'L' ? ca + w / 2 <= 0 : ca - w / 2 >= 0) continue;
+          const piece = clip(cut(side === 'L' ? reg : reg.mirrored(), a, b), onTail).compact();
+          if (piece.nt === 0) continue;
+          push(`decal${i}_${name}_tail${side}`, NODE[name] ?? 'body', piece.offset(LIFT), uvOf(a, b));
+        }
       }
     }
-  }
+  });
   return parts;
 }

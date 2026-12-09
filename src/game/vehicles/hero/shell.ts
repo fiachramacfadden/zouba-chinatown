@@ -35,7 +35,7 @@ export function buildShell(o: ShellOpts = {}): { parts: HeroPart[]; fine: PanelS
   };
 
   // ---- outer skins (with their hems), glass outers
-  const glassNames = new Set(['windscreen', 'backlight', 'lowerGlass', 'doorF_glass', 'doorR_glass', 'quarter_glass']);
+  const glassNames = new Set(['windscreen', 'backlight', 'lowerGlass', 'doorF_glass', 'doorR_glass', 'quarter_glass', 'aPillar_light']);
   const lensNames = new Set(['headlampLens', 'fogLens', 'tailLampLens', 'tailLampClear', 'intakeFace', 'slotFace']);
   for (const p of fine.panels) {
     if (lensNames.has(p.name)) continue; // lamps.ts and trim.ts fill these openings

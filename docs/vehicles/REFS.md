@@ -229,8 +229,8 @@ Method and library: `HERO_METHOD.md`. Sheets: `shots/hero/`.
 
 | File | Commons title | Date | Licence | Author | Used for |
 |---|---|---|---|---|---|
-| set2/taxi_other/taxi_other_09.jpg | Strides Taxi SHB5597G (Singapore Premier Taxi) 12-08-2025 | 2025-08-12 | CC BY-SA 4.0 | LN9267 | front three-quarter: nose, bonnet, lamps, wheels without covers, glasshouse (another operator: shape only) |
-| set2/taxi_ioniq/taxi_ioniq_09.jpg | (SGP-Singapore) ComfortDelgro Toyota Prius SH9179S rear 2024-05-03 | 2024-05-03 | CC BY 4.0 | S5A-0043 | rear three-quarter: body side, doors, tail, lamps, the operator's livery as carried |
+| set2/taxi_other/taxi_other_09.jpg | Strides Taxi SHB5597G (Singapore Premier Taxi) 12-08-2025 | 2025-08-12 | CC BY-SA 4.0 | LN9267 | front three-quarter: every measurement ahead of the B-pillar (another operator: shape only) |
+| set2/taxi_ioniq/taxi_ioniq_09.jpg | (SGP-Singapore) ComfortDelgro Toyota Prius SH9179S rear 2024-05-03 | 2024-05-03 | CC BY 4.0 | S5A-0043 | rear three-quarter: rear door, quarter, tail, lamps, the operator's livery as carried |
 | set2/taxi_other/taxi_other_05.jpg | (SGP-Singapore) Strides Taxi SHB5500K 2024-04-18 | 2024-04-18 | CC BY 4.0 | S5A-0043 | front three-quarter of the 2019 facelift: looked at for the cabin and glass only (different lamps and bumper) |
 | set2/taxi_other/taxi_other_08.jpg | Strides Taxi SHB5570H (Singapore Taxi) 14-05-2024 | 2024-05-14 | CC BY-SA 4.0 | LN9267 | night, small in frame: lamp signature only |
 
@@ -239,20 +239,25 @@ not reachable from the build machine, so the links in the list below were record
 
 ### Measurement method
 
-1. Camera of each three-quarter photograph solved by least squares (focal length, rotation, position; principal
-   point at the image centre) from the two visible wheels: eight points on each rim flange read off a gridded
-   enlargement and matched to a circle of radius 208 mm about the published wheel centre (wheelbase 2,700,
-   track 1,530 / 1,540, rim 15 x 6.5J ET40), plus the number plate's centre held on the car's centre plane.
-   Residuals: front photograph 1.6 px rms (about 4 mm at the car), rear photograph 3.0 px rms (about 6 mm).
-2. The photograph re-projected onto a plane of the car (body side x = 0.86 m, nose z = 2.25 m, tail z = -2.2 m,
-   centre plane x = 0) at 330 to 600 px per metre with a 100 mm grid; points read to the nearest 10 mm.
-3. Points not on the plane corrected for parallax with the solved camera and the depth of the point taken from
-   the model (iterated once). The model rendered through the same camera and laid over the photograph is the
-   final check (sheets `hero_body.jpg`, `hero_studio.jpg`).
-4. Error: A = the specification's own figure (3 to 5 mm of rounding); B = on or within 40 mm of a rectified
-   plane, +-10 to 20 mm; C = far from any plane or seen in one photograph only, +-25 to 35 mm. Checks: the roof
-   read 1.48 to 1.50 m on the centre plane (published 1.47); the plates read 520 x 110 mm; the wheelbase read
-   2.70 to 2.72 m.
+Tools and the full method: `HERO_METHOD.md`, `tools/vehicles/hero/measure/`.
+
+1. Camera of each photograph solved by least squares (focal length, rotation, position; principal point at
+   the image centre) from ten to thirteen points on each of the two visible rim flanges (a circle of radius
+   208 mm about the published wheel centre: wheelbase 2,700, track 1,530 / 1,540, rim 15 x 6.5J ET40) and the
+   plate's corners. Front photograph: 2.0 px rms, focal length 3,027 px, camera 9.6 m away. Rear photograph:
+   4.0 px rms, 5,100 px, 10.6 m.
+2. A feature's pixel is read off a gridded enlargement and its ray is met with a plane of the car (the centre
+   plane for centreline features, the body-side plane for door lines, belt, crease and handles), or
+   triangulated with the pixel of its mirror image on the far side (plates, slot, intake, lamp corners), or
+   met with the nose or tail plan curve for points on a corner.
+3. Checks: the plates come out 510 and 514 mm wide (true 520); the roof 1.47 m; both arches fall on the rim
+   circles. The rear photograph is a panning shot of a moving car: beyond the rear third its points disagree
+   with the front photograph by up to 0.15 m along the car, so it is used for the rear door, quarter and tail
+   only; amidships the two are averaged (belt height differs by up to 60 mm).
+4. Grades: A = the specification's own figure; B = on a plane the point certainly lies on, or a mirror pair
+   under 4 px residual (+-12 to 30 mm); C = assumed plane or depth, or a larger residual (+-30 to 50 mm).
+5. The model's curve network is then drawn through each camera over its photograph, and the cut panels are
+   rendered through it beside the photograph (sheet `hero_body.jpg`).
 
 ### Published specification and links
 
@@ -501,209 +506,139 @@ Width including mirrors; windscreen rake; approach / departure angles; H-point h
 number of openings in the 15-inch wheel cover; ComfortDelGro Prius fleet count and firm introduction date;
 taxi trim grade; regulated plate blank size; hip-point 59 mm claim; US height 58.1 in.
 
-### Measured points (199: 13 from the specification, 128 read off rectified photographs, 58 estimated)
+### Measured points (129: 13 from the specification, 50 measured on a known plane or a mirror pair, 66 with an assumed depth)
 
 Vehicle frame, millimetres: x to the car's left, y up from the ground, z forward from the middle of the wheelbase.
 
 | Id | Point | View | x | y | z | Grade | +- mm | How |
 |---|---|---|---|---|---|---|---|---|
-| S1 | nose tip (overall length, front overhang 950) | side | 0 | 500 | 2300 | A | 5 | published specification (see table above); height of the foremost point from the nose-plane photograph |
-| S2 | tail end (rear overhang 890) | side | 0 | 560 | -2240 | A | 5 | published specification (see table above) |
-| S3 | roof peak (overall height 1,470) | side | 0 | 1470 | -250 | A | 3 | published specification (see table above); position along the car from the centre-plane photograph (+-60 mm) |
-| S4 | widest point, left (overall width 1,760) | front | 880 | 620 | 1350 | A | 3 | published specification (see table above) |
-| S5 | widest point, right | front | -880 | 620 | 1350 | A | 3 | published specification (see table above) |
-| S6 | lowest point of the underbody (ground clearance 130) | side | 0 | 130 | 400 | A | 5 | published specification (see table above) |
-| S7 | front wheel centre, left (wheelbase 2,700, track 1530) | side | 765 | 309 | 1350 | A | 5 | published specification (see table above); height = tyre radius 317 less 8 mm squash |
-| S8 | front wheel centre, right | side | -765 | 309 | 1350 | A | 5 | published specification (see table above) |
-| S11 | front tyre top (195/65R15: diameter 634.5) | side | 765 | 627 | 1350 | A | 4 | published specification (see table above) |
-| S12 | front arch crown | side | 860 | 681 | 1350 | B | 12 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| S13 | front arch, rear edge at hub height | side | 860 | 309 | 978 | B | 12 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| S9 | rear wheel centre, left (wheelbase 2,700, track 1540) | side | 770 | 309 | -1350 | A | 5 | published specification (see table above); height = tyre radius 317 less 8 mm squash |
-| S10 | rear wheel centre, right | side | -770 | 309 | -1350 | A | 5 | published specification (see table above) |
-| S14 | rear tyre top (195/65R15: diameter 634.5) | side | 770 | 627 | -1350 | A | 4 | published specification (see table above) |
-| S15 | rear arch crown | side | 860 | 681 | -1350 | B | 12 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| S16 | rear arch, rear edge at hub height | side | 860 | 309 | -1722 | B | 12 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| W1 | bonnet lip | front | 0 | 705 | 2170 | B | 25 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| W2 | bonnet lip | front | 100 | 706 | 2167 | B | 25 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| W3 | bonnet lip | front | 220 | 712 | 2150 | B | 25 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| W4 | bonnet lip | front | 360 | 724 | 2105 | B | 25 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| W5 | bonnet shut line | side | 470 | 742 | 2000 | C | 25 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| W6 | bonnet shut line | side | 555 | 768 | 1840 | C | 25 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| W7 | bonnet shut line | side | 618 | 798 | 1640 | C | 25 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| W8 | bonnet shut line | side | 660 | 828 | 1420 | C | 25 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| W9 | bonnet shut line | side | 695 | 862 | 1220 | C | 25 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| W10 | bonnet shut line | side | 730 | 905 | 1100 | C | 25 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| W11 | bonnet shut line | side | 765 | 938 | 1030 | C | 25 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| W12 | belt (foot of the side glass) | side | 798 | 950 | 970 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| W13 | belt (foot of the side glass) | side | 817 | 948 | 800 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| W14 | belt (foot of the side glass) | side | 824 | 950 | 400 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| W15 | belt (foot of the side glass) | side | 826 | 962 | 0 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| W16 | belt (foot of the side glass) | side | 825 | 982 | -400 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| W17 | belt (foot of the side glass) | side | 820 | 1012 | -800 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| W18 | belt (foot of the side glass) | side | 808 | 1045 | -1150 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| W19 | belt (foot of the side glass) | side | 780 | 1090 | -1450 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| W20 | belt (foot of the side glass) | side | 740 | 1140 | -1660 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| W21 | tail shoulder to the spoiler tip | side | 714 | 1165 | -1800 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| W22 | tail shoulder to the spoiler tip | side | 718 | 1176 | -1920 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| W23 | tail shoulder to the spoiler tip | side | 720 | 1183 | -2020 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| W24 | tail shoulder to the spoiler tip | side | 720 | 1187 | -2080 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| C1 | windscreen centreline | side | 0 | 930 | 1180 | C | 30 | front three-quarter photograph rectified onto the centre plane; the roof silhouette is taken as the centreline (camera at roof height) |
-| C2 | windscreen centreline | side | 0 | 1070 | 900 | C | 30 | front three-quarter photograph rectified onto the centre plane; the roof silhouette is taken as the centreline (camera at roof height) |
-| C3 | windscreen centreline | side | 0 | 1220 | 600 | C | 30 | front three-quarter photograph rectified onto the centre plane; the roof silhouette is taken as the centreline (camera at roof height) |
-| C4 | windscreen centreline | side | 0 | 1335 | 350 | C | 30 | front three-quarter photograph rectified onto the centre plane; the roof silhouette is taken as the centreline (camera at roof height) |
-| C5 | roof centreline | side | 0 | 1392 | 200 | C | 30 | front three-quarter photograph rectified onto the centre plane; the roof silhouette is taken as the centreline (camera at roof height) |
-| C6 | roof centreline | side | 0 | 1445 | 0 | C | 30 | front three-quarter photograph rectified onto the centre plane; the roof silhouette is taken as the centreline (camera at roof height) |
-| C7 | roof centreline | side | 0 | 1470 | -250 | A | 3 | front three-quarter photograph rectified onto the centre plane; the roof silhouette is taken as the centreline (camera at roof height) |
-| C8 | roof centreline | side | 0 | 1462 | -600 | C | 30 | front three-quarter photograph rectified onto the centre plane; the roof silhouette is taken as the centreline (camera at roof height) |
-| C9 | roof centreline | side | 0 | 1425 | -1000 | C | 30 | front three-quarter photograph rectified onto the centre plane; the roof silhouette is taken as the centreline (camera at roof height) |
-| C10 | roof centreline | side | 0 | 1360 | -1400 | C | 30 | front three-quarter photograph rectified onto the centre plane; the roof silhouette is taken as the centreline (camera at roof height) |
-| C11 | backlight / spoiler centreline | side | 0 | 1275 | -1800 | C | 30 | front three-quarter photograph rectified onto the centre plane; the roof silhouette is taken as the centreline (camera at roof height) |
-| C12 | backlight / spoiler centreline | side | 0 | 1215 | -2050 | C | 30 | front three-quarter photograph rectified onto the centre plane; the roof silhouette is taken as the centreline (camera at roof height) |
-| C13 | backlight / spoiler centreline | side | 0 | 1190 | -2215 | C | 30 | front three-quarter photograph rectified onto the centre plane; the roof silhouette is taken as the centreline (camera at roof height) |
-| R1 | A-pillar corner line | side | 798 | 950 | 970 | C | 30 | both photographs; width from the overlay of the model on the photograph |
-| R2 | A-pillar corner line | side | 740 | 1100 | 700 | C | 30 | both photographs; width from the overlay of the model on the photograph |
-| R3 | A-pillar corner line | side | 675 | 1240 | 450 | C | 30 | both photographs; width from the overlay of the model on the photograph |
-| R4 | A-pillar corner line | side | 630 | 1345 | 200 | C | 30 | both photographs; width from the overlay of the model on the photograph |
-| R5 | cant rail (roof-to-side corner) | side | 605 | 1395 | 0 | C | 30 | both photographs; width from the overlay of the model on the photograph |
-| R6 | cant rail (roof-to-side corner) | side | 590 | 1425 | -300 | C | 30 | both photographs; width from the overlay of the model on the photograph |
-| R7 | cant rail (roof-to-side corner) | side | 590 | 1418 | -700 | C | 30 | both photographs; width from the overlay of the model on the photograph |
-| R8 | cant rail (roof-to-side corner) | side | 612 | 1375 | -1100 | C | 30 | both photographs; width from the overlay of the model on the photograph |
-| R9 | cant rail (roof-to-side corner) | side | 668 | 1280 | -1500 | C | 30 | both photographs; width from the overlay of the model on the photograph |
-| R10 | tail shoulder | side | 714 | 1165 | -1800 | C | 30 | both photographs; width from the overlay of the model on the photograph |
-| R11 | tail shoulder | side | 719 | 1178 | -1950 | C | 30 | both photographs; width from the overlay of the model on the photograph |
-| R12 | tail shoulder | side | 720 | 1187 | -2080 | C | 30 | both photographs; width from the overlay of the model on the photograph |
-| DF1 | front door, front shut line | side | 870 | 1020 | 905 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| DF2 | front door, front shut line | side | 870 | 700 | 905 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| DF3 | front door, front shut line | side | 870 | 500 | 895 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| DF4 | front door, front shut line | side | 870 | 300 | 862 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| DF5 | front door, front shut line | side | 870 | 220 | 835 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| DB2 | shut line between the doors | side | 870 | 970 | -156 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| DB3 | shut line between the doors | side | 870 | 800 | -158 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| DB4 | shut line between the doors | side | 870 | 600 | -178 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| DB5 | shut line between the doors | side | 870 | 420 | -225 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| DB6 | shut line between the doors | side | 870 | 300 | -262 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| DB7 | shut line between the doors | side | 870 | 200 | -275 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| DR2 | rear door, rear shut line | side | 870 | 1070 | -1345 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| DR3 | rear door, rear shut line | side | 870 | 985 | -1300 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| DR4 | rear door, rear shut line | side | 870 | 900 | -1225 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| DR5 | rear door, rear shut line | side | 870 | 800 | -1125 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| DR6 | rear door, rear shut line | side | 870 | 680 | -1020 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| DR7 | rear door, rear shut line | side | 870 | 550 | -950 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| DR8 | rear door, rear shut line | side | 870 | 420 | -918 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| DR9 | rear door, rear shut line | side | 870 | 300 | -878 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| DR10 | rear door, rear shut line | side | 870 | 220 | -840 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| FS1 | front bumper to wing seam | side | 840 | 950 | 1500 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| FS2 | front bumper to wing seam | side | 840 | 800 | 1640 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| FS3 | front bumper to wing seam | side | 840 | 700 | 1815 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| FS4 | front bumper to wing seam | side | 840 | 545 | 1668 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| FS5 | front bumper to wing seam | side | 840 | 360 | 1500 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| RS1 | rear bumper to quarter seam | side | 840 | 700 | -2400 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| RS2 | rear bumper to quarter seam | side | 840 | 655 | -2120 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| RS3 | rear bumper to quarter seam | side | 840 | 560 | -1900 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| RS4 | rear bumper to quarter seam | side | 840 | 500 | -1690 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| RS5 | rear bumper to quarter seam | side | 840 | 450 | -1500 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| GT1 | top edge of the side glazing | side | 818 | 955 | 970 | C | 25 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point (100-190 mm inboard of the plane: large correction) |
-| GT2 | top edge of the side glazing | side | 734 | 1118 | 600 | C | 25 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point (100-190 mm inboard of the plane: large correction) |
-| GT3 | top edge of the side glazing | side | 666 | 1262 | 300 | C | 25 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point (100-190 mm inboard of the plane: large correction) |
-| GT4 | top edge of the side glazing | side | 630 | 1342 | 50 | C | 25 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point (100-190 mm inboard of the plane: large correction) |
-| GT5 | top edge of the side glazing | side | 610 | 1388 | -300 | C | 25 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point (100-190 mm inboard of the plane: large correction) |
-| GT6 | top edge of the side glazing | side | 610 | 1381 | -700 | C | 25 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point (100-190 mm inboard of the plane: large correction) |
-| GT7 | top edge of the side glazing | side | 632 | 1336 | -1100 | C | 25 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point (100-190 mm inboard of the plane: large correction) |
-| GT8 | top edge of the side glazing | side | 688 | 1240 | -1500 | C | 25 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point (100-190 mm inboard of the plane: large correction) |
-| GT9 | top edge of the side glazing | side | 733 | 1168 | -1790 | C | 25 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point (100-190 mm inboard of the plane: large correction) |
-| DS1 | door bottom edge | side | 870 | 246 | 300 | B | 10 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| DS2 | door bottom edge | side | 870 | 246 | -600 | B | 10 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| FF1 | fuel flap corner (left side only) | side | 850 | 885 | -1670 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| FF2 | fuel flap corner (left side only) | side | 850 | 885 | -1420 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| FF3 | fuel flap corner (left side only) | side | 850 | 1015 | -1420 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| FF4 | fuel flap corner (left side only) | side | 850 | 1015 | -1670 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| H1 | front door handle, centre | side | 870 | 832 | -35 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| H2 | rear door handle, centre | side | 870 | 902 | -1040 | B | 15 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| M1 | door mirror, centre of the head | side | 985 | 1005 | 800 | B | 25 | rear three-quarter photograph rectified onto the body-side plane x = 0.86 m, 10 mm grid; parallax corrected for the depth of the point |
-| HL1 | headlamp outline | front | 329 | 721 | 2120 | B | 20 | front three-quarter photograph rectified onto the nose plane z = 2.25 m and the side plane for its tail |
-| HL2 | headlamp outline | front | 406 | 730 | 2072 | B | 20 | front three-quarter photograph rectified onto the nose plane z = 2.25 m and the side plane for its tail |
-| HL3 | headlamp outline | front | 456 | 739 | 2020 | B | 20 | front three-quarter photograph rectified onto the nose plane z = 2.25 m and the side plane for its tail |
-| HL4 | headlamp outline | front | 660 | 784 | 1712 | B | 20 | front three-quarter photograph rectified onto the nose plane z = 2.25 m and the side plane for its tail |
-| HL5 | headlamp outline | front | 681 | 799 | 1622 | B | 20 | front three-quarter photograph rectified onto the nose plane z = 2.25 m and the side plane for its tail |
-| HL6 | headlamp outline | front | 802 | 748 | 1721 | B | 20 | front three-quarter photograph rectified onto the nose plane z = 2.25 m and the side plane for its tail |
-| HL7 | headlamp outline | front | 796 | 708 | 1791 | B | 20 | front three-quarter photograph rectified onto the nose plane z = 2.25 m and the side plane for its tail |
-| HL8 | headlamp outline | front | 765 | 660 | 1905 | B | 20 | front three-quarter photograph rectified onto the nose plane z = 2.25 m and the side plane for its tail |
-| HL9 | headlamp outline | front | 763 | 600 | 1942 | B | 20 | front three-quarter photograph rectified onto the nose plane z = 2.25 m and the side plane for its tail |
-| HL10 | headlamp outline | front | 710 | 655 | 2000 | B | 20 | front three-quarter photograph rectified onto the nose plane z = 2.25 m and the side plane for its tail |
-| HL11 | headlamp outline | front | 565 | 684 | 2111 | B | 20 | front three-quarter photograph rectified onto the nose plane z = 2.25 m and the side plane for its tail |
-| HL12 | headlamp outline | front | 441 | 702 | 2133 | B | 20 | front three-quarter photograph rectified onto the nose plane z = 2.25 m and the side plane for its tail |
-| FG1 | accessory-lamp pod outline | front | 797 | 572 | 1876 | B | 20 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| FG2 | accessory-lamp pod outline | front | 796 | 490 | 1890 | B | 20 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| FG3 | accessory-lamp pod outline | front | 782 | 408 | 1912 | B | 20 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| FG4 | accessory-lamp pod outline | front | 734 | 435 | 2005 | B | 20 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| FG5 | accessory-lamp pod outline | front | 681 | 478 | 2078 | B | 20 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| FG6 | accessory-lamp pod outline | front | 740 | 525 | 1998 | B | 20 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| TL1 | tail lamp outline | rear | 820 | 1090 | -1797 | B | 20 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m and the side plane for its forward tip |
-| TL2 | tail lamp outline | rear | 763 | 1137 | -1935 | B | 20 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m and the side plane for its forward tip |
-| TL3 | tail lamp outline | rear | 731 | 1166 | -2034 | B | 20 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m and the side plane for its forward tip |
-| TL4 | tail lamp outline | rear | 722 | 1181 | -2035 | B | 20 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m and the side plane for its forward tip |
-| TL5 | tail lamp outline | rear | 706 | 1184 | -2133 | B | 20 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m and the side plane for its forward tip |
-| TL6 | tail lamp outline | rear | 687 | 1100 | -2121 | B | 20 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m and the side plane for its forward tip |
-| TL7 | tail lamp outline | rear | 683 | 1020 | -2124 | B | 20 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m and the side plane for its forward tip |
-| TL8 | tail lamp outline | rear | 724 | 900 | -2099 | B | 20 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m and the side plane for its forward tip |
-| TL9 | tail lamp outline | rear | 791 | 760 | -2008 | B | 20 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m and the side plane for its forward tip |
-| TL10 | tail lamp outline | rear | 837 | 655 | -1849 | B | 20 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m and the side plane for its forward tip |
-| TL11 | tail lamp outline | rear | 718 | 800 | -2113 | B | 20 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m and the side plane for its forward tip |
-| TL12 | tail lamp outline | rear | 734 | 950 | -2085 | B | 20 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m and the side plane for its forward tip |
-| TL13 | tail lamp outline | rear | 754 | 1035 | -2046 | B | 20 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m and the side plane for its forward tip |
-| TL14 | tail lamp outline | rear | 795 | 1066 | -1943 | B | 20 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m and the side plane for its forward tip |
-| IN1 | lower intake opening (half) | front | 0 | 443 | 2280 | B | 15 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| IN2 | lower intake opening (half) | front | 250 | 442 | 2280 | B | 15 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| IN3 | lower intake opening (half) | front | 500 | 440 | 2280 | B | 15 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| IN4 | lower intake opening (half) | front | 565 | 420 | 2280 | B | 15 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| IN5 | lower intake opening (half) | front | 600 | 375 | 2280 | B | 15 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| IN6 | lower intake opening (half) | front | 605 | 330 | 2280 | B | 15 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| IN7 | lower intake opening (half) | front | 570 | 306 | 2280 | B | 15 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| IN8 | lower intake opening (half) | front | 300 | 300 | 2280 | B | 15 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| IN9 | lower intake opening (half) | front | 0 | 298 | 2280 | B | 15 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| SL1 | slot under the emblem (half) | front | 0 | 618 | 2280 | B | 15 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| SL2 | slot under the emblem (half) | front | 200 | 618 | 2280 | B | 15 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| SL3 | slot under the emblem (half) | front | 470 | 607 | 2280 | B | 15 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| SL4 | slot under the emblem (half) | front | 200 | 596 | 2280 | B | 15 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| SL5 | slot under the emblem (half) | front | 0 | 596 | 2280 | B | 15 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| TG1 | tailgate shut line (half) | rear | 300 | 735 | -2210 | B | 15 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m |
-| TG2 | tailgate shut line (half) | rear | 500 | 740 | -2210 | B | 15 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m |
-| TG3 | tailgate shut line (half) | rear | 600 | 810 | -2210 | B | 15 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m |
-| TG4 | tailgate shut line (half) | rear | 655 | 900 | -2210 | B | 15 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m |
-| TG5 | tailgate shut line (half) | rear | 690 | 1000 | -2210 | B | 15 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m |
-| TG6 | tailgate shut line (half) | rear | 698 | 1100 | -2210 | B | 15 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m |
-| LG1 | lower rear glass (half) | rear | 0 | 1042 | -2210 | B | 15 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m |
-| LG2 | lower rear glass (half) | rear | 500 | 1045 | -2210 | B | 15 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m |
-| LG3 | lower rear glass (half) | rear | 570 | 1100 | -2210 | B | 15 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m |
-| LG4 | lower rear glass (half) | rear | 575 | 1172 | -2210 | B | 15 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m |
-| LG5 | lower rear glass (half) | rear | 0 | 1182 | -2210 | B | 15 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m |
-| PF1 | front number plate corner (520 x 110) | front | -260 | 462 | 2300 | B | 10 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| PF2 | front number plate corner (520 x 110) | front | -260 | 573 | 2300 | B | 10 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| PF3 | front number plate corner (520 x 110) | front | 260 | 462 | 2300 | B | 10 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| PF4 | front number plate corner (520 x 110) | front | 260 | 573 | 2300 | B | 10 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| PR1 | rear number plate corner (520 x 110) | rear | -260 | 793 | -2200 | B | 10 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m |
-| PR2 | rear number plate corner (520 x 110) | rear | -260 | 903 | -2200 | B | 10 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m |
-| PR3 | rear number plate corner (520 x 110) | rear | 260 | 793 | -2200 | B | 10 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m |
-| PR4 | rear number plate corner (520 x 110) | rear | 260 | 903 | -2200 | B | 10 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m |
-| E1 | front emblem centre (blank oval) | front | 0 | 648 | 2240 | B | 10 | front three-quarter photograph rectified onto the nose plane z = 2.25 m |
-| E2 | rear emblem centre (blank oval) | rear | 0 | 978 | -2200 | B | 10 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m |
-| SP1 | spoiler trailing edge, centre | rear | 0 | 1190 | -2215 | B | 15 | rear three-quarter photograph rectified onto the tail plane z = -2.2 m |
-| WS1 | windscreen glass outline (plan, half) | top | 0 | 0 | 1165 | C | 35 | both photographs; no plan view available |
-| WS2 | windscreen glass outline (plan, half) | top | 300 | 0 | 1150 | C | 35 | both photographs; no plan view available |
-| WS3 | windscreen glass outline (plan, half) | top | 550 | 0 | 1095 | C | 35 | both photographs; no plan view available |
-| WS4 | windscreen glass outline (plan, half) | top | 705 | 0 | 1000 | C | 35 | both photographs; no plan view available |
-| WS5 | windscreen glass outline (plan, half) | top | 672 | 0 | 760 | C | 35 | both photographs; no plan view available |
-| WS6 | windscreen glass outline (plan, half) | top | 618 | 0 | 500 | C | 35 | both photographs; no plan view available |
-| WS7 | windscreen glass outline (plan, half) | top | 576 | 0 | 300 | C | 35 | both photographs; no plan view available |
-| WS8 | windscreen glass outline (plan, half) | top | 548 | 0 | 210 | C | 35 | both photographs; no plan view available |
-| WS9 | windscreen glass outline (plan, half) | top | 300 | 0 | 292 | C | 35 | both photographs; no plan view available |
-| WS10 | windscreen glass outline (plan, half) | top | 0 | 0 | 318 | C | 35 | both photographs; no plan view available |
-| BL1 | backlight glass outline (plan, half) | top | 0 | 0 | -1315 | C | 35 | rear photograph; no plan view available |
-| BL2 | backlight glass outline (plan, half) | top | 300 | 0 | -1330 | C | 35 | rear photograph; no plan view available |
-| BL3 | backlight glass outline (plan, half) | top | 525 | 0 | -1372 | C | 35 | rear photograph; no plan view available |
-| BL4 | backlight glass outline (plan, half) | top | 575 | 0 | -1600 | C | 35 | rear photograph; no plan view available |
-| BL5 | backlight glass outline (plan, half) | top | 618 | 0 | -1850 | C | 35 | rear photograph; no plan view available |
-| BL6 | backlight glass outline (plan, half) | top | 632 | 0 | -2020 | C | 35 | rear photograph; no plan view available |
-| BL7 | backlight glass outline (plan, half) | top | 300 | 0 | -2075 | C | 35 | rear photograph; no plan view available |
-| BL8 | backlight glass outline (plan, half) | top | 0 | 0 | -2085 | C | 35 | rear photograph; no plan view available |
+| P1 | nose tip (overall length 4,540; front overhang 950) | side | 0 | 450 | 2300 | A | 5 | published specification (see the table above); height from N5 |
+| P2 | tail end (rear overhang 890) | side | 0 | 520 | -2240 | A | 5 | published specification (see the table above) |
+| P3 | roof peak (overall height 1,470) | side | 0 | 1470 | -350 | A | 3 | published specification (see the table above); position along the car from the roof-edge points (+-100 mm) |
+| P4 | widest point, left (overall width 1,760) | front | 880 | 620 | 0 | A | 3 | published specification (see the table above) |
+| P5 | widest point, right | front | -880 | 620 | 0 | A | 3 | published specification (see the table above) |
+| P6 | lowest point of the underbody (ground clearance 130) | side | 0 | 130 | 400 | A | 5 | published specification (see the table above) |
+| P7 | front wheel centre, left (wheelbase 2,700; track 1530) | side | 765 | 309 | 1350 | A | 3 | published specification (see the table above); height = loaded radius of a 195/65R15 |
+| P8 | front tyre, top | side | 765 | 627 | 1350 | A | 5 | published specification (see the table above) |
+| P9 | front tyre contact | side | 765 | 0 | 1350 | A | 3 | published specification (see the table above) |
+| P10 | rear wheel centre, left (wheelbase 2,700; track 1540) | side | 770 | 309 | -1350 | A | 3 | published specification (see the table above); height = loaded radius of a 195/65R15 |
+| P11 | rear tyre, top | side | 770 | 627 | -1350 | A | 5 | published specification (see the table above) |
+| P12 | rear tyre contact | side | 770 | 0 | -1350 | A | 3 | published specification (see the table above) |
+| P13 | rim flange, top (15 x 6.5J) | side | 765 | 517 | 1350 | A | 4 | published specification (see the table above); the camera of each photograph is solved from ten to thirteen points on each rim flange |
+| N1 | bonnet leading edge, centre | side | 0 | 718 | 2268 | B | 30 | front photograph px (419,777), plane x=0 |
+| N2 | front emblem, top | side | 0 | 629 | 2276 | B | 25 | front photograph px (419,812), plane x=0 |
+| N3 | front emblem, centre | side | 0 | 578 | 2280 | B | 25 | front photograph px (419,832), plane x=0 |
+| N4 | front emblem, foot | side | 0 | 527 | 2284 | B | 25 | front photograph px (419,852), plane x=0 |
+| N5 | front plate, lower edge centre | side | 0 | 392 | 2295 | B | 25 | front photograph px (419,905), plane x=0 |
+| N6 | lower intake, foot at centre | side | 0 | 282 | 2304 | C | 30 | front photograph px (419,948), plane x=0 |
+| N7 | chin, lower edge at centre | side | 0 | 231 | 2308 | C | 30 | front photograph px (419,968), plane x=0 |
+| N8 | front plate, upper outer corner | front | 255 | 504 | 2305 | B | 12 | front photograph px (487,867) and mirror (343,857), residual 1.4 px |
+| N9 | front plate, lower outer corner | front | 256 | 390 | 2314 | B | 12 | front photograph px (487,913) and mirror (343,901), residual 1.5 px |
+| N10 | bonnet edge, kink where the bonnet crease meets it | front | 224 | 691 | 2162 | B | 25 | front photograph px (513,788) and mirror (387,778), residual 3.2 px |
+| N11 | headlamp, inner tip | front | 379 | 704 | 2155 | C | 40 | front photograph px (560,787) and mirror (347,768), residual 6.7 px |
+| N12 | slot under the bonnet edge, outer end | front | 453 | 571 | 2263 | B | 15 | front photograph px (556,838) and mirror (300,830), residual 1.6 px |
+| N13 | lower intake, outer tip | front | 632 | 310 | 2174 | B | 25 | front photograph px (640,945) and mirror (285,915), residual 3.1 px |
+| N14 | headlamp fang, tip | front | 646 | 556 | 2140 | C | 30 | front photograph px (648,842), plan curve |
+| N15 | headlamp fang, inner kink | front | 720 | 670 | 2059 | C | 30 | front photograph px (690,793), plan curve |
+| N16 | headlamp fang, outer corner | front | 763 | 576 | 1994 | C | 30 | front photograph px (722,828), plan curve |
+| N17 | fog pod, head | front | 769 | 490 | 1984 | C | 30 | front photograph px (728,862), plan curve |
+| N18 | fog pod, foot | front | 786 | 285 | 1954 | C | 30 | front photograph px (745,942), plan curve |
+| N19 | fog pod, inner corner | front | 717 | 421 | 2063 | C | 30 | front photograph px (693,893), plan curve |
+| N20 | shelf foot crease under the headlamp | front | 543 | 466 | 2209 | C | 35 | front photograph px (600,880), plan curve |
+| N21 | bumper side crease behind the fang | side | 817 | 568 | 1890 | C | 35 | front photograph px (765,827), plan curve |
+| N22 | headlamp blade, lower edge | front | 598 | 675 | 2105 | C | 35 | front photograph px (640,792), plan curve set back 80 mm |
+| B1 | bonnet crease | top | 306 | 716 | 2149 | C | 40 | front photograph px (540,775), bonnet plane |
+| B2 | bonnet crease | top | 338 | 745 | 2050 | C | 40 | front photograph px (575,760), bonnet plane |
+| B3 | bonnet crease | top | 371 | 774 | 1950 | C | 40 | front photograph px (610,745), bonnet plane |
+| B4 | bonnet crease | top | 393 | 813 | 1815 | C | 40 | front photograph px (650,725), bonnet plane |
+| B5 | bonnet crease | top | 432 | 859 | 1656 | C | 40 | front photograph px (700,702), bonnet plane |
+| B6 | bonnet crease | top | 467 | 896 | 1528 | C | 40 | front photograph px (740,684), bonnet plane |
+| B7 | bonnet crease, near the cowl | top | 484 | 915 | 1463 | C | 40 | front photograph px (760,675), bonnet plane |
+| B8 | bonnet shut line over the headlamp | top | 590 | 744 | 2052 | C | 40 | front photograph px (650,762), bonnet plane |
+| B9 | bonnet shut line over the headlamp | top | 661 | 777 | 1940 | C | 40 | front photograph px (700,745), bonnet plane |
+| B10 | headlamp, upper rear corner (bonnet shut line) | top | 733 | 873 | 1609 | C | 35 | front photograph px (801,696), bonnet plane |
+| B11 | bonnet, rear outer corner | top | 749 | 942 | 1369 | B | 30 | front photograph px (860,662), bonnet plane; mirror (455,648) gives z 1354 |
+| B12 | bonnet rear edge, centre | side | 0 | 947 | 1344 | C | 45 | front photograph px (650,660), plane x=0 (edge read where it crosses the centre plane) |
+| B13 | headlamp, rear tip | side | 780 | 878 | 1670 | C | 35 | front photograph px (801,696), plane x=0.78 |
+| B14 | wing crown behind the headlamp | side | 800 | 860 | 1574 | C | 35 | front photograph px (830,700), plane x=0.80 |
+| B15 | wing crown ahead of the A-pillar foot | side | 800 | 874 | 1442 | C | 35 | front photograph px (860,690), plane x=0.80 |
+| W1 | screen glass, lower outer corner | side | 700 | 975 | 1186 | C | 35 | front photograph px (885,645), plane x=0.70 |
+| W2 | A-pillar, outer edge | side | 780 | 991 | 1226 | B | 25 | front photograph px (900,640), plane x=0.78 |
+| W3 | A-pillar, outer edge | side | 780 | 1111 | 981 | B | 25 | front photograph px (950,590), plane x=0.78 |
+| W4 | A-pillar, outer edge | side | 780 | 1223 | 726 | B | 25 | front photograph px (1000,545), plane x=0.78 |
+| W5 | A-pillar, outer edge | side | 780 | 1340 | 459 | B | 30 | front photograph px (1050,500), plane x=0.78 |
+| W6 | roof front edge (head of the screen), centre | side | 0 | 1362 | 272 | B | 30 | front photograph px (870,499), plane x=0 |
+| W7 | roof front edge, centre | side | 0 | 1368 | 374 | C | 40 | front photograph px (850,498), plane x=0 |
+| W8 | roof front edge, centre | side | 0 | 1354 | 114 | C | 40 | front photograph px (900,500), plane x=0 |
+| S1 | belt, tip of the front quarter glass | side | 830 | 855 | 1432 | C | 40 | front photograph px (872,697), plane x=0.83 |
+| S2 | belt | side | 830 | 837 | 1307 | B | 25 | front photograph px (900,700), plane x=0.83 |
+| S3 | belt | side | 830 | 844 | 1074 | B | 25 | front photograph px (950,690), plane x=0.83 |
+| S4 | belt | side | 830 | 873 | 828 | B | 25 | front photograph px (1000,672), plane x=0.83 |
+| S5 | belt at the B-pillar | side | 820 | 994 | -6 | B | 30 | front photograph px (1150,610), plane x=0.82 |
+| S6 | front door, leading edge | side | 875 | 865 | 1066 | B | 25 | front photograph px (965,682), plane x=0.875 |
+| S7 | front door, leading edge | side | 875 | 751 | 954 | B | 25 | front photograph px (990,720), plane x=0.875 |
+| S8 | front door, leading edge | side | 875 | 636 | 914 | B | 25 | front photograph px (1000,760), plane x=0.875 |
+| S9 | hybrid badge on the wing, centre | side | 875 | 733 | 1195 | B | 25 | front photograph px (940,735), plane x=0.875 |
+| S10 | front door handle, centre | side | 875 | 827 | -19 | B | 25 | front photograph px (1170,665), plane x=0.875 |
+| S11 | shut line between the doors | side | 875 | 939 | -146 | B | 30 | front photograph px (1190,625), plane x=0.875 |
+| S12 | shut line between the doors | side | 875 | 734 | -221 | B | 30 | front photograph px (1205,690), plane x=0.875 |
+| S13 | door lower edge | side | 870 | 181 | 942 | B | 25 | front photograph px (1000,925), plane x=0.87 |
+| S14 | door lower edge | side | 870 | 191 | 419 | B | 25 | front photograph px (1100,895), plane x=0.87 |
+| S15 | door lower edge | side | 870 | 202 | -159 | B | 30 | front photograph px (1200,865), plane x=0.87 |
+| S16 | door lower edge | side | 870 | 213 | -735 | C | 40 | front photograph px (1290,838), plane x=0.87 |
+| S17 | front arch lip, top | side | 875 | 649 | 1416 | B | 25 | front photograph px (893,775), plane x=0.875 |
+| S18 | top of the side glazing | side | 640 | 1397 | 15 | C | 35 | front photograph px (1090,478), plane x=0.64 |
+| S19 | top of the side glazing | side | 640 | 1383 | -275 | C | 35 | front photograph px (1140,480), plane x=0.64 |
+| S20 | roof edge over the doors | side | 580 | 1426 | 143 | C | 40 | front photograph px (1050,470), plane x=0.58 |
+| S21 | roof edge over the doors | side | 580 | 1435 | -141 | C | 40 | front photograph px (1100,465), plane x=0.58 |
+| S22 | roof edge over the doors | side | 580 | 1404 | -750 | C | 50 | front photograph px (1200,470), plane x=0.58 |
+| Q1 | belt | side | 820 | 989 | -324 | B | 30 | rear photograph px (600,383), plane x=0.82 |
+| Q2 | belt | side | 820 | 1025 | -655 | B | 25 | rear photograph px (700,392), plane x=0.82 |
+| Q3 | belt | side | 820 | 1066 | -967 | B | 25 | rear photograph px (800,397), plane x=0.82 |
+| Q4 | belt | side | 820 | 1107 | -1263 | B | 25 | rear photograph px (900,401), plane x=0.82 |
+| Q5 | roof edge over the doors | side | 600 | 1393 | -47 | C | 40 | rear photograph px (620,148), plane x=0.60 |
+| Q6 | roof edge over the doors | side | 600 | 1400 | -320 | C | 35 | rear photograph px (700,162), plane x=0.60 |
+| Q7 | roof edge over the doors | side | 600 | 1390 | -518 | C | 35 | rear photograph px (760,180), plane x=0.60 |
+| Q8 | roof edge over the doors | side | 600 | 1368 | -710 | C | 35 | rear photograph px (820,205), plane x=0.60 |
+| Q9 | roof edge over the doors | side | 600 | 1328 | -898 | C | 35 | rear photograph px (880,240), plane x=0.60 |
+| Q10 | roof edge over the doors | side | 600 | 1305 | -1020 | C | 35 | rear photograph px (920,262), plane x=0.60 |
+| Q11 | rear door glass, top edge | side | 660 | 1332 | -410 | C | 35 | rear photograph px (700,205), plane x=0.66 |
+| Q12 | rear door glass, top edge | side | 660 | 1309 | -733 | C | 35 | rear photograph px (800,240), plane x=0.66 |
+| Q13 | rear door glass, top edge | side | 660 | 1284 | -920 | C | 35 | rear photograph px (860,268), plane x=0.66 |
+| Q14 | rear door handle, centre | side | 875 | 938 | -1095 | B | 25 | rear photograph px (815,482), plane x=0.875 |
+| Q15 | rear door, rear edge at the belt | side | 870 | 1107 | -1444 | B | 25 | rear photograph px (940,420), plane x=0.87 |
+| Q16 | rear door, rear edge | side | 875 | 1062 | -1382 | B | 25 | rear photograph px (915,440), plane x=0.875 |
+| Q17 | rear door, rear edge | side | 870 | 1010 | -1370 | B | 25 | rear photograph px (912,468), plane x=0.87 |
+| Q18 | shoulder crease | side | 875 | 944 | -738 | C | 30 | rear photograph px (700,445), plane x=0.875 |
+| Q19 | shoulder crease | side | 875 | 1027 | -1283 | C | 30 | rear photograph px (880,450), plane x=0.875 |
+| Q20 | shoulder crease | side | 860 | 1041 | -1463 | B | 25 | rear photograph px (950,459), plane x=0.86 |
+| Q21 | shoulder crease | side | 860 | 1074 | -1736 | B | 25 | rear photograph px (1050,467), plane x=0.86 |
+| Q22 | tail lamp, front tip (end of the shoulder crease) | side | 820 | 1069 | -1775 | B | 25 | rear photograph px (1083,472), plane x=0.82 |
+| Q23 | fuel flap, upper front corner | side | 860 | 1005 | -1437 | B | 25 | rear photograph px (940,477), plane x=0.86 |
+| Q24 | fuel flap, upper rear corner | side | 860 | 1044 | -1692 | B | 25 | rear photograph px (1033,480), plane x=0.86 |
+| Q25 | fuel flap, lower front corner | side | 860 | 859 | -1437 | B | 25 | rear photograph px (937,560), plane x=0.86 |
+| Q26 | fuel flap, lower rear corner | side | 860 | 893 | -1694 | B | 25 | rear photograph px (1030,568), plane x=0.86 |
+| Q27 | side glazing, rear tip | side | 760 | 1183 | -1960 | C | 40 | rear photograph px (1185,420), planes x=0.74 and 0.78 averaged |
+| Q28 | backlight, side edge | top | 620 | 1346 | -1305 | C | 40 | rear photograph px (1010,262), plane x=0.62 |
+| Q29 | backlight, side edge | top | 620 | 1247 | -1452 | C | 40 | rear photograph px (1060,330), plane x=0.62 |
+| Q30 | backlight, side edge | top | 620 | 1177 | -1621 | C | 40 | rear photograph px (1120,385), plane x=0.62 |
+| Q31 | backlight, lower outer corner | top | 680 | 1159 | -1854 | C | 40 | rear photograph px (1180,420), plane x=0.68 |
+| Q32 | tail lamp arm, lower edge | side | 780 | 1060 | -2031 | C | 35 | rear photograph px (1200,502), plane x=0.78 |
+| Q33 | tail lamp arm, lower edge at the corner | side | 780 | 1040 | -2182 | C | 40 | rear photograph px (1260,530), plane x=0.78 |
+| Q34 | tail lamp arm, upper edge at the corner | side | 780 | 1151 | -2174 | C | 40 | rear photograph px (1260,462), plane x=0.78 |
+| T1 | rear plate, upper outer corner | rear | 257 | 850 | -2158 | B | 15 | rear photograph px (1479,612) and mirror (1692,577), residual 2.8 px |
+| T2 | rear plate, lower outer corner | rear | 257 | 716 | -2189 | B | 15 | rear photograph px (1487,692) and mirror (1700,656), residual 1.9 px |
+| T3 | spoiler edge, outer end | rear | 621 | 1126 | -2097 | C | 45 | rear photograph px (1303,473) and mirror (1820,390), residual 13 px |
+| T4 | tail lamp, lower inner corner of the blade | rear | 624 | 924 | -2136 | C | 35 | rear photograph px (1310,590) and mirror (1830,512), residual 5 px |
+| T5 | lower rear glass, lower outer corner | rear | 606 | 981 | -2114 | C | 45 | rear photograph px (1312,560) and mirror (1815,472), residual 13 px |
+| T6 | tailgate garnish, outer end | rear | 506 | 648 | -2233 | C | 45 | rear photograph px (1395,765) and mirror (1812,672), residual 13 px |
+| T7 | tail lamp, lower tip | rear | 776 | 629 | -2105 | C | 40 | rear photograph px (1220,775) and mirror (1862,655), residual 10 px |
+| T8 | rear emblem, centre | side | 0 | 924 | -2201 | B | 25 | rear photograph px (1608,557), plane x=0 |
+| T9 | tailgate garnish, centre | side | 0 | 661 | -2205 | B | 25 | rear photograph px (1600,707), plane x=0 |
+| T10 | spoiler edge, centre | side | 0 | 1110 | -2068 | C | 45 | rear photograph px (1560,437), plane x=0 |
+| T11 | foot of the backlight (front of the spoiler deck), centre | side | 0 | 1167 | -1964 | C | 45 | rear photograph px (1520,395), plane x=0 |
+| T12 | tail lamp blade, outer edge | rear | 767 | 929 | -2126 | C | 35 | rear photograph px (1240,590), tail plan curve |
+| T13 | tail lamp blade, outer edge | rear | 763 | 829 | -2129 | C | 35 | rear photograph px (1240,650), tail plan curve |
+| T14 | tail lamp spike, outer edge | rear | 776 | 709 | -2115 | C | 35 | rear photograph px (1225,720), tail plan curve |
+| T15 | tail lamp spike, inner edge | rear | 727 | 831 | -2162 | C | 35 | rear photograph px (1270,650), tail plan curve |
 <!-- hero:end -->

@@ -21,8 +21,8 @@ Method and library: \`HERO_METHOD.md\`. Sheets: \`shots/hero/\`.
 
 | File | Commons title | Date | Licence | Author | Used for |
 |---|---|---|---|---|---|
-| set2/taxi_other/taxi_other_09.jpg | Strides Taxi SHB5597G (Singapore Premier Taxi) 12-08-2025 | 2025-08-12 | CC BY-SA 4.0 | LN9267 | front three-quarter: nose, bonnet, lamps, wheels without covers, glasshouse (another operator: shape only) |
-| set2/taxi_ioniq/taxi_ioniq_09.jpg | (SGP-Singapore) ComfortDelgro Toyota Prius SH9179S rear 2024-05-03 | 2024-05-03 | CC BY 4.0 | S5A-0043 | rear three-quarter: body side, doors, tail, lamps, the operator's livery as carried |
+| set2/taxi_other/taxi_other_09.jpg | Strides Taxi SHB5597G (Singapore Premier Taxi) 12-08-2025 | 2025-08-12 | CC BY-SA 4.0 | LN9267 | front three-quarter: every measurement ahead of the B-pillar (another operator: shape only) |
+| set2/taxi_ioniq/taxi_ioniq_09.jpg | (SGP-Singapore) ComfortDelgro Toyota Prius SH9179S rear 2024-05-03 | 2024-05-03 | CC BY 4.0 | S5A-0043 | rear three-quarter: rear door, quarter, tail, lamps, the operator's livery as carried |
 | set2/taxi_other/taxi_other_05.jpg | (SGP-Singapore) Strides Taxi SHB5500K 2024-04-18 | 2024-04-18 | CC BY 4.0 | S5A-0043 | front three-quarter of the 2019 facelift: looked at for the cabin and glass only (different lamps and bumper) |
 | set2/taxi_other/taxi_other_08.jpg | Strides Taxi SHB5570H (Singapore Taxi) 14-05-2024 | 2024-05-14 | CC BY-SA 4.0 | LN9267 | night, small in frame: lamp signature only |
 
@@ -31,24 +31,29 @@ not reachable from the build machine, so the links in the list below were record
 
 ### Measurement method
 
-1. Camera of each three-quarter photograph solved by least squares (focal length, rotation, position; principal
-   point at the image centre) from the two visible wheels: eight points on each rim flange read off a gridded
-   enlargement and matched to a circle of radius 208 mm about the published wheel centre (wheelbase 2,700,
-   track 1,530 / 1,540, rim 15 x 6.5J ET40), plus the number plate's centre held on the car's centre plane.
-   Residuals: front photograph 1.6 px rms (about 4 mm at the car), rear photograph 3.0 px rms (about 6 mm).
-2. The photograph re-projected onto a plane of the car (body side x = 0.86 m, nose z = 2.25 m, tail z = -2.2 m,
-   centre plane x = 0) at 330 to 600 px per metre with a 100 mm grid; points read to the nearest 10 mm.
-3. Points not on the plane corrected for parallax with the solved camera and the depth of the point taken from
-   the model (iterated once). The model rendered through the same camera and laid over the photograph is the
-   final check (sheets \`hero_body.jpg\`, \`hero_studio.jpg\`).
-4. Error: A = the specification's own figure (3 to 5 mm of rounding); B = on or within 40 mm of a rectified
-   plane, +-10 to 20 mm; C = far from any plane or seen in one photograph only, +-25 to 35 mm. Checks: the roof
-   read 1.48 to 1.50 m on the centre plane (published 1.47); the plates read 520 x 110 mm; the wheelbase read
-   2.70 to 2.72 m.
+Tools and the full method: \`HERO_METHOD.md\`, \`tools/vehicles/hero/measure/\`.
+
+1. Camera of each photograph solved by least squares (focal length, rotation, position; principal point at
+   the image centre) from ten to thirteen points on each of the two visible rim flanges (a circle of radius
+   208 mm about the published wheel centre: wheelbase 2,700, track 1,530 / 1,540, rim 15 x 6.5J ET40) and the
+   plate's corners. Front photograph: 2.0 px rms, focal length 3,027 px, camera 9.6 m away. Rear photograph:
+   4.0 px rms, 5,100 px, 10.6 m.
+2. A feature's pixel is read off a gridded enlargement and its ray is met with a plane of the car (the centre
+   plane for centreline features, the body-side plane for door lines, belt, crease and handles), or
+   triangulated with the pixel of its mirror image on the far side (plates, slot, intake, lamp corners), or
+   met with the nose or tail plan curve for points on a corner.
+3. Checks: the plates come out 510 and 514 mm wide (true 520); the roof 1.47 m; both arches fall on the rim
+   circles. The rear photograph is a panning shot of a moving car: beyond the rear third its points disagree
+   with the front photograph by up to 0.15 m along the car, so it is used for the rear door, quarter and tail
+   only; amidships the two are averaged (belt height differs by up to 60 mm).
+4. Grades: A = the specification's own figure; B = on a plane the point certainly lies on, or a mirror pair
+   under 4 px residual (+-12 to 30 mm); C = assumed plane or depth, or a larger residual (+-30 to 50 mm).
+5. The model's curve network is then drawn through each camera over its photograph, and the cut panels are
+   rendered through it beside the photograph (sheet \`hero_body.jpg\`).
 
 ${spec.trim()}
 
-### Measured points (${pts.length}: ${count('A')} from the specification, ${count('B')} read off rectified photographs, ${count('C')} estimated)
+### Measured points (${pts.length}: ${count('A')} from the specification, ${count('B')} measured on a known plane or a mirror pair, ${count('C')} with an assumed depth)
 
 Vehicle frame, millimetres: x to the car's left, y up from the ground, z forward from the middle of the wheelbase.
 

@@ -41,7 +41,7 @@ try {
     page.on('console', (msg) => { if (msg.type() === 'error') console.log('  console:', msg.text().slice(0, 400)); });
     const t0 = Date.now();
     for (let attempt = 0; ; attempt++) {
-      await page.goto(`${base}/tools/vehicles/hero/viewer.html?${query}&w=${w}&h=${h}`);
+      await page.goto(`${base}/tools/vehicles/hero/viewer.html?${query}&w=${w}&h=${h}`, { waitUntil: 'commit', timeout: 0 });
       try { await page.waitForFunction('window.__ready === true', null, { timeout: 600000 }); break; } catch (e) { if (attempt >= 2) throw e; }
     }
     const s = await page.evaluate('window.__stats');

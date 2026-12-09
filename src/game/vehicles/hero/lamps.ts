@@ -2,7 +2,7 @@
 // back behind it, and inside that the real parts: projector lens in a shroud, reflector bowls, LED emitters,
 // light guides. Also the two grille openings of the nose (recessed, slatted).
 import * as THREE from 'three';
-import { priusBody } from './body';
+import { priusBody } from './bodyOld';
 import { at, frame, lathe, merge, mirrorX, rbox, tube } from './kit';
 import type { PanelSet } from './panels';
 import { SMesh, boundaryLoops, clamp, len, sstep, sub, type V3 } from './surf';

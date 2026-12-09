@@ -2,7 +2,7 @@
 // operator's roof sign, number plates, blank emblems, belt mouldings, sensors, reflectors, washer jets.
 // The car maker's emblems are plain oval blanks and its model lettering is left off (see the sheets).
 import * as THREE from 'three';
-import { priusBody } from './body';
+import { priusBody } from './bodyOld';
 import { at, ellipse, frame, lathe, merge, mirrorX, move, rbox, rrect, slab, tube, v3 } from './kit';
 import { pocket } from './lamps';
 import { GAP, HANDLES, HEM_R, type PanelSet } from './panels';
