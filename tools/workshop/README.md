@@ -60,7 +60,8 @@ an entry can add its own numbers to `stats.json` through `group.userData.stats`.
 another commit (as for `streetSign`): check that commit out as a worktree, copy the object's JSON
 into it, capture there with `ZB_OUT=<dir> ... --variant after --lods 0`, and copy the PNGs into
 `out/workshop/<object>/` as `before-lod0-<shot>.png`. `fontStrip.py` draws the typeface comparison
-for the street-name sign.
+for the street-name sign and `fontProof.mjs` photographs its font-load guard (both write into
+`out/workshop/streetSign/`).
 
 Reference photos are looked at only. Nothing from them goes into the repo: `objects.json` holds
 crop boxes (`refCrops`), and `ZB_REFS=<refs checkout> python3 tools/workshop/sheet.py <object>`

@@ -172,7 +172,9 @@ Drawn only after the font is in: `loadSignFonts()` is awaited with the furniture
 the widths in the font's own advance table (a fallback face fails that), plate lengths come from
 that table rather than from the canvas, and `buildSignAtlas()` redraws the name plates if it was
 ever called before the font arrived. The workshop entry refuses to render otherwise and writes the
-measured widths to `stats.json` (printed in the sheet).
+measured widths to `stats.json` (printed in the sheet). `node tools/workshop/fontProof.mjs` builds the
+atlas on purpose before the font has loaded and shows the guard redrawing it (in the sheet); it
+fails if the guard does not fire.
 
 Numbers (the sheet's sign: two plates and two holders, with the stand-in post, arm and bands of
 256 triangles): LOD 0 2,276 triangles, LOD 1 828, LOD 2 548. Per plate (body + free end) 374 /

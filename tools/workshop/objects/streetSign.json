@@ -193,6 +193,16 @@
           "w": "full"
         }
       ]
+    },
+    {
+      "label": "FONT GUARD (tools/workshop/fontProof.mjs): the atlas drawn on purpose before the font file arrived, then as its guard redrew it",
+      "items": [
+        {
+          "file": "fontproof.png",
+          "cap": "",
+          "w": "full"
+        }
+      ]
     }
   ]
 }
