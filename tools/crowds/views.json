@@ -1,0 +1,9 @@
+[
+ {"n":"pagoda","x":36,"z":277,"hdg":-61,"pitch":6},
+ {"n":"pagoda_sat","x":36,"z":277,"hdg":-61,"pitch":6,"clock":"13:30","day":"saturday"},
+ {"n":"pagoda_0800","x":36,"z":277,"hdg":-61,"pitch":6,"clock":"08:00","day":"weekday"},
+ {"n":"pagoda_1900","x":36,"z":277,"hdg":-61,"pitch":6,"clock":"19:00","day":"weekday","night":true},
+ {"n":"pagoda_2300","x":36,"z":277,"hdg":-61,"pitch":6,"clock":"23:00","day":"weekday","night":true},
+ {"n":"smith_night","x":7.5,"z":124,"hdg":-60.5,"pitch":3,"night":true,"clock":"19:00","day":"weekday"},
+ {"n":"maxwell","x":-24,"z":-68.8,"hdg":90,"pitch":0,"clock":"12:30","day":"weekday"}
+]
