@@ -1,0 +1,260 @@
+/*
+ * States: loading and the title, and the lines shown when something outside the game goes wrong
+ * (src/ui/states.tsx, src/components/TitleScreen.tsx). Built on the tokens in ui.css.
+ */
+
+/* ------------------------------------------------------------------ a system note: top centre, one line */
+.zs-slot {
+  position: fixed;
+  top: calc(14px + var(--zb-safe-t));
+  left: 0;
+  right: 0;
+  z-index: 10000;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.zs-note {
+  align-items: center;
+  gap: 10px;
+  padding: 7px 16px 8px 14px;
+  font-size: var(--zb-t-13);
+  color: var(--zb-text-2);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.zs-note .zb-hz {
+  font-size: var(--zb-t-15);
+  color: var(--zb-text);
+}
+/* one that waits for the player does not fade */
+.zs-note[data-stay] {
+  animation: zb-rise var(--zb-in) var(--zb-ease) both;
+}
+.zs-link {
+  min-height: 28px;
+  margin: -4px -6px -4px 2px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--zb-r-s);
+  background: none;
+  color: var(--zb-acc);
+  font: 600 var(--zb-t-13) / 1 var(--zb-font);
+  cursor: pointer;
+}
+.zs-link:focus-visible {
+  outline: 2px solid var(--zb-acc);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .zs-link {
+    min-height: 44px;
+    margin-block: -12px;
+  }
+}
+
+/* ------------------------------------------------------------------ a full stop: one line and the way out */
+.zs-stop {
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 0;
+  padding: 0 6vw calc(8vh + var(--zb-safe-b));
+  background: var(--zb-ink-solid);
+  color: var(--zb-text);
+  animation: zb-fade var(--zb-in) var(--zb-ease) both;
+}
+/* the graphics may come back: the last frame stays faintly visible behind it */
+.zs-stop[data-kind='gpu'] {
+  background: rgba(17, 16, 15, 0.86);
+}
+.zs-stop-hz {
+  font: 700 clamp(44px, 6.6vw, 96px) / 1 var(--zb-font-hz);
+}
+.zs-stop-line {
+  margin: 1.6vh 0 3.6vh;
+  font: 500 var(--zb-t-15) / 1.4 var(--zb-font);
+  color: var(--zb-text-2);
+}
+.zs-stop .zb-pill {
+  animation: none;
+}
+
+/* ------------------------------------------------------------------ the title: loading and ready */
+.zbt-main {
+  /* the wordmark, the line under it and the one control share an edge and a rhythm */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.zbt-word {
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+}
+.zbt-load {
+  margin-top: 4.5vh;
+  width: min(360px, 100%);
+}
+.zbt-bar {
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.16);
+}
+.zbt-fill {
+  border-radius: 2px;
+  background: var(--zb-acc);
+  transition: transform 450ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* still working: a soft light crosses the filled part, so a slow stage never reads as stuck */
+.zbt-bar[data-busy] .zbt-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+  transform: translateX(-100%);
+  animation: zbt-sweep 1600ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.zbt-fill {
+  position: relative;
+  overflow: hidden;
+}
+@keyframes zbt-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+.zbt-load-row {
+  align-items: baseline;
+  gap: 12px;
+  min-height: 18px;
+  color: var(--zb-text-3);
+}
+.zbt-load-row > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--zb-text-2);
+}
+/* what to do when loading is slow or broke: quiet, on one row, never a paragraph */
+.zbt-outs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+  margin-top: 6px;
+  min-height: 44px;
+  font: 500 var(--zb-t-13) / 1.35 var(--zb-font);
+  color: var(--zb-text-2);
+}
+.zbt-out {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--zb-text-2);
+  font: 600 var(--zb-t-13) / 1 var(--zb-font);
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+.zbt-out[data-tone='acc'] {
+  color: var(--zb-acc);
+}
+@media (hover: hover) and (pointer: fine) {
+  .zbt-out:hover {
+    color: var(--zb-text);
+  }
+}
+.zbt-out:focus-visible {
+  outline: 2px solid var(--zb-acc);
+  outline-offset: 4px;
+  border-radius: var(--zb-r-s);
+}
+.zbt-press {
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 24px 0 16px;
+  font-size: 17px;
+}
+.zbt-press .zb-hz {
+  font-size: var(--zb-t-22);
+  font-weight: 700;
+}
+.zbt-press > span:last-child {
+  font-weight: 600;
+  opacity: 0.72;
+}
+/* a touch screen has no Enter key: the button is the wordmark's own invitation */
+@media (pointer: coarse) {
+  .zbt-press {
+    padding-left: 24px;
+  }
+}
+.zbt-tip-pin {
+  white-space: nowrap;
+}
+
+/* a phone held upright: the wordmark and the button sit a thumb's reach up, the word tip above them */
+@media (max-width: 640px) {
+  /* the clock and the money own the top right corner, a text from the teacher the space under
+     them: a note takes the top left, which is otherwise empty */
+  .zs-slot {
+    justify-content: flex-start;
+    padding-left: 12px;
+  }
+  .zbt-tag > span {
+    display: block;
+  }
+  .zbt-main {
+    bottom: calc(9vh + var(--zb-safe-b));
+  }
+  .zbt-tip {
+    display: flex;
+    left: 6vw;
+    right: auto;
+    bottom: auto;
+    top: calc(7vh + var(--zb-safe-t));
+    max-width: 88vw;
+    align-items: flex-start;
+    text-align: left;
+  }
+  .zbt-tip-han {
+    font-size: 34px;
+  }
+}
+/* a phone on its side: everything on the bottom edge, the tip on the right */
+@media (max-height: 460px) {
+  .zbt-main {
+    bottom: calc(22px + var(--zb-safe-b));
+  }
+  .zbt-word {
+    font-size: clamp(36px, 12vh, 56px);
+  }
+  .zbt-tag {
+    margin-top: 4px;
+  }
+  .zbt-load,
+  .zbt-press {
+    margin-top: 16px;
+  }
+  .zbt-tip {
+    bottom: calc(22px + var(--zb-safe-b));
+  }
+  .zbt-tip-han {
+    font-size: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zs-note,
+  .zs-stop,
+  .zbt-fill,
+  .zbt-fill::after,
+  .zbt-bar[data-busy] .zbt-fill::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -106,6 +106,11 @@ Per-layer sources, dataset links, feature counts and fetch dates are listed in `
 - **Second batch, accessed on 2026-12-08** from data.gov.sg and LTA DataMall and made available under the terms of the Singapore Open Data Licence version 1.0 (https://data.gov.sg/open-data-licence): contains information from the Singapore Department of Statistics (Census of Population 2020 resident population by subzone; monthly air temperature, sunshine, humidity and rainfall), URA (Master Plan 2019 Subzone Boundary; Master Plan 2025 Historic District Core Area), National Environment Agency (Hawker Centres; Market and Food Centre; List of Government Markets Hawker Centres; List of Licensed Eating Establishments; real-time weather readings and 2-hour forecast, used live by the server), National Heritage Board (Monuments; Historic Sites), Singapore Tourism Board (Tourist Attractions), Hotels Licensing Board (Hotels), Singapore Police Force (Establishments), People's Association (Community Clubs), IMDA (Wireless Hotspots), SLA (National Map Line, contours) and LTA (Cycling Path, ERP Gantry and Detector Loop static geospatial data; Train Station Chinese Names; Bus Stop Chinese Names). Files: `census2020_chinatown.json`, `climate_normals.json`, `historic_district_core.json`, `hawker_centres.json`, `eating_establishments.json`, `heritage_sites.json`, `civic_points.json`, `cycling_paths.json`, `erp_gantries.json`, `detector_loops.json`, `street_names_zh.json`, `terrain_gedtm30.json` (contours), and `/api/weather/live`.
 - **GEDTM30 v1.2** (`terrain_gedtm30.json`): global bare-earth elevation, (c) OpenGeoHub Foundation, CC BY 4.0. Ho, Y.-F. et al. (2025), "Global Ensemble Digital Terrain Model 30 m (GEDTM30)", PeerJ, https://doi.org/10.7717/peerj.19673; data https://zenodo.org/records/18887460. Re-referenced to the street at the game origin and resampled into the game frame.
 - **OpenStreetMap (second batch)**: street `name:zh` tags (`street_names_zh.json`) and building addresses used to place the eating establishments (`eating_establishments.json`), (c) OpenStreetMap contributors, ODbL 1.0.
+- **Skyline blocks, accessed on 2026-12-06** (`skyline_blocks.json`): contains information from HDB Existing Building and HDB Property Information accessed on 2026-12-06 from data.gov.sg, made available under the terms of the Singapore Open Data Licence version 1.0. Building heights for Cecil Court, 158 Cecil Street, MND Building Annexe B, Hong Lim Market and Food Centre and People's Park Complex (podium and slab outline): (c) OpenStreetMap contributors, ODbL 1.0.
+
+## The teacher's class set (src/game/props/schoolDesk.ts)
+
+- The school desk with its attached chair, the mobile whiteboard, the board's doodles, the desk carving and the crumpled test paper are modelled and drawn procedurally in three.js (tubes, extrusions and canvas textures drawn in code). No external models, textures or fonts are bundled. Their dimensions follow common Singapore secondary-school combo desks (about 600 × 450 mm laminate top, 730 mm high) and a standard 1200 × 900 mm mobile whiteboard.
 
 ## The 红乐 storyline (fiction notice)
 
@@ -126,3 +131,19 @@ Original work, made for this project: `public/models/landmarks/mariamman.bin` an
 signed-distance fields, meshed, reduced to three levels of detail, with paint, relief and occlusion baked from the
 sculpt). No third-party model, scan or photograph is included. The buildings follow dated Wikimedia Commons
 photographs, listed with their licences in `docs/realism/LANDMARK_REFS.md`; those are references only.
+
+## Hawker props (public/textures/props/*)
+- Dish photo atlas: generated with Google Gemini image models from text prompts (see public/data/open/SOURCES.md).
+- Everything else at the stalls and tables (geometry, labels, posters, textures) is procedural and original to ZǒuBa; all brands shown are invented.
+
+## Shop rooms (src/game/shopRooms/*)
+- Room geometry, furniture, equipment, floor textures, menu boards and all printed matter are procedural and original to ZǒuBa; all brands shown are invented.
+- Reference photos (Wikimedia Commons, studied only, nothing shipped): see "Shop rooms behind the shophouse shopfronts" in public/data/open/SOURCES.md.
+
+## Driving model and driving sound (src/game/drive/*, src/game/ambientAudio.ts)
+
+The vehicle model, camera and effects are the game's own code. No third-party physics library or source code is used. The methods are standard, published vehicle dynamics: ray-cast suspension (spring, damper, anti-roll), the simplified "magic formula" tyre curve with combined slip, weight transfer and drivetrain equations as described in the open literature (for example Marco Monster's "Car Physics for Games" and H. B. Pacejka's tyre model). Handling figures per vehicle class are the game's own tuning against typical published road-test figures.
+
+All driving sound (engine, gear changes, tyres, wind, kerbs, air brakes, impacts) is synthesised in the browser with the Web Audio API. There are no recordings or samples.
+
+Every car, van, lorry, bus and motorcycle body in the game is generated by the game's own code (src/game/carModels.ts, sedan.ts, lorry.ts, transit.ts, motorcycle.ts). The imported sports-car model that earlier builds shipped (public/models/car.glb, car_lod.glb, no recorded source) has been removed; the "odd exotic" in traffic is now the game's own unbranded executive saloon body.

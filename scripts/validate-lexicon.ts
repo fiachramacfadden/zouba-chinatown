@@ -52,7 +52,8 @@ import('node:fs').then(() => undefined);
     n++;
     checkLine(`mission line "${m[1]}"`, m[1], m[2], false);
   }
-  if (n < 60) bad('missions', `only ${n} mission lines found: the pattern no longer matches content.ts`);
+  // action-first missions (LEARN_UX §8): most lines are English with a few known words, so far fewer Chinese lines
+  if (n < 8) bad('missions', `only ${n} mission lines found: the pattern no longer matches content.ts`);
   // the walk-in interiors' ordering scenes (src/interiors/missions.ts) and their menus (src/interiors/menus.ts)
   const isrc = fs.readFileSync(new URL('../src/interiors/missions.ts', import.meta.url), 'utf8');
   let ni = 0;
@@ -60,7 +61,7 @@ import('node:fs').then(() => undefined);
     ni++;
     checkLine(`interior mission line "${m[1]}"`, m[1], m[2], false);
   }
-  if (ni < 40) bad('interiors', `only ${ni} interior mission lines found: the pattern no longer matches src/interiors/missions.ts`);
+  if (ni < 5) bad('interiors', `only ${ni} interior mission lines found: the pattern no longer matches src/interiors/missions.ts`);
   const msrc = fs.readFileSync(new URL('../src/interiors/menus.ts', import.meta.url), 'utf8');
   let nm = 0;
   for (const m of msrc.matchAll(/hz: '([^']*)', py: '([^']*)'/g)) {
@@ -87,7 +88,7 @@ import('node:fs').then(() => undefined);
     const [hz, py] = latin(m[1], m[2]);
     checkLine(`story line "${m[1]}"`, hz, py, false);
   }
-  if (ns < 120) bad('story', `only ${ns} story lines found: the pattern no longer matches src/story/missions.ts`);
+  if (ns < 10) bad('story', `only ${ns} story lines found: the pattern no longer matches src/story/missions.ts`);
   for (const m of ssrc.matchAll(/hz: '([^']*)', py: '([^']*)'/g)) {
     ns++;
     const [hz, py] = latin(m[1], m[2]);

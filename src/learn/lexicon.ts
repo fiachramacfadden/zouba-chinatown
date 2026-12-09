@@ -207,7 +207,7 @@ add('food', [
   { id: 'juhuacha', hz: '菊花茶', py: 'jú huā chá', en: 'chrysanthemum tea', lit: 'chrysanthemum + flower + tea' , mw: 'bei' },
   { id: 'douhuashui', hz: '豆花水', py: 'dòu huā shuǐ', en: 'soy milk', sg: 'The usual Singapore hawker name for soy milk (the mainland says 豆浆).' , mw: 'bei' },
   { id: 'madishui', hz: '马蹄水', py: 'mǎ tí shuǐ', en: 'water chestnut drink', lit: 'horse + hoof + water: water chestnuts look like hooves' , mw: 'bei' },
-  { id: 'taocan', hz: '套餐', py: 'tào cān', en: 'set meal', lit: 'set + meal', sg: "Ya Kun's and Tong Ah's kaya toast sets come with two soft-boiled eggs and a kopi or teh.", ex: ['我要一份咖椰吐司套餐。', 'wǒ yào yí fèn kā yē tǔ sī tào cān.', 'One kaya toast set, please.'] },
+  { id: 'taocan', hz: '套餐', py: 'tào cān', en: 'set meal', lit: 'set + meal', sg: "Ya Kuan's and Tong Ann's kaya toast sets come with two soft-boiled eggs and a kopi or teh.", ex: ['我要一份咖椰吐司套餐。', 'wǒ yào yí fèn kā yē tǔ sī tào cān.', 'One kaya toast set, please.'] },
   { id: 'naicha', hz: '奶茶', py: 'nǎi chá', en: 'milk tea (teh)', lit: 'milk + tea', sg: 'At a kopitiam this is "teh": tea with condensed milk. Teh-O is without milk.' },
   { id: 'gouqi', hz: '枸杞', py: 'gǒu qǐ', en: 'wolfberry (goji)', how: 'Two 3rd tones: say góu qǐ.', sg: 'Sold by weight at Chinatown medical halls; a handful goes into soups and herbal tea.' },
   { id: 'renshen', hz: '人参', py: 'rén shēn', en: 'ginseng', lit: 'person + root: the root looks like a little person', how: '参 is shēn here (ginseng) but cān in 参观 "visit".' },
@@ -628,7 +628,7 @@ export const STREET_PY: Record<string, [string, string, string?]> = {
   'South Bridge Road': ['桥南路', 'qiáo nán lù', 'bridge + south + road'],
   'New Bridge Road': ['新桥路', 'xīn qiáo lù', 'new + bridge + road'],
   'Eu Tong Sen Street': ['余东旋街', 'yú dōng xuán jiē', 'named after the tycoon Eu Tong Sen (余东旋)'],
-  'Upper Cross Street': ['克罗士街', 'kè luó shì jiē', 'sound loan of "Cross"'],
+  'Upper Cross Street': ['克罗士街上段', 'kè luó shì jiē shàng duàn', 'Cross Street + 上段 "upper section"'],
   'Cross Street': ['克罗士街', 'kè luó shì jiē', 'sound loan of "Cross"'],
   'Maxwell Road': ['麦士威路', 'mài shì wēi lù', 'sound loan of "Maxwell"'],
   'Neil Road': ['尼路', 'ní lù', 'sound loan of "Neil"'],
@@ -651,7 +651,10 @@ export const STREET_PY: Record<string, [string, string, string?]> = {
 for (const [en, [hz, py, lit]] of Object.entries(STREET_PY)) {
   const id = 'st-' + en.toLowerCase().replace(/[^a-z]+/g, '-');
   if (LEX[id] || Object.values(LEX).some((e) => e.hz === hz && e.cat === 'street' && e.id.startsWith('st-'))) continue;
-  const e: LexEntry = { id, hz, py, en, cat: 'street', lit, how: `Street names put the type last: ${hz.slice(-1)} = ${hz.endsWith('路') ? 'Road' : hz.endsWith('街') ? 'Street' : hz.endsWith('巷') ? 'Lane' : 'Hill'}.` };
+  const how = hz.endsWith('上段')
+    ? 'An "Upper" road keeps the name of the road it continues and adds 上段 (upper section) at the end.'
+    : `Street names put the type last: ${hz.slice(-1)} = ${hz.endsWith('路') ? 'Road' : hz.endsWith('街') ? 'Street' : hz.endsWith('巷') ? 'Lane' : 'Hill'}.`;
+  const e: LexEntry = { id, hz, py, en, cat: 'street', lit, how };
   L.push(e);
   LEX[id] = e;
   LEX_BY_HZ[hz] ??= e;
@@ -660,3 +663,5 @@ export const streetEntryId = (en: string) => {
   const hz = STREET_PY[en]?.[0];
   return hz ? L.find((e) => e.hz === hz && e.id.startsWith('st-'))?.id ?? null : null;
 };
+
+if (typeof window !== 'undefined') (window as unknown as { __LEX: typeof LEX }).__LEX = LEX;

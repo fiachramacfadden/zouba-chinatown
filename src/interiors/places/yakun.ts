@@ -1,6 +1,6 @@
-// Ya Kun Kaya Toast (Maxwell), 297 South Bridge Rd, the corner shophouse at Erskine Rd.
-// Google place ChIJXwLbnv0Z2jERsUDm0FMFSlg (operational, Dec 2026). Built from the outlet's own photos
-// (REFERENCE.md, Ya Kun section): an arcaded five-foot way on South Bridge Rd with arches at both ends,
+// Ya Kuan Kaya Toast (Maxwell), 297 South Bridge Rd, the corner shophouse at Erskine Rd.
+// The name is invented (docs/licensing/NAMES.md). Built from photos of a kaya-toast outlet on this corner
+// (REFERENCE.md, Ya Kuan section): an arcaded five-foot way on South Bridge Rd with arches at both ends,
 // a white 10 cm tiled shopfront with maroon trim, a picture window onto the kitchen and a glass door by the
 // Erskine Rd corner; inside, a long room on wood-look plank tiles, the kitchen and counter at the front
 // right with red LED collection-number boards, a tray return, a skylight bay framed in maroon, white tables
@@ -117,7 +117,7 @@ const kitchenWhite: MatSpec = { color: '#f4f4f1', roughness: 0.35 };
 const ROUND = (px: number, w = 700) => `${w} ${px}px "Chalkboard SE","Arial Rounded MT Bold","Trebuchet MS",${EN_FONT}`;
 
 function cloudPath(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, bumps: number) {
-  // A flat board with scalloped top and bottom edges (Ya Kun's shopfront sign backing).
+  // A flat board with scalloped top and bottom edges (Ya Kuan's shopfront sign backing).
   const r = h * 0.18;
   c.beginPath();
   c.moveTo(x + r, y + r);
@@ -145,7 +145,7 @@ function yakunSign(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillStyle = '#fbf8f2';
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  fitText(c, 'Ya Kun Kaya Toast', w / 2 - 6, h / 2 - 2, w - 150, (p) => ROUND(p), Math.round(h * 0.5));
+  fitText(c, 'Ya Kuan Kaya Toast', w / 2 - 6, h / 2 - 2, w - 150, (p) => ROUND(p), Math.round(h * 0.5));
 }
 
 function sealBox(c: CanvasRenderingContext2D, w: number, h: number) {
@@ -159,9 +159,9 @@ function sealBox(c: CanvasRenderingContext2D, w: number, h: number) {
   c.textBaseline = 'middle';
   c.font = `700 ${Math.round(s * 0.4)}px "Kaiti SC","STKaiti","BiauKai",${CN_FONT}`;
   c.fillText('亞', w / 2, h * 0.1 + s * 0.3);
-  c.fillText('坤', w / 2, h * 0.1 + s * 0.72);
+  c.fillText('寬', w / 2, h * 0.1 + s * 0.72);
   c.fillStyle = MAROON;
-  fitText(c, 'Ya Kun Kaya Toast', w / 2, h * 0.1 + s + h * 0.1, w * 0.9, (p) => `600 ${p}px ${EN_FONT}`, Math.round(w * 0.1));
+  fitText(c, 'Ya Kuan Kaya Toast', w / 2, h * 0.1 + s + h * 0.1, w * 0.9, (p) => `600 ${p}px ${EN_FONT}`, Math.round(w * 0.1));
   fitText(c, 'Established Since 1944', w / 2, h * 0.1 + s + h * 0.19, w * 0.9, (p) => `italic 400 ${p}px Georgia,serif`, Math.round(w * 0.07));
 }
 
@@ -178,7 +178,7 @@ function menuBoard(c: CanvasRenderingContext2D, w: number, h: number) {
   c.font = `700 ${Math.round(h * 0.075)}px ${EN_FONT}`;
   c.fillText('Value Set Meals  超值套餐', w * 0.02, h * 0.066);
   c.textAlign = 'right';
-  c.fillText('Ya Kun Beverages  亚坤饮料', w - w * 0.02, h * 0.066);
+  c.fillText('Ya Kuan Beverages  亚宽饮料', w - w * 0.02, h * 0.066);
   c.textAlign = 'left';
   c.fillStyle = '#5a3a2a';
   c.font = `400 ${Math.round(h * 0.038)}px ${EN_FONT}`;
@@ -402,10 +402,10 @@ function poster(c: CanvasRenderingContext2D, w: number, h: number, k: number) {
     c.fillStyle = '#fff';
     c.font = `700 ${Math.round(w * 0.15)}px "Kaiti SC","STKaiti",${CN_FONT}`;
     c.fillText('亞', w / 2, h * 0.12 + w * 0.12);
-    c.fillText('坤', w / 2, h * 0.12 + w * 0.29);
+    c.fillText('寬', w / 2, h * 0.12 + w * 0.29);
     c.fillStyle = '#5a2a1a';
     c.font = `700 ${Math.round(w * 0.08)}px ${EN_FONT}`;
-    c.fillText('Ya Kun Coffeestall', w / 2, h * 0.62);
+    c.fillText('Ya Kuan Coffeestall', w / 2, h * 0.62);
     c.font = `400 ${Math.round(w * 0.065)}px ${EN_FONT}`;
     c.fillText('Telok Ayer Basin, 1944', w / 2, h * 0.72);
     c.fillText('Far East Square, 1998', w / 2, h * 0.8);
@@ -521,7 +521,7 @@ function build(b: Builder, atlas: RoomAtlas) {
   b.slab(whiteTile, 2.0, 2.62, PORCH, 4.35, 3.57, IN0);
   // shop sign: scalloped maroon board with white letters, over the transom
   b.panel({ ...ATLAS, alphaTest: 0.5, emissive: '#ffffff', emissiveIntensity: 0.18 }, 2.65, 3.08, z - 0.09, 3.2, 0.76, Math.PI, R.sign);
-  // 亞坤 seal lightbox on the corner pier
+  // 亞寬 seal lightbox on the corner pier
   b.box(M.whitePaint, 0.42, 2.75, z - 0.08, 0.36, 0.56, 0.12, 0);
   b.panel(ATLAS_LIT, 0.42, 3.03, z - 0.141, 0.33, 0.51, Math.PI, R.seal);
   // red letterbox "297"
@@ -762,9 +762,8 @@ function people(): InteriorPerson[] {
 
 export const YAKUN: InteriorDef = {
   id: 'yakun',
-  en: 'Ya Kun Kaya Toast',
-  cn: '亚坤咖椰吐司',
-  placeId: 'ChIJXwLbnv0Z2jERsUDm0FMFSlg',
+  en: 'Ya Kuan Kaya Toast',
+  cn: '亚宽咖椰吐司',
   fixed: () => ({ frame: yakunFrame() }),
   layout,
   build: ({ b, atlas }) => build(b, atlas),

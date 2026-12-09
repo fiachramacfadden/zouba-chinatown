@@ -444,7 +444,7 @@ export class PropSystem {
     if (!l) return false;
     for (const p of l) {
       if (p.down || this.carSpeed >= p.kind.minSpeed) continue;
-      const r = p.kind.r + 0.4;
+      const r = p.kind.r + 0.25;
       if (this.dist2(p, x, z) < r * r) return true;
     }
     return false;

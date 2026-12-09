@@ -1,10 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Star, Volume2 } from 'lucide-react';
+import { Smartphone, Volume2 } from 'lucide-react';
 import { GameEngine, HudTelemetry } from './game/GameEngine';
-import { CHINATOWN_ORIGIN, CHINATOWN_SPOTS, ChinatownSpot, MAXWELL_CENTER_X, MAXWELL_CENTER_Z, localXZToGps } from './game/chinatownGps';
+import { CHINATOWN_ORIGIN, CHINATOWN_SPOTS, ChinatownSpot, MAXWELL_CENTER_X, MAXWELL_CENTER_Z, localXZToGps, nearestRoadPoint } from './game/chinatownGps';
 import { MasteryState, VOCAB_LIST, VOCAB_MAP } from './data/vocab';
 import { MapBlip, ViceMiniMap } from './components/ViceMiniMap';
+import { LearnUiRoot } from './ui/LearnUiRoot';
+import { learnUi } from './ui/learnUi';
+import { ClassLayer } from './components/lessons/ClassLayer';
+import { approachPoint, nearestPersonGap } from './game/approach';
 import { ViceHud } from './components/ViceHud';
+import { setTouchDriving, setTouchWalking } from './ui/touch/touchControls';
 import { BadgesPanel } from './components/BadgesPanel';
 import { ActiveInteraction, GTA_FONT, GtaKey, GtaTopLeftMenu, KEY_BLUE, KEY_YELLOW } from './components/GtaTopLeftMenu';
 import { GtaPhone } from './components/GtaPhone';
@@ -23,12 +28,12 @@ import { lessonWords } from './learn/lessonFor';
 import { GeminiLiveSession, playMandarinPronunciation } from './services/geminiClient';
 import { ChoiceCard } from './components/ChoiceCard';
 import { gameEvents } from './game/gameEvents';
-import { CORE_WORDS, progression, QUIZZES, QuizDef } from './game/progression';
+import { BADGES, CORE_WORDS, progression, QUIZZES, QuizDef } from './game/progression';
 import { HANZI_COLLECTIBLES, HanziCollection } from './game/collectibles';
 import { TitleScreen } from './components/TitleScreen';
 import { STORY_MISSIONS } from './story/missions';
 import { storySpotXZ, SWEE_DOOR, DC1_DOOR, LANTERNS, LANTERN_RIGHT, ROUTE, dc1At, DC1_DOORS_S, DC1_PARTITION_T } from './story/places';
-import { DC1_RIGHT_DOOR } from './story/rooms';
+import { DC1_EXIT, DC1_RIGHT_DOOR } from './story/rooms';
 import { storyWorld } from './story/world';
 import { storyState } from './story/state';
 import { interiors } from './interiors';
@@ -111,173 +116,29 @@ const FARE_DESTS = [
 /** GTA-style key glyph (shared with the teaching card). */
 export const PhysicalKeycap: React.FC<{ label: string }> = ({ label }) => <GtaKey>{label}</GtaKey>;
 
-/**
- * Skeuomorphic Brushed-Chrome & Recessed Carbon Automotive Chronograph Speedometer
- * (Machined metal bezel, radial dial ticks, backlit LCD odometer, glowing pointer, curved glass reflection)
- */
-const SkeuomorphicSpeedometer: React.FC<{ speedKmh: number; rpmRatio: number; gear?: string }> = ({
-  speedKmh,
-  rpmRatio,
-  gear: gearIn,
-}) => {
-  const maxSpeed = 160;
-  const clamped = Math.min(maxSpeed, Math.max(0, speedKmh));
-  const needleDeg = -126 + (clamped / maxSpeed) * 252;
-  const gear = gearIn ?? (speedKmh === 0 ? 'N' : speedKmh < 26 ? '1' : speedKmh < 56 ? '2' : speedKmh < 88 ? '3' : '4');
-
-  const ticks = [];
-  for (let i = 0; i <= 32; i++) {
-    const frac = i / 32;
-    const angle = -126 + frac * 252;
-    const isMajor = i % 4 === 0;
-    const isRedline = i >= 26;
-    const rad = ((angle - 90) * Math.PI) / 180;
-    const rOuter = 64;
-    const rInner = isMajor ? 54 : 59;
-    const x1 = 76 + Math.cos(rad) * rInner;
-    const y1 = 76 + Math.sin(rad) * rInner;
-    const x2 = 76 + Math.cos(rad) * rOuter;
-    const y2 = 76 + Math.sin(rad) * rOuter;
-
-    const labelVal = i * 5;
-    const rLabel = 43;
-    const lx = 76 + Math.cos(rad) * rLabel;
-    const ly = 76 + Math.sin(rad) * rLabel;
-
-    ticks.push(
-      <g key={i}>
-        <line
-          x1={x1}
-          y1={y1}
-          x2={x2}
-          y2={y2}
-          stroke={isRedline ? '#ef4444' : isMajor ? '#f4f4f5' : '#71717a'}
-          strokeWidth={isMajor ? 2.1 : 1.1}
-          strokeLinecap="round"
-        />
-        {isMajor && (
-          <text
-            x={lx}
-            y={ly + 3}
-            textAnchor="middle"
-            fill={isRedline ? '#f87171' : '#d4d4d8'}
-            fontSize="8.5"
-            fontWeight="700"
-            fontFamily="ui-sans-serif, -apple-system, sans-serif"
-          >
-            {labelVal}
-          </text>
-        )}
-      </g>
-    );
-  }
-
-  return (
-    <div
-      className="select-none"
-      style={{ filter: 'drop-shadow(0 14px 28px rgba(0,0,0,0.82))' }}
-    >
-      {/* Brushed stainless / gunmetal machined outer bezel */}
-      <div
-        className="w-[156px] h-[156px] rounded-full p-[6px]"
-        style={{
-          background:
-            'conic-gradient(from 210deg, #52525b, #a1a1aa, #27272a, #71717a, #18181b, #a1a1aa, #52525b)',
-          boxShadow: 'inset 0 1px 2px rgba(255,255,255,0.55), 0 2px 6px rgba(0,0,0,0.9)',
-        }}
-      >
-        {/* Inner recessed dial housing */}
-        <div
-          className="w-full h-full rounded-full relative overflow-hidden flex items-center justify-center"
-          style={{
-            background: 'radial-gradient(circle at 50% 42%, #181a20 0%, #0b0d11 72%, #050608 100%)',
-            boxShadow: 'inset 0 6px 16px rgba(0,0,0,0.95), inset 0 0 0 1.5px rgba(255,255,255,0.08)',
-          }}
-        >
-          <svg viewBox="0 0 152 152" className="w-full h-full">
-            {/* Subtle RPM halo ring */}
-            <circle
-              cx="76"
-              cy="76"
-              r="66"
-              fill="none"
-              stroke={rpmRatio > 0.78 ? 'rgba(239,68,68,0.4)' : 'rgba(255,255,255,0.06)'}
-              strokeWidth="2"
-            />
-            {ticks}
-
-            {/* Recessed Backlit LCD Odometer Window */}
-            <rect
-              x="47"
-              y="98"
-              width="58"
-              height="27"
-              rx="4"
-              fill="#07090c"
-              stroke="#27272a"
-              strokeWidth="1.2"
-            />
-            <text
-              x="68"
-              y="115"
-              textAnchor="middle"
-              fill="#f4f4f5"
-              fontSize="14"
-              fontWeight="700"
-              fontFamily="ui-monospace, SFMono-Regular, monospace"
-            >
-              {String(speedKmh).padStart(3, ' ')}
-            </text>
-            <text
-              x="93"
-              y="114"
-              textAnchor="middle"
-              fill="#71717a"
-              fontSize="8.5"
-              fontWeight="700"
-              fontFamily="ui-sans-serif, sans-serif"
-            >
-              {gear}
-            </text>
-            <text
-              x="76"
-              y="134"
-              textAnchor="middle"
-              fill="#52525b"
-              fontSize="6.5"
-              fontWeight="700"
-              letterSpacing="1.2"
-            >
-              KM/H
-            </text>
-
-            {/* Illuminated Tapered Automotive Pointer Needle */}
-            <g
-              transform={`translate(76,76) rotate(${needleDeg})`}
-              style={{ filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.85))' }}
-            >
-              <polygon points="-2.2,14 -0.7,-57 0.7,-57 2.2,14" fill="#ef4444" />
-              <line x1="0" y1="-55" x2="0" y2="-12" stroke="#fecaca" strokeWidth="0.7" />
-            </g>
-
-            {/* Machined Brushed-Aluminum Center Cap */}
-            <circle cx="76" cy="76" r="8.5" fill="#27272a" stroke="#52525b" strokeWidth="1.2" />
-            <circle cx="76" cy="76" r="4.5" fill="#a1a1aa" />
-          </svg>
-
-          {/* Curved Sapphire Glass Specular Reflection */}
-          <div
-            className="pointer-events-none absolute -top-10 -left-6 right-6 h-24 rounded-full opacity-20"
-            style={{
-              background: 'linear-gradient(180deg, rgba(255,255,255,0.65) 0%, rgba(255,255,255,0) 100%)',
-              transform: 'rotate(-14deg)',
-            }}
-          />
-        </div>
-      </div>
-    </div>
+/** Thumb controls on touch screens (src/ui/touch): driving or on foot, hidden while the phone is open. */
+const TouchLayer: React.FC<{ driving: boolean; on: boolean }> = ({ driving, on }) => {
+  useEffect(() => {
+    setTouchDriving(on && driving);
+    setTouchWalking(on && !driving);
+  }, [driving, on]);
+  useEffect(
+    () => () => {
+      setTouchDriving(false);
+      setTouchWalking(false);
+    },
+    []
   );
+  return null;
 };
+
+/** The speed, as a number: no dial to read while you drive. */
+const Speedo: React.FC<{ speedKmh: number; gear?: string }> = ({ speedKmh, gear }) => (
+  <div id="hud-speed" className="zb-halo select-none text-right" style={{ fontFamily: 'var(--zb-font)', color: 'var(--zb-text)' }}>
+    <span className="zb-num" style={{ fontSize: 34, fontWeight: 700, lineHeight: 1, letterSpacing: '-0.02em' }}>{Math.round(speedKmh)}</span>
+    <span style={{ marginLeft: 5, fontSize: 12, fontWeight: 500, color: 'var(--zb-text-2)' }}>km/h{gear ? ` · ${gear}` : ''}</span>
+  </div>
+);
 
 /** Converts ALL-CAPS zone strings to natural Title Case (like GTA V 'South Bridge Rd') */
 function toNaturalTitle(raw: string): string {
@@ -286,6 +147,15 @@ function toNaturalTitle(raw: string): string {
     .replace(/\b\w/g, (c) => c.toUpperCase())
     .replace(/\bSt\b/g, 'St')
     .replace(/\bRd\b/g, 'Rd');
+}
+
+
+/** Turn the player to a yaw after a teleport (the same fields the learn-layer debug hooks set). */
+function faceYaw(e: GameEngine, yaw: number) {
+  const x = e as unknown as { playerYaw: number; camYawOffset: number; cameraInitialized: boolean };
+  x.playerYaw = yaw;
+  x.camYawOffset = 0;
+  x.cameraInitialized = false;
 }
 
 export default function App() {
@@ -502,7 +372,7 @@ export default function App() {
     { id: 'nihao', hanzi: '你好', key: 'E', who: 'a local', where: () => nearestNpc()?.name ?? 'a friendly local', at: () => nearestNpc()?.p ?? null },
     { id: 'pao', hanzi: '跑', key: 'Shift', who: '', where: 'anywhere (hold Shift while walking)', at: () => null },
     { id: 'woshou', hanzi: '握手', key: 'H', who: 'anyone on the street', where: 'anyone on the street (press H)', at: () => null },
-    { id: 'jifan', hanzi: '鸡饭', key: 'E', spotId: 'stall-tiantian', who: 'Tian Tian', where: 'Maxwell Food Centre', at: () => engineRef.current?.spotXZ('stall-tiantian') ?? null },
+    { id: 'jifan', hanzi: '鸡饭', key: 'E', spotId: 'stall-tiantian', who: 'Tian Xian', where: 'Maxwell Food Centre', at: () => engineRef.current?.spotXZ('stall-tiantian') ?? null },
     { id: 'haochi', hanzi: '好吃', key: 'C', spotId: 'seat-maxwell', who: 'the hawker auntie', where: 'a Maxwell hawker table', at: () => engineRef.current?.spotXZ('seat-maxwell') ?? null },
     { id: 'xiexie', hanzi: '谢谢', key: 'E', spotId: 'npc-master-wu', needs: 'nihao', who: 'Master Wu', where: 'Buddha Tooth Relic Temple', at: () => engineRef.current?.spotXZ('npc-master-wu') ?? null },
     { id: 'duoshaoqian', hanzi: '多少钱', key: 'E', spotId: 'npc-bakkwa', needs: 'nihao', who: 'Uncle Lim', where: 'the bak kwa shop', at: () => engineRef.current?.spotXZ('npc-bakkwa') ?? null },
@@ -816,14 +686,20 @@ export default function App() {
   const nearPersonRef = useRef<(name: string | null) => void>(() => {});
   nearPersonRef.current = (name) => {
     setNearPerson(name);
-    if (name && !shakeHintShownRef.current && !activeInteraction && !quiz && unlocked.zou && !has('woshou')) {
-      shakeHintShownRef.current = true;
-      gameEvents.emit({
-        type: 'notify',
-        title: 'Press H to shake hands · 握手',
-        body: 'Stand next to anyone and press H to learn 握手. Totally optional!',
-        hanzi: '握手',
-      });
+    // Never next to a mission start (walking up to 红乐) or during one: the HUD holds a toast behind a
+    // mission card and shows it after, so a tip fired here would land in the middle of the chapter.
+    const quiet = () => Boolean(activeInteraction || quiz || missions.active || missions.view || offerRef.current || engineRef.current?.storyIsDriving());
+    if (name && !shakeHintShownRef.current && !quiet() && unlocked.zou && !has('woshou')) {
+      setTimeout(() => {
+        if (shakeHintShownRef.current || quiet()) return;
+        shakeHintShownRef.current = true;
+        gameEvents.emit({
+          type: 'notify',
+          title: 'Press H to shake hands · 握手',
+          body: 'Stand next to anyone and press H to learn 握手. Totally optional!',
+          hanzi: '握手',
+        });
+      }, 1200);
     }
   };
 
@@ -881,6 +757,8 @@ export default function App() {
     }
     if (busy()) return;
     if (spot.id === TEACHER.spot) {
+      // during her class on Z, E at her is not a second lesson
+      if (learnUi.claimed('class')) return;
       // 黄老师: a lesson about what you are doing (in person), or a word if one is under way.
       const r = lessons.act ? 'busy' : lessons.startNow();
       if (r === 'busy') showSubtitle(`${TEACHER.cn}: "Finish what you are doing first. I will wait."`, lessons.act ? `${lessons.act.cn} · ${lessons.act.title}` : undefined);
@@ -1121,6 +999,13 @@ export default function App() {
         else if (progression.stars > 0) progression.clearStars();
       },
       react: (t, mood, ms) => engineRef.current?.learnReact(t, mood, ms),
+      nearCar: () => {
+        const e = engineRef.current;
+        const id = e?.nearestVehicleId();
+        return e && id && id !== 'car-swee-van' ? e.spotXZ(id) : null;
+      },
+      groundY: (x, z) => engineRef.current?.storyGroundY(x, z) ?? 0,
+      clear: (p, r = 1.2) => engineRef.current?.storyClearPoint(p.x, p.z, r) ?? p,
     });
   }, []);
   startMissionRef.current = (id) => {
@@ -1139,14 +1024,25 @@ export default function App() {
     if (missions.active) missions.quit();
     setUnlocked((u) => ({ ...u, zou: true, pao: true, che: true }));
     e.setLocks({ canWalk: true, canRun: true, canDrive: true });
-    // the basics and the earlier chapters, as if played
-    for (const b of ['zou', 'nihao', 'zaijian', 'jifan', 'diancai', ...STORY_MISSIONS.slice(0, n - 1).map((x) => x.reward.badge)]) progression.awardBadge(b);
-    for (const x of STORY_MISSIONS.slice(0, n - 1)) x.teach.forEach((id) => phrasebook.markSeen(id));
+    // the basics and the earlier chapters, as if played (every chapter's needs, and what each taught)
+    const needs = new Set(['zou', 'nihao', 'zaijian', 'jifan', 'diancai', ...STORY_MISSIONS.slice(0, n).flatMap((x) => x.needs), ...STORY_MISSIONS.slice(0, n - 1).map((x) => x.reward.badge)]);
+    for (const b of needs) if (BADGES[b]) progression.awardBadge(b);
+    for (const id of needs) if (LEX[id]) phrasebook.markSeen(id);
+    for (const x of STORY_MISSIONS.slice(0, n - 1)) [...x.teach, ...(x.uses ?? [])].forEach((id) => phrasebook.markSeen(id));
     if (n > 1) storyState.markNotice();
+    // In front of the person you meet (you see their face), a little off square so your back does not
+    // hide them, never inside anyone. A car or a door: a clear point beside it, facing it.
+    const ap = approachPoint(e, m.startSpot, 2.2);
     const p = storySpotXZ(m.startSpot) ?? e.spotXZ(m.startSpot);
-    if (p) {
-      const g = localXZToGps(p.x + (m.startSpot.startsWith('car-') ? 2.6 : 1.2), p.z);
+    if (ap) {
+      const g = localXZToGps(ap.x, ap.z);
       e.teleportToGps(g.lat, g.lng);
+      faceYaw(e, ap.yaw + 0.35);
+    } else if (p) {
+      const q = e.storyClearPoint(p.x + (m.startSpot.startsWith('car-') ? 2.6 : 2.2), p.z, 1.2);
+      const g = localXZToGps(q.x, q.z);
+      e.teleportToGps(g.lat, g.lng);
+      faceYaw(e, Math.atan2(p.x - q.x, p.z - q.z) + 0.35);
     }
     setTimeout(() => startMissionRef.current(m.id), 700);
     return m.id;
@@ -1164,10 +1060,15 @@ export default function App() {
         storyJumpRef.current(want);
       }
       // never stuck in a sealed story room
+      // the sealed story rooms belong to the chapter that takes you up there (3: the office, 6: DC1); anyone
+      // else who ends up inside the footprint (a car nosed into the tower) is put back on the street
       const room = interiors.current();
-      if ((room === 'megaswee' || room === 'swee-dc1') && !missions.active?.story) {
+      const owner = room === 'megaswee' ? 'hongle3' : room === 'swee-dc1' ? 'hongle6' : null;
+      if (owner && missions.active?.id !== owner) {
         const d = room === 'megaswee' ? SWEE_DOOR : DC1_DOOR;
-        storyWorld.teleport(d, d.yaw + Math.PI);
+        const r = nearestRoadPoint(d.x, d.z, 30);
+        if (e.storyIsDriving() && r) e.storyWarpVehicle(r.x, r.z);
+        else storyWorld.teleport(d, d.yaw + Math.PI);
       }
     }, 1000);
     return () => clearInterval(t);
@@ -1219,7 +1120,8 @@ export default function App() {
   const foodRef = useRef<FoodStall | null>(null);
   const openFoodRef = useRef<(s: FoodStall) => boolean>(() => false);
   openFoodRef.current = (s) => {
-    if (busy()) return false;
+    // A mission's own E (pay, wave) must never also open a stall menu underneath it.
+    if (busy() || missions.active) return false;
     const spotId = Object.keys(SPOT_FOOD).find((k) => SPOT_FOOD[k] === s.id);
     const left = coolLeft(spotId ? `spot:${spotId}` : `food:${s.id}`);
     if (left > 0) {
@@ -1259,7 +1161,7 @@ export default function App() {
         return phrasebook.missionCount(key);
       },
       served: (s, dish) => {
-        // Ordering Tian Tian's chicken rice counts as learning 鸡饭 (the old teaching card's badge).
+        // Ordering Tian Xian's chicken rice counts as learning 鸡饭 (the old teaching card's badge).
         if (s.id === 'tiantian' && (dish === 'hainanjifan' || dish === 'jifan') && progression.awardBadge('jifan')) {
           markWord('jifan', 'practiced');
           learnedRef.current('jifan');
@@ -1269,7 +1171,7 @@ export default function App() {
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'KeyE' || e.repeat || e.metaKey || e.ctrlKey || orders.modal) return;
+      if (e.code !== 'KeyE' || e.repeat || e.metaKey || e.ctrlKey || orders.modal || missions.active) return;
       const s = foodRef.current;
       if (!s || offerRef.current) return;
       if (!openFoodRef.current(s)) return;
@@ -1289,12 +1191,12 @@ export default function App() {
   useEffect(() => {
     if (!unlocked.zou) return;
     const fresh = missions.freshlyUnlocked(has);
-    fresh.forEach((m, i) =>
-      setTimeout(
-        () => gameEvents.emit({ type: 'notify', title: m.story ? `Story · 红乐 chapter ${m.story} · ${m.cn} ${m.title}` : `New side mission · ${m.cn} ${m.title}`, body: `${m.blurb} Find the yellow ◆ ${m.glyph} on your map and press E.`, hanzi: m.glyph }),
-        3500 + i * 4000
-      )
-    );
+    // never over a running mission (its word cards sit where the toast would): wait until it is over
+    const announce = (m: (typeof fresh)[number]) => {
+      if (missions.active || missions.view) return void setTimeout(() => announce(m), 4000);
+      gameEvents.emit({ type: 'notify', title: m.story ? `红乐 Chapter ${m.story} · ${m.title}` : `${m.cn} ${m.title}`, body: 'yellow ◆ on your map', hanzi: m.glyph });
+    };
+    fresh.forEach((m, i) => setTimeout(() => announce(m), 3500 + i * 4000));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unlocked.zou, progression.badges.length]);
   const missionMarkers = useCallback((): MarkerInfo[] => {
@@ -1398,6 +1300,18 @@ export default function App() {
         return 'ok';
       },
       /** Teleport next to a spot (NPC, seat, car). */
+      /** Stand in front of a person (by spot id or name), facing them, with room. */
+      tpFront: (id: string) => {
+        const e = engineRef.current;
+        const ap = e ? approachPoint(e, id) : null;
+        if (!e || !ap) return 'no person ' + id;
+        const g = localXZToGps(ap.x, ap.z);
+        e.teleportToGps(g.lat, g.lng);
+        faceYaw(e, ap.yaw);
+        return 'ok';
+      },
+      /** Distance from the player to the nearest person (m). */
+      gap: () => (engineRef.current ? nearestPersonGap(engineRef.current) : null),
       tp: (id: string, d = 2.5) => {
         const e = engineRef.current;
         const p = e?.spotXZ(id);
@@ -1518,25 +1432,54 @@ export default function App() {
         view: () => {
           const v = missions.view;
           if (!v) return null;
-          if (v.kind === 'ask') return { kind: v.kind, mission: v.m.id, ask: v.ask.id, correct: v.ask.correctIndex, accept: v.ask.accept ?? [], tries: v.tries, ok: v.ok, reveal: v.reveal, tests: v.ask.tests, options: v.ask.options.map((o) => o.hanzi) };
-          if (v.kind === 'line') return { kind: v.kind, mission: v.m.id, hz: v.line.hz };
           if (v.kind === 'intro') return { kind: v.kind, mission: v.m.id, words: v.words.map((w) => w.hz) };
           if (v.kind === 'fail') return { kind: v.kind, mission: v.m.id, reason: v.reason };
           if (v.kind === 'notice') return { kind: v.kind, mission: v.m.id };
           return { kind: v.kind, mission: v.m.id, cash: v.s.cash, badge: v.s.badge, words: v.s.words.map((w) => ({ hz: w.e.hz, firstTry: w.firstTry, mastery: w.mastery, dueIn: w.dueIn })) };
         },
-        hud: () => ({ ...missions.hud, active: missions.active?.id ?? null }),
+        /** the in-play layer: subtitle, word card, choice, prompt, keypad, objective */
+        hud: () => {
+          const h = missions.hud;
+          return {
+            objective: h.objective,
+            callout: h.callout,
+            active: missions.active?.id ?? null,
+            sub: h.sub ? { who: h.sub.who, hz: h.sub.hz, en: h.sub.en } : null,
+            card: h.card ? { hz: h.card.e.hz, id: h.card.e.id, at: missions.where(h.card.at) } : null,
+            choice: h.choice ? { id: h.choice.c.id, prompt: h.choice.c.prompt, options: h.choice.c.options.map((o) => o.hz || o.en), right: h.choice.c.options.findIndex((o) => o.right), tries: h.choice.tries, ok: h.choice.ok } : null,
+            prompt: h.prompt ? { key: h.prompt.key, verb: h.prompt.verb, hz: h.prompt.hz, pressed: h.prompt.pressed } : null,
+            keypad: h.keypad ? { typed: h.keypad.typed, len: h.keypad.len } : null,
+          };
+        },
         cont: () => (missions.cont(), 'ok'),
+        skip: () => (missions.skip(), 'ok'),
+        ff: (on = true) => ((window as any).__ui?.subtitle.fastForward(on), 'ok'),
         pick: (i: number) => (missions.pick(i), 'ok'),
-        /** pick the right answer (or a wrong one) on the open ask */
+        /** pick the right option (or a wrong one) on the open choice */
         answer: (right = true) => {
-          const v = missions.view;
-          if (!v || v.kind !== 'ask') return 'no ask';
-          const i = right ? v.ask.correctIndex : v.ask.options.findIndex((_, k) => k !== v.ask.correctIndex && !v.ask.accept?.includes(k));
+          const c = missions.hud.choice;
+          if (!c) return 'no choice';
+          const i = c.c.options.findIndex((o) => Boolean(o.right) === right);
           missions.pick(i);
           return 'ok';
         },
+        press: () => (missions.hud.prompt ? (missions.press(), 'ok') : 'no prompt'),
+        keypad: (code: string) => {
+          for (const d of code) missions.digit(d);
+          return 'ok';
+        },
+        /** spawn clearance: the nearest person to the player (metres) */
+        clearance: () => {
+          const e = engineRef.current;
+          const me = e?.debugPlayer() as { x: number; z: number } | undefined;
+          if (!e || !me) return null;
+          let d = Infinity;
+          for (const q of e.storyPeopleXZ()) d = Math.min(d, Math.hypot(q.x - me.x, q.z - me.z));
+          return d;
+        },
         quit: () => (missions.quit(), 'ok'),
+        /** the gates that decide whether a side mission is offered where you stand */
+        gates: () => gateRef.current,
         copNear: (on = true) => (missionDbgRef.current.copNear = on),
         fail: (reason?: string) => (missions.debugFail(reason), 'ok'),
       },
@@ -1547,14 +1490,19 @@ export default function App() {
        */
       story: Object.assign((n: number) => storyJumpRef.current(n), {
         state: () => ({ refusals: storyState.refusals, notice: storyState.noticeSeen(), room: interiors.current(), active: missions.active?.id ?? null, chapters: STORY_MISSIONS.map((m) => ({ id: m.id, unlocked: missions.unlocked(m, (b) => progression.hasBadge(b)), done: missions.completed(m.id) })) }),
-        warp: (x: number, z: number, yaw?: number) => engineRef.current?.storyWarpVehicle(x, z, yaw) ?? false,
+        /** test warp for the car you drive: onto the nearest street (a raw point can be inside a building) */
+        warp: (x: number, z: number, yaw?: number) => {
+          nearestRoadPoint(0, 0); // loads the street data on first use
+          const r = nearestRoadPoint(x, z, 10);
+          return engineRef.current?.storyWarpVehicle(r?.x ?? x, r?.z ?? z, yaw) ?? false;
+        },
         bothHands: () => {
           const f = (window as unknown as { __storyBothHands?: () => void }).__storyBothHands;
           if (!f) return 'no card offered';
           f();
           return 'ok';
         },
-        points: () => ({ lanterns: LANTERNS, right: LANTERN_RIGHT, route: ROUTE, sweeDoor: SWEE_DOOR, dc1Door: DC1_DOOR, dc1RightDoor: dc1At(DC1_DOORS_S[DC1_RIGHT_DOOR], DC1_PARTITION_T - 0.7) }),
+        points: () => ({ lanterns: LANTERNS, right: LANTERN_RIGHT, route: ROUTE, sweeDoor: SWEE_DOOR, dc1Door: DC1_DOOR, dc1RightDoor: dc1At(DC1_DOORS_S[DC1_RIGHT_DOOR], DC1_PARTITION_T - 0.7), dc1Exit: dc1At(DC1_EXIT.s, DC1_EXIT.t) }),
         /** get out of the vehicle (as F does) */
         exit: () => (engineRef.current?.exitVehicle(), 'ok'),
         refusals: (n?: number) => (n === undefined ? storyState.refusals : (storyState.set(n), n)),
@@ -1793,6 +1741,8 @@ export default function App() {
     } else if (mo && !live) {
       text = mo.text;
       hl = mo.hl;
+    } else if (missions.active && !live) {
+      // a mission owns the strip while it runs, even between its objectives (no lesson line under it)
     } else if (lessons.hud.objective && !live) {
       const lo = lessons.hud.objective;
       // A brief line (the teacher's opening) fades after a few seconds; her marker stays on the map.
@@ -2330,10 +2280,13 @@ export default function App() {
   // One prompt at a time, pinned over the person or thing it is about, only when it is relevant.
   type Ctx = { bubble: Bubble; r?: () => void; g?: () => void };
   const ctxRef = useRef<Ctx | null>(null);
+  /** why a mission is (not) offered: the gates above, for tests (__prog.gates()) */
+  const gateRef = useRef<Record<string, unknown>>({});
   let ctx: Ctx | null = null;
   const eng = engineRef.current;
   // Side missions: the one whose start marker you are standing at (on foot, nothing else open).
   const offer = eng && unlocked.zou && !telemetry.isDriving && !quiz && !activeInteraction && !phoneOpen && !lessonOpen && !missions.active ? missions.offerAt(telemetry, has) : null;
+  gateRef.current = { zou: unlocked.zou, driving: telemetry.isDriving, quiz: Boolean(quiz), interaction: activeInteraction?.entityId ?? null, phone: phoneOpen, lesson: Boolean(lessonOpen), mission: missions.active?.id ?? null, tx: Math.round(telemetry.x * 10) / 10, tz: Math.round(telemetry.z * 10) / 10, offer: offer?.m.id ?? null, at: performance.now() | 0 };
   offerRef.current = null;
   foodRef.current = null;
   // An "E Order" line for a food counter: the stall name and its signature dish.
@@ -2395,10 +2348,10 @@ export default function App() {
       // Landmarks ("Look at") are big and generic: they only prompt when nothing closer does (below).
       const generic = spot && (spot.kind === 'landmark' || spot.kind === 'prop');
       // A food counter right in front of you (any Maxwell stall, any kopitiam). A story stall spot
-      // (Tian Tian, Fu Shun, the kopi stall) is wide: the counter you actually stand at wins.
+      // (Tian Xian, Fu Sheng, the kopi stall) is wide: the counter you actually stand at wins.
       const food = nearestFood();
       const spotFood = n?.kind === 'stall' ? SPOT_FOOD[n.id] : undefined;
-      if (!ctx && food && food.s.id !== spotFood && closer(food.d)) {
+      if (!ctx && food && !missions.active && food.s.id !== spotFood && closer(food.d)) {
         const fs = food.s;
         const open = () => void openFoodRef.current(fs);
         const left = coolLeft(`food:${fs.id}`);
@@ -2427,7 +2380,7 @@ export default function App() {
           b.lines.push({ key: 'F', verb: has('che') ? 'Get in' : 'Learn', hanzi: '车', rest: who, onClick: open });
         } else if (n.kind === 'stall') {
           b.title = who;
-          // A word to learn here first (鸡饭 at Tian Tian) keeps its teaching card; then E orders anything on the board.
+          // A word to learn here first (鸡饭 at Tian Xian) keeps its teaching card; then E orders anything on the board.
           const fs = act ? undefined : foodById(n.id);
           if (fs) {
             b.lines.push(orderLine(fs, () => void openFoodRef.current(fs)));
@@ -2548,6 +2501,7 @@ export default function App() {
   }
   // A side-mission card is open: no world prompts behind or around it.
   if (missions.modal || orders.modal) ctx = null;
+  if (gateRef.current) Object.assign(gateRef.current, { bubble: ctx?.bubble.id ?? null, keys: ctx?.bubble.lines.map((l) => l.key + ':' + (l.hanzi ?? l.verb)).join(',') ?? '', modal: Boolean(missions.modal), orderModal: orders.view ? orders.view.kind + '@' + (orders.stall?.id ?? '?') : false });
   if (!ctx?.bubble.lines.some((l) => l.key === 'E' && l.verb === 'Order')) foodRef.current = null;
   ctxRef.current = ctx;
   // E starts the mission only when its prompt is the one showing.
@@ -2564,7 +2518,7 @@ export default function App() {
     const mt = missions.hud.objective?.target;
     if (mt) mapBlips.push({ x: mt.x, z: mt.z, label: mt.caption.slice(0, 1), color: KEY_YELLOW, big: true, caption: mt.caption });
     // A lesson, tour stop or errand: where to go next.
-    const lt = !mt ? lessons.hud.objective?.target : null;
+    const lt = !mt && !missions.active ? lessons.hud.objective?.target : null;
     if (lt) mapBlips.push({ x: lt.x, z: lt.z, label: lt.caption.slice(0, 1), color: '#7fd1a8', big: true, caption: lt.caption });
     if (fare) mapBlips[0].caption = fare.dest.hanzi.replace(/^去/, '');
     if (!missions.active)
@@ -2622,39 +2576,30 @@ export default function App() {
         {dirCall && (
           <div
             key={dirCall.key}
-            className="fixed z-50 flex flex-col items-end pointer-events-none select-none"
-            style={{ right: 24, top: '36%', animation: 'vh-pop 220ms ease-out both' }}
+            id="dir-call"
+            className="fixed z-50 left-1/2 flex flex-col items-center pointer-events-none select-none zb-ui zb-shadow"
+            style={{ bottom: 150, translate: '-50% 0', animation: 'zb-in 180ms cubic-bezier(.2,.8,.2,1) both' }}
           >
-            <div
-              className="px-6 py-2 flex items-baseline gap-3"
-              style={{
-                background: dirCall.result === 'ok' ? 'rgba(34,120,60,0.9)' : dirCall.result === 'bad' ? 'rgba(160,30,30,0.9)' : 'rgba(0,0,0,0.85)',
-                borderRadius: 2,
-              }}
-            >
-              <span className="font-cn font-bold text-white leading-none" style={{ fontSize: 56 }}>{dirCall.d.hanzi}！</span>
-              <span className="text-[22px] font-bold" style={{ color: KEY_YELLOW }}>{dirCall.d.pinyin}</span>
-              {(dirCall.practice || dirCall.result) && <span className="text-[16px] text-white/85">{dirCall.d.english}</span>}
+            <div className="flex items-baseline gap-3">
+              <span className="zb-hz font-bold text-white leading-none" style={{ fontSize: 44 }}>{dirCall.d.hanzi}！</span>
+              <span className="text-[18px] font-semibold" style={{ color: dirCall.result === 'bad' ? 'var(--zb-text-3)' : 'var(--zb-text-2)' }}>{dirCall.d.pinyin}</span>
+              {(dirCall.practice || dirCall.result) && <span className="text-[15px] text-white/80">{dirCall.d.english}</span>}
             </div>
-            <div className="mt-1 text-[12px] text-white/85" style={{ textShadow: '0 1px 3px #000' }}>
-              {dirCall.result === 'ok' ? '对！ +$5 tip' : dirCall.result === 'bad' ? (dirCall.practice ? 'Practice: no penalty' : '错了！ fare -$10') : dirCall.practice ? 'Practice round' : 'Wrong turn = fare -$10 · 3 wrong and they get out'}
+            <div className="mt-1.5 text-[13px] text-white/80">
+              {dirCall.result === 'ok' ? '对！ +$5 tip' : dirCall.result === 'bad' ? (dirCall.practice ? 'Practice: no penalty' : 'Wrong turn · fare −$10') : dirCall.practice ? 'Practice round' : ''}
             </div>
           </div>
         )}
-        <div
-          className="fixed left-4 z-20 max-w-xs space-y-2 pointer-events-auto"
-          style={{ top: 'calc((12px + 104px * var(--hudq, 1)) / var(--hudq, 1))', zoom: 'var(--hudq, 1)' as unknown as number }}
-        >
+        <div className="fixed left-1/2 z-20 pointer-events-none select-none" style={{ bottom: 120, transform: 'translateX(-50%)' }}>
           {telemetry.nearest && !telemetry.isDriving ? null : showBootHint && !lessons.view ? (
-            <div
-              className="px-3.5 py-2.5 text-[13px] text-white leading-relaxed"
-              style={{ background: 'rgba(0,0,0,0.78)', borderRadius: 2, fontFamily: GTA_FONT }}
-            >
-              Use <PhysicalKeycap label="W" />
-              <PhysicalKeycap label="A" />
-              <PhysicalKeycap label="S" />
-              <PhysicalKeycap label="D" /> to walk South Bridge Rd, or press{' '}
-              <PhysicalKeycap label="Tab" /> for your phone.
+            <div id="boot-hint" className="zb-ui zb-halo zb-in" style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 13, fontWeight: 500 }}>
+              <span className="zb-key">W</span>
+              <span className="zb-key">A</span>
+              <span className="zb-key">S</span>
+              <span className="zb-key">D</span>
+              <span style={{ margin: '0 10px 0 4px' }}>walk</span>
+              <span className="zb-key">Tab</span>
+              <span style={{ marginLeft: 4 }}>phone</span>
             </div>
           ) : null}
 
@@ -2662,78 +2607,39 @@ export default function App() {
         </>
       )}
 
-      {/* =================================================================
-          TOP-RIGHT: PURE UNDERSTATED GTA V CASH & ACTIVE STARS ONLY
-          (Zero logo spam, zero wireframe stars, zero floating yellow buttons!)
-          ================================================================= */}
-      <div
-        className="fixed right-4 z-20 flex flex-col items-end gap-1 pointer-events-none select-none"
-        style={{
-          top: 'calc((12px + 52px * var(--hudq, 1)) / var(--hudq, 1))',
-          zoom: 'var(--hudq, 1)' as unknown as number,
-          textShadow: '0 1px 2px rgba(0,0,0,0.85), 0 0 8px rgba(0,0,0,0.35)',
-        }}
-      >
-        {fluencyStars > 0 && (
-          <div className="flex items-center gap-1">
-            {Array.from({ length: fluencyStars }).map((_, idx) => (
-              <Star key={idx} className="w-3 h-3 fill-white text-white" />
-            ))}
-          </div>
-        )}
+      {/* TOP RIGHT: money under the clock (ViceHud draws the clock and the wanted stars) */}
+      <div id="hud-cash" className="zb-halo fixed right-4 z-20 pointer-events-none select-none" style={{ top: 'calc((12px + 30px * var(--hudq, 1)) / var(--hudq, 1))', zoom: 'var(--hudq, 1)' as unknown as number, fontFamily: 'var(--zb-font)' }}>
         <div className="relative">
           {cashPop && (
-            <div
-              key={cashPop.key}
-              className="absolute right-full top-0 mr-3 flex flex-col items-end leading-none whitespace-nowrap"
-              style={{ fontFamily: '"Oswald", sans-serif', animation: 'ow-pop 2.2s ease-out both' }}
-            >
-              <span className="text-[20px] font-bold" style={{ color: cashPop.amount < 0 ? '#ff6b6b' : '#9ff2b0' }}>
-                {(() => { const m = Math.abs(cashPop.amount); const t = Number.isInteger(Math.round(m * 100) / 100) ? String(Math.round(m)) : m.toFixed(2); return cashPop.amount < 0 ? `-$${t}` : `+$${t}`; })()}
-              </span>
-              {cashPop.amount > 0 && cashPop.streak >= 2 && <span className="text-[11px] font-bold tracking-wide text-[#ffd23f]">COMBO x{cashPop.streak}</span>}
+            <div key={cashPop.key} className="zb-cashpop zb-num absolute right-full top-0 mr-3 whitespace-nowrap" style={{ fontSize: 17, fontWeight: 600, lineHeight: 1, color: cashPop.amount < 0 ? 'var(--zb-text-2)' : 'var(--zb-acc)' }}>
+              {(() => { const m = Math.abs(cashPop.amount); const t = Number.isInteger(Math.round(m * 100) / 100) ? String(Math.round(m)) : m.toFixed(2); return cashPop.amount < 0 ? `−$${t}` : `+$${t}`; })()}
+              {cashPop.amount > 0 && cashPop.streak >= 2 && <span style={{ marginLeft: 6, fontSize: 12 }}>×{cashPop.streak}</span>}
             </div>
           )}
-          <div
-            className="text-[17px] font-bold tracking-tight text-[#8fd39a] leading-none tabular-nums"
-            style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
-          >
+          <div className="zb-num" style={{ fontSize: 17, fontWeight: 600, lineHeight: 1, color: 'var(--zb-text)' }}>
             ${streetCred.toLocaleString(undefined, { minimumFractionDigits: Number.isInteger(Math.round(streetCred * 100) / 100) ? 0 : 2, maximumFractionDigits: 2 })}
           </div>
         </div>
-        <style>{'@keyframes ow-pop { 0% { opacity: 0; transform: translateY(6px) scale(0.9) } 10% { opacity: 1; transform: none } 80% { opacity: 1 } 100% { opacity: 0; transform: translateY(-6px) } } @media (prefers-reduced-motion: reduce) { [style*="ow-pop"] { animation-duration: 1ms !important } }'}</style>
       </div>
 
       {/* BOTTOM-CENTER: CLEAN CINEMATIC SUBTITLES */}
       {subtitle && (
-        <div
-          className="fixed bottom-9 left-1/2 -translate-x-1/2 z-30 max-w-xl text-center pointer-events-none px-4"
-          style={{ textShadow: '0 1px 3px #000, 0 2px 10px rgba(0,0,0,0.95)' }}
-        >
-          <div className="text-[15px] font-medium text-white leading-snug">{subtitle.main}</div>
-          {subtitle.sub && <div className="text-xs text-zinc-300 mt-0.5">{subtitle.sub}</div>}
+        <div className="zb-sub" style={{ bottom: 'calc(30px + var(--zb-safe-b))', width: 'min(640px, 92vw)' }}>
+          <div style={{ font: '500 15px/1.4 var(--zb-font)' }}>{subtitle.main}</div>
+          {subtitle.sub && <div style={{ font: '500 13px/1.4 var(--zb-font)', color: 'var(--zb-text-2)', marginTop: 2 }}>{subtitle.sub}</div>}
         </div>
       )}
 
+      <TouchLayer driving={telemetry.isDriving} on={!phoneOpen} />
       {/* BOTTOM-LEFT: LIVE SINGAPORE GOOGLE MAPS RADAR */}
-      <div className="fixed bottom-4 left-4 z-20 flex flex-col items-start gap-1.5">
-        <div
-          className="px-2 py-[3px] flex items-center gap-1.5 text-[10.5px] font-semibold text-white/75 select-none pointer-events-none tabular-nums"
-          style={{ background: 'rgba(0,0,0,0.42)', borderRadius: 6, fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", zoom: 'var(--hudq, 1)' as unknown as number }}
-        >
-          <span>
-            Words <span className="text-white">{wordsLearned}</span>/{CORE_WORDS.length}
-          </span>
-          <span className="text-white/35">·</span>
-          <span>
-            Hanzi <span className="text-white">{hanziFound}</span>/{HANZI_COLLECTIBLES.length}
-          </span>
-        </div>
+      <div id="hud-map" className="fixed bottom-4 left-4 z-20 flex flex-col items-start gap-1.5">
         <ViceMiniMap telemetry={telemetry} blips={mapBlips} />
       </div>
       <ViceHud />
+      <LearnUiRoot engine={engineRef.current} />
       <BadgesPanel />
       <LearnLayer engine={engineRef.current} tel={() => telRef.current} blocked={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal || orders.modal || lessons.view)} />
+      <ClassLayer engine={engineRef.current} tel={() => telRef.current} blocked={quiz ? 'quiz' : activeInteraction ? 'talking' : phoneOpen ? 'phone' : lessonOpen ? 'lesson card' : missions.modal || missions.active ? 'mission' : orders.modal ? 'order' : lessons.view ? `lesson ${lessons.view.s.step}` : false} />
       <ControlsHelp driving={telemetry.isDriving} suppressed={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal || orders.modal || lessons.view)} />
       <RadioLayer suppressed={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal || orders.modal || lessons.view)} />
       <MissionLayer engine={engineRef.current} markers={missionMarkers} player={playerXZ} hideMarkers={Boolean(phoneOpen || quiz || activeInteraction || orders.modal || lessons.modal)} />
@@ -2745,59 +2651,24 @@ export default function App() {
         zouKnown={Boolean(progression.hasBadge('zou') && !lessons.act)}
         missionIds={() => missions.available((id) => progression.hasBadge(id)).map((m) => m.id)}
       />
-      <OrderLayer cash={() => cashRef.current} />
+      <OrderLayer engine={engineRef.current} />
 
-      {/* =================================================================
-          BOTTOM-RIGHT: SKEUOMORPHIC SPEEDOMETER OR SUBTLE GTA STREET NAME
-          + HOLSTERED TITANIUM SMARTPHONE PEEKING AT BOTTOM EDGE!
-          ================================================================= */}
+      {/* BOTTOM RIGHT: the speed while driving, else the street you are on; and the phone */}
       {!phoneOpen && (
-        <div className="fixed bottom-4 right-5 z-20 flex items-end gap-4" style={{ zoom: 'var(--hud, 1.35)' as unknown as number }}>
+        <div id="hud-corner" className="fixed z-20 flex items-end gap-3" style={{ right: 16, bottom: 'calc(14px + var(--zb-safe-b))' }}>
           {telemetry.isDriving ? (
-            <div className="pointer-events-none">
-              <SkeuomorphicSpeedometer
-                speedKmh={telemetry.speedKmh}
-                rpmRatio={telemetry.rpmRatio}
-                gear={telemetry.gear}
-              />
+            <div className="pointer-events-none" style={{ paddingBottom: 6 }}>
+              <Speedo speedKmh={telemetry.speedKmh} gear={telemetry.gear} />
             </div>
           ) : (
-            <div
-              className="pointer-events-none text-right pb-1 select-none"
-              style={{ textShadow: '0 2px 8px rgba(0,0,0,0.92), 0 1px 2px rgba(0,0,0,0.95)' }}
-            >
-              <div className="text-[15px] font-semibold tracking-tight text-white/90 leading-snug" style={{ zoom: 'calc(var(--hudq, 1) / var(--hud, 1.35))' as unknown as number }}>
-                {toNaturalTitle(telemetry.zoneName)}
-              </div>
-              <div className="text-[11px] font-cn text-zinc-300/85 tracking-wide" style={{ zoom: 'calc(var(--hudq, 1) / var(--hud, 1.35))' as unknown as number }}>
-                {telemetry.zoneCn}
-              </div>
+            <div id="hud-street" className="zb-halo pointer-events-none select-none text-right" style={{ paddingBottom: 5, fontFamily: 'var(--zb-font)' }}>
+              <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3, color: 'var(--zb-text)' }}>{toNaturalTitle(telemetry.zoneName)}</div>
+              <div className="zb-hz" lang="zh-Hans" style={{ fontSize: 13, lineHeight: 1.3, color: 'var(--zb-text-2)' }}>{telemetry.zoneCn}</div>
             </div>
           )}
-
-          {/* Skeuomorphic Holstered Titanium Smartphone Top Edge — Click or Press [Tab] to Slide Up! */}
-          <button
-            onClick={() => setPhoneOpen(true)}
-            title="Pull out Smartphone (Tab)"
-            className="pointer-events-auto group -mb-4 pt-1 cursor-pointer transition-transform duration-200 hover:-translate-y-1.5"
-          >
-            <div
-              className="w-[74px] h-[28px] rounded-t-[16px] p-[3px] transition-shadow"
-              style={{
-                background: 'linear-gradient(180deg, #71717a 0%, #27272a 100%)',
-                boxShadow:
-                  liveStatus === 'live'
-                    ? '0 -4px 16px rgba(34,197,94,0.5), inset 0 1px 1px rgba(255,255,255,0.5)'
-                    : '0 -4px 14px rgba(0,0,0,0.85), inset 0 1px 1px rgba(255,255,255,0.45)',
-              }}
-            >
-              <div className="w-full h-full rounded-t-[13px] bg-[#09090b] flex flex-col items-center justify-center gap-1 relative overflow-hidden">
-                <div className="w-6 h-[3px] rounded-full bg-zinc-700" />
-                <span className="text-[8px] font-semibold tracking-wider text-zinc-400 group-hover:text-white">
-                  {liveStatus === 'live' ? 'LIVE' : 'TAB'}
-                </span>
-              </div>
-            </div>
+          <button id="hud-phone" type="button" onClick={() => setPhoneOpen(true)} className="zb-icon" data-size="s" aria-label="Phone (Tab)" title="Phone (Tab)" style={{ animation: 'none', touchAction: 'manipulation' }}>
+            <Smartphone size={19} strokeWidth={1.75} />
+            {liveStatus === 'live' && <span aria-hidden style={{ position: 'absolute', width: 7, height: 7, borderRadius: '50%', background: 'var(--zb-acc)', transform: 'translate(11px, -12px)' }} />}
           </button>
         </div>
       )}

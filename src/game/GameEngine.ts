@@ -8,6 +8,7 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { PhotoMode } from './photoMode';
+import { setSkylineFallback } from './skyline';
 import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, TIER_SETTINGS } from './renderPipeline';
 import { bakeLanternGlow, bakeNightLights, bakeWorldAO, nightParams, waoParams } from './worldAO';
 import { GI_BOXES, giParams, loadGiVolumes, setGiDay } from './giVolume';
@@ -54,30 +55,39 @@ import { buildSgBus, stopsAlongLane, CHINATOWN_ROUTES, type BusType } from './tr
 import { pedAspect, pedCrossingsFor, projectOnLane, stopPointsFor, vehicleAspect } from './trafficSignals';
 import type { Attire } from './maxwellHall';
 import type { RbHd } from './peopleHd';
-import { bakePeopleSprites } from './peopleSprites';
 import { RB_POOL } from './crowdCatalog';
-import { pickLook, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, hongleLook, type Look, type LookRole, type RbMakeOpts } from './peopleLook';
+import { pickLook, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, hongleLook, teacherLook, type Look, type LookRole, type RbMakeOpts } from './peopleLook';
 import { getFittedRoads } from './kerbFit';
 import { carBakesSettled } from './carBakePool';
 import { DriveController } from './drive/driveController';
-import { OTHER_MASS, type Impact, type SolidKind } from './drive/carPhysics';
+import { OTHER_MASS, type CarPhysics, type Impact, type SolidKind } from './drive/carPhysics';
 import { VehicleKnock, type KnockBox, type KnockHost } from './drive/vehicleKnock';
 import { CrashDamage, type CrashHit, type CrashResult } from './drive/crashDamage';
 import { CrashFx } from './drive/crashFx';
+import { StreetDamage } from './drive/streetDamage';
+import { clutterLayer } from './props/clutter';
 import { CameraRig, showCamToast } from './camera/cameraRig';
 import { addSightFadeTree, setSightLine } from './camera/sightFade';
 import { geometryBytesReleased, halveImage, isUploaded, recycleIdleDracoWorkers, releasable, releaseAfterUpload, releaseGeometryAfterUpload, releaseSource, textureBytesReleased } from './gpuMemory';
 import { makeCameraOccluder } from './camera/occluders';
 import { ambientAudio } from './ambientAudio';
+import { getLiveWeather } from './env/liveWeather';
+import { setTouchDriving } from './drive/touchControls';
+import { advanceShopGlass } from './facadeKit';
 import { interiors } from '../interiors';
+import type { RoomPeopleApi } from './shopRooms/types';
+import { shopRooms } from './shopRooms/system';
 import { EntryDirector } from './vehicles/entry';
 import { JackedDrivers, type Reaction } from './vehicles/jackedDriver';
 import { parkedRegistry, type ParkedEntry } from './vehicles/parkedRegistry';
 import { BusSystem, type RideBus } from './bus/busRide';
+import { installShaderGuard, samplerAudit } from './shaderGuard';
 import { createParkedVehicle } from './vehicles';
 import { buildMotorcycle } from './motorcycle';
 import { COACH_HALF_LEN, COACH_HALF_WID } from './coach';
 import { playMandarinPronunciation } from '../services/geminiClient';
+import { DRESS_RANGE, FREE_RANGE, MaxwellDressing } from './hawker/maxwellDressing';
+import { MAXWELL_CENTER_X as MX_CX, MAXWELL_CENTER_Z as MX_CZ } from './chinatownGps';
 
 const BLOCKED_WORDS = {
   walk: { hanzi: '走', pinyin: 'zǒu', english: 'walk' },
@@ -260,6 +270,9 @@ interface AmbientTrafficVehicle {
   /** Left in the road (driver ran off, burnt out) since then: towed away once the player is far off. */
   abandonedAt?: number;
   crashT?: number;
+  /** Cosmetic body pitch / roll (rad), eased from its acceleration and cornering. */
+  bodyPitch?: number;
+  bodyRoll?: number;
   /** The driver gets out at this time, to react this way. */
   outAt?: number;
   outReact?: Reaction;
@@ -479,6 +492,8 @@ export class GameEngine {
   private ambientMixers: THREE.AnimationMixer[] = [];
   private strollers: AmbientStroller[] = [];
   private people: PersonEntity[] = [];
+  /** Makes and releases the people inside real shop rooms (set once the avatars have loaded). */
+  public roomPeople: RoomPeopleApi | null = null;
   private nearPerson: PersonEntity | null = null;
   private pendingShake: PersonEntity | null = null;
   /** Person the player is talking to (card / quiz open): kept ~0.9 m apart, facing each other. */
@@ -684,6 +699,9 @@ export class GameEngine {
     // No MSAA on the canvas: everything is drawn through the composer (FXAA / SMAA there), and a
     // multisampled Retina backbuffer costs fill rate and memory for nothing.
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    // a shader that fails to compile draws nothing, silently: report it (see shaderGuard.ts)
+    installShaderGuard(this.renderer, () => this.scene ?? null);
+    (window as any).__zbSamplers = () => samplerAudit(this.renderer, this.scene ?? null);
     // The tier sets the real cap (adaptive quality); 1.25 until it is applied.
     this.basePixelRatio = Math.min(window.devicePixelRatio, 1.25);
     this.renderer.setPixelRatio(this.basePixelRatio);
@@ -750,11 +768,14 @@ export class GameEngine {
     bootMark('quality');
     this.city = buildPhotorealisticSingapore(this.scene);
     interiors.attach(this.scene);
+    shopRooms.attach(this.scene, this.renderer);
     // walking into a shop: muffle the street, a café murmur, and name the place
     const named = new Map<string, number>();
     interiors.onChange((e) => {
       ambientAudio.setIndoor(e.ambience ?? null);
-      if (e.id && performance.now() - (named.get(e.id) ?? -1e9) > 90000 && named.set(e.id, performance.now())) gameEvents.emit({ type: 'notify', title: e.en ?? '', body: 'Walk up to the counter to order.', hanzi: e.cn ?? undefined });
+      // only places with a counter: the story's office and server room have nothing to order
+      const hasCounter = Boolean(e.id) && interiors.counters().some((c) => c.room === e.id);
+      if (e.id && hasCounter && performance.now() - (named.get(e.id) ?? -1e9) > 90000 && named.set(e.id, performance.now())) gameEvents.emit({ type: 'notify', title: e.en ?? '', body: 'Walk up to the counter to order.', hanzi: e.cn ?? undefined });
     });
     bootMark('city started');
     this.playerPos.y = this.city.getWalkableFloorY(this.playerPos.x, this.playerPos.z);
@@ -838,6 +859,7 @@ export class GameEngine {
       const cfg = await (early ?? Promise.reject()).catch(() => fetch('/api/maps-config').then((r) => r.json()));
       if (!cfg?.mapsApiKey) {
         console.warn('No Maps key: skipping Google 3D Tiles');
+        setSkylineFallback(true); // plain massing skyline in place of the tiles
         this.markLoaded('tiles');
         return;
       }
@@ -951,6 +973,7 @@ export class GameEngine {
       this.tilesCalibStart = performance.now();
     } catch (err) {
       console.error('Google 3D Tiles failed to start:', err);
+      setSkylineFallback(true);
       this.markLoaded('tiles');
     }
   }
@@ -1410,10 +1433,9 @@ export class GameEngine {
     const loadGltf = (url: string) =>
       new Promise<any>((resolve, reject) => this.gltfLoader.load(url, (g: any) => resolve(Object.assign(g, { parser: null })), undefined, reject));
     // Start the car downloads now, in parallel with the people, rather than after them.
-    const carPromise = loadGltf('/models/car.glb');
-    // Same node tree with every mesh simplified ~7x (meshoptimizer, <1 mm error on the body).
-    const carLodPromise = loadGltf('/models/car_lod.glb').catch(() => null);
-    carPromise.catch(() => {});
+    // Every car is one of the game's own bodies (carModels.ts): no imported car model is downloaded.
+    const carPromise: Promise<any> = Promise.resolve(null);
+    const carLodPromise: Promise<any> = Promise.resolve(null);
     // The pedestrian avatars (~10 MB) download and parse while the city builds, not after it.
     const rbPromise = loadRocketbox(loadGltf, { tier: this.quality?.tier }).catch((e) => {
       console.warn('Rocketbox avatars unavailable', e);
@@ -1559,7 +1581,7 @@ export class GameEngine {
           }
         }
         const fem = Boolean(inst.spot.isFemaleNpc);
-        const h = makeHuman(fem, (inst.spot.outfitIndex ?? 1) + 1, 'ped', inst.spot.look === 'hongle' ? hongleLook() : undefined, { keepArchetype: true, at: { x: inst.position.x, z: inst.position.z } });
+        const h = makeHuman(fem, (inst.spot.outfitIndex ?? 1) + 1, 'ped', inst.spot.look === 'hongle' ? hongleLook() : inst.spot.look === 'teacher' ? teacherLook() : undefined, { keepArchetype: true, at: { x: inst.position.x, z: inst.position.z } });
         const clip = inst.spot.id === 'npc-uncle-tan' ? h.clips.talk : h.clips.idle;
         inst.mesh = place(h, clip, inst.position.x, inst.position.y, inst.position.z, inst.spot.heading ?? 0);
         addPerson(h, inst.mesh, clip, 'npc', fem, inst.spot.name.replace(/\s*\(.*\)\s*$/, ''), { spot: inst });
@@ -1603,6 +1625,58 @@ export class GameEngine {
         this.seatedDiners.push({ root, heading: dn.heading, bones, ...fit });
         addPerson(h, root, h.clips.idle, 'diner', dn.female);
       });
+
+      // People inside the real shop rooms (shopRooms/system.ts) come and go with distance: the same Rocketbox
+      // bodies, seat fit, everyday activity and LOD as everyone else, made on demand and released again.
+      this.roomPeople = {
+        spawn: (s) => {
+          const role: LookRole = s.role === 'diner' ? 'diner' : s.role === 'staff' ? 'cook' : 'ped';
+          const v = Math.max(1, s.variant);
+          // an older auntie or uncle: the crowd picker keeps to the archetype (elder, Chinese) and the work clothes go on top
+          const h = s.elder
+            ? makeHuman(s.female, v, s.role === 'diner' ? 'diner' : 'ped', { ...pickLook(s.female, v, 'ped'), archetype: s.female ? 'auntie' : 'uncle' }, { at: { x: s.x, z: s.z }, attire: s.attire as Attire | undefined, keepArchetype: true })
+            : makeHuman(s.female, v, role, undefined, { at: { x: s.x, z: s.z }, attire: s.attire as Attire | undefined });
+          if (s.role === 'staff') h.model.userData.zbStaff = true;
+          // their arms are posed onto the real table by the room (shopRooms/roomPose.ts), not by the hawker-table layer
+          if (s.tablePose) h.model.userData.zbTablePose = true;
+          if (s.role === 'diner') {
+            const root = place(h, h.clips.idle, s.x, s.y + 0.45 - h.hip, s.z, s.heading, false);
+            const bones: { thighL?: THREE.Bone; shinL?: THREE.Bone; thighR?: THREE.Bone; shinR?: THREE.Bone } = {};
+            root.traverse((o: any) => {
+              if (!o.isBone) return;
+              if (o.name === 'LeftUpLeg') bones.thighL = o;
+              if (o.name === 'LeftLeg') bones.shinL = o;
+              if (o.name === 'RightUpLeg') bones.thighR = o;
+              if (o.name === 'RightLeg') bones.shinR = o;
+            });
+            // fitSeated seats people on a 0.49 m stool: a chair of another height is the same fit on a shifted floor
+            const floor = s.y + ((s.seat ?? 0.49) - 0.49);
+            const fit = h.rocketbox ? this.fitSeated(root, bones, s.x, floor, s.z, s.heading) : null;
+            this.seatedDiners.push({ root, heading: s.heading, bones, ...fit });
+            const person = addPerson(h, root, h.clips.idle, 'diner', s.female);
+            return { root, mixer: h.mixer, person };
+          }
+          const clip = s.clip === 'cook' ? h.clips.cook : s.clip === 'idle' || s.clip === 'walk' ? h.clips.idle : s.talk ? h.clips.talk : h.clips.idle;
+          const root = place(h, clip, s.x, s.y, s.z, s.heading, false);
+          const person = addPerson(h, root, clip, s.role === 'staff' ? 'cook' : 'standing', s.female, s.name);
+          return { root, mixer: h.mixer, person, clips: s.clip === 'walk' ? { idle: h.clips.idle, walk: h.clips.walk, walkSpeed: walkSpeed(h) } : undefined };
+        },
+        despawn: (r) => {
+          const person = r.person as PersonEntity;
+          this.people = this.people.filter((q) => q !== person);
+          this.seatedDiners = this.seatedDiners.filter((d) => d.root !== r.root);
+          this.ambientMixers = this.ambientMixers.filter((m) => m !== r.mixer);
+          if (this.nearPerson === person) this.nearPerson = null;
+          this.life.release(person);
+          r.mixer.stopAllAction();
+          r.mixer.uncacheRoot(r.root);
+          r.root.removeFromParent();
+          // bodies share geometry and materials; only the clone's bone texture is its own
+          r.root.traverse((o: any) => {
+            if (o.isSkinnedMesh) o.skeleton?.dispose();
+          });
+        },
+      };
 
       // Conversing Sidewalk Pairs
       this.city.chatPairs.forEach((pair, pIdx) => {
@@ -1705,8 +1779,6 @@ export class GameEngine {
       }
 
       this.makeHumanFn = makeHuman;
-      // People seen through the shop windows: Rocketbox cut-outs baked once into the interior atlases.
-      setTimeout(() => void bakePeopleSprites(this.renderer, makeHuman, (m) => rb.hd.untrack(m)).catch((e) => console.warn('people sprites', e)), 0);
       for (let i = 0; i < DRIVER_POOL; i++) this.driverPool.push(this.makeDriver());
     } catch (err) {
       console.error('Human load error:', err);
@@ -1863,11 +1935,7 @@ export class GameEngine {
           ? buildFleetCar({ style: 'prius', livery: /yellow/i.test(sp.name) ? 'cdg_yellow' : 'cdg', plate: sp.plate || 'SHC 8821A', sign: 'TAXI' })
           : sp.carStyle && !sp.isSports
           ? buildFleetCar({ style: sp.carStyle, livery: 'private', color: sp.vehicleColor, plate: sp.plate || 'SHC 8821A', plateStyle: 'black' })
-          : buildCarInstance(
-            inst.spot.vehicleColor || '#0284c7',
-            Boolean(inst.spot.isTaxi),
-            inst.spot.plate || 'SHC 8821A'
-          );
+          : buildFleetCar({ style: 'premium', livery: 'private', color: inst.spot.vehicleColor || '#0284c7', plate: inst.spot.plate || 'SHC 8821A', plateStyle: 'black' });
         carGroup.position.set(inst.position.x, 0.04, inst.position.z);
         carGroup.rotation.y = inst.spot.heading ?? 2.6;
 
@@ -1900,7 +1968,7 @@ export class GameEngine {
         const fe = fleetEntry(idx);
         const built = fe.opts
           ? buildFleetCar(fe.opts)
-          : { ...buildCarInstance(fe.color ?? '#c1121f', false, `SLX ${3100 + idx * 77}A`), taxi: false };
+          : { ...buildFleetCar({ style: 'premium', livery: 'private', color: fe.color ?? '#c1121f', plate: `SLX ${3100 + idx * 77}A`, plateStyle: 'black' }), taxi: false };
         const { carGroup, wheels } = built;
         // What the inspect layer (src/learn) names it: fleet kind, paint and taxi livery.
         carGroup.userData.learn = { type: fe.kind, color: fe.opts?.color ?? fe.color ?? null, livery: fe.opts?.livery, plate: fe.opts?.plate };
@@ -2652,6 +2720,45 @@ export class GameEngine {
   }
 
   /**
+   * Maxwell's close-up dressing (hawker/maxwellDressing.ts): built when the camera comes within
+   * DRESS_RANGE of the hall, freed beyond FREE_RANGE. While it is up, the hall's simple stall props
+   * and steam puffs are hidden. Its reflection probe is captured a few frames after the build.
+   */
+  private mxDressing: MaxwellDressing | null = null;
+  private mxDressingFrames = 0;
+  private updateMaxwellDressing(t: number) {
+    const lod = this.city?.maxwellStallLod;
+    if (!lod || !this.gpuReady) return;
+    const c = this.camera.position;
+    const d = Math.hypot(c.x - MX_CX, c.z - MX_CZ);
+    if (!this.mxDressing && d < DRESS_RANGE) {
+      try {
+        this.mxDressing = new MaxwellDressing(this.quality.tier, lod);
+        this.scene.add(this.mxDressing.root);
+        this.mxDressingFrames = 0;
+        for (const p of this.city.steamParticles) p.mesh.visible = false;
+        (window as any).__mxDressing = this.mxDressing;
+      } catch (e) {
+        console.warn('Maxwell dressing failed', e);
+        this.mxDressing = null;
+      }
+    } else if (this.mxDressing && d > FREE_RANGE) {
+      this.mxDressing.dispose();
+      this.mxDressing = null;
+      for (const p of this.city.steamParticles) p.mesh.visible = true;
+    }
+    if (!this.mxDressing) return;
+    this.mxDressing.update(c, t);
+    if (++this.mxDressingFrames === 30) {
+      try {
+        this.mxDressing.captureProbe(this.renderer, this.scene);
+      } catch (e) {
+        console.warn('Maxwell probe failed', e);
+      }
+    }
+  }
+
+  /**
    * The world art is built from thousands of small primitives (railings, lamp posts, bollards,
    * signs, trees), each its own draw call. Once the world is built, meshes that have stayed put
    * are merged per material and per 64 m ground cell: same pixels, a fraction of the draw calls.
@@ -2675,6 +2782,7 @@ export class GameEngine {
       this.city.ceilingFans.forEach(ex);
       this.city.riverBoats.forEach((b) => ex(b.group));
       this.city.steamParticles.forEach((p) => ex(p.mesh));
+      ex(this.city.maxwellStallLod); // its zones swap with the close-up dressing (hawker/maxwellDressing.ts)
       this.carLods.forEach((c) => ex(c.group));
       const out: THREE.Mesh[] = [];
       for (const top of this.scene.children) {
@@ -2787,6 +2895,25 @@ export class GameEngine {
       }
     }
     this.scene.add(group);
+    // The merged-away originals were drawn during warm-up: until their geometry is disposed, the GPU
+    // keeps their buffers and three's binding-state cache keeps their arrays (~100 MB of page memory).
+    // Dispose each one nothing left in the scene still draws.
+    const inUse = new Set<THREE.BufferGeometry>();
+    this.scene.traverse((o) => {
+      const g = (o as THREE.Mesh).geometry;
+      if (g) inUse.add(g);
+    });
+    let freed = 0;
+    for (const list of buckets.values()) {
+      if (list.length < 2) continue;
+      for (const m of list) {
+        if (m.parent || inUse.has(m.geometry)) continue;
+        inUse.add(m.geometry); // once
+        m.geometry.dispose();
+        freed++;
+      }
+    }
+    if (freed) console.info(`[mem] disposed ${freed} geometries merged into static batches`);
     this.staticBatchInfo = { meshes: removed, batches: group.children.length };
     this.markLoaded('batched');
   }
@@ -4034,6 +4161,16 @@ export class GameEngine {
 
   private createVehicleSystems() {
     this.crashFx = new CrashFx(this.scene, (x, z) => this.floorY(x, z));
+    this.street = new StreetDamage(this.scene, { fx: this.crashFx });
+    clutterLayer.init({
+      scene: this.scene,
+      floorY: (x, z) => this.floorY(x, z),
+      burst: (x, y, z, vx, vz, n, color) => this.crashFx.bitsBurst(x, y, z, vx, vz, n, color),
+      sound: (k) => ambientAudio.impact(k, 0),
+      vandalism: (pts) => this.chaos?.vandalism(pts),
+      panic: (x, z) => this.panicNear(x, z),
+    });
+    (window as unknown as { __zbClutter?: unknown }).__zbClutter = clutterLayer;
     this.crash = new CrashDamage({
       fx: this.crashFx,
       doorFor: (g, side) => {
@@ -4624,6 +4761,19 @@ export class GameEngine {
     this.camPitchOffset = Math.max(-0.22, Math.min(0.42, this.camPitchOffset + dy * 0.004));
   };
 
+  /**
+   * Touch look: turn the camera by a finger drag of (dx, dy) CSS pixels (same sense and limits as a mouse
+   * drag, a little quicker since a thumb travels less). Call it from pointermove with the movement since
+   * the last event; the camera recentres behind the player or the car about a second after the last call.
+   */
+  public cameraLookBy(dx: number, dy: number) {
+    if (this.cameraMode !== 'third-person') return;
+    this.camYawOffset -= dx * 0.0075;
+    this.camPitchOffset = Math.max(-0.22, Math.min(0.42, this.camPitchOffset + dy * 0.005));
+    this.lastCamMouseAt = performance.now();
+    this.lastInputAt = this.lastCamMouseAt;
+  }
+
   private handleMouseUp = () => {
     this.isDraggingCam = false;
   };
@@ -5187,6 +5337,9 @@ export class GameEngine {
   // ---------------------------------------------------------------- crashes (drive/crashDamage.ts, drive/crashFx.ts)
 
   private crashFx!: CrashFx;
+  /** Chips in walls and columns, smashed shopfronts (drive/streetDamage.ts). */
+  private street!: StreetDamage;
+  private panicAt = 0;
   private crash!: CrashDamage;
   /** performance.now() of the last huge hit (hit-stop + slow motion), 0 = none running. */
   private hitStopAt = 0;
@@ -5198,6 +5351,8 @@ export class GameEngine {
   private _bodyAt: { g: THREE.Object3D | null; mass: number; hl: number; hw: number; kind: 'traffic' | 'spot' | 'bus' | 'cop'; tv: AmbientTrafficVehicle | null } = { g: null, mass: 0, hl: 0, hw: 0, kind: 'traffic', tv: null };
   private _parkedAhead: ParkedEntry[] = [];
   private _crashV = new THREE.Vector3();
+  private _crashV3 = new THREE.Color();
+  private crunchAt = 0;
   private scrapeSpark = 0;
   private scrapeScuffAt = 0;
   private crashSerial = 0;
@@ -5295,9 +5450,83 @@ export class GameEngine {
       this.hitStopAt = now;
       this.lastHitStop = now;
     }
+    if (imp.kind === 1) this.wallDamage(imp, cs.vx, cs.vz);
     // police and road rage (chaos.ts rules)
     if (imp.kind === 3 && (imp.strength > 2.5 || carSpeed > 5)) this.chaos.ram('police', carSpeed);
     else if (imp.kind === 2 || imp.kind === 4) this.chaos.ram('car', carSpeed);
+  }
+
+  /** Hit a wall or a column (the world, not a vehicle): chips, dust and flakes; people near it scatter. */
+  private wallDamage(imp: Impact, vx: number, vz: number) {
+    const surf = this.city.carSurfaceAt(imp.x - imp.nx * 0.12, imp.z - imp.nz * 0.12);
+    if (surf && /prop|soft/.test(surf.src)) return;
+    const vc = this.activeVehicle?.spot.vehicleColor;
+    this.street.wallHit(imp.x, imp.z, imp.nx, imp.nz, imp.strength, imp.slide, surf?.small ?? false, vx, vz, vc ? this._crashV3.set(vc).getHex() : undefined);
+    if (imp.strength > 6) this.panicNear(imp.x, imp.z);
+  }
+
+  private panicNear(x: number, z: number) {
+    const now = performance.now();
+    if (now - this.panicAt < 1500) return;
+    this.panicAt = now;
+    const g = this.activeVehicle?.vehicleState?.group.position;
+    this.chaos.panic(x, z, g?.x ?? x, g?.z ?? z);
+  }
+
+  /**
+   * GTA shopfronts: driven into at speed, a shophouse's glass front (the wall behind its five-foot way,
+   * never a column) gives way. The glass bursts, the car ploughs about a car-length's nose into the shop
+   * and is dragged to a stop there; the back of the shop is still a wall.
+   */
+  private shopfrontAhead(car: CarPhysics, dt: number, pg: THREE.Object3D) {
+    const s = car.s, sp = car.spec;
+    const city = this.city;
+    const fx = Math.sin(s.h), fz = Math.cos(s.h);
+    const v = car.speed;
+    // inside a smashed shop: crumpling through the stock and fittings drags the car to a stop
+    if (city.inCarHole(s.x + fx * sp.halfLen * 0.5, s.z + fz * sp.halfLen * 0.5)) car.scaleVelocity(Math.exp(-dt * 4.2));
+    if (v < 6 || s.vLong < 5) return;
+    const look = sp.halfLen + 0.12 + v * dt * 1.6;
+    const px = s.x + fx * look, pz = s.z + fz * look;
+    if (city.inCarHole(px, pz)) return;
+    const surf = city.carSurfaceAt(px, pz);
+    if (!surf || !surf.poly || surf.small || surf.src !== 'shophouse') return;
+    // the wall's outward normal: the free directions round the point
+    let nx = 0, nz = 0;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2, dx = Math.sin(a), dz = Math.cos(a);
+      if (!city.isCarBlocked(px + dx * 0.7, pz + dz * 0.7, 0)) { nx += dx; nz += dz; }
+    }
+    const nl = Math.hypot(nx, nz);
+    if (nl < 1e-3) return;
+    nx /= nl; nz /= nl;
+    // head-on enough (within ~55 degrees of square to the wall)
+    if (-(fx * nx + fz * nz) < 0.57) return;
+    // a shopfront has the five-foot way's columns out in front of it (a side or back wall does not)
+    let front = false;
+    const tx = nz, tz = -nx;
+    for (let k = -4; k <= 4 && !front; k++)
+      for (const out of [1.6, 1.9, 2.2]) {
+        const q = city.carSurfaceAt(px + nx * out + tx * k, pz + nz * out + tz * k);
+        if (q && q.small && q.src === 'shophouse') { front = true; break; }
+      }
+    if (!front) return;
+    city.addCarHole(px, pz, nx, nz, 1.7, sp.halfWid + 0.45);
+    this.street.shopSmash(px, pz, nx, nz, v, s.vx, s.vz, sp.halfWid + 1.15, this.floorY(px + nx * 0.8, pz + nz * 0.8));
+    // the hit: the car loses a good part of its speed and takes a frontal knock
+    const dv = v * 0.38;
+    const h = this._crashHit;
+    // Plate glass, its frame and whatever stood behind it mark a car more than the speed it loses suggests:
+    // the nose is pushed in, the lamps go, the windscreen crazes (the engine is spared: tough 0.3).
+    h.px = px; h.pz = pz; h.nx = nx; h.nz = nz; h.dv = Math.max(8.6, v * 0.66); h.vx = s.vx; h.vz = s.vz; h.tall = true; h.tough = 0.3;
+    const r = this.crash.hit(pg, h, false, this._crashRes);
+    car.scaleVelocity(0.62);
+    ambientAudio.crash(dv, v, 70 + (r ? r.glass : 0));
+    this.camRig.addTrauma(Math.min(0.7, 0.2 + v * 0.025));
+    this.chaos.vandalism(3);
+    this.panicNear(px, pz);
+    // people in and round the shop back away, flinch and shout (the animation layer's call, once it is merged in)
+    (this as unknown as { reactToImpact?: (x: number, z: number, r?: number) => void }).reactToImpact?.(px, pz, 8);
   }
 
   /** After the drive step: scraping sparks and sound, the wreck's state for the player. */
@@ -5709,13 +5938,20 @@ export class GameEngine {
     return 0;
   };
 
+  /** ?wet: drive as on a soaked road (tests). */
+  public wetTest = new URLSearchParams(location.search).has('wet');
+
   private updateVehicle(dt: number) {
+    advanceShopGlass(dt);
+    this.street.update();
+    setTouchDriving(Boolean(this.activeVehicle?.vehicleState) && !this.entry && !this.inputPaused);
     if (this.knock.count) this.knock.update(dt, this.knockHost);
     this.crash.update(dt);
     this.crashFx.setViewport(this.renderer.domElement.height, this.camera.fov);
     this.crashFx.setNight(this.timeOfDay === 'night');
     this.crashFx.update(dt);
     this.props.update(dt, this.playerPos.x, this.playerPos.z);
+    clutterLayer.update(dt, this.playerPos.x, this.playerPos.z);
     if (!this.activeVehicle?.vehicleState || this.entry) {
       ambientAudio.setScrape(0);
       this.props.softFrame(null, dt);
@@ -5783,11 +6019,27 @@ export class GameEngine {
       drive.car.dmgSteer = hd.pull;
       drive.car.dmgPower = hd.power;
     }
+    if (drive.car && !bus) this.shopfrontAhead(drive.car, dt, vs.group);
+    // rain (live Singapore weather, ?weather=rain, or the ?wet test switch): less grip, spray off the tyres
+    drive.wetness = this.wetTest ? 1 : Math.min(1, getLiveWeather().rainAmount * 1.3);
+    drive.lights.setNight(this.timeOfDay === 'night');
     drive.update(dt, this.keys, vs, this.exitWhenStopped);
+    ambientAudio.engineFrame(drive.tel);
+    // broken shop glass crunches under the tyres
+    if (drive.car && drive.car.speed > 0.8 && performance.now() - this.crunchAt > 90 + 600 / (1 + drive.car.speed) && this.street.onGlass(drive.car.s.x, drive.car.s.z)) {
+      this.crunchAt = performance.now();
+      ambientAudio.glassCrunch(drive.car.speed / 8);
+    }
     this.crashAfterDrive(dt, vs.group);
     if (!this.activeVehicle) return;
     // props the car went through this step: knocked over, and the speed they cost; then foliage drag
     this.props.afterDrive(drive.car);
+    if (drive.car) {
+      // five-foot-way racks, tables, pots and bicycles in the way go flying (props/clutter.ts)
+      const c = drive.car, cs = c.s;
+      const k = clutterLayer.carSweep(cs.x, cs.z, cs.h, c.spec.halfLen, c.spec.halfWid, cs.vx, cs.vz);
+      if (k < 1) c.scaleVelocity(k);
+    }
     this.props.softFrame(drive.car, dt);
     if (this.exitWhenStopped && Math.abs(vs.speed) < 0.8) {
       this.exitVehicle();
@@ -5898,6 +6150,11 @@ export class GameEngine {
         const ahead = samplePolyline(st.path.points, st.path.cumLengths, st.dist + st.dir * 0.9);
         const ax = ahead.x + Math.cos(ahead.heading) * st.side;
         const az = ahead.z - Math.sin(ahead.heading) * st.side;
+        const lw = this.learnHold?.walk; // the teacher's class: walkers turn back rather than cross the set
+        if (lw && Math.hypot(ax - lw.x, az - lw.z) < lw.r && Math.hypot(ax - lw.x, az - lw.z) < Math.hypot(st.group.position.x - lw.x, st.group.position.z - lw.z)) {
+          st.dir = st.dir > 0 ? -1 : 1;
+          continue;
+        }
         const dPlayer = Math.hypot(ax - this.playerPos.x, az - this.playerPos.z);
         if (!this.activeVehicle && dPlayer < PERSON_HIT + 0.05) {
           if (!st.blockedSince) st.blockedSince = nowMs;
@@ -5956,6 +6213,7 @@ export class GameEngine {
       // Brake for a player ahead in the lane, or right alongside (about to open the door).
       const alongside = !this.activeVehicle && this.vehicleBoxDist(tv.group, 0.95, 2.3) < 1.4;
       let target = (distToPlayer < 6.0 || alongside) && !((tv.ignorePlayerUntil ?? 0) > nowMs) ? 0 : tv.path.speed;
+      if (this.learnHold && Math.hypot(lookAhead.x - this.learnHold.x, lookAhead.z - this.learnHold.z) < this.learnHold.r) target = 0; // the teacher's class: traffic waits
       const overtaking = (tv.overtakeUntil ?? 0) > nowMs;
       // Follow the vehicle ahead (queues at red lights, behind buses at stops).
       const gap = overtaking ? Infinity : this.laneGap(tv.path.points, tv.path.totalLength, tv.dist, CAR_HALF, tv);
@@ -6006,10 +6264,25 @@ export class GameEngine {
       }
       const sd = tv.side ?? 0;
       tv.group.position.set(smp.x + Math.cos(smp.heading) * sd, 0.04, smp.z - Math.sin(smp.heading) * sd);
+      // Body motion without physics: the nose dips under braking and lifts pulling away, the body leans
+      // out of a bend (two cheap filters per car; the player's car has the real suspension).
+      {
+        const g = tv.group;
+        const aL = dt > 0 ? Math.max(-9, Math.min(4, (effSpeed - cur) / dt)) : 0;
+        let dh = smp.heading - g.rotation.y;
+        dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+        const aT = dt > 0 && Math.abs(dh) < 0.5 ? Math.max(-6, Math.min(6, (dh / dt) * effSpeed)) : 0;
+        const k = Math.min(1, dt * 5);
+        const bp = (tv.bodyPitch = (tv.bodyPitch ?? 0) + (-aL * 0.0055 - (tv.bodyPitch ?? 0)) * k);
+        const br = (tv.bodyRoll = (tv.bodyRoll ?? 0) + (aT * 0.009 - (tv.bodyRoll ?? 0)) * k);
+        g.rotation.order = 'YXZ';
+        g.rotation.x = bp;
+        g.rotation.z = br;
+      }
       tv.group.rotation.y = smp.heading;
       this.knock.apply(tv.group);
       for (const w of tv.wheels) {
-        w.rotation.x -= effSpeed * dt * 2.2;
+        w.rotation.x -= effSpeed * dt * 3.0; // rolling without slipping on a ~0.33 m wheel
       }
     }
 
@@ -6017,6 +6290,7 @@ export class GameEngine {
     this.updateDrivers(dt, nowMs);
 
     for (const fan of this.city.ceilingFans) fan.rotation.y += dt * 6;
+    this.updateMaxwellDressing(elapsed);
     for (const p of this.city.steamParticles) {
       const t = (elapsed * p.speed * 0.35 + p.phase) % 1;
       p.mesh.position.set(p.origin.x + Math.sin(elapsed + p.phase) * 0.08, p.origin.y + t * 2.0, p.origin.z);
@@ -6041,7 +6315,7 @@ export class GameEngine {
       if (inst.marker) {
         const pulse = 1 + Math.sin(elapsed * 4.0 + inst.position.x) * 0.05;
         inst.marker.scale.setScalar(pulse);
-        inst.marker.visible = inst !== this.activeVehicle && inst.spot.kind !== 'vehicle';
+        inst.marker.visible = inst !== this.activeVehicle && inst.spot.kind !== 'vehicle' && !this.learnHiddenSpots.has(inst);
       }
       if (this.activeVehicle) continue;
       const d = Math.hypot(
@@ -6340,6 +6614,44 @@ export class GameEngine {
   /** Camera collision for the rig: building footprints and solid street furniture. */
   private camBlocked = makeCameraOccluder((x, z, pad) => this.city.isPointBlocked(x, z, pad));
 
+  /** While driving the camera also keeps out of tall vehicles behind the car (buses, lorries, vans); cars sit below it. */
+  private camBlockedDriving = (x: number, z: number): boolean => {
+    if (this.camBlocked(x, z)) return true;
+    if (this.busAt(x, z, 0.3)) return true;
+    for (const tv of this.trafficVehicles) {
+      const g = tv.group, fs = g.userData.fleetStyle;
+      if (fs !== 'lorry' && fs !== 'van') continue;
+      const dx = x - g.position.x, dz = z - g.position.z;
+      if (dx * dx + dz * dz > 16) continue;
+      const h = g.rotation.y;
+      const lx = dx * Math.cos(h) - dz * Math.sin(h), lz = dx * Math.sin(h) + dz * Math.cos(h);
+      if (Math.abs(lx) < 1.25 && Math.abs(lz) < ((g.userData.halfLen as number | undefined) ?? 2.6) + 0.3) return true;
+    }
+    return false;
+  };
+
+  private touchRectAt = 0;
+  private touchShift = 0;
+  /**
+   * Phones: while the touch controls are up, the picture is slid so its centre sits in the middle of the band
+   * the thumbs and HUD leave free (the interface layer says where that is through window.__touch.clear()).
+   * Nothing happens on a desktop or when no such helper exists.
+   */
+  private frameForTouch() {
+    const now = performance.now();
+    if (now - this.touchRectAt > 500) {
+      this.touchRectAt = now;
+      const clear = (window as unknown as { __touch?: { clear?: () => { x: number; y: number; w: number; h: number } | null } }).__touch?.clear;
+      const r = typeof clear === 'function' ? clear() : null;
+      const H = window.innerHeight;
+      this.touchShift = r && r.h > 40 && H > 0 ? Math.max(-0.2, Math.min(0.2, (H / 2 - (r.y + r.h / 2)) / H)) : 0;
+    }
+    const cam = this.camera, el = this.renderer.domElement;
+    const w = el.width, h = el.height;
+    if (Math.abs(this.touchShift) > 0.01) cam.setViewOffset(w, h, 0, Math.round(this.touchShift * h), w, h);
+    else if (cam.view && cam.view.enabled) cam.clearViewOffset();
+  }
+
   /** Chase / follow camera (camera/cameraRig.ts). False when the classic path below should run. */
   private updateRigCamera(dt: number): boolean {
     const veh = this.entry ? null : this.activeVehicle;
@@ -6350,7 +6662,7 @@ export class GameEngine {
       mouseIdle: this.isDraggingCam ? 0 : (performance.now() - this.lastCamMouseAt) / 1000,
       lookBehind: Boolean(veh) && this.keys.has('KeyC'),
       snap: !this.cameraInitialized,
-      blocked: this.camBlocked,
+      blocked: veh ? this.camBlockedDriving : this.camBlocked,
     };
     const drive = this._drive;
     if (veh?.vehicleState && drive?.car) {
@@ -6358,18 +6670,22 @@ export class GameEngine {
       this.camRig.driving({
         x: g.position.x, y: g.position.y, z: g.position.z, heading: veh.vehicleState.heading, speed: t.speed, vLong: t.vLong,
         slip: t.slip, yawRate: t.yawRate, aLong: t.aLong, halfLen: t.halfLen, isBus: Boolean(veh.bus), pitch: t.pitch, roll: t.roll,
-        vx: cs.vx, vz: cs.vz,
+        vx: cs.vx, vz: cs.vz, aLat: t.aLat, skid: t.skid, bump: t.bump, reversing: t.gear === -1,
       }, common);
+      // frame edges streak above ~70 km/h
+      this.pipeline.setSpeedBlur(this.camRig.driveMode === 'cinematic' ? 0 : Math.min(1, Math.max(0, (t.speed - 19) / 26)) * 0.85);
       drive.smoke.setViewport(this.renderer.domElement.height, this.camera.fov);
       if (this.timeOfDay === 'night') drive.smoke.setTint(0.2, 0.21, 0.24);
       else drive.smoke.setTint(0.86, 0.86, 0.84);
     } else if (veh) return false;
     else {
+      this.pipeline.setSpeedBlur(0);
       const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
       // the drawn (interpolated) player, not the last fixed step: the view moves as smoothly as the body
       const fp = this.footDraw();
       this.camRig.onFoot({ x: fp.x, y: fp.y, z: fp.z, yaw: this.simEnd.x !== Infinity ? this.playerDrawYaw : this.playerYaw, speed: this.currentMoveSpeed, sprint }, common);
     }
+    this.frameForTouch();
     this.cameraInitialized = true;
     this.camYawOffset = offsets.yaw;
     this.camPitchOffset = offsets.pitch;
@@ -6406,7 +6722,7 @@ export class GameEngine {
       clips = h.clips as unknown as Record<string, THREE.AnimationClip>;
     } else if (url.startsWith('rb:')) {
       const [arch, v] = url.slice(3).split('@');
-      const look = arch === 'hongle' ? hongleLook() : { ...pickLook(female, +(v ?? 1)), archetype: arch as Look['archetype'] };
+      const look = arch === 'hongle' ? hongleLook() : arch === 'teacher' ? teacherLook() : { ...pickLook(female, +(v ?? 1)), archetype: arch as Look['archetype'] };
       const h = this.dbgRb.make(female, +(v ?? 1), look, 'ped');
       model = h.model;
       clips = h.clips as unknown as Record<string, THREE.AnimationClip>;
@@ -6788,6 +7104,9 @@ export class GameEngine {
 
     this.updatePlayer(dt);
     interiors.update(this.playerPos.x, this.playerPos.z);
+    shopRooms.setTier(this.quality.tier);
+    shopRooms.setPeopleApi(this.roomPeople);
+    shopRooms.update(this.camera.position, dt);
     this.updateVehicle(dt);
     this.updateEntry(dt, now);
     this.updateAmbient(dt, elapsed);
@@ -6799,12 +7118,14 @@ export class GameEngine {
     this.chaos.update(dt, now);
     this.applySeatedPoses();
     this.life.apply(now, this.camera.position);
+    shopRooms.pose(dt, this.camera.position, this.activeVehicle ? null : this.playerPos);
     this.applyHandshakePoses();
     this.chaos.applyPoses(now);
     if (!this.activeVehicle) this.shovePose.apply(now, this.playerYaw);
     this.applyEntryPoses(now);
     this.updateCamera(dt);
     this.updateSightLine();
+    this.applyLearnShot(); // additive: eases the rig's camera toward a staged shot (teacher's class)
     this.writeHeadScreen();
     this.frameNo++;
     const driving = Boolean(this.activeVehicle);
@@ -6951,6 +7272,377 @@ export class GameEngine {
     return p ? { x: p.obj.position.x, y: p.obj.position.y, z: p.obj.position.z } : null;
   }
 
+  /** Head bones of a model, found once and cached (Mixamo names on Rocketbox, HeadTop_End on others). */
+  private learnHeadBones(obj: THREE.Object3D) {
+    let b = obj.userData.learnHead as { head: THREE.Object3D | null; top: THREE.Object3D | null } | undefined;
+    if (!b) {
+      let head: THREE.Object3D | null = null;
+      let top: THREE.Object3D | null = null;
+      obj.traverse((o) => {
+        if (!(o as THREE.Bone).isBone) return;
+        const n = o.name.replace(/^mixamorig:?/, '');
+        if (!top && /HeadTop_End$/.test(n)) top = o;
+        if (!head && /(^|[^a-z])Head$/i.test(n) && !/HeadTop/.test(n)) head = o;
+      });
+      b = { head, top };
+      obj.userData.learnHead = b;
+    }
+    return b;
+  }
+
+  /**
+   * The live head of a model in world space: the crown (top of the head) and the face centre, with a
+   * head radius. Falls back to standing height when a model has no head bone. Read-only.
+   */
+  private learnHeadOf(obj: THREE.Object3D) {
+    const b = this.learnHeadBones(obj);
+    const feet = obj.position;
+    const face = new THREE.Vector3(feet.x, feet.y + 1.6, feet.z);
+    const crown = new THREE.Vector3(feet.x, feet.y + 1.78, feet.z);
+    if (b.head) b.head.getWorldPosition(face);
+    if (b.top) b.top.getWorldPosition(crown);
+    else if (b.head) crown.copy(face).setY(face.y + 0.2);
+    if (b.head && b.top) face.lerp(crown, 0.35); // the bone sits at the neck; the face is above it
+    const r = Math.max(0.1, Math.min(0.16, crown.distanceTo(face) * 0.9));
+    return { crown, face, r };
+  }
+
+  /** Person i's head (crown, face centre, radius) in world space, or null. */
+  public learnPersonHead(i: number) {
+    const p = this.people[i];
+    if (!p) return null;
+    const h = this.learnHeadOf(p.obj);
+    return { crown: { x: h.crown.x, y: h.crown.y, z: h.crown.z }, face: { x: h.face.x, y: h.face.y, z: h.face.z }, r: h.r };
+  }
+
+  /**
+   * On-screen boxes (CSS pixels) of the faces within `maxDist` of the camera and in front of it, nearest
+   * first, so HUD cards can keep off them. Includes debug-spawned figures. Read-only.
+   */
+  public learnFacesOnScreen(maxDist = 9, n = 6) {
+    const cam = this.camera.position;
+    const objs: THREE.Object3D[] = [];
+    for (const p of this.people) if (p.obj.visible && p.obj.position.distanceTo(cam) < maxDist + 2) objs.push(p.obj);
+    for (const m of this.dbgSpawned ?? []) if (m.parent && m.position.distanceTo(cam) < maxDist + 2) objs.push(m);
+    const out: { x0: number; y0: number; x1: number; y1: number; d: number }[] = [];
+    const camDir = this.camera.getWorldDirection(this._learnV.clone());
+    for (const o of objs) {
+      const h = this.learnHeadOf(o);
+      const d = h.face.distanceTo(cam);
+      if (d > maxDist || h.face.clone().sub(cam).dot(camDir) <= 0.05) continue;
+      // project the face centre and a point one head radius off it (sideways on screen) for the size
+      const c = this.learnProject(h.face.x, h.face.y, h.face.z);
+      const up = this.learnProject(h.crown.x, h.crown.y + 0.04, h.crown.z);
+      const chin = this.learnProject(h.face.x, h.face.y - h.r * 1.3, h.face.z);
+      const half = Math.max(8, Math.abs(chin.y - up.y) * 0.5);
+      out.push({ x0: c.x - half, x1: c.x + half, y0: Math.min(up.y, chin.y), y1: Math.max(up.y, chin.y), d });
+    }
+    return out.sort((a, b) => a.d - b.d).slice(0, n);
+  }
+
+  /** Index of the person standing at a spot (by spot id) or with a name, for world-anchored UI. -1 if none. */
+  public learnPersonIndex(spotOrName: string) {
+    return this.people.findIndex((p) => p.spot?.spot.id === spotOrName || p.name === spotOrName);
+  }
+
+  /** Which way a person faces (rotation about y; forward is (sin, cos)). Read-only. */
+  public learnPersonYaw(i: number) {
+    const p = this.people[i];
+    return p ? p.obj.rotation.y : 0;
+  }
+
+  /**
+   * Scripted walk for one person (the teacher arriving for a class): teleport to (fromX, fromZ), walk
+   * on the ground to (x, z) at walking pace with their walk clip, then face `endYaw`. People code only:
+   * nothing here touches the player, the camera or vehicles. Resolves on arrival.
+   */
+  /** Traffic holds short of this circle (the teacher's class), or null. */
+  private learnHold: { x: number; z: number; r: number; walk?: { x: number; z: number; r: number } } | null = null;
+  /** Traffic waits outside r; walkers turn back before stepping into `walk` (the class set). */
+  public learnHoldTraffic(h: { x: number; z: number; r: number; walk?: { x: number; z: number; r: number } } | null) {
+    this.learnHold = h;
+  }
+
+  /**
+   * Static world meshes for the class's sight checks (read-only; cached for a moment): no people,
+   * no player, no sky, nothing see-through (soft shadows, glass), no skinned or animated meshes.
+   */
+  private learnRayCache: { at: number; x: number; z: number; list: THREE.Object3D[] } | null = null;
+  /**
+   * Collect the meshes near x,z for the class's sight checks (explicit stack, no people, player, sky
+   * or see-through materials). Big meshes (town-wide merged batches, photogrammetry tiles) would make
+   * every ray test hundreds of thousands of triangles, so with `budgetMs` (the warm-up) their triangles
+   * within 50 m are copied into small world-space proxies with a BVH. The live world is never touched.
+   * The warm-up yields a frame whenever a slice runs over budget; without a budget it runs in one go
+   * and tests big meshes directly (slow, but only a fallback).
+   */
+  private async learnCollectRayTargets(x: number, z: number, budgetMs = Infinity) {
+    const skip = new Set<THREE.Object3D>([this.playerRoot, this.skyDome.mesh]);
+    for (const p of this.people) skip.add(p.obj);
+    for (const st of this.strollers) skip.add(st.group);
+    const warm = budgetMs !== Infinity;
+    const bvh = warm ? await import('three-mesh-bvh') : null;
+    const list: THREE.Object3D[] = [];
+    const sph = new THREE.Sphere();
+    const stack: THREE.Object3D[] = [this.scene];
+    const R = 50;
+    let slice = performance.now();
+    const breathe = async () => {
+      if (warm && performance.now() - slice > budgetMs) {
+        this.learnSliceMs = Math.max(this.learnSliceMs, performance.now() - slice);
+        await new Promise((r) => requestAnimationFrame(() => r(null)));
+        slice = performance.now();
+      }
+    };
+    const proxyMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
+    while (stack.length) {
+      if (warm) await breathe();
+      const o = stack.pop()!;
+      if (!o.visible || skip.has(o) || o.name === 'class-set') continue;
+      if ((o as THREE.SkinnedMesh).isSkinnedMesh) continue;
+      for (const ch of o.children) stack.push(ch);
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.geometry) continue;
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      if (mats.some((q) => q && q.transparent && q.opacity < 0.95)) continue;
+      const g = m.geometry;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      if (!g.boundingSphere) continue;
+      sph.copy(g.boundingSphere).applyMatrix4(m.matrixWorld);
+      if (Math.hypot(sph.center.x - x, sph.center.z - z) - sph.radius > R) continue;
+      const pos = g.getAttribute('position');
+      const idx = g.index;
+      const tris = (idx ? idx.count : pos?.count ?? 0) / 3;
+      // 300, not thousands: the combined town has about a thousand meshes near a class, many just under
+      // 4,000 triangles and spread wide, and testing those triangle by triangle cost 12 ms a ray
+      if (!warm || !pos || tris < 300 || (m as THREE.InstancedMesh).isInstancedMesh) {
+        list.push(m);
+        continue;
+      }
+      // a big mesh: keep only its triangles near the class, in world space
+      const out: number[] = [];
+      const mw = m.matrixWorld;
+      for (let t = 0; t < tris; t++) {
+        if (warm && (t & 1023) === 0) await breathe();
+        const ia = idx ? idx.getX(t * 3) : t * 3, ib = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, ic = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+        va.fromBufferAttribute(pos, ia).applyMatrix4(mw);
+        vb.fromBufferAttribute(pos, ib).applyMatrix4(mw);
+        vc.fromBufferAttribute(pos, ic).applyMatrix4(mw);
+        const near = (v: THREE.Vector3) => Math.abs(v.x - x) < R && Math.abs(v.z - z) < R;
+        if (near(va) || near(vb) || near(vc)) out.push(va.x, va.y, va.z, vb.x, vb.y, vb.z, vc.x, vc.y, vc.z);
+      }
+      if (!out.length) continue;
+      const pg = new THREE.BufferGeometry();
+      pg.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+      const proxy = new THREE.Mesh(pg, proxyMat);
+      if (bvh && out.length / 9 > 500) {
+        (pg as unknown as { boundsTree: unknown }).boundsTree = new bvh.MeshBVH(pg);
+        proxy.raycast = bvh.acceleratedRaycast as unknown as THREE.Mesh['raycast'];
+        if (warm) await breathe();
+      }
+      list.push(proxy);
+    }
+    this.learnReleaseSight();
+    this.learnRayCache = { at: performance.now(), x, z, list };
+    return list;
+  }
+  /** Free the sight-check proxies (after the class). */
+  public learnReleaseSight() {
+    for (const o of this.learnRayCache?.list ?? []) if (!o.parent) (o as THREE.Mesh).geometry.dispose();
+    this.learnRayCache = null;
+  }
+  /** Longest uninterrupted slice of the last warm-up, in ms (for the class's no-hitch test). */
+  public learnSliceMs = 0;
+  /** Warm the sight-check mesh list over several frames (call before a burst of sight checks). */
+  public async learnPrepareSight(x: number, z: number) {
+    this.learnSliceMs = 0;
+    const t = performance.now();
+    await this.learnCollectRayTargets(x, z, 6);
+    if (this.learnSliceMs === 0) this.learnSliceMs = performance.now() - t;
+  }
+  private learnRayTargets(x: number, z: number) {
+    const c = this.learnRayCache;
+    // sight lines are a few metres long: meshes within 50 m of a centre serve every query within 30 m (one class)
+    if (c && performance.now() - c.at < 60000 && Math.hypot(x - c.x, z - c.z) < 30) return c.list;
+    // not warmed: collect in one go (the async function runs synchronously with no budget)
+    void this.learnCollectRayTargets(x, z);
+    return this.learnRayCache!.list;
+  }
+  private learnRay = new THREE.Raycaster();
+  /** True when nothing solid stands on the line from a to b (the last `endPad` metres are not tested). */
+  public learnSightClear(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }, endPad = 0.3) {
+    const from = new THREE.Vector3(a.x, a.y, a.z);
+    const dir = new THREE.Vector3(b.x, b.y, b.z).sub(from);
+    const len = dir.length();
+    if (len <= endPad) return true;
+    this.learnRay.set(from, dir.normalize());
+    this.learnRay.near = 0.05;
+    this.learnRay.far = len - endPad;
+    return this.learnRay.intersectObjects(this.learnRayTargets(a.x, a.z), false).length === 0;
+  }
+  /** Height above the floor of anything standing at x,z below `h` metres (a bush, bench, planter), or 0. */
+  public learnHeadroom(x: number, z: number, h = 1.9) {
+    const y0 = this.city.getWalkableFloorY(x, z);
+    this.learnRay.set(new THREE.Vector3(x, y0 + h, z), new THREE.Vector3(0, -1, 0));
+    this.learnRay.near = 0;
+    this.learnRay.far = h - 0.25;
+    const hit = this.learnRay.intersectObjects(this.learnRayTargets(x, z), false)[0];
+    return hit ? h - hit.distance : 0;
+  }
+
+  /** Clear open ground for a prop or the camera: off the road, not inside a building or street furniture. */
+  public learnSpotClear(x: number, z: number, pad = 0.5, allowRoad = false) {
+    const y = this.city.getWalkableFloorY(x, z);
+    return (allowRoad || !this.isRoadAt(x, z)) && y < 1.5 && !this.city.isPointBlocked(x, z, pad);
+  }
+
+  /** Put the player at x,z facing a point (the same fields the learn debug hooks use; no camera code). */
+  public learnPlacePlayer(x: number, z: number, lookX: number, lookZ: number) {
+    if (this.activeVehicle) return false;
+    this.playerPos.set(x, this.city.getWalkableFloorY(x, z), z);
+    this.playerYaw = Math.atan2(lookX - x, lookZ - z);
+    this.camYawOffset = 0;
+    this.cameraInitialized = false;
+    return true;
+  }
+
+  /**
+   * A staged camera shot (the teacher's class): after the rig has placed the camera each frame, the
+   * camera eases from the rig's pose to this one; null blends back to the rig. The rig itself is unchanged.
+   */
+  private learnShotState: { pos: THREE.Vector3; quat: THREE.Quaternion; fov: number; t0: number } | null = null;
+  public learnShot(shot: { pos: { x: number; y: number; z: number }; look: { x: number; y: number; z: number }; fov?: number } | null) {
+    if (!shot) {
+      if (this.learnShotState) this.camRig.beginBlend(1100);
+      this.learnShotState = null;
+      return;
+    }
+    const pos = new THREE.Vector3(shot.pos.x, shot.pos.y, shot.pos.z);
+    const m = new THREE.Matrix4().lookAt(pos, new THREE.Vector3(shot.look.x, shot.look.y, shot.look.z), new THREE.Vector3(0, 1, 0));
+    const quat = new THREE.Quaternion().setFromRotationMatrix(m);
+    this.learnShotState = { pos, quat, fov: shot.fov ?? this.camera.fov, t0: this.learnShotState?.t0 ?? performance.now() };
+  }
+  private applyLearnShot() {
+    const s = this.learnShotState;
+    if (!s) return;
+    const k = Math.min(1, (performance.now() - s.t0) / 1100);
+    const e = k * k * (3 - 2 * k);
+    const cam = this.camera;
+    cam.position.lerp(s.pos, e);
+    cam.quaternion.slerp(s.quat, e);
+    const fov = cam.fov + (s.fov - cam.fov) * e;
+    if (Math.abs(fov - cam.fov) > 0.01) {
+      cam.fov = fov;
+      cam.updateProjectionMatrix();
+    }
+  }
+
+  /** One scripted walk per person at a time: a newer walk (or a placement) cancels the older one. */
+  private learnWalkGen = new WeakMap<object, number>();
+  /** Talk markers hidden while their person is walked away from their spot (the teacher's class). */
+  private learnHiddenSpots = new Set<object>();
+
+  public learnWalkPerson(spotOrName: string, from: { x: number; z: number } | null, x: number, z: number, endYaw: number): Promise<boolean> {
+    const p = this.people.find((q) => q.spot?.spot.id === spotOrName || q.name === spotOrName);
+    if (!p) return Promise.resolve(false);
+    const gen = (this.learnWalkGen.get(p) ?? 0) + 1;
+    this.learnWalkGen.set(p, gen);
+    const place = (px: number, pz: number) => {
+      const y = this.city.getWalkableFloorY(px, pz);
+      p.obj.position.set(px, y, pz);
+      if (p.spot) {
+        p.spot.position.set(px, y, pz);
+        p.spot.marker?.position.set(px, p.spot.marker.position.y, pz);
+      }
+    };
+    if (from) place(from.x, from.z);
+    p.obj.visible = true;
+    // away from her own spot, her talk marker would float around the street: hide it until placed home
+    if (p.spot) this.learnHiddenSpots.add(p.spot);
+    const walk = p.clips.walk ? p.mixer.clipAction(p.clips.walk) : null;
+    if (walk) {
+      walk.reset().setEffectiveWeight(1).play();
+      p.base.crossFadeTo(walk, 0.25, false);
+    }
+    const speed = 1.25;
+    let last = performance.now();
+    return new Promise((resolve) => {
+      const step = () => {
+        if (this.learnWalkGen.get(p) !== gen) {
+          // superseded: the newer walk or placement owns her (and her clips) now
+          resolve(false);
+          return;
+        }
+        const now = performance.now();
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        const dx = x - p.obj.position.x;
+        const dz = z - p.obj.position.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 0.05) {
+          place(x, z);
+          p.homeX = x;
+          p.homeZ = z;
+          p.homeYaw = endYaw;
+          p.faceYaw = null;
+          if (walk) {
+            p.base.reset().play();
+            walk.crossFadeTo(p.base, 0.3, false);
+            setTimeout(() => this.learnWalkGen.get(p) === gen && walk.stop(), 400);
+          }
+          resolve(true);
+          return;
+        }
+        const k = Math.min(d, speed * dt) / d;
+        place(p.obj.position.x + dx * k, p.obj.position.z + dz * k);
+        p.homeYaw = Math.atan2(dx, dz);
+        p.faceYaw = null;
+        p.homeX = p.obj.position.x;
+        p.homeZ = p.obj.position.z;
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
+  /** Put a person back where they belong (after a scripted walk), facing `yaw`. */
+  public learnPlacePerson(spotOrName: string, x: number, z: number, yaw: number) {
+    const p = this.people.find((q) => q.spot?.spot.id === spotOrName || q.name === spotOrName);
+    if (!p) return false;
+    this.learnWalkGen.set(p, (this.learnWalkGen.get(p) ?? 0) + 1); // stops any scripted walk
+    if (p.spot) this.learnHiddenSpots.delete(p.spot);
+    if (p.clips.walk) {
+      const walk = p.mixer.clipAction(p.clips.walk);
+      if (walk.isRunning() && walk.getEffectiveWeight() > 0) {
+        p.base.reset().play();
+        walk.crossFadeTo(p.base, 0.2, false);
+        setTimeout(() => walk.stop(), 300);
+      }
+    }
+    const y = this.city.getWalkableFloorY(x, z);
+    p.obj.position.set(x, y, z);
+    p.obj.rotation.y = yaw;
+    p.homeX = x;
+    p.homeZ = z;
+    p.homeYaw = yaw;
+    if (p.spot) {
+      p.spot.position.set(x, y, z);
+      p.spot.marker?.position.set(x, p.spot.marker.position.y, z);
+    }
+    return true;
+  }
+
+  /** The scene, for learning props (the teacher's desk and whiteboard). Add to it; never remove others. */
+  public learnScene() {
+    return this.scene;
+  }
+
+  /** Ground height at a point (read-only; for world-anchored UI and props). */
+  public learnFloorY(x: number, z: number) {
+    return this.floorY(x, z);
+  }
+
   /** Project a world point to CSS pixels (for world-anchored HUD bubbles). */
   public learnProject(x: number, y: number, z: number) {
     const v = this._learnV.set(x, y, z).project(this.camera);
@@ -7047,16 +7739,45 @@ export class GameEngine {
     return true;
   }
 
+  /**
+   * Spawn clearance: the nearest point to (x, z) with nobody standing within r metres (people, spot NPCs,
+   * walk-ups). Story jumps, mission starts and meeting spots put the player here, never inside a person.
+   * Tries rings of 8 directions out to 4 m; falls back to the point itself.
+   */
+  public storyClearPoint(x: number, z: number, r = 1.2): { x: number; z: number } {
+    const free = (px: number, pz: number) => this.people.every((q) => Math.hypot(q.obj.position.x - px, q.obj.position.z - pz) >= r);
+    if (free(x, z)) return { x, z };
+    for (let ring = 0.6; ring <= 4.01; ring += 0.6)
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        const px = x + Math.cos(a) * ring;
+        const pz = z + Math.sin(a) * ring;
+        if (free(px, pz)) return { x: px, z: pz };
+      }
+    return { x, z };
+  }
+
+  /** Tests: where everyone is standing (spawn-clearance assertions). */
+  public storyPeopleXZ() {
+    return this.people.map((q) => ({ x: q.obj.position.x, z: q.obj.position.z, id: q.spot?.spot.id ?? null }));
+  }
+
   /** A parked vehicle spot's mesh (the van gets its stencil). */
   public storySpotMesh(id: string): THREE.Object3D | null {
     return this.spots.find((s) => s.spot.id === id)?.mesh ?? null;
   }
 
   /** Tests and the debug hook: move the car you are driving (stopped) to a point. */
+  /** Driving right now (the story's room guard moves the car, not just you). */
+  public storyIsDriving() {
+    return Boolean(this.activeVehicle);
+  }
+
   public storyWarpVehicle(x: number, z: number, heading?: number) {
     const vs = this.activeVehicle?.vehicleState;
     if (!vs) return false;
-    vs.group.position.set(x, vs.group.position.y, z);
+    // the ground at the new spot (not the old height: a car lifted into a room must come back down)
+    vs.group.position.set(x, this.city.getWalkableFloorY(x, z), z);
     if (heading !== undefined) {
       vs.heading = heading;
       vs.group.rotation.y = heading;

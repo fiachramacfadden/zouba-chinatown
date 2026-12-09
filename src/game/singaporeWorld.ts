@@ -17,6 +17,11 @@ import { fitRoadsToKerbs, setFittedRoads } from './kerbFit';
 import { buildBuddhaToothTemple } from './buddhaTooth';
 import { loadSculptLib } from './landmarkSculpt';
 import { buildPlainBuildings } from './plainBuildings';
+import { applySkylineFixes, loadSkylineBlocks, SKY_INFO } from './skylineFixes';
+import { buildChinatownComplexFront } from './chinatownComplex';
+import { buildKeongSaikWedge, isKeongSaikWedge } from './keongSaikWedge';
+import { setFoodLicencePoints } from './shopfrontArt';
+import { buildSkyline, type SkylineInput, type SkyKind } from './skyline';
 import { correctBuildingLines } from './buildingLines';
 import { buildPearlsHill, pearlsHillStrip, PEARLS_CLIP_T } from './pearlsHill';
 import { buildEdgeSites } from './edgeSites';
@@ -43,6 +48,8 @@ import {
 
 /** Low-rise footprints inside this radius are procedural; their Google tiles are cleared. */
 const PLAIN_RADIUS = 450;
+/** Widest gap between the player's car outline samples (drive/carPhysics.ts): thinner solids are widened to it. */
+const CAR_SAMPLE_GAP = 0.55;
 
 /**
  * How a car treats a collider: 'soft' = drives through it (shrub beds, hedges, planters), 'prop' = a
@@ -124,6 +131,18 @@ export interface SingaporeCityResult {
   isPointBlocked: (x: number, z: number, pad: number) => boolean;
   /** The player's car: skips 'soft' (drive-through) and 'prop' (breakable) colliders. */
   isCarBlocked: (x: number, z: number, pad: number) => boolean;
+  /**
+   * What stops the player's car at (x, z): the footprint or box in the way, its source tag and whether it is
+   * a small solid (a column, a post: under 1.2 m across). null = nothing (props and vehicles not included).
+   */
+  carSurfaceAt: (x: number, z: number) => { src: string; small: boolean; poly: boolean } | null;
+  /**
+   * A shopfront the car has smashed into: building footprints stop blocking the car inside this
+   * rectangle (centre (cx, cz) on the front wall, inward normal (-nx, -nz), depth into the shop, half width
+   * along the wall). Columns and boxes stay solid.
+   */
+  addCarHole: (cx: number, cz: number, nx: number, nz: number, depth: number, halfW: number) => void;
+  inCarHole: (x: number, z: number) => boolean;
   /** Collision audit: the sources of every collider covering (x, z). */
   colliderTagsAt: (x: number, z: number, pad: number) => string[];
   /** Small colliders whose centre lies within r of (x, z) (props layer: claim a prop's footprint). */
@@ -141,6 +160,8 @@ export interface SingaporeCityResult {
   lanternMaterial: THREE.MeshStandardMaterial;
   skyscraperMaterials: THREE.MeshStandardMaterial[];
   steamParticles: { mesh: THREE.Mesh; origin: THREE.Vector3; phase: number; speed: number }[];
+  /** Maxwell's simple stall props and table food: hidden while hawker/maxwellDressing.ts is built */
+  maxwellStallLod: THREE.Group | null;
   trafficPaths: PolylineTrafficPath[];
   /** Built LTA bus stops (shelter centre), filled once the OSM layer loads. */
   busStops: { x: number; z: number; code: string }[];
@@ -309,6 +330,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   const nightLights: THREE.PointLight[] = [];
   const skyscraperMaterials: THREE.MeshStandardMaterial[] = [];
   const steamParticles: { mesh: THREE.Mesh; origin: THREE.Vector3; phase: number; speed: number }[] = [];
+  const maxwellOut: { stallLod?: THREE.Group } = {};
   const trafficPaths: PolylineTrafficPath[] = [];
   const strollerPaths: PolylineStrollerPath[] = [];
   const hawkerCooks: HawkerCookSpawn[] = [];
@@ -468,7 +490,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
 
     for (const c of colliders) {
       // for the car, thin solids (posts, trunks) are widened so they can't slip between its outline samples
-      const p = forCar ? pad + Math.min(0.4, Math.max(0, (0.9 - Math.min(c.maxX - c.minX, c.maxZ - c.minZ)) / 2)) : pad;
+      const p = forCar ? pad + Math.min(0.25, Math.max(0, (CAR_SAMPLE_GAP - Math.min(c.maxX - c.minX, c.maxZ - c.minZ)) / 2)) : pad;
       if (x > c.minX - p && x < c.maxX + p && z > c.minZ - p && z < c.maxZ + p) {
         if (c.off || (forCar && c.car)) continue;
         return true;
@@ -477,7 +499,49 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     if (treeTrunkBlocked && (forCar ? treeTrunkCarBlocked ?? treeTrunkBlocked : treeTrunkBlocked)(x, z, pad)) return true;
     return insideBuilding(x, z, pad * 0.5, forCar);
   };
-  const isCarBlocked = (x: number, z: number, pad: number) => isPointBlocked(x, z, pad, true);
+  // smashed shopfronts (the car only): footprints give way inside these rectangles
+  const carHoles: { cx: number; cz: number; nx: number; nz: number; depth: number; halfW: number }[] = [];
+  const inCarHole = (x: number, z: number) => {
+    for (const h of carHoles) {
+      const dx = x - h.cx, dz = z - h.cz;
+      const into = -(dx * h.nx + dz * h.nz);
+      if (into < -0.6 || into > h.depth) continue;
+      if (Math.abs(dx * h.nz - dz * h.nx) <= h.halfW) return true;
+    }
+    return false;
+  };
+  const addCarHole = (cx: number, cz: number, nx: number, nz: number, depth: number, halfW: number) => {
+    carHoles.push({ cx, cz, nx, nz, depth, halfW });
+    if (carHoles.length > 48) carHoles.shift();
+  };
+  const carSurfaceAt = (x: number, z: number): { src: string; small: boolean; poly: boolean } | null => {
+    if (interiorBlocked(x, z, 0.05) !== undefined) return interiorBlocked(x, z, 0.05) ? { src: 'interior', small: false, poly: false } : null;
+    for (const c of colliders) {
+      if (c.off || c.car) continue;
+      if (x > c.minX - 0.1 && x < c.maxX + 0.1 && z > c.minZ - 0.1 && z < c.maxZ + 0.1) return { src: c.src ?? '?', small: Math.max(c.maxX - c.minX, c.maxZ - c.minZ) < 1.2, poly: false };
+    }
+    if (polyGridDirty || polyGridLen !== buildingPolys.length) rebuildPolyGrid();
+    const cell = polyGrid.get(cellKey(Math.floor(x / POLY_CELL), Math.floor(z / POLY_CELL)));
+    if (cell) for (const b of cell) {
+      if (b.off || b.car) continue;
+      if (insidePoly(b, x, z, 0.08)) return { src: b.src ?? '?', small: Math.max(b.maxX - b.minX, b.maxZ - b.minZ) < 1.2, poly: true };
+    }
+    return null;
+  };
+  const isCarBlocked = (x: number, z: number, pad: number) => {
+    if (carHoles.length && inCarHole(x, z)) {
+      // inside a smashed shopfront: only boxes (columns registered as boxes, posts) and small rings stay solid
+      for (const c of colliders) {
+        const p = pad + Math.min(0.25, Math.max(0, (CAR_SAMPLE_GAP - Math.min(c.maxX - c.minX, c.maxZ - c.minZ)) / 2));
+        if (x > c.minX - p && x < c.maxX + p && z > c.minZ - p && z < c.maxZ + p && !c.off && !c.car) return true;
+      }
+      if (polyGridDirty || polyGridLen !== buildingPolys.length) rebuildPolyGrid();
+      const cell = polyGrid.get(cellKey(Math.floor(x / POLY_CELL), Math.floor(z / POLY_CELL)));
+      if (cell) for (const b of cell) if (!b.off && !b.car && Math.max(b.maxX - b.minX, b.maxZ - b.minZ) < 1.2 && insidePoly(b, x, z, pad * 0.5)) return true;
+      return false;
+    }
+    return isPointBlocked(x, z, pad, true);
+  };
   const colliderTagsAt = (x: number, z: number, pad: number): string[] => {
     const out: string[] = [];
     const { lx, lz } = worldToMaxwellLocalXZ(x, z);
@@ -865,6 +929,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   // ============================================================================
   {
     const mg = new THREE.Group();
+    mg.name = 'maxwellHall';
     mg.position.set(MAXWELL_CENTER_X, 0, MAXWELL_CENTER_Z);
     mg.rotation.y = MAXWELL_ROT_Y;
     scene.add(mg);
@@ -980,6 +1045,12 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     const stallConfigs = MAXWELL_HERO_STALLS;
 
     buildMaxwellHall(mg, stallConfigs, {
+      get stallLod() {
+        return maxwellOut.stallLod;
+      },
+      set stallLod(g) {
+        maxwellOut.stallLod = g;
+      },
       ceilingFans,
       nightLights,
       steamParticles,
@@ -1029,6 +1100,12 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   loadSurveyTrees(); // NParks tree inventory, fetched alongside the city data
   const ltaKerbs = loadLtaKerbs(); // LTA kerb lines, then the paint layers and URA lots, fetched alongside
   const ltaRoad = loadLtaRoadData();
+  const skyBlocks = loadSkylineBlocks(); // HDB / OSM heights for the big blocks (skylineFixes.ts)
+  // NEA food-shop licences (eating_establishments.json): which shophouse units are eateries
+  const foodLicences = fetch('/data/open/eating_establishments.json')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d: { items: [number, number, ...unknown[]][] } | null) => setFoodLicencePoints((d?.items ?? []).map((r) => [r[0], r[1]] as [number, number])))
+    .catch(() => undefined);
   const readyPromise = fetch('/data/chinatown_real.json')
     .then((r) => r.json())
     .then(async (data: ChinatownOsmData) => {
@@ -1037,6 +1114,12 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // Amoy Street Food Centre is a two-storey hawker centre (the 红乐 storyline's meeting place); the
       // OSM extract carries a neighbouring tower's 207 m height on its footprint.
       for (const b of data.buildings as { n?: string; h: number; s: string }[]) if (b.n === 'Amoy Street Food Centre' && b.h > 40) Object.assign(b, { h: 11, s: 'midrise' });
+      // Real heights for the big blocks (Chinatown Complex, Kreta Ayer, Hong Lim, Cecil St) and the
+      // towers the extract missed (The Pinnacle@Duxton, Tanjong Pagar Plaza), from HDB and OSM open data
+      {
+        const rep = applySkylineFixes(data.buildings, await skyBlocks);
+        console.info(`[skyline] heights ${rep.changed.length} changed, ${rep.added.length} blocks added, ${rep.dropped} duplicates dropped`, rep);
+      }
       // carriageways re-centred and re-widened onto the LTA kerb lines (kerbFit.ts), before the tile
       // mask, kerbs, paint, trees and bus stops are laid from them
       const kerbs = await ltaKerbs;
@@ -1293,6 +1376,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       }
 
       await buildStep(0.15, 'Raising the shophouses');
+      await foodLicences;
       // GTA-style procedural shophouses replace the soft photogrammetry for low-rise blocks.
       // Their footprints get A = mid-grey so the tile shader clips the photogrammetry underneath.
       const heroCentres = Object.values(data.heroes).map((hh) => hh.c);
@@ -1304,6 +1388,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           if (Math.abs(m.lx) < 23 && Math.abs(m.lz) < 43) return true;
           if (buddhaRing && pointInPoly(buddhaRing, cx, cz)) return true;
           if (isLandmarkSite(cx, cz)) return true;
+          if (isKeongSaikWedge(cx, cz)) return true; // its own module (keongSaikWedge.ts)
           return heroCentres.some(([hx, hz]) => Math.hypot(cx - hx, cz - hz) < 25);
         },
         data.roads,
@@ -1342,6 +1427,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           if (Math.hypot(b.c[0] + 31.7, b.c[1] + 2.2) < 3) return false;
           if (isOpenSite(b.c)) return false;
           if (isLandmarkSite(b.c[0], b.c[1])) return false;
+          if (isKeongSaikWedge(b.c[0], b.c[1])) return false;
           if (buddhaRing && pointInPoly(buddhaRing, b.c[0], b.c[1])) return false;
           if (keepRings.some((r) => pointInPoly(r, b.c[0], b.c[1]))) return false;
           if (b.n && /mariamman temple|jamae|chulia/i.test(b.n)) return false;
@@ -1354,6 +1440,17 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           .map(([, hh]) => ({ p: hh.p, h: 9, tint: '#f3efe6' }));
         const rings = buildPlainBuildings(scene, [...list, ...heroList]);
         for (const r of rings) replaced.push(r);
+        // Chinatown Complex: its front on Kreta Ayer Square (patchwork squares, wavy canopy, name board)
+        const ctc = list.find((b) => b.n === 'Chinatown Complex');
+        if (ctc) buildChinatownComplexFront(scene, ctc.p, 16.5, (r) => registerBuildingPoly(r, 'chinatownComplex'));
+        // the Tong Ah Building (36 Keong Saik Rd): collides on its room behind the arcade and its columns
+        const ksw = data.buildings.find((b) => b.p.length >= 3 && isKeongSaikWedge(b.c[0], b.c[1]));
+        if (ksw) {
+          for (let i = buildingPolys.length - 1; i >= 0; i--) if (buildingPolys[i].p === ksw.p) buildingPolys.splice(i, 1);
+          polyGridDirty = true;
+          buildKeongSaikWedge(scene, ksw.p, (r) => registerBuildingPoly(r, 'keongSaikWedge'));
+          replaced.push(ksw.p);
+        }
       }
       // Maxwell MRT exits, vent building, lawn, linkway (landmarks.ts): clip the tiles under them
       await buildStep(0.35, 'Building the landmarks');
@@ -1451,6 +1548,34 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // Tokio Marine Centre stands on raking columns over an open plaza: its base is built in
       // civicLandmarks.ts, so it gets no podium block (its tiles are still cut below 8 m)
       buildPlainBuildings(scene, podiums.filter((b) => b.n !== 'Tokio Marine Centre').map((b) => ({ p: b.p, h: bigPodium(b) ? 16.6 : 7.8, podium: true, n: b.n, s: b.s, c: b.c })));
+      // No-tiles skyline (skyline.ts): massing for the towers kept as tiles, on top of their podium,
+      // and for everything past the procedural town's edge. Shown only when the tiles are off.
+      {
+        const podiumH = new Map(podiums.filter((b) => b.n !== 'Tokio Marine Centre').map((b) => [b, bigPodium(b) ? 16.6 : 7.8] as const));
+        const shopSrc = new Set(shopLayer.replacedSrc);
+        const heroRings = Object.values(data.heroes).map((hh) => hh.p);
+        const sky: SkylineInput[] = [];
+        for (const b of data.buildings) {
+          if (b.p.length < 3 || plainSrc.has(b.p) || shopSrc.has(b.p)) continue;
+          // Blk 333 Kreta Ayer Rd (19 storeys, 1981; HDB Property Information, data to 2025-12-31) still
+          // stands: the scan shows it under works (crane, hoarding) and is clipped there, so the block
+          // is built here whether or not the tiles are on
+          if (isOpenSite(b.c)) {
+            if (SKY_INFO.get(b)?.kind === 'hdb') sky.push({ p: b.p, h: b.h, base: 0, kind: 'hdb', label: SKY_INFO.get(b)!.label, always: true });
+            continue;
+          }
+          const far = Math.hypot(b.c[0], b.c[1]) > PLAIN_RADIUS;
+          if (!far && !tallKept.includes(b)) continue;
+          const m = worldToMaxwellLocalXZ(b.c[0], b.c[1]);
+          if (Math.abs(m.lx) < 23 && Math.abs(m.lz) < 43) continue;
+          if (isLandmarkSite(b.c[0], b.c[1])) continue;
+          if (heroRings.some((r) => pointInPoly(r, b.c[0], b.c[1]))) continue;
+          const info = SKY_INFO.get(b);
+          const kind: SkyKind = info?.kind === 'pinnacle' ? 'pinnacle' : info?.kind === 'hdb' ? 'hdb' : b.s === 'cbd' ? 'office' : b.h > 30 ? 'block' : 'low';
+          sky.push({ p: b.p, h: b.h, base: podiumH.get(b) ?? 0, kind, label: info?.label });
+        }
+        buildSkyline(scene, sky);
+      }
       // Mondrian Duxton: the rain tree at its foot on Duxton Hill (Street View heading 190) and the
       // old shophouse fronts reach 10-25 m into the outline's pad, and were left as torn shards
       // hanging over the rebuilt street. Outside a 1.75 m skin round its walls (1.5 mask texels)
@@ -1631,6 +1756,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const spawnLtaCobraLamp = (x: number, z: number, roadFaceYaw: number) => {
         const lg = new THREE.Group();
+        lg.name = 'streetLamp';
         lg.position.set(x, 0.12, z);
         lg.rotation.y = roadFaceYaw;
 
@@ -1674,6 +1800,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // Helper 2: Authentic Chinatown Conservation S-Scroll Hanging Carriage Lantern (02_south_bridge_ne.jpg top-right!)
       const spawnChinatownCarriageLamp = (x: number, z: number, roadFaceYaw: number) => {
         const lg = new THREE.Group();
+        lg.name = 'streetLamp';
         lg.position.set(x, 0.12, z);
         lg.rotation.y = roadFaceYaw;
 
@@ -1728,6 +1855,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       const spawnPhotorealisticAngsanaTree = (tx: number, tz: number, scale = 1.0, seed = 0) => {
         if (surveyCovers(tx, tz)) return; // the NParks survey plants the real trees here
         const tg = new THREE.Group();
+        tg.name = 'angsanaTree';
         tg.position.set(tx, 0.12, tz);
         tg.rotation.y = seed * 2.1;
         tg.scale.setScalar(scale);
@@ -1960,9 +2088,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // standing (see refitSpinePaths)
       if (kerbs) refitSpinePaths(street.onCarriageway, isPointBlocked, kerbIslands);
       // Collision audit (props/barrierAudit.ts): outlines with nothing drawn on them stop blocking the
-      // player now that every placement pass has used them. The open construction site is bare paving
-      // in the scan; landmark sites collide on their rebuilt geometry.
-      for (const b of buildingPolys) if (b.src === 'openSite' || b.src === 'landmarkSite') b.off = true;
+      // player now that every placement pass has used them. Landmark sites collide on their rebuilt
+      // geometry; the Kreta Ayer Rd site keeps its outline, as Blk 333 is built on it (skyline.ts).
+      for (const b of buildingPolys) if (b.src === 'landmarkSite') b.off = true;
     })
     .catch((err) => {
       console.error('Failed to build real Chinatown street layer:', err);
@@ -1972,6 +2100,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     colliders,
     isPointBlocked: (x: number, z: number, pad: number) => isPointBlocked(x, z, pad),
     isCarBlocked,
+    carSurfaceAt,
+    addCarHole,
+    inCarHole,
     colliderTagsAt,
     collidersNear,
     colliderRings,
@@ -1986,6 +2117,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     lanternMaterial,
     skyscraperMaterials,
     steamParticles,
+    get maxwellStallLod() {
+      return maxwellOut.stallLod ?? null;
+    },
     trafficPaths,
     busStops: builtBusStops,
     strollerPaths,

@@ -32,6 +32,16 @@ Built for **JustBuildLah with Gemini 4** (Prompt Builders track).
 | Spoken replies (text to speech) | `gemini-3.8-flash-tts` | `POST /api/tts` |
 | Real-time voice sessions | `gemini-4-live` | `GET /api/live-token` (ephemeral token; the key never reaches the browser) |
 
+When Gemini is unavailable (out of credit, rate-limited, no key or a rejected key), the game keeps working. The server trips a five-minute circuit breaker, and every Gemini route answers `{ "unavailable": true }` at once. `/api/status` reports `aiAvailable: false`, rechecked with one tiny call at most every five minutes. In the game:
+
+- **Voice:** lines play from the server or device cache if they were voiced before; otherwise they stay silent behind the subtitle. There is never a browser speech-synthesis voice.
+- **Speaking:** an attempt is accepted and counts, with a small "Voice check offline" note. No mission waits on the voice check.
+- **NPC replies:** people say one friendly line.
+- **Live Call:** the phone app is hidden.
+- **Postcard and imagine-word:** these routes answer `unavailable`.
+
+`tests/ai_offline_check.mjs` covers all of this against a server started with `GEMINI_API_KEY=invalid`.
+
 The world also uses the Google Maps Platform: Photorealistic 3D Tiles for the buildings, plus Static Maps and Street View for the minimap.
 
 ## Architecture

@@ -1,14 +1,22 @@
 import * as THREE from 'three';
+import { clutterLayer } from './props/clutter';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { leafCardMaterial, shrubClump } from './foliage';
-import { clayRoofMaterial, dayBounce, FACADE_NIGHT, interiorMaterial, louvreLeafGeometry, paintBackWall, peranakanTiles, plasterize, pollNight } from './facadeKit';
+import { clayRoofMaterial, dayBounce, FACADE_LATE, FACADE_NIGHT, FACADE_TIME, interiorMaterial, louvreLeafGeometry, paintBackWall, peranakanTiles, plasterize, pollNight } from './facadeKit';
 import type { UnitLook } from './shopfrontData';
 import { buildCornerFeatures } from './cornerFeatures';
 import { claimShopfront } from '../interiors/registry';
+import { reportShopOpening, resetShopOpenings, shopRoomsEnabled } from './shopRooms/openings';
 import { BUILDING_LINE_TABLE } from './buildingLinesData';
 import { URA_UNIT_RINGS } from './shopfrontUnitsData';
-import { brickMaterial, BRICK_TILE_H, BRICK_TILE_W, nearestWallLook, tilesAt, buildingWallLook } from './shopfrontArt';
-import { BLADE_COLS, BLADE_TILE, bladeRows, buildAwningMesh, buildInteriorAtlas, buildInteriorMidAtlas, queueAwning, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getUnitLook, getShopForUnit, interiorSlot, UNIT_LOG, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
+import { brickMaterial, BRICK_TILE_H, BRICK_TILE_W } from './shopfrontArt';
+import { Pen, paint } from './facades/geo';
+import { pier } from './facades/ffw';
+import { buildAwnings, queueAwning } from './facades/awnings';
+import { PART_FAR, partGeometry, type PartName } from './facades/parts';
+import { buildUnitUpper, LIT_WINDOWS, type UnitSinks } from './facades/unit';
+import { heroSpecsForFront, rearSpec, specForUnit, streetAwning, styleFor } from './facades/specs';
+import { BLADE_COLS, BLADE_TILE, bladeRows, buildInteriorAtlas, buildInteriorMidAtlas, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getShopForUnit, interiorSlot, UNIT_LOG, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
 
 // Procedural Singapore Chinatown shophouse layer drawn on real OSM footprints.
 // Replaces the soft Google photogrammetry for low-rise buildings with crisp, GTA-style facades.
@@ -135,6 +143,9 @@ class Bucket {
   nor: number[] = [];
   uv: number[] = [];
   col: number[] = [];
+  /** Five-foot-way clutter id of each vertex (props/clutter.ts; -1 = fixed geometry). */
+  items: number[] = [];
+  item = -1;
   private c: [number, number, number] = [1, 1, 1];
   setColor(c: THREE.Color | string) {
     const cc = typeof c === 'string' ? new THREE.Color(c) : c;
@@ -146,6 +157,12 @@ class Bucket {
     this.nor.push(n[0], n[1], n[2]);
     this.uv.push(u, v);
     this.col.push(this.c[0], this.c[1], this.c[2]);
+    // tags are only kept once a bucket has some clutter (others stay untagged: no per-vertex cost)
+    if (this.item >= 0 || this.items.length) {
+      const nv = this.pos.length / 3;
+      while (this.items.length < nv - 1) this.items.push(-1);
+      this.items.push(this.item);
+    }
   }
   /** Quad p0..p3 (in order around the face). Winding is fixed so the face looks along n. */
   quad(p: V3[], n: V3, uv: [number, number][] = [[0, 0], [1, 0], [1, 1], [0, 1]]) {
@@ -238,7 +255,7 @@ class Bucket {
    * Same triangles, split into square ground cells (by triangle centroid) so each chunk has a tight
    * bounding sphere: the renderer then frustum-culls them for the camera and the sun's shadow map.
    */
-  buildChunks(withColor: boolean, cell: number): { geo: THREE.BufferGeometry; minX: number; maxX: number; minZ: number; maxZ: number }[] {
+  buildChunks(withColor: boolean, cell: number): { geo: THREE.BufferGeometry; minX: number; maxX: number; minZ: number; maxZ: number; items?: Int32Array }[] {
     const P = this.pos;
     const nTri = P.length / 9;
     if (!nTri) return [];
@@ -251,10 +268,12 @@ class Bucket {
       if (!l) cells.set(k, (l = []));
       l.push(t);
     }
-    const out: { geo: THREE.BufferGeometry; minX: number; maxX: number; minZ: number; maxZ: number }[] = [];
+    const out: { geo: THREE.BufferGeometry; minX: number; maxX: number; minZ: number; maxZ: number; items?: Int32Array }[] = [];
+    const tagged = this.items.some((i) => i >= 0);
     for (const tris of cells.values()) {
       const n = tris.length * 3;
       const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+      const its = tagged ? new Int32Array(n) : undefined;
       const col = withColor ? new Float32Array(n * 3) : null;
       let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
       let v = 0;
@@ -268,6 +287,7 @@ class Bucket {
           }
           uv[v * 2] = this.uv[src * 2];
           uv[v * 2 + 1] = this.uv[src * 2 + 1];
+          if (its) its[v] = this.items[src] ?? -1;
           const x = pos[v * 3], z = pos[v * 3 + 2];
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
@@ -281,7 +301,7 @@ class Bucket {
       g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       if (col) g.setAttribute('color', packColors(col));
       g.computeBoundingSphere();
-      out.push({ geo: g, minX, maxX, minZ, maxZ });
+      out.push({ geo: g, minX, maxX, minZ, maxZ, items: its && its.some((i) => i >= 0) ? its : undefined });
     }
     return out;
   }
@@ -550,6 +570,8 @@ export async function buildShophouseLayer(
   pause?: (frac: number) => Promise<void>
 ): Promise<ShophouseLayerResult> {
   ffwLights.length = 0;
+  LIT_WINDOWS.length = 0;
+  resetShopOpenings();
   SHOP_SIGNS.length = 0;
   resetShopAssignment();
   const replaced: Ring[] = [];
@@ -639,12 +661,19 @@ export async function buildShophouseLayer(
   const floorB = [new Bucket(), new Bucket(), new Bucket(), new Bucket()];
   const plasterB = new Bucket(); // vertex coloured: columns, beams, ceilings, side walls, ledges, parapets
   const propB = new Bucket(); // vertex coloured furniture, pots, AC units
+  /** Five-foot-way clutter the car can knock over (props/clutter.ts): tag the triangles built until the next call. */
+  const tagItem = (x?: number, z?: number, r = 0.4, keep = 0.96, color = 0x777777) => {
+    const id = x === undefined || z === undefined ? -1 : clutterLayer.register(x, z, r, keep, color);
+    propB.item = id;
+    goodsB.item = id;
+  };
   const acB = new Bucket(); // AC units on upper floors: same material as props, but never distance-hidden
   const lanternB = new Bucket(); // emissive lanterns
   const detailB = new Bucket(); // plaster friezes + vertical signboards (details atlas)
   const roofTileB = new Bucket();
   const roofFlatB = new Bucket();
   const glassRoomB = new Bucket(); // interior-mapped upper-floor glass (colour = room code)
+  const backlitB = new Bucket(); // backing behind shut louvres of lit rooms (uv = light kind, seed)
   const glassShopB = new Bucket(); // interior-mapped glazed shopfronts
   const openShopB = new Bucket(); // interior-mapped open shopfronts (no glass)
   const tileB = new Bucket(); // Peranakan glazed tiles
@@ -653,6 +682,26 @@ export async function buildShophouseLayer(
   const tubeB = new Bucket(); // emissive tube lights and lamp lenses
   const leaves: { m: THREE.Matrix4; c: THREE.Color; x: number; z: number }[] = [];
   const potShrubs: { g: THREE.BufferGeometry; x: number; z: number }[] = []; // leaf-card shrubs in pots
+  // facade system (src/game/facades): fine relief is left out on the low tier
+  const lowTier = (() => {
+    try {
+      const q = new URLSearchParams(location.search);
+      const t = q.get('tier') ?? q.get('gfx') ?? (localStorage.getItem('zb.gfx') !== 'auto' ? localStorage.getItem('zb.gfx') : null);
+      if (t && t !== 'auto') return t === 'low';
+      return (localStorage.getItem('zb.gfx.auto') ?? '').startsWith('low');
+    } catch { return false; }
+  })();
+  const partInst = new Map<PartName, { m: number[]; c: number[] }[]>();
+  const unitSinks: UnitSinks = {
+    plaster: plasterB, trim: trimB, glass: glassRoomB, tile: tileB, backlit: backlitB, prop: propB,
+    plant: (x, y, z, size, seed) => potPlant(x, y, z, size, seed),
+    leaf: (m, c, x, z) => leaves.push({ m, c: c.clone(), x, z }),
+    part: (name, m, c) => {
+      let l = partInst.get(name);
+      if (!l) partInst.set(name, (l = []));
+      l.push({ m, c });
+    },
+  };
   const SHUTTER_COLS = ['#5a3b26', '#6b4a2e', '#7a5532', '#4e3424', '#634632', '#80603f', '#2f4a3a', '#34483c', '#3a4f42', '#5f625f', '#6f6c66', '#4c5250'];
 
   const CREAM = new THREE.Color('#f3ecdc');
@@ -744,7 +793,7 @@ export async function buildShophouseLayer(
     if (b.s !== 'shophouse' && Math.hypot(cx + 31.7, cz + 2.2) < 3) continue;
     const ring = cleanRing(b.p);
     if (ring.length < 3) continue;
-    // Ya Kun Kaya Toast (Erskine Rd) is a plain gable-ended block, built in cornerFeatures: claim the outline so nothing else builds there
+    // Ya Kuan Kaya Toast (Erskine Rd) is a plain gable-ended block, built in cornerFeatures: claim the outline so nothing else builds there
     if (Math.hypot(cx + 52.4, cz - 34.8) < 1.5) { replaced.push(ring); replacedSrc.push(b.p); colliders.push(ring); continue; }
     const area = Math.abs(ringArea(ring));
     if (area < 12) continue;
@@ -834,14 +883,22 @@ export async function buildShophouseLayer(
     const floorKind = ffwFloorKind(hash(bseed * 3.3));
     const bci = pickColour(cx, cz, bseed);
     place(cx, cz, -1, bci);
-    const surveyedWall = buildingWallLook(ring, cx, cz) ?? nearestWallLook(cx, cz); // side/end walls follow the surveyed fronts on this outline
-    const wallCol = surveyedWall ? new THREE.Color(surveyedWall) : facade(bci);
 
     // The two-storey Tanjong Pagar Rd row is the early type (Street View): no parapet on the street
     // front; the clay-tile roof runs down to a projecting eave over the cornice.
     let mainFront: Edge | null = null;
     for (const e of edges) if (e.kind === 'front' && (!mainFront || e.len > mainFront.len)) mainFront = e;
-    const eaves = floors === 1 && !!mainFront && /Tanjong Pagar Road/.test(mainFront.road);
+    const rowStyle = styleFor(mainFront?.road ?? '', floors, bseed);
+    const rowUniform = hash(bseed * 4.4) < 0.45; // a row repainted as one, or unit by unit
+    let rowHero: ReturnType<typeof heroSpecsForFront>[number];
+    if (mainFront) {
+      const m = mainFront, la = (m.bx - m.ax) * m.rx + (m.bz - m.az) * m.rz > 0;
+      rowHero = heroSpecsForFront([0, m.len], la ? m.ax : m.bx, la ? m.az : m.bz, m.rx, m.rz, m.nx, m.nz)[0];
+    }
+    const rowSpec = mainFront ? specForUnit(mainFront.road, floors, bseed, null, rowStyle, rowHero) : null;
+    const eaves = !!rowSpec && rowSpec.top === 'eave';
+    // side and end walls take the row's wall paint (colours come from the facade specs, never from the old street survey)
+    const wallCol = rowSpec ? new THREE.Color().setRGB(...paint(rowSpec.wall)) : facade(bci);
     const eaveEdge = (e: Edge) => eaves && e.kind === 'front' && e.nx * mainFront!.nx + e.nz * mainFront!.nz > 0.9;
     // real party walls met on the street fronts (URA plot boundaries): carried up through the roof as fire walls
     const partyLines: [number, number][] = [];
@@ -862,20 +919,19 @@ export async function buildShophouseLayer(
           plasterB.wall(e.ax, e.az, e.bx, e.bz, CEIL, GROUND_H, e.nx, e.nz);
           // exposed side/back elevation: windows from the upper atlas, ~5 m per bay
           const nb = Math.max(1, Math.round(e.len / 5));
-          // tint the painted elevation from its palette colour to the surveyed wall colour
-          if (surveyedWall) {
-            const base = facade(bci);
-            upperB.setColor(new THREE.Color(Math.min(2.5, wallCol.r / Math.max(0.02, base.r)), Math.min(2.5, wallCol.g / Math.max(0.02, base.g)), Math.min(2.5, wallCol.b / Math.max(0.02, base.b))));
-          } else upperB.setColor('#ffffff');
+          // side and rear elevations: plain rendered wall with shuttered openings, built like the fronts
+          {
+            const la = (e.bx - e.ax) * e.rx + (e.bz - e.az) * e.rz > 0;
+            const sx = la ? e.ax : e.bx, sz = la ? e.az : e.bz;
+            const penS = new Pen(sx, sz, e.rx, e.rz, e.nx, e.nz);
+            const PS = (s: number, t = 0): [number, number] => [sx + e.rx * s - e.nx * t, sz + e.rz * s - e.nz * t];
+            const rear = rearSpec(rowSpec ?? specForUnit('', floors, bseed, null, rowStyle), bseed + i * 3.1);
+            for (let k = 0; k < nb; k++) buildUnitUpper(unitSinks, { pen: penS, P: PS, s0: (e.len * k) / nb, s1: (e.len * (k + 1)) / nb, y0: GROUND_H, storey: FLOOR_H, floors, frieze: FRIEZE_H, spec: rear, seed: bseed * 1.7 + i * 9.1 + k * 3.3, detail: lowTier ? 0 : 1, endL: false, endR: false, plain: true });
+          }
           for (let k = 0; k < nb; k++) {
             const t0 = k / nb, t1 = (k + 1) / nb;
             const x0 = e.ax + (e.bx - e.ax) * t0, z0 = e.az + (e.bz - e.az) * t0;
             const x1 = e.ax + (e.bx - e.ax) * t1, z1 = e.az + (e.bz - e.az) * t1;
-            for (let f = 0; f < floors; f++) {
-              const idx = bci * 2 + (f % 2);
-              const [u0, v0, u1, v1] = tileUV(idx % 8, Math.floor(idx / 8), 8, 8);
-              upperB.wall(x0, z0, x1, z1, GROUND_H + f * FLOOR_H, GROUND_H + (f + 1) * FLOOR_H, e.nx, e.nz, [u0, v0, u1, v1]);
-            }
             // rear/side elevations carry most of the AC condensers
             if (hash(bseed + i * 3.7 + k * 1.3) < 0.55) {
               const f = Math.floor(hash(bseed + k * 9.1 + i) * floors);
@@ -939,11 +995,11 @@ export async function buildShophouseLayer(
         buildFront(e, ia, ib, i);
       }
       // frieze band (fronts paint theirs per unit), moulded cornice, parapet with coping
-      if (e.kind !== 'front') {
-        plasterB.setColor(e.kind === 'party' ? mixc(wallCol, CREAM, 0.35).multiplyScalar(0.92) : mixc(wallCol, CREAM, 0.5));
+      if (e.kind === 'party') {
+        plasterB.setColor(mixc(wallCol, CREAM, 0.35).multiplyScalar(0.92));
         plasterB.wall(e.ax, e.az, e.bx, e.bz, top, top + FRIEZE_H, e.nx, e.nz);
       }
-      if (e.kind !== 'party') cornice(e.ax, e.az, e.bx, e.bz, e.nx, e.nz, top + FRIEZE_H);
+      if (e.kind === 'exposed') cornice(e.ax, e.az, e.bx, e.bz, e.nx, e.nz, top + FRIEZE_H); // fronts carry their own, unit by unit
       if (eaveEdge(e)) continue; // eaves front: the roof sits on the cornice
       plasterB.setColor(e.kind === 'party' ? mixc(wallCol, CREAM, 0.35).multiplyScalar(0.92) : mixc(wallCol, CREAM, 0.25));
       plasterB.wall(e.ax, e.az, e.bx, e.bz, top + FRIEZE_H, top + PARAPET_TOP, e.nx, e.nz);
@@ -956,6 +1012,7 @@ export async function buildShophouseLayer(
       const leftIsA = (e.bx - e.ax) * e.rx + (e.bz - e.az) * e.rz > 0;
       const Lx = leftIsA ? e.ax : e.bx, Lz = leftIsA ? e.az : e.bz;
       const L = e.len;
+      const pen = new Pen(Lx, Lz, e.rx, e.rz, e.nx, e.nz);
       const P = (s: number, t = 0): [number, number] => [Lx + e.rx * s - e.nx * t, Lz + e.rz * s - e.nz * t];
       const sOf = (p: [number, number]) => (p[0] - Lx) * e.rx + (p[1] - Lz) * e.rz;
       const sa = sOf(ia), sb = sOf(ib);
@@ -970,6 +1027,7 @@ export async function buildShophouseLayer(
       const unitShops: number[] = [];
       const bounds: number[] = nUnits ? [...spans.map((u) => u.s0), L] : [0, L];
       if (nUnits) for (const u of spans) if (u.wallL) { partyLines.push(P(u.s0)); partyNormals.push([e.nx, e.nz]); }
+      const heroSpecs = heroSpecsForFront(bounds, Lx, Lz, e.rx, e.rz, e.nx, e.nz);
       let grpPlot = -2, grpCi = bci;
       const flUV = (x: number, z: number): [number, number] => [((x - Lx) * e.rx + (z - Lz) * e.rz) / 0.8, ((x - Lx) * -e.nx + (z - Lz) * -e.nz) / 0.8];
 
@@ -1009,8 +1067,12 @@ export async function buildShophouseLayer(
         place(mid[0], mid[1], hasShop ? shop : -1, ci);
         if (hasShop) { const lg = UNIT_LOG[logAt[k]]; lg.b = bi; lg.w = Math.round(w * 100) / 100; lg.ura = plot; lg.L = Math.round(L * 10) / 10; lg.k = k; }
         if (hasShop && signShop >= 0) SHOP_SIGNS.push({ x: mid[0], z: mid[1], nx: e.nx, nz: e.nz, shop: signShop });
-        const look = getUnitLook(mid[0], mid[1], e.nx, e.nz, w / 2); // real facade colours / canopy from Street View
-        const fcol = look?.wall ? new THREE.Color(look.wall) : facade(ci);
+        // The unit's facade spec (src/game/facades): hero rows first, then the row's style and street palette.
+        // The older street survey (UNIT_LOOKS) is no longer read here: colours come from dated Commons photos only.
+        const look = null as UnitLook | null;
+        const spec = specForUnit(e.road, floors, rowUniform ? bseed : useed, null, rowStyle, heroSpecs[k]);
+        spec.top = eaves ? 'eave' : spec.top === 'eave' ? 'parapet' : spec.top;
+        const fcol = new THREE.Color().setRGB(...paint(spec.wall));
         const entry = SHOPS[signShop];
         unitShops.push(-1); // no invented vertical signboards
 
@@ -1027,8 +1089,8 @@ export async function buildShophouseLayer(
           const [b0x, b0z] = P(s0, BEAM_D), [b1x, b1z] = P(s1, BEAM_D);
           plasterB.wall(b0x, b0z, b1x, b1z, BEAM_B, CEIL, -e.nx, -e.nz);
         }
-        // fascia front face
-        plasterB.setColor(mixc(fcol, CREAM, 0.45));
+        // fascia front face, in the wall paint
+        plasterB.setColor(fcol);
         const [f0x, f0z] = P(s0), [f1x, f1z] = P(s1);
         plasterB.wall(f0x, f0z, f1x, f1z, D > 0 ? BEAM_B : CEIL, GROUND_H, e.nx, e.nz);
 
@@ -1053,7 +1115,7 @@ export async function buildShophouseLayer(
               propB.box(hx, CEIL - 0.42, hz, c1 - c0 - 0.1, 0.24, 0.32, e.rx, e.rz);
             }
           } else if (hasShop) {
-            shopfront(e, P, c0, c1, s0, w, shop, useed, D);
+            shopfront(e, P, c0, c1, s0, w, shop, useed, D, { ring, sign: signShop >= 0 ? SHOP_SIGNS.length - 1 : -1, signEntry: entry });
           } else {
             plasterB.setColor(mixc(fcol, CREAM, 0.3));
             plasterB.wall(q0x, q0z, q1x, q1z, 0, CEIL, e.nx, e.nz);
@@ -1065,14 +1127,18 @@ export async function buildShophouseLayer(
         // --- shop name, mounted where Street View shows it (entry.signMount). Real shophouses carry no name on
         // the tile canopy, pilaster faces or upper floors: by default it is a board over the doors inside the
         // five-foot way, or the awning valance where there is an awning; 'facade' boards only where surveyed.
-        let awningCol = entry.awning || ((look?.canopy === 'metal' || look?.canopy === 'fabric') ? look.canopyColor || '#5f6468' : look?.fabric);
-        const mounts = new Set((entry.signMount ?? (awningCol && entry.real ? 'awning' : 'inner')).split('+'));
-        if (mounts.has('awning') && !awningCol && hasShop && entry.real) awningCol = entry.bg;
+        // Awnings: a hero unit's own, else by the street's habit in dated photos (specs.ts streetAwning).
+        const awn = spec.awning !== undefined ? spec.awning : hasShop ? streetAwning(e.road, useed) : null;
+        let awningCol: string | undefined = awn?.color;
+        const mounts = new Set((entry.signMount ?? 'inner').split('+'));
+        if (!awn && mounts.delete('awning')) mounts.add('inner');
         // Kreta Ayer core: no sloped canvas awnings (the upper floor already shades the five-foot way).
         // Shops there hang roll-down bamboo chicks or PVC sun blinds at the column line, and the name
         // goes on the board over the doors instead of a valance.
         const [umx, umz] = P((s0 + s1) / 2, 0);
-        const blind: 'bamboo' | 'pvc' | undefined = awningCol && look?.canopy !== 'metal' && inChinatownCore(umx, umz) ? (hash(useed * 3.3) < 0.55 ? 'bamboo' : 'pvc') : undefined;
+        // (roll-down bamboo and PVC blinds stay available in awnings.ts, but no dated photo of these streets shows one yet)
+        const blind = undefined as 'bamboo' | 'pvc' | undefined;
+        void umx; void umz;
         if (blind) {
           if (mounts.delete('awning')) mounts.add('inner');
           awningCol = D > 0 ? (blind === 'bamboo' ? ['#b8975e', '#a88552', '#c2a46c'][Math.floor(hash(useed * 5.1) * 3)] : ['#3d6b55', '#3f5f86', '#6f7a74'][Math.floor(hash(useed * 7.9) * 3)]) : undefined;
@@ -1134,52 +1200,29 @@ export async function buildShophouseLayer(
             const drop = 0.7 + hash(useed * 9.7) * 0.9;
             queueAwning({ ax: b0x, az: b0z, bx: b1x, bz: b1z, ox: e.nx, oz: e.nz, y: BEAM_B - 0.02, depth: 0.04, drop, color: awningCol, blind });
           } else {
-            const aText = entry.awningText ?? look?.awningText ?? (named && mounts.has('awning') ? entry.en || entry.cn : undefined);
-            queueAwning({ ax: a0x, az: a0z, bx: a1x, bz: a1z, ox: e.nx, oz: e.nz, y: yA, depth: 1.5, drop: 0.55, color: awningCol, text: aText ?? undefined, fg: entry.real ? entry.fg : undefined });
+            const aText = awn?.text ?? (named && mounts.has('awning') ? entry.en || entry.cn : undefined);
+            queueAwning({ ax: a0x, az: a0z, bx: a1x, bz: a1z, ox: e.nx, oz: e.nz, y: yA, depth: 1.5, drop: 0.55, color: awningCol, text: aText ?? undefined, fg: awn?.fg, kind: awn?.kind, stripe: awn?.stripe });
           }
         }
 
         // --- upper storeys of this unit
-        for (let f = 0; f < floors; f++) {
-          upperStorey(e, P, s0, s1, f, floors, ci, useed, fcol, look);
-          if (f > 0) {
-            // string course between upper floors
-            plasterB.setColor(CREAM);
-            const [a0x, a0z] = P(s0, -0.06), [a1x, a1z] = P(s1, -0.06);
-            const y = GROUND_H + f * FLOOR_H;
-            plasterB.wall(a0x, a0z, a1x, a1z, y - 0.06, y + 0.06, e.nx, e.nz);
-            plasterB.flat([P(s0), P(s1), P(s1, -0.06), P(s0, -0.06)], y + 0.06, true);
-          }
-        }
-        // plaster frieze under the top cornice
         {
-          const fr = Math.floor(hash(useed * 2.7 + ci) * 16);
-          const [u0, v0, u1, v1] = tileUV(fr % 2, Math.floor(fr / 2), 2, 16);
-          detailB.wall(f0x, f0z, f1x, f1z, top, top + FRIEZE_H, e.nx, e.nz, [u0, v0, u1, v1]);
-        }
-        // projecting cornice over the five-foot way, then a ledge with plants
-        plasterB.setColor(CREAM);
-        {
-          const [a0x, a0z] = P(s0, -0.22), [a1x, a1z] = P(s1, -0.22);
-          plasterB.wall(a0x, a0z, a1x, a1z, GROUND_H - 0.02, GROUND_H + 0.2, e.nx, e.nz);
-          plasterB.flat([P(s0), P(s1), P(s1, -0.22), P(s0, -0.22)], GROUND_H + 0.2, true);
-          plasterB.flat([P(s0), P(s1), P(s1, -0.22), P(s0, -0.22)], GROUND_H - 0.02, false);
+          // upper storeys from the unit's facade spec (src/game/facades): hero rows first, then the row's style
+          const endOf = (adj: Edge) => adj.kind !== 'party' && adj.nx * e.nx + adj.nz * e.nz < 0.7;
+          buildUnitUpper(unitSinks, {
+            pen, P, s0, s1, y0: GROUND_H, storey: FLOOR_H, floors, frieze: FRIEZE_H, spec, seed: useed, detail: lowTier ? 0 : 1,
+            endL: k === 0 && endOf(leftAdj), endR: k === bounds.length - 2 && endOf(rightAdj),
+          });
+          void ci; void fcol;
         }
         if (!hasShop) continue;
 
-        // --- AC condenser on the facade
-        if (hash(useed * 6.1) < 0.15) {
-          const f = Math.floor(hash(useed * 7.7) * floors);
-          const sx = hash(useed * 8.3) < 0.5 ? s0 + 0.75 : s1 - 0.75;
+        // --- air-con condensers belong on the rear and side walls of conserved rows (as the dated photos of these
+        // fronts show); a rare one sits on a street front, low beside the party wall
+        if (hash(useed * 6.1) < 0.04) {
+          const sx = hash(useed * 8.3) < 0.5 ? s0 + 1.0 : s1 - 1.0;
           const [ax2, az2] = P(sx, -0.2);
-          const y = GROUND_H + f * FLOOR_H + 1.0;
-          propB.setColor('#d9dcdc');
-          propB.box(ax2, y, az2, 0.82, 0.34, 0.56, e.rx, e.rz);
-          propB.setColor('#555a5e');
-          const [g0x, g0z] = P(sx - 0.18, -0.375), [g1x, g1z] = P(sx + 0.18, -0.375);
-          propB.wall(g0x, g0z, g1x, g1z, y + 0.1, y + 0.46, e.nx, e.nz);
-          propB.setColor('#8a8f92');
-          propB.box(ax2, y - 0.05, az2, 0.9, 0.42, 0.05, e.rx, e.rz);
+          acUnit(ax2, GROUND_H + Math.floor(hash(useed * 7.7) * floors) * FLOOR_H + 0.34, az2, e.rx, e.rz, e.nx, e.nz);
         }
         // --- potted plants on the cornice ledge
         if (hash(useed * 9.7) < 0.2) {
@@ -1214,7 +1257,9 @@ export async function buildShophouseLayer(
             // A-frame menu board out by the column line
             const s = s1 - COL - 0.5;
             const [mx2, mz2] = P(s, 0.6);
+            tagItem(mx2, mz2, 0.35, 0.97, 0x6b5a44);
             goodsCard(mx2, mz2, e.rx, e.rz, gw, gh, kind);
+            tagItem();
             continue;
           }
           const reps = kind === 0 || kind === 1 ? Math.min(2, Math.floor((c1 - c0 - 1.6) / gw)) : 1;
@@ -1223,28 +1268,35 @@ export async function buildShophouseLayer(
             if (s - gw / 2 < c0) break;
             const depth = D - 0.32 - (kind === 2 || kind === 3 ? 0.2 : 0);
             const [x2, z2] = P(s, depth);
+            tagItem(x2, z2, Math.min(0.75, gw / 2), kind === 2 || kind === 3 ? 0.93 : 0.95, kind === 2 || kind === 3 ? 0x8a6a3c : 0x55585c);
             if (kind === 0 || kind === 1 || kind === 4) garmentRack(x2, z2, e.rx, e.rz, e.nx, e.nz, gw, gh, kind, useed + g * 3 + r);
             else if (kind === 2 || kind === 3) produceStand(x2, z2, e.rx, e.rz, gw, kind, useed + g * 5 + r);
             else goodsCard(x2, z2, e.rx, e.rz, gw, gh, kind);
+            tagItem();
             gs = s + gw / 2 + 0.15;
           }
           // keep the door free
           gs = Math.max(gs, (c0 + c1) / 2 + 0.7);
         }
         // kopitiam / restaurant tables & stools
-        if (entry.tables) {
+        // (a kopitiam with a real room sets out its own marble tables and stools: shopRooms/kopitiam.ts)
+        if (entry.tables && !(shopRoomsEnabled() && entry.front === 'kopitiam')) {
           const nt = w > 4.2 ? 2 : 1;
           for (let t = 0; t < nt; t++) {
             const s = s0 + (w * (t + 1)) / (nt + 1);
             const [tx, tz] = P(s, 0.95);
+            tagItem(tx, tz, 0.75, 0.94, 0xe8d9b5);
             table(tx, tz, useed + t, hash(useed + t * 3) < 0.5);
+            tagItem();
           }
           if (e.pedestrian) {
             // more tables out on the street
             for (let t = 0; t < nt; t++) {
               const s = s0 + (w * (t + 1)) / (nt + 1);
               const [tx, tz] = P(s, -1.6);
+              tagItem(tx, tz, 0.75, 0.94, 0xecebe6);
               table(tx, tz, useed + t + 9, true);
+              tagItem();
             }
           }
         }
@@ -1252,7 +1304,11 @@ export async function buildShophouseLayer(
         if (hash(useed * 5.3) < 0.5) {
           const s = hash(useed * 1.9) < 0.5 ? s0 + COL / 2 + 0.35 : s1 - COL / 2 - 0.35;
           const [px2, pz2] = P(s, 0.4);
+          // strap-leaved pots are all baked triangles and can be knocked over (leafy shrubs are separate clumps)
+          const strap = hash(useed * 3 * 5.9) < 0.55;
+          if (strap) tagItem(px2, pz2, 0.3, 0.97, 0xa8542f);
           potPlant(px2, FLOOR_Y, pz2, 0.8 + hash(useed * 4.4) * 0.6, useed * 3);
+          tagItem();
         }
         // letterbox and house-number plate by the door
         if (c1 - c0 > 1.6) {
@@ -1284,12 +1340,16 @@ export async function buildShophouseLayer(
         if (hash(useed * 12.3) < 0.1) {
           const bs = hash(useed * 4.9) < 0.5 ? s0 + COL / 2 + 1.0 : s1 - COL / 2 - 1.0;
           const [bx2, bz2] = P(bs, 0.62);
+          tagItem(bx2, bz2, 0.55, 0.96, 0x2b2d30);
           bicycle(bx2, bz2, e.rx, e.rz, ['#2b2d30', '#1f2a3a', '#5b6064', '#33403a', '#6e2a26', '#c9c6be'][Math.floor(hash(useed * 3.3) * 6)]);
+          tagItem();
         }
         // a stool and a crate by the door of older shops
         if (!entry.tables && hash(useed * 8.8) < 0.3) {
           const [sx2, sz2] = P(sIn(c1 - 0.6), D - 0.45);
+          tagItem(sx2, sz2, 0.22, 0.99, 0xd62828);
           stool(sx2, sz2, ['#d62828', '#1d4ed8', '#16a34a'][Math.floor(hash(useed) * 3)]);
+          tagItem();
         }
       }
 
@@ -1306,23 +1366,19 @@ export async function buildShophouseLayer(
           colKeys.add(kk);
           const ccol = mixc(wallCol, CREAM, 0.6);
           plasterB.setColor(ccol);
-          plasterB.box(qx, 0, qz, COL, COL, BEAM_B, e.rx, e.rz, false);
-          // moulded base: plinth + torus
-          plasterB.setColor(ccol.clone().multiplyScalar(0.8));
-          plasterB.box(qx, 0, qz, COL + 0.12, COL + 0.12, 0.3, e.rx, e.rz);
-          plasterB.setColor(ccol.clone().multiplyScalar(0.92));
-          plasterB.box(qx, 0.3, qz, COL + 0.06, COL + 0.06, 0.08, e.rx, e.rz);
+          pier(plasterB, trimB, qx, qz, e.rx, e.rz, COL / 2, BEAM_B, [ccol.r, ccol.g, ccol.b], [ccol.r, ccol.g, ccol.b], [ccol.r * 0.78, ccol.g * 0.78, ccol.b * 0.78], !lowTier);
+          // beam across the walkway ceiling from the pier to the shopfront wall
+          {
+            const [bx0, bz0] = P(sc, COL + (D - COL) / 2);
+            plasterB.setColor(mixc(CREAM, new THREE.Color('#d8d2c4'), 0.5).multiplyScalar(0.9));
+            plasterB.box(bx0, CEIL - 0.28, bz0, 0.26, D - COL, 0.28, e.rx, e.rz, false);
+            plasterB.flat([P(sc - 0.13, COL), P(sc + 0.13, COL), P(sc + 0.13, D), P(sc - 0.13, D)], CEIL - 0.28, false);
+          }
           // Peranakan glazed-tile dado on the street face of some columns
-          if (tilesAt(qx, qz, e.nx, e.nz) ?? hash(qx * 0.91 + qz * 1.37) < 0.45) {
+          if (hash(qx * 0.91 + qz * 1.37) < 0.18) {
             const [t0x, t0z] = P(sc - COL / 2 + 0.05, -0.004), [t1x, t1z] = P(sc + COL / 2 - 0.05, -0.004);
             tileB.wall(t0x, t0z, t1x, t1z, 0.42, 1.32, e.nx, e.nz, [0, 0, (COL - 0.1) / 0.15, 0.9 / 0.15]);
           }
-          // moulded capital: necking band, echinus, abacus
-          plasterB.setColor(CREAM);
-          plasterB.box(qx, BEAM_B - 0.5, qz, COL + 0.03, COL + 0.03, 0.05, e.rx, e.rz);
-          plasterB.box(qx, BEAM_B - 0.22, qz, COL + 0.06, COL + 0.06, 0.1, e.rx, e.rz);
-          plasterB.setColor(mixc(CREAM, ccol, 0.3));
-          plasterB.box(qx, BEAM_B - 0.12, qz, COL + 0.14, COL + 0.14, 0.12, e.rx, e.rz);
           // vertical signboard hung on the column face
           const vshop = unitShops[Math.min(k, unitShops.length - 1)];
           const vlist = vshop >= 0 ? VSIGN_FOR[SHOPS[vshop].kind] : undefined;
@@ -1429,7 +1485,7 @@ export async function buildShophouseLayer(
       if (ok && eaves) {
         // the slope carried 0.7 m past each eaves front, with a timber fascia board under its edge
         const g = rise / dPos;
-        const OV = 0.7;
+        const OV = 0.42;
         for (const e of edges) {
           if (!eaveEdge(e)) continue;
           const ha = hAt(e.ax, e.az), hb = hAt(e.bx, e.bz);
@@ -1443,7 +1499,10 @@ export async function buildShophouseLayer(
           for (const tri of up ? [[0, 1, 2], [0, 2, 3]] : [[0, 2, 1], [0, 3, 2]])
             for (const k of tri) roofTileB.vert(q[k], [nrm.x, nrm.y, nrm.z], uvOf(q[k])[0], uvOf(q[k])[1]);
           plasterB.setColor(new THREE.Color('#5a3a28'));
-          plasterB.wall(q[3][0], q[3][2], q[2][0], q[2][2], Math.min(ha, hb) - dy - 0.2, Math.min(ha, hb) - dy, e.nx, e.nz);
+          plasterB.wall(q[3][0], q[3][2], q[2][0], q[2][2], Math.min(ha, hb) - dy - 0.14, Math.min(ha, hb) - dy, e.nx, e.nz);
+          // eaves gutter hung on the fascia
+          plasterB.setColor(new THREE.Color('#d9d6cc'));
+          plasterB.box((q[3][0] + q[2][0]) / 2 + e.nx * 0.07, Math.min(ha, hb) - dy - 0.15, (q[3][2] + q[2][2]) / 2 + e.nz * 0.07, e.len, 0.13, 0.1, -e.rx, -e.rz, false);
         }
       }
       if (!ok) {
@@ -1517,14 +1576,6 @@ export async function buildShophouseLayer(
     colliders.push(inset.map(([x, z]) => [x, z] as [number, number]));
   }
 
-  // ------------------------------------------------------------ upper storeys in real geometry
-  /**
-   * One storey of one shophouse unit: plaster wall with real openings, 25 cm reveals, moulded
-   * architraves, sills and hoods, pilasters with capitals at the party walls, transom or arched
-   * fanlights, louvred timber shutters (instanced slat leaves) closed or folded back against the
-   * facade with glazed casements and an interior-mapped room behind, tile panels, vents,
-   * sill plants and the odd laundry pole.
-   */
   /** Pent roof of glazed (green) or clay tiles over the five-foot way, stepped courses with barrel rolls, eave board and brackets. */
   /** Ground floor as a plain rendered wall with one timber door (and louvred windows each side), or blank. */
   function doorWall(e: Edge, P: (s: number, t?: number) => [number, number], c0: number, c1: number, D: number, fcol: THREE.Color, look: UnitLook | null, door: boolean, useed: number) {
@@ -1633,286 +1684,12 @@ export async function buildShophouseLayer(
     }
     void useed;
   }
-  function upperStorey(e: Edge, P: (s: number, t?: number) => [number, number], s0: number, s1: number, f: number, floors: number, ci: number, useed: number, fcol: THREE.Color, look: UnitLook | null = null) {
-    const y0 = GROUND_H + f * FLOOR_H, y1 = y0 + FLOOR_H;
-    const nx = e.nx, nz = e.nz;
-    const W = s1 - s0;
-    const useedU = ci * 17 + Math.floor(useed) * 0.37; // unit-wide choices, same on both storeys
-    const style = Math.floor(hash(useedU + 4) * 4); // 0 Early, 1 First Transitional, 2 Late, 3 Art Deco
-    const wallC = look?.wall ? fcol.clone() : fcol.clone().offsetHSL(0, 0.05 + (hash(useed * 1.31) - 0.5) * 0.06, (hash(useed * 2.17) - 0.5) * 0.04);
-    const trimC = look?.trim ? new THREE.Color(look.trim) : hash(useedU + 1) < 0.65 ? mixc(CREAM, wallC, 0.15) : wallC.clone().multiplyScalar(0.9);
-    const shutC = look?.shutter ? new THREE.Color(look.shutter) : new THREE.Color(SHUTTER_COLS[Math.floor(hash(useedU + 2) * SHUTTER_COLS.length)]);
-    const pw = Math.min(0.38, W * 0.07);
-    const inner0 = s0 + pw, inner1 = s1 - pw, innerW = inner1 - inner0;
-    let n = style === 0 ? 2 : 3;
-    if (innerW < 3.1) n = 2;
-    if (innerW < 1.7) n = 1;
-    const ww = Math.min(n === 3 ? 0.82 : 1.0, innerW / (n + 0.7));
-    const wh = f === 0 ? 2.05 : 1.8;
-    const yS = y0 + (f === 0 ? 0.62 : 0.78);
-    const arched = style === 1 || (style === 2 && hash(useedU + 6) < 0.5);
-    const fanH = arched ? ww / 2 : 0.38;
-    const yTop = yS + wh + fanH + (arched ? 0 : 0.06);
-    const R = 0.24; // reveal depth
-    const gap = (innerW - n * ww) / (n + 1);
-    const wins: number[] = [];
-    for (let k = 0; k < n; k++) wins.push(inner0 + gap * (k + 1) + ww * k);
-    const W2 = (a: number, b: number, ya: number, yb: number, t = 0) => {
-      const [ax, az] = P(a, t), [bx, bz] = P(b, t);
-      if (look?.brick) brickB.wall(ax, az, bx, bz, ya, yb, nx, nz, [a / BRICK_TILE_W, ya / BRICK_TILE_H, b / BRICK_TILE_W, yb / BRICK_TILE_H]);
-      else plasterB.wall(ax, az, bx, bz, ya, yb, nx, nz);
-    };
-    // --- wall field with openings
-    plasterB.setColor(wallC);
-    W2(inner0, inner1, y0, yS);
-    W2(inner0, inner1, yTop, y1);
-    let prev = inner0;
-    for (const wx of wins) {
-      W2(prev, wx, yS, yTop);
-      prev = wx + ww;
-    }
-    W2(prev, inner1, yS, yTop);
-    // arched heads: spandrels between the arch and the opening's bounding box, plus the curved reveal
-    const ARC = 8;
-    const yC = yS + wh; // springing line
-    const arcPt = (wx: number, i: number) => {
-      const a = Math.PI - (i / ARC) * Math.PI;
-      return [wx + ww / 2 + Math.cos(a) * (ww / 2), yC + Math.sin(a) * (ww / 2)] as [number, number];
-    };
-    for (const wx of wins) {
-      if (!arched) continue;
-      for (let i = 0; i < ARC; i++) {
-        const [sa, ya] = arcPt(wx, i), [sb, yb] = arcPt(wx, i + 1);
-        plasterB.setColor(wallC);
-        const [ax, az] = P(sa), [bx, bz] = P(sb);
-        plasterB.quad([[ax, ya, az], [bx, yb, bz], [bx, yTop, bz], [ax, yTop, az]], [nx, 0, nz]);
-        // curved reveal strip
-        const [aix, aiz] = P(sa, R), [bix, biz] = P(sb, R);
-        const am = Math.PI - ((i + 0.5) / ARC) * Math.PI;
-        const dn = -Math.cos(am), dy = -Math.sin(am); // pointing into the opening
-        plasterB.setColor(wallC.clone().multiplyScalar(0.93));
-        plasterB.quad([[ax, ya, az], [bx, yb, bz], [bix, yb, biz], [aix, ya, aiz]], [e.rx * dn, dy, e.rz * dn]);
-        // archivolt moulding
-        trimB.setColor(trimC);
-        const am0 = Math.PI - (i / ARC) * Math.PI, am1 = Math.PI - ((i + 1) / ARC) * Math.PI;
-        const ro = ww / 2 + 0.11;
-        const [oa, ob] = [[wx + ww / 2 + Math.cos(am0) * ro, yC + Math.sin(am0) * ro], [wx + ww / 2 + Math.cos(am1) * ro, yC + Math.sin(am1) * ro]];
-        const [o0x, o0z] = P(oa[0], -0.045), [o1x, o1z] = P(ob[0], -0.045);
-        const [i0x, i0z] = P(sa, -0.045), [i1x, i1z] = P(sb, -0.045);
-        trimB.quad([[i0x, ya, i0z], [i1x, yb, i1z], [o1x, ob[1], o1z], [o0x, oa[1], o0z]], [nx, 0, nz]);
-        const [oo0x, oo0z] = P(oa[0]), [oo1x, oo1z] = P(ob[0]);
-        trimB.quad([[o0x, oa[1], o0z], [o1x, ob[1], o1z], [oo1x, ob[1], oo1z], [oo0x, oa[1], oo0z]], [-dn * e.rx, -dy, -dn * e.rz]);
-      }
-    }
-    // --- per window
-    const halfOpen = hash(useed * 3.1 + f * 7.7) < 0.4;
-    for (let k = 0; k < n; k++) {
-      const wx = wins[k];
-      const wa = wx, wb = wx + ww;
-      const openH = wh + (arched ? 0 : fanH + 0.06);
-      // straight reveals (jambs, head for square openings, sill)
-      plasterB.setColor(wallC.clone().multiplyScalar(0.9));
-      {
-        const [ax, az] = P(wa), [aix, aiz] = P(wa, R);
-        plasterB.wall(ax, az, aix, aiz, yS, yS + openH, e.rx, e.rz);
-        const [bx, bz] = P(wb), [bix, biz] = P(wb, R);
-        plasterB.wall(bx, bz, bix, biz, yS, yS + openH, -e.rx, -e.rz);
-        if (!arched) plasterB.flat([P(wa), P(wb), P(wb, R), P(wa, R)], yS + openH, false);
-        plasterB.flat([P(wa), P(wb), P(wb, R), P(wa, R)], yS, true);
-      }
-      // architrave: raised flat band round the opening
-      trimB.setColor(trimC);
-      const ab = 0.1, ap = 0.045;
-      const frame = (a: number, b: number, ya: number, yb: number) => {
-        const [cx2, cz2] = P((a + b) / 2, -ap / 2);
-        trimB.box(cx2, ya, cz2, b - a, ap, yb - ya, e.rx, e.rz);
-      };
-      frame(wa - ab, wa, yS, yS + openH);
-      frame(wb, wb + ab, yS, yS + openH);
-      if (!arched) {
-        frame(wa - ab, wb + ab, yS + openH, yS + openH + ab);
-        // moulded hood: two stepped projections
-        const [hx, hz] = P(wx + ww / 2, -0.09);
-        trimB.box(hx, yS + openH + ab, hz, ww + ab * 2 + 0.16, 0.18, 0.07, e.rx, e.rz);
-        const [h2x, h2z] = P(wx + ww / 2, -0.06);
-        trimB.setColor(trimC.clone().multiplyScalar(0.94));
-        trimB.box(h2x, yS + openH + ab + 0.07, h2z, ww + ab * 2 + 0.06, 0.12, 0.05, e.rx, e.rz);
-      } else {
-        // keystone
-        const [kx, kz] = P(wx + ww / 2, -0.04);
-        trimB.box(kx, yC + ww / 2 - 0.02, kz, 0.14, 0.08, 0.2, e.rx, e.rz);
-      }
-      // projecting sill with drip
-      trimB.setColor(trimC);
-      {
-        const [sx, sz] = P(wx + ww / 2, -0.06);
-        trimB.box(sx, yS - 0.07, sz, ww + 0.3, 0.12 + R * 0.0 + 0.0, 0.07, e.rx, e.rz);
-        const [sx2, sz2] = P(wx + ww / 2, -0.03);
-        trimB.setColor(trimC.clone().multiplyScalar(0.9));
-        trimB.box(sx2, yS - 0.16, sz2, ww + 0.16, 0.06, 0.09, e.rx, e.rz);
-      }
-      // panel under the window: glazed tiles (Late style) or a recessed plaster panel
-      if (style === 2 && hash(useedU + 12) < 0.6) {
-        const [t0x, t0z] = P(wa, -0.006), [t1x, t1z] = P(wb, -0.006);
-        tileB.wall(t0x, t0z, t1x, t1z, yS - 0.62, yS - 0.22, nx, nz, [0, 0, ww / 0.3, 0.4 / 0.3]);
-        trimB.setColor(trimC);
-        frame(wa - 0.04, wb + 0.04, yS - 0.66, yS - 0.62);
-      } else if (style !== 0 && f === 0) {
-        trimB.setColor(wallC.clone().multiplyScalar(1.04));
-        frame(wa, wb, yS - 0.6, yS - 0.56);
-        frame(wa, wb, yS - 0.3, yS - 0.26);
-        frame(wa, wa + 0.04, yS - 0.56, yS - 0.3);
-        frame(wb - 0.04, wb, yS - 0.56, yS - 0.3);
-      }
-      // fanlight: glass with glazing bars
-      const fanY = yS + wh;
-      const fanCode = new THREE.Color((10 + hash(useed * 5.1 + k) * 0.99) / 64, ww / 8, fanH / 8);
-      if (arched) {
-        glassRoomB.setColor(fanCode);
-        const [cxp, czp] = P(wx + ww / 2, 0.14);
-        for (let i = 0; i < ARC; i++) {
-          const [sa, ya] = arcPt(wx, i), [sb, yb] = arcPt(wx, i + 1);
-          const [ax, az] = P(sa, 0.14), [bx, bz] = P(sb, 0.14);
-          const tri: V3[] = [[cxp, fanY, czp], [ax, ya, az], [bx, yb, bz]];
-          const n3: V3 = [nx, 0, nz];
-          const uvs = [[ww / 2, 0], [sa - wa, ya - fanY], [sb - wa, yb - fanY]];
-          const e1 = [tri[1][0] - tri[0][0], tri[1][1] - tri[0][1], tri[1][2] - tri[0][2]];
-          const e2 = [tri[2][0] - tri[0][0], tri[2][1] - tri[0][1], tri[2][2] - tri[0][2]];
-          const cr = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
-          const ord = cr[0] * nx + cr[2] * nz >= 0 ? [0, 1, 2] : [0, 2, 1];
-          for (const q of ord) glassRoomB.vert(tri[q], n3, uvs[q][0], uvs[q][1]);
-        }
-        // radiating glazing bars
-        propB.setColor('#efe9dc');
-        for (let i = 1; i < 4; i++) {
-          const a = Math.PI - (i / 4) * Math.PI;
-          const ex = wx + ww / 2 + Math.cos(a) * ww * 0.5, ey = fanY + Math.sin(a) * ww * 0.5;
-          const [c0x, c0z] = P(wx + ww / 2, 0.12), [c1x, c1z] = P(ex, 0.12);
-          propB.quad([[c0x, fanY, c0z], [c1x, ey, c1z], [c1x + e.rx * 0.025, ey, c1z + e.rz * 0.025], [c0x + e.rx * 0.025, fanY, c0z + e.rz * 0.025]], [nx, 0, nz]);
-        }
-      } else {
-        const [g0x, g0z] = P(wa, 0.14), [g1x, g1z] = P(wb, 0.14);
-        glassRoomB.setColor(fanCode);
-        glassRoomB.wall(g0x, g0z, g1x, g1z, fanY + 0.06, fanY + 0.06 + fanH, nx, nz, [0, 0, ww, fanH]);
-        propB.setColor(style === 3 ? '#dcd8cf' : '#5a4632');
-        for (let gI = 1; gI < 4; gI++) {
-          const [bx2, bz2] = P(wa + (gI * ww) / 4, 0.12);
-          propB.box(bx2, fanY + 0.06, bz2, 0.03, 0.03, fanH, e.rx, e.rz);
-        }
-        const [tbx, tbz] = P(wx + ww / 2, 0.12);
-        propB.box(tbx, fanY - 0.01, tbz, ww, 0.06, 0.08, e.rx, e.rz); // transom rail
-      }
-      // shutters
-      const open = halfOpen && hash(useed * 7.3 + k * 1.9 + f) < 0.6;
-      const lc = shutC.clone().offsetHSL(0, 0, (hash(useed + k * 3.3 + f) - 0.5) * 0.05);
-      if (open) {
-        // glazed casement with an interior-mapped room behind
-        const [g0x, g0z] = P(wa, 0.17), [g1x, g1z] = P(wb, 0.17);
-        glassRoomB.setColor(new THREE.Color((Math.floor(hash(useed * 9.7 + k) * 60) + hash(useed * 2.9 + k * 1.3 + f) * 0.99) / 64, ww / 8, wh / 8));
-        glassRoomB.wall(g0x, g0z, g1x, g1z, yS, yS + wh, nx, nz, [0, 0, ww, wh]);
-        // casement frames: two leaves of 3 x 2 panes
-        propB.setColor('#4a3a2c');
-        for (const xs of [0, 0.5, 1]) {
-          const [mx2, mz2] = P(wa + ww * xs + (xs === 0 ? 0.025 : xs === 1 ? -0.025 : 0), 0.15);
-          propB.box(mx2, yS, mz2, 0.05, 0.04, wh, e.rx, e.rz);
-        }
-        for (const ys of [0, 0.33, 0.66, 1]) {
-          const [mx2, mz2] = P(wx + ww / 2, 0.15);
-          propB.box(mx2, yS + wh * ys - (ys === 1 ? 0.05 : ys === 0 ? 0 : 0.015), mz2, ww, 0.04, ys === 0 || ys === 1 ? 0.05 : 0.03, e.rx, e.rz);
-        }
-        // leaves folded back flat against the facade either side of the architrave
-        for (const side of [-1, 1]) {
-          const sA = side < 0 ? wa - ab - ww / 2 : wb + ab;
-          leaf(e, P, sA, sA + ww / 2, yS, yS + wh, -0.05, lc, side > 0);
-        }
-      } else {
-        // closed: dark backing (the room seen through the slats), leaves inside the reveal
-        const [d0x, d0z] = P(wa, 0.16), [d1x, d1z] = P(wb, 0.16);
-        plasterB.setColor(lc.clone().multiplyScalar(lc.getHSL({ h: 0, s: 0, l: 0 }).l > 0.6 ? 0.55 : 0.32)); // light louvres: the room behind reads mid-tone through them
-        plasterB.wall(d0x, d0z, d1x, d1z, yS, yS + wh, nx, nz);
-        leaf(e, P, wa, wa + ww / 2, yS, yS + wh, 0.07, lc, false);
-        leaf(e, P, wa + ww / 2, wb, yS, yS + wh, 0.07, lc, false);
-      }
-      // the odd pot plant on the sill
-      if (hash(useed * 4.7 + k * 2.3 + f * 1.1) < 0.22) {
-        const [px2, pz2] = P(wx + ww * (0.3 + hash(useed + k) * 0.4), -0.08);
-        potPlant(px2, yS, pz2, 0.32 + hash(useed * 1.9 + k) * 0.2, useed * 2 + k + f);
-      }
-    }
-    // --- vent grilles above Early-style windows
-    if (style === 0) {
-      for (const wx of wins) {
-        const vx2 = wx + ww / 2, vy = yTop + 0.25;
-        if (vy + 0.25 > y1 - 0.15) continue;
-        const [d0x, d0z] = P(vx2 - 0.25, 0.04), [d1x, d1z] = P(vx2 + 0.25, 0.04);
-        plasterB.setColor('#3a3836');
-        plasterB.wall(d0x, d0z, d1x, d1z, vy, vy + 0.22, nx, nz);
-        trimB.setColor(trimC);
-        for (let r = 0; r < 4; r++) {
-          const [rx2, rz2] = P(vx2, 0.0);
-          trimB.box(rx2, vy + 0.02 + r * 0.055, rz2, 0.5, 0.06, 0.02, e.rx, e.rz);
-        }
-      }
-    }
-    // --- party-wall pilasters with base and moulded capital
-    for (const [a, b] of [[s0, s0 + pw], [s1 - pw, s1]] as [number, number][]) {
-      plasterB.setColor(trimC);
-      const [cx2, cz2] = P((a + b) / 2, -0.04);
-      plasterB.box(cx2, y0, cz2, b - a, 0.08 + 0.0, FLOOR_H, e.rx, e.rz);
-      if (style !== 3) {
-        trimB.setColor(trimC.clone().multiplyScalar(0.95));
-        const [c3x, c3z] = P((a + b) / 2, -0.07);
-        trimB.box(c3x, y1 - 0.55, c3z, b - a + 0.06, 0.14, 0.08, e.rx, e.rz);
-        trimB.box(c3x, y1 - 0.47, c3z, b - a + 0.02, 0.1, 0.05, e.rx, e.rz);
-        const [c4x, c4z] = P((a + b) / 2, -0.1);
-        trimB.setColor(trimC);
-        trimB.box(c4x, y1 - 0.42, c4z, b - a + 0.1, 0.2, 0.1, e.rx, e.rz);
-        trimB.box(c3x, y0, c3z, b - a + 0.05, 0.14, 0.2, e.rx, e.rz);
-      } else {
-        // Art Deco fluting
-        trimB.setColor(trimC.clone().multiplyScalar(0.85));
-        for (let q = 1; q < 4; q++) {
-          const [fx, fz] = P(a + ((b - a) * q) / 4, -0.081);
-          trimB.box(fx, y0 + 0.5, fz, 0.02, 0.002, FLOOR_H - 1.0, e.rx, e.rz);
-        }
-      }
-      // Peranakan tile panel on the pilaster face of Late-style units
-      if (style === 2 && f === 0 && hash(useedU + 21) < 0.5) {
-        const [t0x, t0z] = P(a + 0.04, -0.082), [t1x, t1z] = P(b - 0.04, -0.082);
-        tileB.wall(t0x, t0z, t1x, t1z, y0 + 0.5, y0 + 1.7, nx, nz, [0, 0, (b - a - 0.08) / 0.15, 1.2 / 0.15]);
-      }
-    }
-    // --- laundry pole poking out of a top-floor window (a few units)
-    if (f === floors - 1 && hash(useed * 11.3) < 0.12 && n > 0) {
-      const wx = wins[Math.floor(hash(useed * 2.3) * n)] + ww / 2;
-      const yP = yS + wh * 0.62;
-      const [ax, az] = P(wx, 0.1), [bx, bz] = P(wx, -1.7);
-      propB.setColor('#b9a66a');
-      const L = 1.8, segs = 1;
-      void segs;
-      // bamboo pole: thin box along the outward normal
-      const mx2 = (ax + bx) / 2, mz2 = (az + bz) / 2;
-      propB.box(mx2, yP, mz2, 0.04, L, 0.04, e.rx, e.rz);
-      const cols = ['#f2f2f2', '#1d4ed8', '#d62828', '#f4a261', '#2a9d8f', '#e9e9e9', '#333'];
-      for (let c = 0; c < 4; c++) {
-        const t = 0.3 + c * 0.35;
-        const [cx2, cz2] = P(wx, -t);
-        propB.setColor(cols[Math.floor(hash(useed + c * 3.7) * cols.length)]);
-        const cw = 0.3, chh = 0.35 + hash(useed + c) * 0.3;
-        // hanging garment: a vertical quad across the pole, both faces
-        propB.wall(cx2 - e.rx * cw / 2, cz2 - e.rz * cw / 2, cx2 + e.rx * cw / 2, cz2 + e.rz * cw / 2, yP - chh, yP, nx, nz);
-        propB.wall(cx2 - e.rx * cw / 2, cz2 - e.rz * cw / 2, cx2 + e.rx * cw / 2, cz2 + e.rz * cw / 2, yP - chh, yP, -nx, -nz);
-      }
-    }
-    void W;
-  }
-
   /**
    * Ground-floor shopfront on the inset line: the painted transom band from the shop atlas on top, plaster
    * reveals, then either a glazed aluminium/timber shopfront or an open front under a roller-shutter
    * housing, with an interior-mapped shop (shelves, counter, tube-lit ceiling) in parallax behind.
    */
-  function shopfront(e: Edge, P: (s: number, t?: number) => [number, number], c0: number, c1: number, s0: number, w: number, shop: number, useed: number, D: number) {
+  function shopfront(e: Edge, P: (s: number, t?: number) => [number, number], c0: number, c1: number, s0: number, w: number, shop: number, useed: number, D: number, unit?: { ring: [number, number][]; sign: number; signEntry?: { kind: string; en?: string; cn?: string; bg: string; fg: string } }) {
     const entry = SHOPS[shop];
     const TB = 0.62;
     const yT = CEIL - TB;
@@ -1937,9 +1714,23 @@ export async function buildShophouseLayer(
     const open = ['kopitiam', 'restaurant', 'provision', 'herbs', 'hardware', 'joss', 'bakkwa', 'souvenir'].includes(entry.front);
     const code = new THREE.Color((interiorSlot(shop, useed) + hash(useed * 8.1) * 0.99) / 64, OW / 8, H / 8);
     const [g0x, g0z] = P(a, D + (open ? 0.05 : 0.02)), [g1x, g1z] = P(b, D + (open ? 0.05 : 0.02));
+    // A real room behind the opening (shopRooms/): lit 3D geometry and real people instead of the painted fill.
+    let room = -1;
+    if (unit) {
+      const pa = P(a, D), pb = P(b, D), ua = P(c0, D), ub = P(c1, D);
+      const lr = (pb[0] - pa[0]) * -nz + (pb[1] - pa[1]) * nx >= 0; // a -> b runs left to right as seen from the street
+      const se = unit.signEntry;
+      room = reportShopOpening({
+        p0: lr ? pa : pb, p1: lr ? pb : pa, u0: lr ? ua : ub, u1: lr ? ub : ua, nx, nz, floorY: FLOOR_Y, topY: yT,
+        kind: open ? 'open' : 'glass', walkway: Math.max(0, D), front: entry.front, trade: se?.kind ?? entry.kind, sign: unit.sign,
+        en: se?.en, cn: se?.cn, bg: se?.bg ?? entry.bg, fg: se?.fg ?? entry.fg, seed: useed, ring: unit.ring,
+      });
+    }
     if (open) {
-      openShopB.setColor(code);
-      openShopB.wall(g0x, g0z, g1x, g1z, FLOOR_Y, yT, nx, nz, [0, 0, OW, H]);
+      if (room < 0) {
+        openShopB.setColor(code);
+        openShopB.wall(g0x, g0z, g1x, g1z, FLOOR_Y, yT, nx, nz, [0, 0, OW, H]);
+      }
       // roller-shutter housing and guide rails
       propB.setColor('#7d8286');
       const [hx, hz] = P((a + b) / 2, D - 0.13);
@@ -1951,9 +1742,12 @@ export async function buildShophouseLayer(
       }
       // bare tube light just inside the opening
       const [lx, lz] = P((a + b) / 2, D + 0.4);
-      tubeB.setColor('#ffffff');
-      tubeB.box(lx, yT - 0.06, lz, Math.min(1.2, OW * 0.6), 0.05, 0.05, e.rx, e.rz);
-      ffwLights.push({ x: lx, z: lz, h: yT, power: 0.9 });
+      // (a real room has its own tubes and spills its own light: the stand-in tube and its night pool are left out)
+      if (room < 0) {
+        tubeB.setColor('#ffffff');
+        tubeB.box(lx, yT - 0.06, lz, Math.min(1.2, OW * 0.6), 0.05, 0.05, e.rx, e.rz);
+        ffwLights.push({ x: lx, z: lz, h: yT, power: 0.9 });
+      }
     } else {
       // glazed shopfront: kick plate, glass, mullions, door rails
       const alu = hash(useed * 5.5) < 0.55;
@@ -1961,14 +1755,19 @@ export async function buildShophouseLayer(
       plasterB.setColor(alu ? '#5b5f62' : '#4a3424');
       const [k0x, k0z] = P(a, D), [k1x, k1z] = P(b, D);
       plasterB.wall(k0x, k0z, k1x, k1z, FLOOR_Y - 0.04, FLOOR_Y + 0.3, nx, nz);
-      glassShopB.setColor(code);
-      glassShopB.wall(g0x, g0z, g1x, g1z, FLOOR_Y + 0.3, yT, nx, nz, [0, 0.3, OW, H]);
+      if (room < 0) {
+        glassShopB.setColor(code);
+        glassShopB.wall(g0x, g0z, g1x, g1z, FLOOR_Y + 0.3, yT, nx, nz, [0, 0.3, OW, H]);
+      }
       propB.setColor(fc);
       const nm = Math.max(1, Math.round(OW / 1.25));
       for (let i = 0; i <= nm; i++) {
         const s = a + (OW * i) / nm + (i === 0 ? 0.03 : i === nm ? -0.03 : 0);
         const [mx2, mz2] = P(s, D - 0.03);
+        // the bars between panes come away with the glass when a car goes through (the two jambs stay)
+        if (i > 0 && i < nm) tagItem(mx2, mz2, 0.12, 0.98, alu ? 0xa9adb0 : 0x3f2c1e);
         propB.box(mx2, FLOOR_Y + 0.3, mz2, 0.06, 0.08, H - 0.3, e.rx, e.rz);
+        tagItem();
       }
       const [tx, tz] = P((a + b) / 2, D - 0.03);
       propB.box(tx, yT - 0.06, tz, OW, 0.08, 0.06, e.rx, e.rz);
@@ -2141,13 +1940,13 @@ export async function buildShophouseLayer(
       plasterB.flat([[ax, az], [bx, bz], [bx + nx * o, bz + nz * o], [ax + nx * o, az + nz * o]], y + y1, true);
     }
   }
+  /** split air-con condenser on wall brackets with its pipe run (library part 'ac'); (x, z) is its centre on the wall face */
   function acUnit(x: number, y: number, z: number, ux: number, uz: number, nx: number, nz: number) {
-    acB.setColor('#dcdedc');
-    acB.box(x, y, z, 0.82, 0.34, 0.56, ux, uz);
-    acB.setColor('#4e5357');
-    acB.wall(x + nx * 0.175 - ux * 0.05, z + nz * 0.175 - uz * 0.05, x + nx * 0.175 + ux * 0.3, z + nz * 0.175 + uz * 0.3, y + 0.1, y + 0.46, nx, nz);
-    acB.setColor('#8a8f92');
-    acB.box(x - nx * 0.02, y - 0.05, z - nz * 0.02, 0.9, 0.42, 0.05, ux, uz);
+    // along-axis as seen from outside: viewer's right is (nz, -nx)
+    const rx = nz, rz = -nx;
+    void ux; void uz;
+    const ox = x - nx * 0.2 - rx * 0.4, oz = z - nz * 0.2 - rz * 0.4;
+    unitSinks.part('ac', [rx, 0, nx, ox, 0, 1, 0, y, rz, 0, nz, oz, 0, 0, 0, 1], [0.86, 0.87, 0.86]);
   }
   /** thin 4-sided tube from a to b (bike frames, spokes, rails) */
   function rod(a: V3, b: V3, r: number) {
@@ -2268,9 +2067,10 @@ export async function buildShophouseLayer(
     // Light buckets stay one mesh (one draw call); only the heavy ones are chunked.
     const chunks = cell
       ? bucket.buildChunks(withColor, cell)
-      : [bucket.build(withColor)].filter((g): g is THREE.BufferGeometry => !!g).map((geo) => ({ geo, minX: -Infinity, maxX: Infinity, minZ: -Infinity, maxZ: Infinity }));
+      : [bucket.build(withColor)].filter((g): g is THREE.BufferGeometry => !!g).map((geo) => ({ geo, minX: -Infinity, maxX: Infinity, minZ: -Infinity, maxZ: Infinity, items: bucket.items.some((i) => i >= 0) ? Int32Array.from({ length: bucket.pos.length / 3 }, (_, i) => bucket.items[i] ?? -1) : undefined }));
     for (const c of chunks) {
       const m = new THREE.Mesh(c.geo, mat);
+      if (c.items) clutterLayer.attach(m, c.items);
       m.name = name;
       m.castShadow = shadow;
       m.receiveShadow = true;
@@ -2311,6 +2111,28 @@ export async function buildShophouseLayer(
   add(trimB, plasterMat, true, false, 'plaster-trim', 90, 96); // AO supplies the contact shadow; skipping the shadow pass keeps the cascades cheap
   const shopAtlas = buildInteriorAtlas(paintBackWall);
   add(glassRoomB, interiorMaterial('room'), true, false, 'win-glass', 0, 240);
+  {
+    // lit rooms behind shut louvres: the backing glows between the slats after dark
+    const m = std({ vertexColors: true, roughness: 0.9 });
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.fkNight = FACADE_NIGHT;
+      sh.uniforms.fkLate = FACADE_LATE;
+      sh.uniforms.fkTime = FACADE_TIME;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vBl;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBl = uv;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vBl;\nuniform float fkNight;\nuniform float fkLate;\nuniform float fkTime;')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{
+  float kind = vBl.x;
+  vec3 lampC = kind < 1.5 ? vec3(1.0, 0.74, 0.42) : (kind < 2.5 ? vec3(0.8, 0.93, 1.0) : vec3(0.42, 0.58, 1.0));
+  float on = fkNight * (1.0 - fkLate * step(0.2, fract(vBl.y * 43.0)));
+  float flick = kind > 2.5 ? 0.4 + 0.6 * fract(sin(floor(fkTime * 6.0) * 12.9898 + vBl.y * 78.233) * 43758.5453) : 1.0;
+  totalEmissiveRadiance += lampC * on * flick * (kind > 2.5 ? 0.16 : 0.34);
+}`);
+    };
+    m.customProgramCacheKey = () => 'louvre-backlit';
+    add(backlitB, m, true, false, 'win-backlit', 0, 240);
+  }
   const midAtlas = buildInteriorMidAtlas();
   // LouLou (Keong Saik Rd) trades from the 1950s walk-up that plainBuildings builds as a 'panel' block;
   // its maroon canvas awning still comes from here, hung from the first-floor slab over the column line
@@ -2319,7 +2141,7 @@ export async function buildShophouseLayer(
       rx = nz, rz = -nx, hw = 2.1, t = 0.1;
     queueAwning({ ax: mx - rx * hw + nx * t, az: mz - rz * hw + nz * t, bx: mx + rx * hw + nx * t, bz: mz + rz * hw + nz * t, ox: nx, oz: nz, y: 3.55, depth: 1.5, drop: 0.55, color: '#7a1f2e', text: 'LOU LOU', fg: '#f4efe6' });
   }
-  const awningMesh = buildAwningMesh();
+  const awningMesh = buildAwnings(lowTier);
   if (awningMesh) scene.add(awningMesh);
   scene.add(buildCornerFeatures()); // rounded art deco corner of The Working Capitol
   add(glassShopB, interiorMaterial('shop', { atlas: shopAtlas, mid: midAtlas }), true, false, 'shop-glass', 0, 240);
@@ -2364,6 +2186,47 @@ export async function buildShophouseLayer(
       group.add(im);
       farChunks.push({ m: im, minX, maxX, minZ, maxZ, far: 60 });
     }
+  }
+  // facade library parts (src/game/facades/parts.ts): one instanced mesh per part and 96 m ground cell
+  {
+    const partMat = plasterize(std({ vertexColors: true }), { streaks: 0.5, base: 0 });
+    const PCELL = 96;
+    const m4 = new THREE.Matrix4(), col = new THREE.Color();
+    for (const [name, list] of partInst) {
+      const src = partGeometry(name, lowTier);
+      if (!src.pos.length) continue;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(src.pos, 3));
+      geo.setAttribute('normal', packNormals(src.nor));
+      geo.setAttribute('color', packColors(src.col));
+      const cells = new Map<number, typeof list>();
+      for (const it of list) {
+        const k = Math.floor(it.m[3] / PCELL) * 4096 + Math.floor(it.m[11] / PCELL);
+        let a = cells.get(k);
+        if (!a) cells.set(k, (a = []));
+        a.push(it);
+      }
+      for (const items of cells.values()) {
+        const im = new THREE.InstancedMesh(geo, partMat, items.length);
+        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+        items.forEach((it, i) => {
+          m4.set(it.m[0], it.m[1], it.m[2], it.m[3], it.m[4], it.m[5], it.m[6], it.m[7], it.m[8], it.m[9], it.m[10], it.m[11], 0, 0, 0, 1);
+          im.setMatrixAt(i, m4);
+          im.setColorAt(i, col.setRGB(it.c[0], it.c[1], it.c[2]));
+          minX = Math.min(minX, it.m[3]); maxX = Math.max(maxX, it.m[3]); minZ = Math.min(minZ, it.m[11]); maxZ = Math.max(maxZ, it.m[11]);
+        });
+        im.instanceMatrix.needsUpdate = true;
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+        im.computeBoundingSphere();
+        im.name = 'facade-parts';
+        im.castShadow = false;
+        im.receiveShadow = true;
+        im.matrixAutoUpdate = false;
+        group.add(im);
+        farChunks.push({ m: im, minX, maxX, minZ, maxZ, far: PART_FAR[name] ?? 80 });
+      }
+    }
+    partInst.clear();
   }
   const propMat = std({ vertexColors: true, roughness: 0.7 });
   // potted shrubs: merged per 96 m cell, hidden with the other street props past 110 m

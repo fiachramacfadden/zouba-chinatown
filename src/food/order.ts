@@ -5,6 +5,7 @@
 // the first time, a step is SHOWN, not tested. Every ask still goes through the quiz gate (host.gate).
 // Quick on repeat: after you have had a dish twice at a stall, "老样子" (the usual) skips to paying.
 // No React here: components/food/OrderLayer.tsx renders `view` and calls the methods below.
+import { phrasebook } from '../learn/phrasebook';
 import type { QuizDef } from '../game/progression';
 import type { AskDef, Line } from '../missions/types';
 import { LEX, type LexEntry } from '../learn/lexicon';
@@ -160,6 +161,7 @@ export class OrderRunner {
     const a = v.ask;
     const ok = i === a.correctIndex || Boolean(a.accept?.includes(i));
     if (ok) {
+      phrasebook.used(a.options[a.correctIndex].hanzi, v.tries === 0);
       this.set({ ...v, picked: i, ok: true, reply: null });
       this.host?.chime();
       if (v.tries === 0 && a.accept?.length === 0) this.host?.xp(3);

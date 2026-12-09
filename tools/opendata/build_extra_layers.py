@@ -538,6 +538,10 @@ def build_terrain():
 
 # ======================= Chinese street and station names =======================
 
+# the traditional characters that occur in the window's OSM name:zh tags
+TRAD_TO_SIMP = str.maketrans({'橋': '桥', '車': '车', '廣': '广', '場': '场', '錫': '锡', '東': '东', '羅': '罗', '頓': '顿', '樂': '乐', '麥': '麦', '連': '连'})
+
+
 def build_names_zh():
     items = {}
     try:
@@ -556,7 +560,16 @@ def build_names_zh():
     out = []
     for r in sorted(items.values(), key=lambda r: r['en']):
         zh = r['zh'].most_common()
-        out.append([r['en'], zh[0][0], [z for z, _ in zh[1:]] or None, r['zhHant'], 'osm'])
+        name, other, hant = zh[0][0], [z for z, _ in zh[1:]], r['zhHant']
+        # zh must be simplified (signs and the game use simplified). Some OSM ways carry the traditional
+        # form (South Bridge Rd 橋南路 on most segments, Kreta Ayer Square 牛車水廣場): prefer a simplified
+        # spelling seen on other ways, else convert the few traditional characters that occur here.
+        simp = name.translate(TRAD_TO_SIMP)
+        if simp != name:
+            hant = hant or name
+            other = [z for z in other if z != simp and z != name]
+            name = simp
+        out.append([r['en'], name, other or None, hant, 'osm'])
     for row in csv.DictReader(open(os.path.join(RAW, 'dgs2', 'lta_train_station_chinese_names.csv'), encoding='utf-8-sig')):
         if row['mrt_station_english'] in ('Chinatown', 'Maxwell', 'Tanjong Pagar', 'Outram Park', 'Telok Ayer', 'Clarke Quay', 'Raffles Place', 'Downtown', 'Shenton Way'):
             out.append([row['mrt_station_english'] + ' MRT (' + row['stn_code'] + ', ' + row['mrt_line_english'] + ')', row['mrt_station_chinese'], None, None, 'lta'])

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildJamaeGateway, buildJamaeHallRoof, JAMAE_GATE } from './masjidJamae';
+import { buildPeoplesParkComplex } from './peoplesParkComplex';
 import { weatherGrass } from './roadSurface';
 import { addPalms, buildStreetTree, leafCardMaterial, shrubClump } from './foliage';
 import { surveyCovers } from './surveyTrees';
@@ -40,7 +41,8 @@ export const AL_ABRAR: Ring = [[-312.99, -86.83], [-290.21, -76.03], [-297.07, -
 export const NAGORE: Ring = [[-385.23, 53.06], [-382.18, 47.65], [-379.25, 42.45], [-360.41, 52.92], [-366.38, 63.54]];
 export const FAR_EAST_SQ: Ring = [[-368.61, 244.69], [-364.58, 237.8], [-375.25, 230.98], [-386.67, 222.01], [-399.06, 208.6], [-393.83, 199.33], [-403.83, 194.21], [-394.13, 178.2], [-345.77, 204.88], [-330.47, 213.78], [-333.31, 218.53], [-329.73, 220.75], [-345.55, 248.69], [-350.1, 246.1], [-354.21, 253.37]];
 // People's Park Complex (1973), Eu Tong Sen St / Park Rd: podium outline from chinatown_real.json; the
-// 31-storey slab line triangulated from Street View (V061 / V140 / V144)
+// 31-storey slab from its OpenStreetMap building:part (way 326926558, ODbL: height 102 m, levels 4-31;
+// podium height 25 m on way 44414589), as in public/data/open/skyline_blocks.json
 export const PPC: Ring = [[225.33, 273.95], [248.57, 292.94], [282.1, 320.35], [264.33, 342.72], [281.98, 357.23], [275.86, 364.57], [282.16, 370.1], [282.53, 382.11], [277.76, 388.69], [247.28, 364.24], [204.02, 416.16], [191.69, 406.06], [149.94, 372.44], [147.62, 370.49], [159.4, 355.81], [198.88, 306.63], [207.66, 296.11]];
 // Hong Lim Complex (1978-80), Upper Cross St: podium outline from chinatown_real.json. Its towers keep
 // their photogrammetry above the 16.6 m procedural podium; the podium gets its white arched skin here.
@@ -1376,48 +1378,6 @@ const wellTex = () =>
       c.fillRect(x0 - 4, 0, 4, 512); c.fillRect(x1, 0, 4, 512);
     }
   }, true);
-/** People's Park Complex slab: 4 bays x 4 storeys (14.4 m x 11.6 m) of beige frames round dark
- * balcony recesses, pale balustrades, the odd lit window, laundry poles and air-con units */
-const ppcSlabTex = () =>
-  canvasTex(512, 412, (c) => {
-    c.fillStyle = '#c4ad82';
-    c.fillRect(0, 0, 512, 412);
-    let seed = 7;
-    const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let fy = 0; fy < 4; fy++)
-      for (let bx = 0; bx < 4; bx++) {
-        const x = bx * 128, y = fy * 103;
-        c.fillStyle = '#b39b70';
-        c.fillRect(x, y + 96, 128, 7); // floor slab edge
-        const dark = ['#2c2f31', '#34373a', '#3b3c3a', '#4a4a46'][Math.floor(r() * 4)];
-        c.fillStyle = dark;
-        c.fillRect(x + 10, y + 12, 108, 70);
-        if (r() < 0.25) { c.fillStyle = '#8d8a7c'; c.fillRect(x + 14 + r() * 50, y + 18, 34, 40); }
-        c.fillStyle = '#d3c19a';
-        c.fillRect(x + 8, y + 62, 112, 26); // balustrade
-        c.fillStyle = 'rgba(0,0,0,0.18)';
-        for (let k = 0; k < 9; k++) c.fillRect(x + 12 + k * 12, y + 64, 2, 22);
-        if (r() < 0.45) { c.fillStyle = '#9a9a92'; c.fillRect(x + 6, y + 30, 116, 3); for (let k = 0; k < 4; k++) { c.fillStyle = ['#b04a3a', '#3f6aa8', '#e8e3d6', '#c9a640'][Math.floor(r() * 4)]; c.fillRect(x + 14 + r() * 90, y + 33, 10, 22); } }
-        if (r() < 0.35) { c.fillStyle = '#cfcfc9'; c.fillRect(x + 92, y + 66, 22, 16); }
-        c.fillStyle = 'rgba(90,70,40,0.12)';
-        c.fillRect(x, y + 88, 128, 10);
-      }
-  });
-/** People's Park Complex podium: pea-green mosaic tile with a dark ribbon window per storey (6 m x 4.5 m) */
-const ppcPodiumTex = () =>
-  canvasTex(256, 192, (c) => {
-    c.fillStyle = '#9fc79a';
-    c.fillRect(0, 0, 256, 192);
-    c.fillStyle = 'rgba(40,70,40,0.12)';
-    for (let x = 0; x < 256; x += 6) c.fillRect(x, 0, 1, 192);
-    for (let y = 0; y < 192; y += 6) c.fillRect(0, y, 256, 1);
-    c.fillStyle = '#3d4a4a';
-    c.fillRect(0, 70, 256, 52);
-    c.fillStyle = 'rgba(200,220,225,0.25)';
-    for (let x = 0; x < 256; x += 42) c.fillRect(x + 4, 74, 34, 44);
-    c.fillStyle = '#8fb98b';
-    c.fillRect(0, 122, 256, 10);
-  });
 /** People's Park Complex shopfronts: glazed bays under coloured signboards (8 m x 4.6 m) */
 const ppcShopTex = () =>
   canvasTex(256, 148, (c) => {
@@ -1437,19 +1397,6 @@ const ppcShopTex = () =>
       c.fillStyle = '#9a9c98';
       c.fillRect(x, 34, 4, 114);
     }
-  });
-/** People's Park Complex south-west end wall: beige, with 珍珠坊 in tall red characters */
-const ppcEndTex = () =>
-  canvasTex(256, 1024, (c) => {
-    c.fillStyle = '#cdb98e';
-    c.fillRect(0, 0, 256, 1024);
-    c.fillStyle = 'rgba(80,60,30,0.08)';
-    for (let y = 0; y < 1024; y += 41) c.fillRect(0, y, 256, 3);
-    c.fillStyle = '#c8452c';
-    c.font = 'bold 150px "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    ['珍', '珠', '坊'].forEach((ch, i) => c.fillText(ch, 128, 140 + i * 175));
   });
 /** Nagore arcade bay (fit to the arch): brown panelled timber double doors, semicircular fanlight
  * with radiating glazing bars in the arch head */
@@ -1576,11 +1523,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     cShrub: new Bucket(),
     cNagTrim: new Bucket(),
     cTile: new Bucket(),
-    ppcSlab: new Bucket(),
-    ppcPodium: new Bucket(),
     ppcShop: new Bucket(),
-    ppcGreen: new Bucket(),
-    ppcEnd: new Bucket(),
     graniteBrown: new Bucket(),
     wellFloor: new Bucket(),
     hlArch: new Bucket(),
@@ -1696,11 +1639,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     cNagTrim: pbr('render', { color: '#eab79c', grime: 0.3, normal: 0.7 }),
     // TEL station cladding: large-format light terracotta tiles (as on Maxwell Exits 1 and 3)
     cTile: (() => { const m = pbr('brick', { grime: 0.25, normal: 0.6 }); m.color.setRGB(1.75, 1.12, 0.82, THREE.LinearSRGBColorSpace); return m; })(),
-    ppcSlab: new THREE.MeshStandardMaterial({ map: ppcSlabTex(), roughness: 0.85 }),
-    ppcPodium: new THREE.MeshStandardMaterial({ map: ppcPodiumTex(), roughness: 0.8 }),
     ppcShop: new THREE.MeshStandardMaterial({ map: ppcShopTex(), roughness: 0.6 }),
-    ppcGreen: pbr('render', { color: '#79b08a', grime: 0.5, normal: 0.6 }),
-    ppcEnd: new THREE.MeshStandardMaterial({ map: ppcEndTex(), roughness: 0.85 }),
     graniteBrown: pbr('concrete', { color: '#7a6253', roughness: 0.45, normal: 0.5 }),
     wellFloor: new THREE.MeshBasicMaterial({ map: wellTex() }),
     hlArch: new THREE.MeshStandardMaterial({ map: hlArchTex(), roughness: 0.8 }),
@@ -3237,56 +3176,17 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     band(B.cRender, HONG_LIM, 16.6, 0.3, 0.45, 2);
   }
 
-  // People's Park Complex: pea-green podium of shops under ribbon-windowed upper floors, with the
-  // 31-storey slab on top (beige balcony grid, green fins, green crown, 珍珠坊 on the south-west end)
+  // People's Park Complex (red and white since its repaint): peoplesParkComplex.ts builds the podium
+  // walls, the slab, crown and signs; the podium roof is capped here.
   {
     const r = PPC;
     footprints.push(r);
     opts.collide(r);
-    const PH = 21; // podium roof
-    prismWalls(B.ppcShop, r, GROUND, 4.6, 8, 4.6);
-    prismWalls(B.ppcPodium, r, 4.6, PH, 6, 4.5);
+    const PH = 25; // podium roof (OSM height=25)
     cap(B.cConcrete, r, PH, true, 4);
-    band(B.ppcGreen, r, PH - 0.2, 1.2, 0.15, 2);
-    // shop canopy round the podium
-    const can = offsetRing(r, 2.2);
-    cap(B.cRenderShade, can, 4.55, false, 2);
-    cap(B.cConcrete, can, 4.95, true, 2);
-    prismWalls(B.ppcGreen, can, 4.55, 4.95, 2, 2);
-    // slab
-    const A: [number, number] = [206, 306], Bp: [number, number] = [270, 358];
-    const L = Math.hypot(Bp[0] - A[0], Bp[1] - A[1]);
-    const u: [number, number] = [(Bp[0] - A[0]) / L, (Bp[1] - A[1]) / L], nn: [number, number] = [-u[1], u[0]];
-    const hd = 8, S0 = PH, S1 = 92;
-    const sl: Ring = [
-      [A[0] - nn[0] * hd, A[1] - nn[1] * hd], [Bp[0] - nn[0] * hd, Bp[1] - nn[1] * hd],
-      [Bp[0] + nn[0] * hd, Bp[1] + nn[1] * hd], [A[0] + nn[0] * hd, A[1] + nn[1] * hd],
-    ];
-    const rot = -Math.atan2(u[1], u[0]);
-    for (let i = 0; i < 4; i++) {
-      const a = sl[i], c = sl[(i + 1) % 4];
-      const n = edgeNormal(sl, i);
-      const long = i % 2 === 0;
-      if (long) {
-        wall(B.ppcSlab, a, c, S0, S1, n, 14.4, 11.6);
-        // green fins: projecting service shafts at intervals along the face
-        for (let k = 0; k <= 7; k++) {
-          const t = 0.03 + (k / 7) * 0.94;
-          box(B.ppcGreen, 1.3, S1 - S0 + 1.5, 1.4, a[0] + (c[0] - a[0]) * t + n[0] * 0.7, S0 + (S1 - S0 + 1.5) / 2, a[1] + (c[1] - a[1]) * t + n[1] * 0.7, rot);
-        }
-      } else {
-        // end walls: the south-west one (at A) carries the name, the other is plain beige
-        const atA = Math.hypot((a[0] + c[0]) / 2 - A[0], (a[1] + c[1]) / 2 - A[1]) < 9;
-        if (atA)
-          quad(B.ppcEnd, [new THREE.Vector3(a[0], S0, a[1]), new THREE.Vector3(c[0], S0, c[1]), new THREE.Vector3(c[0], S1, c[1]), new THREE.Vector3(a[0], S1, a[1])], [[0, 0], [1, 0], [1, 1], [0, 1]], new THREE.Vector3(n[0], 0, n[1]));
-        else wall(B.cRenderShade, a, c, S0, S1, n, 4, 4);
-      }
-    }
-    // green crown: deep parapet band and the rooftop plant room
-    band(B.ppcGreen, sl, S1, 3.2, 0.5, 2);
-    cap(B.cConcrete, offsetRing(sl, 0.5), S1 + 3.2, true, 4);
-    box(B.ppcGreen, 24, 6, 9, (A[0] + Bp[0]) / 2, S1 + 3.2 + 3, (A[1] + Bp[1]) / 2, rot);
-    box(B.ppcGreen, 8, 4, 7, A[0] + u[0] * 12, S1 + 3.2 + 2, A[1] + u[1] * 12, rot);
+    // slab centre line between the mid-points of the OSM slab's two end walls (way 326926558), 13.7 m deep;
+    // the plant room on the crown tops out near the OSM height of 102 m
+    buildPeoplesParkComplex(scene, { podium: r, A: [203.3, 301.35], B: [277.6, 362.5], halfDepth: 6.85, podiumTop: PH, ground: GROUND });
   }
 
   // Far East Square: Cross St frontage of green glass louvres over a colonnade of round columns

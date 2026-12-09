@@ -12,7 +12,7 @@ export interface RbAttire {
   headscarf?: string;
   cap?: string;
   apron?: string;
-  /** uniform tee / polo colour (chains: Ya Kun, 7-Eleven, Lim Chee Guan) */
+  /** uniform tee / polo colour (chains: Ya Kuan, 8-Twelve, Lim Chye Guan) */
   shirt?: string;
 }
 

@@ -46,7 +46,7 @@ export const STORIES: Story[] = [
     after: 'chickenrice',
     uses: ['woyao', 'liang2', 'fen', 'jifan', 'chi-here', 'dabao', 'haochi', 'kuai', 'zheshishenme', 'hainanjifan'],
     lines: [
-      L(N, '中午，我和朋友去天天。', 'zhōng wǔ, wǒ hé péng you qù tiān tiān.', 'At noon my friend and I go to Tian Tian.'),
+      L(N, '中午，我和朋友去天鲜。', 'zhōng wǔ, wǒ hé péng you qù tiān xiān.', 'At noon my friend and I go to Tian Xian.'),
       L('朋友', '这是什么？', 'zhè shì shén me?', 'What is this?'),
       L('我', '这是海南鸡饭。很好吃！', 'zhè shì hǎi nán jī fàn. hěn hǎo chī!', "It's Hainanese chicken rice. Delicious!"),
       L('我', '阿姨，我要两份鸡饭。', 'ā yí, wǒ yào liǎng fèn jī fàn.', 'Auntie, two plates of chicken rice please.'),
