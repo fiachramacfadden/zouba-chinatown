@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { arrayDropped } from './gpuMemory';
 
 /**
  * Test builds only (automated browsers and localhost). three throws "The size of the buffer
@@ -56,7 +57,11 @@ export function installAttributeGuard(scene: () => THREE.Object3D | null) {
     Object.defineProperty(proto, 'needsUpdate', {
       configurable: true,
       set(this: Trapped & { array?: ArrayBufferView }, v: boolean) {
-        if (v === true) {
+        if (v === true && arrayDropped(this)) {
+          // marked for upload without having been read: the writer edited a copy of its own, and
+          // the upload will send the GPU's old data (gpuMemory.ts drops arrays after upload)
+          tell(this, this.__zbLen ?? -1, 0, new Error('needsUpdate').stack ?? '', 'needsUpdate set on an array dropped after upload: the edit is lost; mark the mesh userData.keepArrays');
+        } else if (v === true) {
           const len = this.array?.byteLength ?? -1;
           if (this.__zbLen === undefined) this.__zbLen = len;
           else if (this.__zbLen !== len) tell(this, this.__zbLen, len, new Error('needsUpdate').stack ?? '', 'needsUpdate set');
@@ -76,7 +81,7 @@ export function installAttributeGuard(scene: () => THREE.Object3D | null) {
       if (g) list.push(...(Object.values(g.attributes) as object[]), ...(g.index ? [g.index] : []));
       if (m.instanceMatrix) list.push(m.instanceMatrix);
       if (m.instanceColor) list.push(m.instanceColor);
-      for (const a of list) if (a.__zbLen !== undefined && a.array && a.__zbLen !== a.array.byteLength && !(a as { __zbRelease?: boolean }).__zbRelease) tell(a, a.__zbLen, a.array.byteLength, '', 'found after the render error');
+      for (const a of list) if (a.__zbLen !== undefined && !arrayDropped(a) && a.array && a.__zbLen !== a.array.byteLength) tell(a, a.__zbLen, a.array.byteLength, '', 'found after the render error');
     });
   });
 }

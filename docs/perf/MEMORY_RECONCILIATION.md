@@ -168,3 +168,5 @@ Each row: the same view, same script, before and after, MB after forced collecti
 |---|---|---|---|---|---|
 | Car-bake workers end 4 s after their queue empties (restart on demand) | WebKit | not run (ladder: 328) | page 3103 -> 2617 (free-running 4363 -> 4000) | not run (ladder: 369) | workers alive 4 -> 0; same view unchanged |
 | | Chrome | 0 | 0 | 0 | ladder: ending them frees nothing measurable |
+| Vertex and index arrays dropped after upload everywhere nothing rewrites them; a reader gets them read back from the GPU (`gpuMemory.ts`). Page arrays held 521 -> 195 (medium), 820 -> 414 (high: the rest is shop rooms built but not yet drawn) | Chrome | not run | page 1880 -> 1240 (free-running 2080 -> 1429) | page 2001 -> 1668 (free-running 2287 -> 1792) | 0 read-backs at rest; gates boot, openA-D, jack_all, first10 pass |
+| | WebKit | not run | page 2617 -> 2277 (free-running 4000 -> 2550), on top of the worker cut | not run | same |

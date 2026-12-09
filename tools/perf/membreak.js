@@ -1,4 +1,7 @@
 (() => {
+  // look at vertex arrays without making the game read dropped ones back from the GPU (gpuMemory.ts)
+  window.__zbNoRestore = true;
+  try { return (() => {
   const z = window.__zb;
   const T = window.THREE_REF || null;
   const MB = (x) => Math.round(x / 1048576 * 10) / 10;
@@ -154,4 +157,5 @@
     srcKinds, visited, sceneObjs, sceneMeshes, typedTop: Object.entries(typed).sort((a, c) => c[1] - a[1]).slice(0, 15).map(([k, v]) => `${MB(v)}MB ${k}`), releasedMB: MB(z.textureBytesReleased || 0), geoReleasedMB: MB(z.geometryBytesReleased || 0), blankN: blank.length, blank: blank.slice(0, 10),
   };
   return { summary, texGpuByCat: by(texInfo, (v) => v.gpu), texCpuByCat: by(texInfo, (v) => v.cpu), geoByCat: by(geoInfo, (v) => v.bytes), rtList: rtList.slice(0, 30), topTex, topGeo, catSrcTop, sizes: Object.entries(sameSize).sort((a, c) => c[1] - a[1]).slice(0, 12) };
+})(); } finally { window.__zbNoRestore = false; }
 })()

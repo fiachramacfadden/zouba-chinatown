@@ -68,7 +68,7 @@ import { StreetDamage } from './drive/streetDamage';
 import { clutterLayer } from './props/clutter';
 import { CameraRig, showCamToast } from './camera/cameraRig';
 import { addSightFadeTree, setSightLine } from './camera/sightFade';
-import { geometryBytesReleased, halveImage, isUploaded, recycleIdleDracoWorkers, releasable, releaseAfterUpload, releaseGeometryAfterUpload, releaseSource, textureBytesReleased } from './gpuMemory';
+import { dropRestored, geometryBytesReleased, halveImage, isUploaded, recycleIdleDracoWorkers, releasable, releaseAfterUpload, releaseGeometryAfterUpload, releaseSource, trackGeometryUploads, textureBytesReleased } from './gpuMemory';
 import { makeCameraOccluder } from './camera/occluders';
 import { ambientAudio } from './ambientAudio';
 import { getLiveWeather } from './env/liveWeather';
@@ -700,6 +700,7 @@ export class GameEngine {
     // No MSAA on the canvas: everything is drawn through the composer (FXAA / SMAA there), and a
     // multisampled Retina backbuffer costs fill rate and memory for nothing.
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    trackGeometryUploads(this.renderer.getContext()); // which buffer holds which vertex array (gpuMemory.ts)
     // a shader that fails to compile draws nothing, silently: report it (see shaderGuard.ts)
     installShaderGuard(this.renderer, () => this.scene ?? null);
     installAttributeGuard(() => this.scene ?? null);
@@ -2133,19 +2134,51 @@ export class GameEngine {
   }
 
   /**
-   * The shophouse blocks are the city's biggest geometry (~380 MB of vertex arrays) and nothing walks
-   * their vertices after the upload except photo mode, which reads them back from the GPU. Drop the
-   * page's copies as each block is uploaded (far blocks upload when first in range). Hooked as the
-   * warm-up starts and again with the later sweeps, for blocks added since.
+   * Vertex and index arrays are read once, by the upload; after it the page's copy is dead weight
+   * (half a gigabyte across the town, most of a gigabyte on high). Every mesh's arrays are dropped
+   * after upload, wherever nothing changes them: not skinned or morphed, static usage, unchanged
+   * between two sweeps, not marked `userData.keepArrays`, not a streamed Google tile. A reader that
+   * still wants the vertices (a raycast, a clone, an edit, photo mode) gets them read back from the
+   * GPU (gpuMemory.ts), so nothing can see missing data.
    */
-  private releaseShophouseArrays() {
-    const gl = this.renderer.getContext();
-    if (!(gl instanceof WebGL2RenderingContext)) return;
-    const shop = this.scene.getObjectByName('shophouses');
-    shop?.traverse((o) => {
+  private geoVersions = new WeakMap<THREE.BufferGeometry, number>();
+  private releaseStaticGeometry() {
+    if ((window as unknown as { __zbKeepGeometry?: boolean }).__zbKeepGeometry || !this.loadMarks.batched) return;
+    // arrays read back since the last sweep go again (edited ones, and ones read again and again, stay)
+    dropRestored();
+    const keep = new Set<THREE.BufferGeometry>();
+    const candidates = new Map<THREE.BufferGeometry, boolean>();
+    const tiles = this.tiles?.group;
+    const walk = (o: THREE.Object3D) => {
+      if (o === tiles) return;
       const m = o as THREE.Mesh;
-      if (m.isMesh && !(m as any).isSkinnedMesh && !m.morphTargetInfluences && m.geometry && !m.userData.keepArrays) releaseGeometryAfterUpload(m.geometry, gl);
-    });
+      const g = m.geometry as THREE.BufferGeometry | undefined;
+      if (g && g.isBufferGeometry) {
+        if (!m.isMesh || (m as unknown as THREE.SkinnedMesh).isSkinnedMesh || m.morphTargetInfluences || o.userData.keepArrays) keep.add(g);
+        else candidates.set(g, !!(m as unknown as THREE.BatchedMesh).isBatchedMesh || !!candidates.get(g));
+      }
+      for (const c of o.children) walk(c);
+    };
+    walk(this.scene);
+    let n = 0, bytes = 0;
+    for (const [g, batched] of candidates) {
+      if (keep.has(g) || g.morphAttributes.position) continue;
+      const attrs = Object.values(g.attributes) as THREE.BufferAttribute[];
+      if (g.index) attrs.push(g.index);
+      // plain static attributes only: per-instance and dynamic ones are rewritten during play
+      if (!attrs.length || attrs.some((a) => !(a as unknown as { isBufferAttribute?: boolean }).isBufferAttribute || (a as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute || (a as unknown as { isInstancedBufferAttribute?: boolean }).isInstancedBufferAttribute || a.usage !== THREE.StaticDrawUsage)) continue;
+      // unchanged since the last sweep (the first sweep only records)
+      const ver = attrs.reduce((t, a) => t + a.version, 0) + attrs.length * 1e6;
+      const was = this.geoVersions.get(g);
+      this.geoVersions.set(g, ver);
+      if (was !== ver) continue;
+      const b = releaseGeometryAfterUpload(g, batched);
+      if (b) {
+        n++;
+        bytes += b;
+      }
+    }
+    if (n) console.info(`[mem] released the vertex arrays of ${n} geometries, ${(bytes / 1048576).toFixed(0)} MB (${(geometryBytesReleased / 1048576).toFixed(0)} MB so far)`);
   }
 
   /**
@@ -2246,7 +2279,6 @@ export class GameEngine {
   private async warmUpGpu() {
     try {
       this.halveStaticTexturesForLowTier();
-      this.releaseShophouseArrays(); // before their first upload, which is what hands the arrays back
       const world = await this.warmPass();
       this.drawOnce = true;
       await world.uploads;
@@ -2263,7 +2295,10 @@ export class GameEngine {
       // The city's canvas atlases and photos are on the GPU now: hand back the page's copies (and again
       // later, for whatever is built behind the title or streams in after it).
       this.releaseStaticTextureCopies();
-      for (const ms of [15000, 60000]) window.setTimeout(() => (this.releaseStaticTextureCopies(), this.releaseShophouseArrays()), ms);
+      for (const ms of [15000, 60000]) window.setTimeout(() => this.releaseStaticTextureCopies(), ms);
+      // vertex arrays: two sweeps to see what is static, then every half minute for what arrives later
+      for (const ms of [4000, 10000, 20000]) window.setTimeout(() => this.releaseStaticGeometry(), ms);
+      window.setInterval(() => this.releaseStaticGeometry(), 30000);
       // landmarks and civic buildings that finish loading behind the title join the sky-visibility field
       window.setTimeout(() => this.bakeWorldAO(), 12000);
       // From now on, whatever joins the scene (police, rigs that load late, debris) has its
