@@ -121,6 +121,12 @@ export async function buildHeroTree(sp: HeroSpecies, seed: number, o: HeroTreeOp
     stats.leafTris = Math.round(leafTris);
     stats.leafMs = Math.round(performance.now() - t0);
   }
+  if (o.epiphytes !== false) {
+    const { epiphyteData, epiphyteMesh } = await import('./epiphytes');
+    const ed = epiphyteData(b.sk, sp, seed, b.wind);
+    if (ed.count) group.add(epiphyteMesh(ed, b.treeH));
+    stats.birdsNestFerns = ed.count;
+  }
   if (o.fruits !== false && (sp.season.fruit || sp.season.flower)) {
     const { buildFruits } = await import('./fruits');
     const fr = buildFruits(b.sk, sp, seed, b.wind, b.treeH, { flowering: o.season === 'flower' });

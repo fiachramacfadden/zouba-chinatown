@@ -115,7 +115,7 @@ export function buildFruits(sk: Skeleton, sp: HeroSpecies, seed: number, wind: W
   const F = sp.season.fruit;
   if (F) {
     const base = new THREE.Color(F.colour);
-    const ageCols = sp.id === 'yellowFlame' ? [new THREE.Color('#9b3b1c'), new THREE.Color('#a8622e'), new THREE.Color('#5a3524'), new THREE.Color('#3e2a20')] : [new THREE.Color('#a8955c'), new THREE.Color('#8f7a48'), new THREE.Color('#b9a670')];
+    const ageCols = sp.id === 'yellowFlame' ? [new THREE.Color('#9b3b1c'), new THREE.Color('#a8622e'), new THREE.Color('#5a3524'), new THREE.Color('#3e2a20')] : [new THREE.Color('#a39a7a'), new THREE.Color('#8f866a'), new THREE.Color('#b3ab8e')];
     make(podGeometry(sp), F.perTip ?? F.perShoot / 3, () => r.pick(ageCols).clone().lerp(base, 0.2).multiplyScalar(0.85 + r.next() * 0.3), (t) => {
       // hang from the tip on short stalks, a little spread, the flat side turned at random
       const p = t.p.clone().add(new THREE.Vector3(r.gauss() * 0.05, -r.next() * 0.06, r.gauss() * 0.05));

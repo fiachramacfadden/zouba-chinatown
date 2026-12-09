@@ -10,6 +10,11 @@
   {
    "img": "out/trees/angsana/under.png",
    "cap": "Looking up into the crown from under it: limbs, the sag of the outer branches, sky windows, back-lit leaves."
+  },
+  {
+   "img": "out/trees/angsana/fork.png",
+   "cap": "Up into the first forks from 6 m: bird's-nest ferns (Asplenium nidus) in the two thickest crotches, a basket of 12-24 glossy strap fronds round a humus nest, swaying with the limb; papery disc pods.",
+   "span": 2
   }
  ],
  "numbers": [
@@ -21,7 +26,7 @@
   "Not yet set beside a photograph (Commons blocked here).",
   "The hanging rim is too uniform; the outline needs the heavier swags and sky gaps of a real angsana.",
   "Foliage colour is uniform: real crowns show the paler flush in patches, the yellow-green top in sun and the blue-grey sheen of sky reflections on the upper canopy.",
-  "No flowering state for angsana's one-day bloom yet beyond small panicles; no bird's-nest ferns or other epiphytes in the forks.",
+  "The bird's-nest ferns are geometry with vertex colours: no frond texture (veins, sori on the undersides), and no smaller epiphytes (Pyrrosia, Drynaria, mosses on the limbs) yet.",
   "The hero level (4.7 M triangles) is too heavy for the medium tier."
  ]
 }

@@ -94,7 +94,7 @@ export const ANGSANA: HeroSpecies = {
   season: {
     nightFold: 0,
     flower: { colour: '#f2c21a', months: [2, 3, 4], perShoot: 3, size: 0.015 },
-    fruit: { colour: '#a8864e', size: 0.045, perShoot: 1.2 },
+    fruit: { colour: '#a39a7a', size: 0.045, perShoot: 1.2 },
   },
-  epiphytes: { birdsNest: [1, 4], ferns: [4, 12] },
+  epiphytes: { birdsNest: [2, 4], ferns: [4, 12] },
 };

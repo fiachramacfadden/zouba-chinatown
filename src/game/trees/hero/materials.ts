@@ -8,11 +8,27 @@ import type { HeroSpecies } from './types';
 // budget and the engine's ~10 of 16 units.
 
 const cache = new Map<string, THREE.Texture>();
+/** largest texture side kept on the GPU (the low tier halves the 2048 px bark sets) */
+let maxSide = 4096;
+export function setHeroTextureLimit(px: number) {
+  maxSide = px;
+}
 export function heroTexture(url: string, srgb: boolean, renderer?: THREE.WebGLRenderer) {
   const k = url + (srgb ? '|s' : '|l');
   let t = cache.get(k);
   if (!t) {
-    t = new THREE.TextureLoader().load(url);
+    const limit = maxSide;
+    t = new THREE.TextureLoader().load(url, (tex) => {
+      const im = tex.image as HTMLImageElement;
+      if (im && im.width > limit && typeof document !== 'undefined') {
+        // draw it down once on load: a quarter of the memory per halving
+        const c = document.createElement('canvas');
+        c.width = c.height = limit;
+        c.getContext('2d')!.drawImage(im, 0, 0, limit, limit);
+        tex.image = c;
+        tex.needsUpdate = true;
+      }
+    });
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     t.anisotropy = Math.min(8, renderer?.capabilities.getMaxAnisotropy() ?? 4);

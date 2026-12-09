@@ -64,7 +64,8 @@ node tools/workshop/bake.mjs heroBarkAngsana heroLeafAngsana   # -> public/textu
 1. **Growth** (`grow.ts`): bole to the fork; scaffolds; attractor points fill the crown envelope,
    half of them in foliage clumps; space colonisation grows branches toward them (no turn sharper
    than ~75 degrees; kinks over 45 degrees straightened); leafy shoots from every tip and along the
-   last ~2 m of each branch; pipe-model radii with the exponent fixed and the tip radius solved from
+   last ~2 m of each branch, and for weeping species (`pendulous`) a share of the rim shoots grown
+   2-3x long into hanging branchlets; pipe-model radii with the exponent fixed and the tip radius solved from
    the surveyed girth; sag under the weight of wood and leaves (Euler-Bernoulli, limbs over ~8 cm
    hold their line); crown lift: twigs that hang below 2.6 m are cut.
 2. **Bark mesh** (`barkMesh.ts`): chains that follow the thickest child, swept as tubes along
@@ -82,7 +83,11 @@ node tools/workshop/bake.mjs heroBarkAngsana heroLeafAngsana   # -> public/textu
    when back-lit (thin parts glow, veins stay dark), crown occlusion on the sky light.
 5. **Wind** (`wind.ts`): trunk bend with gusts, level-1 and level-2 cantilever swings on their own
    phases, leaf flutter, all in the vertex shader of the colour and the shadow-depth materials.
-6. **Verge** (`verge.ts`): soil raised over the roots, bare earth at the foot, grass blades, kerb
+6. **Fruit, flowers, epiphytes** (`fruits.ts`, `epiphytes.ts`): pods and (with `season: 'flower'`)
+   flower panicles from the season data, instanced at shoot tips or, for erect panicles, at the
+   outer branch ends; bird's-nest ferns in the thickest crotches (a basket of strap fronds round a
+   humus nest). All swing with their limb.
+7. **Verge** (`verge.ts`): soil raised over the roots, bare earth at the foot, grass blades, kerb
    units and footpath slabs heaved and tilted where roots run under them, leaf litter.
 
 ## 6. Levels of detail (`system.ts`, `cards.ts`, `impostor.ts`)

@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { HERO_SPECIES } from './species/index';
-import { buildVariant, sprayAtlas, LEAF_PROTOS, type HeroVariant } from './heroTree';
-import { buildCards } from './cards';
-import { barkMaterial, leafMaterial, heroTexturesReady, LEAF_ENV } from './materials';
+import { sprayAtlas, LEAF_PROTOS, type HeroVariant } from './heroTree';
+import { barkMaterial, leafMaterial, heroTexturesReady, setHeroTextureLimit, LEAF_ENV } from './materials';
 import { buildLeafProto } from './leaves';
 import { bakeImpostor, impostorMaterial, impostorQuad, type Impostor } from './impostor';
 import { WIND } from './wind';
+import { epiphyteMesh, type EpiphyteData } from './epiphytes';
 import type { HeroSpecies } from './types';
 
 // Hero trees in the game, opt-in (?herotrees=1, or localStorage zb.heroTrees = '1'; off by default).
@@ -49,9 +49,10 @@ const TIER = {
 } as const;
 const HERO_R = 35;
 
+type VariantGeo = Pick<HeroVariant, 'bark' | 'cards' | 'treeH'> & { sk: { height: number; crownR: number } };
 interface SpeciesSet {
   sp: HeroSpecies;
-  variants: HeroVariant[];
+  variants: VariantGeo[];
   /** per variant, per level 1-2: bark and card instanced meshes */
   meshes: { bark: THREE.InstancedMesh; cards: THREE.InstancedMesh }[][];
   far: THREE.InstancedMesh;
@@ -88,6 +89,7 @@ export class HeroTreeSystem {
 
   constructor(private scene: THREE.Object3D, private renderer: THREE.WebGLRenderer, tier: HeroTier) {
     this.tier = TIER[tier];
+    setHeroTextureLimit(tier === 'low' ? 1024 : 4096);
     this.group.name = 'heroTrees';
     scene.add(this.group);
   }
@@ -99,11 +101,8 @@ export class HeroTreeSystem {
     for (const [id, list] of bySp) {
       const sp = HERO_SPECIES[id];
       const atlas = await sprayAtlas(sp, this.renderer, this.tier.spray);
-      const variants: HeroVariant[] = [];
-      for (let v = 0; v < this.tier.variants; v++) {
-        variants.push(buildVariant(sp, 101 + v * 37, atlas, {}, buildCards));
-        await new Promise((r) => setTimeout(r, 0)); // let the page breathe between variants
-      }
+      // the variants are grown and meshed in the worker, so the page never stalls on them
+      const variants = await Promise.all(Array.from({ length: this.tier.variants }, (_, v) => this.variantInWorker(sp, 101 + v * 37, atlas)));
       const treeH = { value: variants[0].sk.height };
       const barkMat = barkMaterial(sp, treeH, this.renderer);
       const cardMat = leafMaterial(sp, treeH, this.renderer, atlas);
@@ -176,7 +175,8 @@ export class HeroTreeSystem {
       for (const v of s.variants) [...v.bark, ...v.cards].forEach(geo);
       s.protos.forEach(geo);
       const px = (w: number, h: number) => w * h * 4 * 1.33;
-      bytes += px(2048, 2048) * 3 + px(1024, 1024) * 4; // bark set + cover + leaflet atlas (3)
+      const B = (s.barkMat.material.map!.image as { width: number } | undefined)?.width ?? 2048;
+      bytes += px(B, B) * 3 + px(1024, 1024) * 4; // bark set + cover + leaflet atlas (3)
       const A = s.cardMat.material.map!.image as { width: number; height: number };
       bytes += px(A.width, A.height) * 2;
       const I = s.imp.albedo.image as { width: number; height: number };
@@ -237,18 +237,50 @@ export class HeroTreeSystem {
     }
   }
 
-  private requestHero(t: Tree) {
+  private variantWaits = new Map<number, (d: VariantMsg) => void>();
+  private ensureWorker() {
     if (!this.worker) {
       this.worker = new Worker(new URL('./heroWorker.ts', import.meta.url), { type: 'module' });
-      this.worker.onmessage = (e) => this.onHero(e.data);
+      this.worker.onmessage = (e) => {
+        if (e.data.kind === 'variant') {
+          const f = this.variantWaits.get(e.data.id);
+          this.variantWaits.delete(e.data.id);
+          f?.(e.data);
+        } else this.onHero(e.data);
+      };
     }
+    return this.worker;
+  }
+
+  /** a variant's near and mid levels, built in the worker; the main thread only wraps the arrays */
+  private variantInWorker(sp: HeroSpecies, seed: number, atlas: { cols: number; rows: number; size: number }): Promise<Pick<HeroVariant, 'bark' | 'cards' | 'treeH'> & { sk: { height: number; crownR: number } }> {
+    const w = this.ensureWorker();
+    const id = ++this.jobId;
+    return new Promise((res) => {
+      this.variantWaits.set(id, (d) => {
+        const geo = (p: PackedGeo) => {
+          const g = new THREE.BufferGeometry();
+          for (const [k, a] of Object.entries(p)) if (k !== 'index') g.setAttribute(k, new THREE.BufferAttribute(a.array as Float32Array, a.itemSize));
+          g.setIndex(new THREE.BufferAttribute(p.index.array as Uint32Array, 1));
+          g.computeBoundingSphere();
+          return g;
+        };
+        const [b1, b2, c1, c2] = d.geos.map(geo);
+        res({ bark: [b1, b2], cards: [c1, c2], treeH: { value: d.height }, sk: { height: d.height, crownR: d.crownR } });
+      });
+      w.postMessage({ id, kind: 'variant', species: sp.id, seed, height: sp.height, girth: sp.girth, atlas: { cols: atlas.cols, rows: atlas.rows, size: atlas.size } });
+    });
+  }
+
+  private requestHero(t: Tree) {
+    this.ensureWorker();
     t.heroPending = true;
     const id = ++this.jobId;
     this.jobs.set(id, t);
-    this.worker.postMessage({ id, species: t.set.sp.id, seed: t.seed, height: t.spot.height, girth: t.spot.girth });
+    this.worker!.postMessage({ id, kind: 'hero', species: t.set.sp.id, seed: t.seed, height: t.spot.height, girth: t.spot.girth });
   }
 
-  private onHero(d: { id: number; bark: Record<string, Float32Array | Uint32Array | Uint16Array>; sets: { matrices: Float32Array; wind: Float32Array; color: Float32Array; ao: Float32Array; count: number }[]; ms: number }) {
+  private onHero(d: { id: number; bark: Record<string, Float32Array | Uint32Array | Uint16Array>; sets: { matrices: Float32Array; wind: Float32Array; color: Float32Array; ao: Float32Array; count: number }[]; epi: EpiphyteData; ms: number }) {
     const t = this.jobs.get(d.id);
     this.jobs.delete(d.id);
     if (!t) return;
@@ -283,6 +315,7 @@ export class HeroTreeSystem {
       im.frustumCulled = false;
       grp.add(im);
     });
+    if (d.epi.count) grp.add(epiphyteMesh(d.epi, s.treeH));
     grp.userData.heroTrees = true;
     t.hero = grp;
     this.group.add(grp);
@@ -294,6 +327,15 @@ export class HeroTreeSystem {
   setNight(night: boolean) {
     LEAF_ENV.uTransmit.value = night ? 0.2 : 1;
   }
+}
+
+type PackedGeo = Record<string, { array: ArrayLike<number>; itemSize: number }>;
+interface VariantMsg {
+  id: number;
+  kind: 'variant';
+  height: number;
+  crownR: number;
+  geos: PackedGeo[];
 }
 
 function hashXZ(x: number, z: number) {

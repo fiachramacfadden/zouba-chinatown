@@ -51,6 +51,8 @@ export const SHOTS: Record<string, TreeShot> = {
   // levels of detail: the same tree from 40 m at each level (pass &level=0..3)
   lod40: { pos: (h) => [0, 1.7, 40], target: (h) => [0, h * 0.45, 0], fov: 40, sunTime: [12, 30] },
   lodClose: { pos: (h) => [0, 1.7, 22], target: (h) => [0, h * 0.5, 0], fov: 55, sunTime: [12, 30] },
+  // up into the first forks from the footpath: the epiphytes in the crotches
+  fork: { pos: (h, r, tr) => [4.5, 2.2, 4.0], target: (h) => [0, h * 0.2, 0], fov: 45 },
   // the crown from 25 m at eye height, game noon
   crown: { pos: (h) => [h * 0.9, 1.7, h * 1.0], target: (h) => [0, h * 0.5, 0], fov: 50 },
 };
