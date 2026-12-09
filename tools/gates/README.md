@@ -27,6 +27,7 @@ Times are for one run on an Apple-silicon laptop with a free machine; waiting fo
 | Gate | Script | What it checks | Time |
 | --- | --- | --- | --- |
 | `boot` | `boot.mjs` | The page loads, the engine starts, nothing throws | 15 s |
+| `texunits` | `texunits.mjs` | Every material in the built scene (all compiled, hidden levels included): at most 5 textures of its own (`OWN_MAX`), no program over 16 samplers (`UNITS`), no program that fails to link. The engine binds about ten per lit material; over the GPU's 16 a shader fails and draws nothing | 2 to 5 min |
 | `openA` `openB` `openC` `openD` | `open.mjs <letter>` | Four open-world sessions from a fresh page: opening, teach-then-quiz, taxi and car, ordering, the learning cards, prompts | 60 to 90 s each |
 | `jack_all` | `jack_all.mjs` | Every vehicle kind: the F prompt shows, F puts the player in the driving seat | 75 s |
 | `learn` | `learn_check.mjs` | Approach labels, the inspect card, review, the quiz gate | 80 s |
