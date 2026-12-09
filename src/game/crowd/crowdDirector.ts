@@ -269,10 +269,13 @@ export class CrowdDirector {
       const road = /primary|secondary|tertiary|residential|unclassified|service|living_street/.test(r.k);
       if (!ped && !road) continue;
       const st = streetDef(r.n);
+      // pedestrian streets: the open paving between stall fronts (or shop fronts) measured in the game, not the OSM
+      // width (Pagoda St: OSM 6.2 m, stall front to stall front 9 m, as in the photos the density was counted on)
+      const W = ped ? this.openWidth(r.p, r.w) : r.w;
       // pedestrian streets: three lines across the paving; roads: a line on each footpath (five-foot way side)
-      const offs = ped ? [-r.w * 0.3, 0, r.w * 0.3] : [-(r.w / 2 + 1.3), r.w / 2 + 1.3];
-      const width = ped ? (r.w + 3) / offs.length : 3.2;
-      const spread = ped ? Math.max(0.5, r.w * 0.14) : 0.55;
+      const offs = ped ? [-W * 0.3, 0, W * 0.3] : [-(r.w / 2 + 1.3), r.w / 2 + 1.3];
+      const width = ped ? W / offs.length : 3.2;
+      const spread = ped ? Math.max(0.5, W * 0.12) : 0.55;
       for (const off of offs) {
         const line = offsetLine(r.p, off);
         const dense: [number, number][] = [];
@@ -311,6 +314,28 @@ export class CrowdDirector {
         }
       }
     }
+  }
+
+  /** Median open width across a pedestrian street: from the centreline out to the first stall, step or wall. */
+  private openWidth(p: [number, number][], osmW: number): number {
+    const ws: number[] = [];
+    const cum = cumOf(p);
+    const len = cum[cum.length - 1];
+    const l: Lane = { id: -1, street: streetDef(''), pts: p, cum, len, width: 0, spread: 0, spots: [], ends: [[], []] };
+    for (let s = 4; s < len - 4; s += 6) {
+      sampleLane(l, s, _p);
+      if (this.host.blocked(_p.x, _p.z, 0.3)) continue;
+      let w = 0;
+      for (const sg of [-1, 1]) {
+        let d = 0.5;
+        while (d < 9 && !this.host.blocked(_p.x - _p.hz * d * sg, _p.z + _p.hx * d * sg, 0.3) && Math.abs(this.host.floorY(_p.x - _p.hz * d * sg, _p.z + _p.hx * d * sg) - 0.12) < 0.35) d += 0.5;
+        w += d;
+      }
+      ws.push(w);
+    }
+    if (!ws.length) return osmW;
+    ws.sort((a, b) => a - b);
+    return Math.max(osmW, ws[Math.floor(ws.length / 2)]);
   }
 
   private attachSpots(spots: CrowdSpot[]) {
