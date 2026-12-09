@@ -13,21 +13,27 @@ import { heroMaterial, type HeroMatOpts } from './heroMaterials';
 
 export type MatKey = string; // a key into MATS
 export const MATS: Record<string, HeroMatOpts> = {
-  lacquer: { set: 'paint', rough: 1.0, dust: 0.3, fade: 0.28, bird: 0.0, algae: 0.3, streaks: 0.25 }, // algae here = the grime splashed up the foot of the columns
-  lacquerShade: { set: 'paint', rough: 1.0, dust: 1.0, fade: 0.0 }, // under eaves: no sun, dust on top faces
-  matte: { set: 'paint', rough: 2.2, dust: 0.2, algae: 0.25, bird: 0.35, fade: 0.1, streaks: 0.7 }, // rendered walls, plaster
-  roofDeck: { set: 'paint', rough: 3.0, dust: 0.08, bird: 0.04, side: THREE.DoubleSide }, // near-level roof surface (and the dark bed under the tile pieces)
-  glaze: { set: 'glaze', rough: 5.0, dust: 0.12, bird: 0.15 }, // smoked (ibushi) tiles: satin, not glassy
+  lacquer: { set: 'paint', rough: 1.0, dust: 0.3, fade: 0.28, chalk: 0.45, bird: 0.0, algae: 0.3, streaks: 0.25, drip: 0.35 }, // algae here = the grime splashed up the foot of the columns
+  lacquerShade: { set: 'paint', rough: 1.0, dust: 1.0, fade: 0.0, washUnder: 2.0 }, // under eaves: no sun, dust on top faces; glows by night
+  bars: { set: 'paint', rough: 1.1, dust: 0.25, fade: 0.15, washWall: 0.12, washUnder: 0.3 }, // window bars: dark against the lit window by night
+  matte: { set: 'paint', rough: 2.2, dust: 0.2, algae: 0.25, bird: 0.35, fade: 0.1, streaks: 0.5, drip: 0.6, washWall: 0.6, washUnder: 0.8 }, // rendered walls, plaster: peach under the night wash
+  fascia: { set: 'paint', rough: 2.2, dust: 0.25, bird: 0.3, fade: 0.1, streaks: 0.6, drip: 0.7, washWall: 0.05, washUnder: 0.3 }, // the white balcony fascias: the ledge lamps sit on top and aim up, so by night they stay dim (photographs)
+  roofDeck: { set: 'paint', rough: 3.0, dust: 0.08, bird: 0.04, moss: 0.35, side: THREE.DoubleSide, washWall: 0.1, washUnder: 0.6 }, // near-level roof surface (and the dark bed under the tile pieces)
+  glaze: { set: 'glaze', rough: 5.0, dust: 0.12, bird: 0.15, washWall: 0.1, washUnder: 0.4 }, // smoked (ibushi) tiles: satin, not glassy
+  glazePan: { set: 'glaze', rough: 5.0, dust: 0.2, bird: 0.1, moss: 0.45, washWall: 0.1, washUnder: 0.4 }, // pan tiles: the channels hold dirt and a little moss
   gold: { set: 'gold', rough: 1.0, dust: 0.15 },
-  giltBronze: { set: 'paint', rough: 0.75, metal: 1, dust: 0.2, bird: 0.1, streaks: 0.3 }, // fire-gilt castings (chiwei, spire, finials): no leaf squares
+  cloth: { set: 'paint', rough: 3.0, side: THREE.DoubleSide, fade: 0.15, washWall: 0.5, washUnder: 0.5 }, // the porch curtain (dyed cotton)
+  giltBronze: { set: 'paint', rough: 0.75, metal: 1, dust: 0.2, bird: 0.1, streaks: 0.3 }, // fire-gilt castings (chiwei, spire, finials, tile end discs): no leaf squares
   bronze: { set: 'gold', rough: 2.6, dust: 0.45, bird: 0.2 }, // cast bronze, darkened and dulled by incense smoke and handling
   stone: { set: 'stone', rough: 1.0, dust: 0.1, algae: 0.55, bird: 0.8, streaks: 0.5 },
   stonePave: { set: 'stone', rough: 1.0, dust: 0.15, algae: 0.15, bird: 0.06 }, // forecourt slabs: walked clean
   stoneClean: { set: 'stone', rough: 1.0, dust: 0.05, algae: 0.0, bird: 0.0 },
   lantern: { set: 'paint', rough: 1.6, glow: ['#ff6a2a', 2.6], dayGlow: 0.0, side: THREE.DoubleSide },
   lanternGold: { set: 'gold', rough: 1.0, glow: ['#ffb040', 0.6] },
-  interior: { set: 'paint', rough: 1.4, glow: ['#ffc47a', 1.1], dayGlow: 0.12 },
-  windowGlow: { set: 'paint', rough: 1.2, glow: ['#ffb866', 0.55], dayGlow: 0.0 },
+  // the hall seen through the open doors: dark, a little warm lamplight far inside (2025-03-02 by day, 2024-05-14 at dusk)
+  interior: { set: 'paint', rough: 1.4, glow: ['#ffb060', 0.07], dayGlow: 0.0, washWall: 0, washUnder: 0 },
+  // lit windows by night: warm yellow (2024-05-14 19:29 photograph), the bars dark across them
+  windowGlow: { set: 'paint', rough: 1.2, glow: ['#ffcf78', 1.5], dayGlow: 0.0, washWall: 0.0, washUnder: 0.0 },
 };
 
 export interface Part {
@@ -86,11 +92,18 @@ export class Batch {
   private insts = new Map<string, Inst>();
   tris = 0;
   instTris = 0;
+  private seed = 1;
 
   /** add geometry (building frame) with a tint (sRGB hex or Color) and occlusion */
+  /** `mat` may carry a cull key after '|' (e.g. 'roofDeck|strips:front'): those pieces merge into their own
+   *  meshes, hidden like instanced parts while the camera is behind every plane recorded for that key */
   add(mat: MatKey, g: THREE.BufferGeometry, tint: string | THREE.Color = '#ffffff', ao?: number | ((p: THREE.Vector3, n: THREE.Vector3) => number), uv: 'metric' | 'keep' = 'metric') {
     if (uv === 'metric') metricUV(g);
-    normalise(g, typeof tint === 'string' ? new THREE.Color(tint) : tint, ao);
+    let c = typeof tint === 'string' ? new THREE.Color(tint) : tint;
+    // varied reds: each lacquered piece was painted (and touched up) on its own, so its red drifts a little
+    // in value and between crimson and brick (about +-5 %, photographs 2017-05-03 and 2025-03-02)
+    if (mat === 'lacquer' || mat === 'lacquerShade') c = varyRed(c, this.seed++);
+    normalise(g, c, ao);
     let l = this.lists.get(mat);
     if (!l) this.lists.set(mat, (l = []));
     l.push(g);
@@ -113,6 +126,15 @@ export class Batch {
     };
   }
 
+  private planes = new Map<string, number[]>();
+  /** a plane (point, normal; building frame) from which the part `key` can be seen: the level hides the
+   *  part's instanced mesh while the camera is behind every plane recorded for it */
+  cullPlane(key: string, p: THREE.Vector3, n: THREE.Vector3) {
+    let l = this.planes.get(key);
+    if (!l) this.planes.set(key, (l = []));
+    l.push(p.x, p.y, p.z, n.x, n.y, n.z);
+  }
+
   count(key: string) { return this.insts.get(key)?.m.length ?? 0; }
 
   /** move everything of another batch into this one through a matrix (e.g. a roof built turned 90 degrees) */
@@ -127,6 +149,12 @@ export class Batch {
         l.push(g);
       }
     }
+    const nm3 = new THREE.Matrix3().getNormalMatrix(m), pv = new THREE.Vector3(), nv = new THREE.Vector3();
+    for (const [k, l] of o.planes) for (let i = 0; i < l.length; i += 6) {
+      pv.set(l[i], l[i + 1], l[i + 2]).applyMatrix4(m);
+      nv.set(l[i + 3], l[i + 4], l[i + 5]).applyMatrix3(nm3).normalize();
+      this.cullPlane(k, pv, nv);
+    }
     for (const [k, r] of o.insts) {
       let mine = this.insts.get(k);
       if (!mine) { mine = { ...r, m: [], c: [] }; this.insts.set(k, mine); }
@@ -136,29 +164,58 @@ export class Batch {
     this.instTris += o.instTris;
   }
 
-  build(level: 0 | 1 | 2, opts: { shadows?: boolean } = {}): THREE.Group {
+  build(level: 0 | 1 | 2, opts: { shadows?: boolean; slot?: number } = {}): THREE.Group {
+    const it = this.buildSteps(level, opts);
+    for (;;) { const r = it.next(); if (r.done) return r.value; }
+  }
+
+  /**
+   * The same as build(), one mesh per step: merging a material's pieces is the slow part of building
+   * the hero level, so the game spreads it over frames (buddhaToothHero.ts, heroLod.ts).
+   * shadows: false = nothing casts (the building's shadow proxy casts for this level).
+   */
+  *buildSteps(level: 0 | 1 | 2, opts: { shadows?: boolean; slot?: number } = {}): Generator<void, THREE.Group> {
     const g = new THREE.Group();
-    for (const [mat, list] of this.lists) {
+    const slot = opts.slot ?? level;
+    for (const [key, list] of this.lists) {
       if (!list.length) continue;
-      const geo = mergeGeometries(list, false);
-      if (!geo) continue;
-      const mesh = new THREE.Mesh(geo, heroMaterial({ ...MATS[mat], level }));
-      mesh.name = `hero:${mat}`;
-      mesh.castShadow = opts.shadows !== false && !MATS[mat].glow;
-      mesh.receiveShadow = true;
-      g.add(mesh);
+      const [mat, cullKey] = key.split('|');
+      // merged in runs of up to 65,535 vertices: each run is one short step (a few ms), takes 16-bit
+      // indices (half the index memory) and culls on its own
+      let i = 0;
+      while (i < list.length) {
+        const run: THREE.BufferGeometry[] = [];
+        let nv = 0;
+        while (i < list.length && (run.length === 0 || nv + list[i].attributes.position.count <= 65535)) { nv += list[i].attributes.position.count; run.push(list[i++]); }
+        const geo = mergeGeometries(run, false);
+        for (const p of run) p.dispose();
+        if (!geo) continue;
+        if (nv <= 65535 && geo.index && !(geo.index.array instanceof Uint16Array)) geo.setIndex(new THREE.BufferAttribute(new Uint16Array(geo.index.array), 1));
+        const mesh = new THREE.Mesh(geo, heroMaterial({ ...MATS[mat], level, slot }));
+        mesh.name = `hero:${mat}`;
+        const pl = cullKey ? this.planes.get(cullKey) : undefined;
+        if (pl) mesh.userData.cullPlanes = new Float32Array(pl);
+        mesh.castShadow = opts.shadows !== false && !MATS[mat].glow;
+        mesh.receiveShadow = true;
+        g.add(mesh);
+        yield;
+      }
+      list.length = 0;
     }
     for (const r of this.insts.values()) {
       if (!r.m.length) continue;
-      const im = new THREE.InstancedMesh(r.geo, heroMaterial({ ...MATS[r.mat], level }), r.m.length);
+      const im = new THREE.InstancedMesh(r.geo, heroMaterial({ ...MATS[r.mat], level, slot }), r.m.length);
       r.m.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, r.c[i]); });
       im.instanceMatrix.needsUpdate = true;
       if (im.instanceColor) im.instanceColor.needsUpdate = true;
       im.computeBoundingSphere();
       im.name = `hero:${r.key}`;
+      const pl = this.planes.get(r.key);
+      if (pl) im.userData.cullPlanes = new Float32Array(pl);
       im.castShadow = opts.shadows !== false && r.shadow;
       im.receiveShadow = true;
       g.add(im);
+      yield;
     }
     return g;
   }
@@ -174,6 +231,13 @@ export class Batch {
   }
 }
 const WHITE = new THREE.Color(1, 1, 1);
+/** a lacquered piece's own red: value +-5 %, a slight drift towards brick or crimson; greys and creams untouched */
+export function varyRed(c: THREE.Color, seed: number): THREE.Color {
+  if (c.r < c.g * 1.6) return c;
+  const h = (n: number) => { const x = Math.sin(seed * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); };
+  const v = 0.95 + 0.1 * h(1), t = (h(2) - 0.5) * 0.12;
+  return new THREE.Color(c.r * v, c.g * v * (1 + t), c.b * v * (1 - t));
+}
 
 // ------------------------------------------------------------------ primitives
 

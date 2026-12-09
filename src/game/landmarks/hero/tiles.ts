@@ -66,10 +66,11 @@ export function coverTile(scale = 1, seg = 6): THREE.BufferGeometry {
 }
 
 /** eave cover tile with its end disc */
-export function coverTileEnd(scale = 1): THREE.BufferGeometry {
+export function coverTileEnd(scale = 1, part: 'all' | 'body' | 'disc' = 'all'): THREE.BufferGeometry {
   const { step, r } = TILE(1);
   const g = newG();
-  coverBody(g, step, r, 0.014);
+  if (part !== 'disc') coverBody(g, step, r, 0.014);
+  if (part === 'body') return done(g, scale);
   // end disc: face, rim, back; slightly larger than the tile, tilted a hair forward
   const R = r * 1.08, th = 0.022, n = 12;
   const cy = BASE + 0.004;

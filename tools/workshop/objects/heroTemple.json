@@ -598,6 +598,62 @@
     29.9
    ],
    "fov": 45
+  },
+  "p2025": {
+   "pos": [
+    -1.2,
+    1.5,
+    57.5
+   ],
+   "target": [
+    -1.2,
+    4.672186855863402,
+    47.5
+   ],
+   "fov": 53.1,
+   "note": "camera of set5 BTRTM_as_seen_from_Maxwell_MRT_entrance_(2025)_-_img_01 (2025-03-02): 32.6 m from the porch front columns (their 11.2 m span = 320 px at f 931 px), 1.2 m left of the axis, pitched up 17.6 deg (horizon at the people's heads, y 785 of 960), iPhone 1x (vertical fov 53.1 deg); render at 1280 x 960; moved 1.1 m forward so the game's MRT canopy (behind the photographer) leaves the frame"
+  },
+  "p2024night": {
+   "pos": [
+    16,
+    1.5,
+    50
+   ],
+   "target": [
+    -2,
+    13,
+    12
+   ],
+   "fov": 53.1,
+   "note": "approximate camera of set5 Buddha_Tooth_Relic_Temple_14-05-2024(3) (19:29): on South Bridge Rd south of the axis, the front at three-quarter"
+  },
+  "wall_drip": {
+   "pos": [
+    7.75,
+    11.5,
+    24.5
+   ],
+   "target": [
+    7.75,
+    12.0,
+    15.5
+   ],
+   "fov": 42,
+   "note": "wing front, upper storeys under the skirt eave: soot and rain runs below the ledges"
+  },
+  "channels": {
+   "pos": [
+    -9.5,
+    12.5,
+    27.5
+   ],
+   "target": [
+    -9.5,
+    9.6,
+    21.0
+   ],
+   "fov": 38,
+   "note": "drum tower roof from the wing balcony: dirt and moss in the tile channels, gilt end discs"
   }
  }
 }

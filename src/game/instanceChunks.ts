@@ -19,7 +19,7 @@ const triCount = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.attri
 export function collectChunkableInstances(root: THREE.Object3D, excluded: Set<THREE.Object3D>, minTris = 40000): InstanceSnapshot[] {
   const out: InstanceSnapshot[] = [];
   const walk = (o: THREE.Object3D) => {
-    if (excluded.has(o)) return;
+    if (excluded.has(o) || o.userData.noBatch) return; // noBatch: objects that switch their own parts (hero landmarks)
     const im = o as THREE.InstancedMesh;
     if (im.isInstancedMesh && im.count >= 8 && im.frustumCulled && !im.morphTexture && triCount(im.geometry) * im.count >= minTris) {
       out.push({ mesh: im, matrices: (im.instanceMatrix.array as Float32Array).slice(0, im.count * 16) });

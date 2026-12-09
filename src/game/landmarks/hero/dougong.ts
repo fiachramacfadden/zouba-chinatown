@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Batch } from './batch';
+import { Batch, varyRed } from './batch';
 import { mergeIndexed } from './roof';
 
 /**
@@ -19,8 +19,11 @@ import { mergeIndexed } from './roof';
  * the other direction and the diagonal arm.
  */
 
-const RED = new THREE.Color('#8e2a1c');
-const CREAM = new THREE.Color('#e9dfca');
+let vSeed = 0;
+const RED = new THREE.Color('#7f3a42'); // bracket lacquer: the facade's crimson (parts.ts C.red), a touch deeper
+// the blocks are lacquered red like the arms: no cream or painted block faces in any set5 photograph
+// (2017-05-03 close-up of the balcony sets, 2020 corner close-up)
+const CREAM = new THREE.Color('#83393f');
 
 /** an arm along local +x (length L fen, height h fen, width w fen), base at y0, centred on x0, z0; curved ends */
 function arm(L: number, h: number, w: number, x0: number, y0: number, z0: number, ends: 'both' | 'out' | 'none' = 'both', f = 1): THREE.BufferGeometry {
@@ -185,8 +188,8 @@ export function dougongRow(B: Batch, a: THREE.Vector2, b: THREE.Vector2, y: numb
     // occlusion baked into the set: darker low in the set, under the arms and on faces turned down or inward
     const H = pr.height;
     const ao = (p: THREE.Vector3, n: THREE.Vector3) => (0.5 + 0.5 * THREE.MathUtils.clamp(p.y / H, 0, 1)) * (0.7 + 0.3 * Math.max(0, n.y)) * (n.y < -0.5 ? 0.75 : 1) * (0.85 + 0.15 * THREE.MathUtils.clamp(p.z / (pr.out + 0.01), 0, 1));
-    B.proto(k + 'r', 'lacquerShade', pr.red, true, ao)(m, RED);
-    B.proto(k + 'c', 'lacquerShade', pr.cream, true, ao)(m, CREAM);
+    B.proto(k + 'r', 'lacquerShade', pr.red, true, ao)(m, varyRed(RED, ++vSeed));
+    B.proto(k + 'c', 'lacquerShade', pr.cream, true, ao)(m, varyRed(CREAM, ++vSeed));
   };
   for (let i = 0; i <= n; i++) {
     const p = a.clone().lerp(b, i / n);

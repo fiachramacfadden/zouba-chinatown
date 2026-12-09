@@ -17,6 +17,10 @@ if (process.argv.includes('--json')) {
 //       (perspective), taken as +-4 % of the height plus 0.2 m.
 //   P2  photo, Commons "Buddha Tooth Relic Temple 14-05-2024(1)" (dusk, Maxwell side), ratios to the roof
 //       pavilions' top; agrees with P1 within 5 %.
+//   P3  photo, set5 "BTRTM as seen from Maxwell MRT entrance (2025) - img_01" (2025-03-02, CC BY 4.0), matched
+//       camera (32.6 m from the porch front columns, pitched up 17.6 deg, iPhone 1x vertical fov 53.1 deg; no
+//       EXIF, so the fov is assumed): heights from each feature's angle at its own depth. Agrees with P1 at the
+//       porch (5.4 vs 5.6 m); above it P1, scaled at the porch, reads set-back faces low. Error +-1.5 m high up.
 //   PUB published figure (docs/landmarks/REFS.md section 2), error as stated by the source.
 //   YZ  Yingzao Fashi rule (1103) for the bracket module; error: the module grade chosen (one grade = 10 %).
 //   TANG proportion of surviving Tang halls (Foguang Temple East Hall), +-15 %.
@@ -32,19 +36,19 @@ const R: Record<string, Ref> = {
   'Drum tower (north): ridge line (tile top)': { ref: 11.7, m: 'P1', err: '+-0.6 m' },
   'Bell tower (south): eave edge (tile top, mid-eave)': { ref: 10.2, m: 'P1, mirrored', err: '+-0.6 m' },
   'Bell tower (south): ridge line (tile top)': { ref: 11.7, m: 'P1, mirrored', err: '+-0.6 m' },
-  'North wing skirt eave: eave edge (tile top, mid-eave)': { ref: 15.2, m: 'P1 (P2: 0.55 x 30.5 = 16.8)', err: '+-0.8 m' },
+  'North wing skirt eave: eave edge (tile top, mid-eave)': { ref: 16.8, m: 'P2 (0.55 x 30.5); P1 15.2 reads low (porch scale on a set-back face)', err: '+-1.0 m' },
   'South wing skirt eave: eave edge (tile top, mid-eave)': { ref: 15.2, m: 'P1', err: '+-0.8 m' },
   'Centre bay skirt eave: eave edge (tile top, mid-eave)': { ref: 15.2, m: 'P1 (same course as the wings)', err: '+-0.8 m' },
-  'North wing top roof: eave edge (tile top, mid-eave)': { ref: 23.0, m: 'P1 (P2: 0.81 x 30.5 = 24.7)', err: '+-1.1 m' },
+  'North wing top roof: eave edge (tile top, mid-eave)': { ref: 25.5, m: 'P3 (P2: 24.7; P1 23.0 reads low)', err: '+-1.5 m' },
   'North wing top roof: ridge line (tile top)': { ref: 26.7, m: 'P1 (P2: 0.84 x 30.5 = 25.6)', err: '+-1.3 m' },
   'South wing top roof: eave edge (tile top, mid-eave)': { ref: 23.0, m: 'P1', err: '+-1.1 m' },
   'South wing top roof: ridge line (tile top)': { ref: 26.7, m: 'P1', err: '+-1.3 m' },
-  'Roof pavilion (north front): eave edge (tile top, mid-eave)': { ref: 29.0, m: 'P1', err: '+-1.4 m' },
-  'Roof pavilion (north front): ridge line (tile top)': { ref: 30.5, m: 'P1 (pavilion top)', err: '+-1.4 m' },
+  'Roof pavilion (north front): eave edge (tile top, mid-eave)': { ref: 32.0, m: 'P3 (P1 29.0 reads low)', err: '+-1.8 m' },
+  'Roof pavilion (north front): ridge line (tile top)': { ref: 35.0, m: 'P3 (pavilion apex; P1 30.5 reads low)', err: '+-2.0 m' },
   'Spire: top (published 37.966 m)': { ref: 37.966, m: 'PUB (design institute project page)', err: '+-0.01 m' },
-  'Balcony floor (white fascia top)': { ref: 18.3, m: 'P1 (P2: 0.635 x 30.5 = 19.4)', err: '+-0.9 m' },
+  'Balcony floor (white fascia top)': { ref: 20.5, m: 'P3 21.6 and P2 19.4, mean (P1 18.3 reads low)', err: '+-1.2 m' },
   'White fascia depth': { ref: 1.4, m: 'P1', err: '+-0.15 m' },
-  'Upper block foot / tower balcony floor': { ref: 6.0, m: 'P1 ("about 6 m")', err: '+-0.4 m' },
+  'Upper block foot / tower balcony floor': { ref: 7.4, m: 'P3 (P1 "about 6 m" reads low; hall 8.2 m high inside, PUB)', err: '+-0.6 m' },
   'Width across the wings (column lines)': { ref: 24, m: 'P1 ("about 23-25 m")', err: '+-1.5 m' },
   'Porch width (column centres, outer)': { ref: 11.2, m: 'EST from P1 (porch about 12.4 m over the bases)', err: '+-0.6 m' },
   'Door studs per leaf': { ref: 45, m: 'EST: Tang plank doors carry 5 x 9 studs ("gilt bronze studs", PUB, count not published)', err: 'count unverified' },
@@ -67,7 +71,6 @@ const R: Record<string, Ref> = {
   'Window bar pitch': { ref: 0.09, m: 'TANG (zhiling windows)', err: '+-0.02 m' },
   'Steps: number': { ref: 3, m: 'P1 (three steps to the porch platform)', err: 'count' },
   'Podium (granite) height': { ref: 0.75, m: 'P1 (three steps of 0.25 m)', err: '+-0.08 m' },
-  'Lion height above its plinth': { ref: 1.45, m: 'P1 (earlier pass)', err: '+-0.2 m' },
 };
 const fmt = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(3).replace(/0+$/, '').replace(/\.$/, ''));
 let rows = '';
@@ -101,16 +104,21 @@ check; the independent checks are the P2 ratios quoted beside them and the publi
 across South Bridge Rd), pixels scaled by a man at the porch steps (1.72 m = 55 px), measured in the earlier
 pass (\`docs/realism/LANDMARK_REFS.md\`); error +-2 px at the porch, growing with height and depth, taken as
 +-4 % of the height plus 0.2 m. P2: Commons "Buddha Tooth Relic Temple 14-05-2024(1)" (dusk, from the
-Maxwell side), heights as fractions of the roof pavilions' top; P1 and P2 agree within 5 %. PUB: published
+Maxwell side), heights as fractions of the roof pavilions' top. P3: set5 "BTRTM as seen from Maxwell MRT
+entrance (2025) - img_01" (2025-03-02), matched camera, each feature's height from its angle at its own
+depth (fov assumed: no EXIF); +-1.5 m high up. P1 and P3 agree at the porch; above it P1 (scaled at the
+porch) reads every set-back face low, and P2 and P3 both put the upper levels 1.5-3 m higher. PUB: published
 figure (\`docs/landmarks/REFS.md\` section 2). YZ: Yingzao Fashi (1103) rule from the chosen module (cai);
 one module grade = 10 %. TANG: proportions of surviving Tang halls (Foguang Temple East Hall), +-15 %.
 ASK: Japanese Asuka-type temple tiles (the temple's tiles are from Nara), +-10 %. EST: estimate from the
 massing and the other measurements. Where a roof's eave edge has no row of its own it was not measured:
 it follows from the column top, the bracket set (YZ) and the roof's section (fitted, \`fitRoof\` in roof.ts).
 
-**Not measured in this pass.** The reference photographs could not be opened from this session (the
-network policy blocks commons.wikimedia.org and upload.wikimedia.org), so no new pixel measurements were
-taken; P1 and P2 values are the earlier pass's. Rows marked EST are the first to re-measure.
+**2026-12-09 pass.** The set5 photographs (origin/refs-lookonly) were opened; P3 was measured from them and
+the massing raised: hall storey 6.6 m (was 5.6), upper storeys 4.2 + 4.4 m (were 3.7 + 3.9), pagoda storeys
+lowered so the spire still ends at the published 37.97 m. The P3 camera is a single-photo solve with an
+assumed lens: a second matched photograph (img_05, the 2024-05-14 dusk set) should pin the upper heights.
+Rows marked EST are the first to re-measure.
 
 | # | Item | Reference | Model | Diff | Method | Error |
 |---|---|---|---|---|---|---|
