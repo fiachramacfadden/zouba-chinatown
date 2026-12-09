@@ -59,6 +59,42 @@ Sheets: `docs/playbook/shots/renderer/`. Measurements: `docs/playbook/shots/rend
    the clip point -> tone curve and sRGB -> picture profile (same S-curve, warm highlights, saturation and
    vignette as the WebGL fused pass) -> sensor grain -> sharpen.
 
+5. **Tone curve: Khronos PBR Neutral stays** (chosen against the dated photos, not by taste). Same session, same
+   frames, WebGL medium, `TONES=agx,neutral` in `tools/shots/renderer.mjs`, statistics from
+   `tools/shots/tone_stats.py` (street only: top 12% and the HUD margins left out; sRGB luminance of 255):
+
+   | frame | p5 | p25 | p50 | p75 | p95 | saturation | sat. of brightest fifth |
+   |---|---|---|---|---|---|---|---|
+   | Pagoda St, Neutral | 6 | 32 | 81 | 160 | 198 | 0.43 | 0.11 |
+   | Pagoda St, AgX | 8 | 64 | 122 | 174 | 194 | 0.29 | 0.06 |
+   | photos Pagoda St 2025-02-24 (01-03) | 9-16 | 36-45 | 91-105 | 160-166 | 223-254 | 0.21-0.30 | 0.05-0.11 |
+   | Maxwell tables, Neutral | 13 | 65 | 92 | 119 | 168 | 0.50 | 0.27 |
+   | Maxwell tables, AgX | 35 | 105 | 131 | 149 | 177 | 0.30 | 0.16 |
+   | photo hawker_maxwell_01 | 15 | 43 | 71 | 114 | 247 | 0.36 | 0.14 |
+   | South Bridge Rd, Neutral | 3 | 35 | 77 | 112 | 215 | 0.30 | 0.24 |
+   | South Bridge Rd, AgX | 21 | 73 | 120 | 142 | 213 | 0.18 | 0.10 |
+   | photo BTRTM from Maxwell MRT (2025) | 2 | 23 | 99 | 144 | 234 | 0.38 | 0.10 |
+
+   AgX (at its exposure match of 1.2) lifts the shadows and compresses the range: Maxwell's darkest 5% sit at 35
+   against the photo's 15, and no frame reaches the photos' p95. Lowering its gain moves the mids but keeps the
+   flat range. Neutral's distribution matches the photos in all three views. What Neutral gets wrong is
+   saturation (0.41 mean against 0.30, and coloured highlights where the photos go to white): that is the
+   picture-profile stage after the curve (`uSat` 1.12 and the warm split tone), which belongs to the frame-match
+   job, so it is reported here and not changed. `?tone=agx` stays for look-dev.
+   Both curves leave p95 30-50 levels under the photos: the frames have no clipped whites (sky, sunlit white
+   walls, phone-camera highlight clipping of 4-7% of the frame). Also for the frame-match stage.
+
+## Running WebGPU without a GPU (this machine)
+
+- Headless Chrome loses the WebGPU device on SwiftShader ("A valid external Instance reference no longer exists",
+  also with a bare WebGPU page, no three.js): run headed on a virtual display (`xvfb-run`) with
+  `--enable-unsafe-webgpu --enable-features=Vulkan --use-vulkan=swiftshader --use-webgpu-adapter=swiftshader`.
+- Without `--disable-gpu-watchdog` the device is lost while SwiftShader compiles the street's pipelines (minutes).
+- `xvfb-run` overwrites an environment variable named `ARGS`: pass Chrome flags under another name.
+- `tools/shots/renderer.mjs` does all of this when `RENDERER=webgpu ZB_SOFTWARE_GL=1` and `DISPLAY` is set.
+- On a real GPU none of this applies; if the device is lost there, the page reloads on WebGL
+  (`?renderer=webgl&gpuLost=1`, once per tab session).
+
 ## Not done, or not drawn yet on WebGPU (worst first)
 
 - **Every GLSL hook is ignored by the WebGPU renderer.** The world-AO / GI chunk (`worldAO.ts` patches
@@ -69,11 +105,16 @@ Sheets: `docs/playbook/shots/renderer/`. Measurements: `docs/playbook/shots/rend
   the main reason the WebGPU frame looks flatter than the WebGL one at the same tier, SSGI notwithstanding.
   Next increment: port the world-AO and GI-volume sampling to a TSL node assigned to every lit material
   (`material.aoNode` / an indirect-light node), fed by the WebGL bakes read back once.
-- **ShaderMaterial / RawShaderMaterial meshes are hidden on WebGPU** (lamp haze, hall light shafts, steam,
-  crash and drive effects, signal lens digits, the fallback sky dome): `WebGPUPipeline.hidden` lists them. The
-  photo sky is ported (TSL node material).
-- On WebGPU: no metered exposure yet (the engine falls back to its roof estimate), no photo mode (the path
-  tracer is WebGL), no shader warm-up (pipelines build on first use), no page-copy release of uploaded textures
-  and geometry, shop-room far cards not baked, high-detail people maps not streamed.
+- **Ported so far** (`webgpu/ports.ts` registry, TSL in `webgpuPipeline.ts portMaterial`): the paving (road mask
+  and its discard, grey footpath, terracotta, Pagoda St grey; not the drains, inlays, plaza slabs or bump) and the
+  asphalt (aggregate and macro tone; not the wheel tracks, oil, cracks, patches or gutter). Before the paving
+  port the pavement material covered the roads white (its GLSL discards where the road mask is).
+- **ShaderMaterial / RawShaderMaterial meshes are skipped on WebGPU** (lamp haze, hall light shafts, steam,
+  crash and drive effects, signal glow): every draw, the scene's and the shadow maps', goes through a filter on
+  `renderer.renderObject`; `WebGPUPipeline.hidden` names them. The photo sky is ported (TSL node material).
+- On WebGPU: no photo mode (the path tracer is WebGL), no shader warm-up (pipelines build on first use: the
+  first frame at a new place stalls for seconds), no page-copy release of uploaded textures and geometry
+  (more memory than WebGL), shop-room far cards not baked, high-detail people maps not streamed. Eye adaptation
+  is metered (same meter as WebGL, read back asynchronously).
 - Photo mode on three 0.187 was not re-verified (three-gpu-pathtracer 0.0.23).
 - Speed blur is a WebGL-only effect for now (the uniform exists on WebGPU and is not used).

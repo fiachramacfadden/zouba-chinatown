@@ -286,16 +286,21 @@ export class WebGPUPipeline {
     const warm = mix(vec3(1, 1, 1), vec3(1.022, 1.0, 0.968), smoothstep(0.35, 0.95, l));
     c = c.mul(mix(vec3(1, 1, 1), warm, this.uWarm));
     c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, this.uSat);
+    // sharpen the graded picture (in-camera sharpening, after the TRAA blend), then the lens falloff and the sensor
+    // noise on top: sharpening after the grain amplified it into visible speckle in the sky
+    let graded: any = vec4(clamp(c, 0, 1) as any, float(1));
+    if (this.aaMode === 'traa') graded = sharpen(graded, 0.25);
+    let g2: any = graded.rgb;
+    const gl2 = dot(g2, vec3(0.2126, 0.7152, 0.0722));
     const dv = uv().sub(0.5);
-    c = c.mul(float(1).sub(this.uVignette.mul(smoothstep(0.18, 0.62, length(dv.mul(vec2(1, 0.82)))))));
+    g2 = g2.mul(float(1).sub(this.uVignette.mul(smoothstep(0.18, 0.62, length(dv.mul(vec2(1, 0.82)))))));
     // sensor noise: shot noise over a read-noise floor, one pixel in size
     const px = screenCoordinate.xy.add(fract(time.mul(7.31)).mul(vec2(113, 71))).mul(vec2(0.1031, 0.103));
     const p1 = fract(px);
     const p2 = p1.add(dot(p1, p1.yx.add(33.33)));
     const n = fract(p2.x.add(p2.y).mul(p2.x)).add(fract(p2.x.mul(1.7).add(p2.y).mul(p2.y))).sub(1);
-    c = c.add(n.mul(this.uGrain).mul(sqrt(clamp(l, 0, 1)).mul(0.75).add(0.25)));
-    let out: any = vec4(clamp(c, 0, 1) as any, float(1));
-    if (this.aaMode === 'traa') out = sharpen(out, 0.25);
+    g2 = g2.add(n.mul(this.uGrain).mul(sqrt(clamp(gl2, 0, 1)).mul(0.75).add(0.25)));
+    const out: any = vec4(clamp(g2, 0, 1) as any, float(1));
     this.post.outputNode = out;
     this.post.needsUpdate = true;
   }

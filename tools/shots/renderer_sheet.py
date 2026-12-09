@@ -87,7 +87,7 @@ for v in cfg["views"]:
     d = ImageDraw.Draw(sheet)
     d.text((PAD, PAD), v.get("title", n), font=f_h, fill=(240, 240, 240))
     y0 = PAD + 44
-    for i, c in enumerate(cols + [{"key": "photo", "label": v.get("photo_label", "dated photo")}]):
+    for i, c in enumerate(cols + [{"key": "photo", "label": "DATED PHOTO (look-only, see box)"}]):
         x = PAD + i * (COLW + PAD)
         refs = os.environ.get("ZB_REFS")
         if c["key"] == "photo":
