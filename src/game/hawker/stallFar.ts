@@ -87,11 +87,10 @@ export function emitBayFarKit(PL: FarPL, U: MaxwellUnit, H: FarHooks) {
   const wideDisplay = pk === 'padang' || pk === 'trays' || pk === 'rojak' || pk === 'oyster';
   const smallDisplay = !wideDisplay && pk !== 'satay' && pk !== 'prata' && pk !== 'thosai' && pk !== 'shaved_ice' && pk !== 'sugarcane';
   // glass display case: clear panes in a thin stainless frame (corner posts and a rim)
+  // the display case's glass and its 14 mm frame are left to the close-up level: only the top rail shows from afar
   const glassCase = (w: number, h: number, d: number, x: number, y0: number, z: number) => {
-    PL(new THREE.BoxGeometry(w, h, d), glassMat, x, y0 + h / 2, z);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) PL(new THREE.BoxGeometry(0.014, h, 0.014), stainless, x + sx * (w / 2 - 0.007), y0 + h / 2, z + sz * (d / 2 - 0.007));
-    for (const sz of [-1, 1]) PL(new THREE.BoxGeometry(w, 0.014, 0.014), stainless, x, y0 + h - 0.007, z + sz * (d / 2 - 0.007));
-    for (const sx of [-1, 1]) PL(new THREE.BoxGeometry(0.014, 0.014, d), stainless, x + sx * (w / 2 - 0.007), y0 + h - 0.007, z);
+    PL(new THREE.BoxGeometry(w, 0.014, 0.014), stainless, x, y0 + h - 0.007, z + (d / 2 - 0.007));
+    void glassMat;
   };
   if (wideDisplay) {
     glassCase(2.3, 0.5, 0.48, 0, CT, -0.45);

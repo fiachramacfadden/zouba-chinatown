@@ -9,6 +9,7 @@ import { MEALS, MX_STOOL_COLOURS, MX_TABLE_COLOURS, layoutTable, mxStoolColour, 
 import { bakeHallDecals, bakeHallFloor, floorMarkGeometry, floorMarkMaterial, floorWetMaterial, hallFloorGeometry, hallFloorMarks, hallFloorMaterial, type HallPlan } from './hawker/hallFloor';
 import { emitBayFarExtras, emitBayShell, emitBayShutter, makeBayShell, tint, type EmissiveHook, type ShellAdd } from './hawker/stallBay';
 import { emitBayFarKit, FAR_GLASS, type FarPL } from './hawker/stallFar';
+import { fanGeo, hallSignTex, lanternGeo, pendantGeo, roofPlan, signGeo, SIGN_SIZE, type RoofPlan } from './hawker/hallRoof';
 import { farFurniture, farSetting, farTint, type FarAdd } from './hawker/tableFar';
 import {
   canvasTex,
@@ -27,6 +28,7 @@ import {
 } from './hawkerArt';
 import {
   maxwellStallLayout,
+  MAXWELL_HERO_STALLS,
   maxwellStallSlotCenters,
   MX_FLOOR,
   MX_INNER_FRONT,
@@ -336,6 +338,20 @@ function mat4(x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): THREE.Ma
   return new THREE.Matrix4().compose(_p, _q, _s);
 }
 
+/** Where everything hangs under the roof (hawker/hallRoof.ts), for the hall and the close-up dressing alike. */
+export function maxwellRoofPlan(heroes: MaxwellStallConfig[] = MAXWELL_HERO_STALLS): RoofPlan {
+  return roofPlan({
+    floor: MX_FLOOR,
+    eave: EAVE,
+    halfLen: HALL_HALF_LEN,
+    aisle: AISLE_CENTER,
+    trussStep: 3.05,
+    rowStart: MX_ROW_START,
+    rowEnd: MX_ROW_END,
+    stalls: maxwellStallLayout(heroes).map((L) => ({ x: L.row.frontX, z: L.lz, facing: L.row.facing, slotW: SLOT_W })),
+  });
+}
+
 let nightHook: ((on: boolean) => void) | null = null;
 /**
  * Evening state of the hall's stalls: the stalls that shut for the evening (maxwellStalls
@@ -361,12 +377,15 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   const corrTex = corrugatedTex();
   corrTex.repeat.set(10, 1);
   const zincMat = new THREE.MeshStandardMaterial({ map: corrTex, color: '#eceae4', roughness: 0.62, metalness: 0.05, side: THREE.DoubleSide });
+  // the underside as the hall sees it: the same corrugation in shade, a mid grey that never outshines the trusses
+  const zincUnder = new THREE.MeshStandardMaterial({ map: corrTex, color: '#8f9190', roughness: 0.75, metalness: 0.05 });
+  const zincFaces = [zincMat, zincMat, zincMat, zincUnder, zincMat, zincMat];
   // exterior dressing: cream plaster fascias/gables, dark-grey column plinths
   const creamMat = new THREE.MeshStandardMaterial({ color: '#efe3c6', roughness: 0.78 });
   const plinthMat = new THREE.MeshStandardMaterial({ color: '#4b4a48', roughness: 0.7 });
-  const skylightMat = new THREE.MeshStandardMaterial({ color: '#f4fbff', emissive: '#dff1ff', emissiveIntensity: 0.9, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+  const skylightMat = new THREE.MeshStandardMaterial({ color: '#dfe9ee', emissive: '#dff1ff', emissiveIntensity: 0.3, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+  skylightMat.name = 'mxSkylight';
   const lampBodyMat = new THREE.MeshStandardMaterial({ color: '#ece4cf', roughness: 0.5 });
-  const lampGlowMat = new THREE.MeshBasicMaterial({ color: '#fff6dc' });
   const fanWhite = new THREE.MeshStandardMaterial({ color: '#f2f2f0', roughness: 0.45 });
   const blackIron = new THREE.MeshStandardMaterial({ color: '#1c1c1e', roughness: 0.5, metalness: 0.5 });
   // stall fronts: brushed stainless pilasters and fascias (was timber-brown)
@@ -489,7 +508,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
       }
       const slope = Math.atan2(RISE, halfSpan);
       const len = Math.hypot(halfSpan + 0.6, RISE);
-      const sheet = new THREE.Mesh(new THREE.BoxGeometry(len, 0.04, HALL_HALF_LEN * 2 + 1.2), zincMat);
+      const sheet = new THREE.Mesh(new THREE.BoxGeometry(len, 0.04, HALL_HALF_LEN * 2 + 1.2), zincFaces);
       sheet.position.set(bx + s * (halfSpan + 0.6) * 0.5, yb + RISE * 0.5 + 0.27, 0);
       sheet.rotation.z = -s * slope;
       sheet.castShadow = true;
@@ -535,7 +554,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
       B.add(plinthMat, new THREE.BoxGeometry(0.5, 1.05, 0.5), mat4(s * 20.1, F + 0.52, tz));
     }
     const len = Math.hypot(x1 - x0, 0.7) + 0.4;
-    const sheet = new THREE.Mesh(new THREE.BoxGeometry(len, 0.04, HALL_HALF_LEN * 2 + 1.2), zincMat);
+    const sheet = new THREE.Mesh(new THREE.BoxGeometry(len, 0.04, HALL_HALF_LEN * 2 + 1.2), zincFaces);
     sheet.position.set((x0 + x1) / 2, yb - 0.35 + 0.15, 0);
     sheet.rotation.z = s * Math.atan2(0.7, Math.abs(x1 - x0)) * -1 * -1;
     sheet.rotation.z = -s * -Math.atan2(0.7, 4.7);
@@ -550,38 +569,8 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   }
   buildMaxwellExterior(mg, B, { orangeSteel, creamMat, plinthMat, F, yb, halfLen: HALL_HALF_LEN });
 
-  // pendant lamps + fans
+  // the hall's eight point lights (the lighting system's; untouched)
   for (const bx of bays) {
-    for (let lz = -HALL_HALF_LEN + 1.5; lz < HALL_HALF_LEN - 1; lz += 3.05) {
-      for (const dx of [-2.0, 2.0]) {
-        const y = yb - 0.5;
-        B.add(blackIron, new THREE.CylinderGeometry(0.012, 0.012, 0.6, 4), mat4(bx + dx, yb - 0.2, lz));
-        B.add(lampBodyMat, new THREE.CylinderGeometry(0.17, 0.19, 0.34, 14, 1, true), mat4(bx + dx, y, lz));
-        B.add(lampBodyMat, new THREE.CylinderGeometry(0.05, 0.17, 0.08, 14), mat4(bx + dx, y + 0.21, lz));
-        B.add(lampGlowMat, new THREE.CircleGeometry(0.17, 14), mat4(bx + dx, y - 0.16, lz, Math.PI / 2));
-      }
-    }
-    for (let fz = -HALL_HALF_LEN + 3; fz < HALL_HALF_LEN - 2; fz += 6.1) {
-      // Street View: the white fans hang over the seating aisles, two abreast
-      for (const dx of [-1.4, 1.4]) {
-        const fx = Math.sign(bx) * AISLE_CENTER + dx;
-        const fzz = fz + (dx > 0 ? 3.05 : 0);
-        B.add(fanWhite, new THREE.CylinderGeometry(0.025, 0.025, 1.5, 6), mat4(fx, yb - 0.75, fzz));
-        const hub = new THREE.Group();
-        hub.position.set(fx, yb - 1.52, fzz);
-        hub.add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.12, 12), fanWhite));
-        for (let b = 0; b < 3; b++) {
-          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.016, 0.16), fanWhite);
-          const a = (b * Math.PI * 2) / 3;
-          blade.position.set(Math.cos(a) * 0.5, 0, -Math.sin(a) * 0.5);
-          blade.rotation.y = a;
-          blade.rotation.x = 0.12;
-          hub.add(blade);
-        }
-        mg.add(hub);
-        out.ceilingFans.push(hub);
-      }
-    }
     for (const lz of [-24, -8, 8, 24]) {
       const pl = new THREE.PointLight('#fff1d6', 16, 22, 1.5);
       pl.position.set(bx, yb - 0.8, lz);
@@ -919,6 +908,56 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     }
   }
 
+  // ---------------- Under the roof ----------------
+  // lanterns, pendants, fans, corridor battens, conduit, hanging signs (hawker/hallRoof.ts)
+  const pendantGlow = new THREE.MeshStandardMaterial({ color: '#fff6dc', emissive: '#ffe9b8', emissiveIntensity: 0.9, roughness: 0.5 });
+  pendantGlow.name = 'mxPendant';
+  {
+    const RP = maxwellRoofPlan(stallConfigs);
+    const flatAt = (geo: THREE.BufferGeometry, colour: string, m: THREE.Matrix4, zoned = false) => (zoned ? BL : B).add(stallFlat, tint(geo.index ? geo.toNonIndexed() : geo, colour), m);
+    // lanterns, far level: red ball, gold collars and cord, yellow tassel, in the zone's one mesh
+    const farLantern = (h: { x: number; y: number; z: number; drop: number; ry?: number }, scale: number) => {
+      const g = lanternGeo(scale, false, h.drop);
+      const m = mat4(h.x, h.y, h.z, 0, h.ry ?? 0, 0);
+      flatAt(g.paper, '#c2161a', m, true);
+      flatAt(g.trim, '#b8922e', m.clone(), true);
+      flatAt(g.tassel, '#dcae1a', m.clone(), true);
+    };
+    for (const h of RP.lanterns) farLantern(h, 1);
+    for (const h of RP.stallLanterns) farLantern(h, 0.5);
+    for (const h of RP.pendants) {
+      const g = pendantGeo(h.drop);
+      B.add(lampBodyMat, g.shade, mat4(h.x, h.y, h.z));
+      B.add(pendantGlow, g.glow, mat4(h.x, h.y, h.z));
+    }
+    const fan = fanGeo(1.55);
+    for (const h of RP.fans) {
+      const hub = new THREE.Mesh(fan, fanWhite);
+      hub.position.set(h.x, h.y, h.z);
+      hub.rotation.y = h.ry ?? 0;
+      hub.name = 'mxFan';
+      mg.add(hub);
+      out.ceilingFans.push(hub);
+    }
+    for (const h of RP.battens) {
+      flatAt(new THREE.BoxGeometry(0.12, 0.05, 1.26), '#e6e6e0', mat4(h.x, h.y, h.z));
+      for (const dx of [-0.035, 0.035]) B.add(bayKit.tube, new THREE.BoxGeometry(0.026, 0.026, 1.2), mat4(h.x + dx, h.y - 0.04, h.z));
+      for (const dz of [-0.5, 0.5]) flatAt(new THREE.BoxGeometry(0.008, h.drop, 0.008), '#7d7f7c', mat4(h.x, h.y + h.drop / 2, h.z + dz));
+    }
+    for (const c of RP.conduit) flatAt(new THREE.BoxGeometry(0.028, 0.028, c.z1 - c.z0), '#9a9c98', mat4(c.x, c.y, (c.z0 + c.z1) / 2));
+    for (const h of RP.boxes) flatAt(new THREE.BoxGeometry(0.1, 0.07, 0.1), '#a3a5a1', mat4(h.x, h.y, h.z));
+    const signMat = new THREE.MeshStandardMaterial({ map: hallSignTex(), alphaTest: 0.5, roughness: 0.55 });
+    signMat.name = 'mxHallSigns';
+    for (const h of RP.signs) {
+      const k = h.kind ?? 0;
+      const [w, hh] = SIGN_SIZE[k];
+      B.add(signMat, signGeo(k), mat4(h.x, h.y, h.z, 0, h.ry ?? 0, 0));
+      const along = (h.ry ?? 0) !== 0;
+      for (const d of [-w * 0.38, w * 0.38]) flatAt(new THREE.BoxGeometry(0.012, h.drop, 0.012), '#8b8d8a', mat4(h.x + (along ? 0 : d), h.y + h.drop / 2, h.z + (along ? d : 0)));
+      if (k >= 4) for (const yy of [0, -hh]) flatAt(new THREE.BoxGeometry(along ? 0.02 : w + 0.04, 0.02, along ? w + 0.04 : 0.02), '#6f706c', mat4(h.x, h.y + yy, h.z));
+    }
+  }
+
   // ---------------- Floor marks ----------------
   {
     const fry = new Set(['wok', 'oyster', 'grill', 'satay', 'prata', 'thosai']);
@@ -948,12 +987,16 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     nightHook = (on) => {
       night.visible = on;
       for (const m of bayKit.signEve) m.emissiveIntensity = on ? 0 : 0.62;
+      // translucent roof sheets pass daylight; none at night
+      skylightMat.emissiveIntensity = on ? 0 : 0.3;
     };
   }
   out.stallTubes = stallTubes;
   out.emissive = [
     ...bayKit.emissive,
     { name: 'mxFridgeFront', material: fridgeInteriorMat, day: 0.45, night: 0.8 },
+    { name: 'mxPendant', material: pendantGlow, day: 0.9, night: 2.0 },
+    { name: 'mxSkylight', material: skylightMat, day: 0.3, night: 0 },
     ...[...menuCache.values()].map((m) => ({ name: 'mxEndPoster', material: m, day: 0.5, night: 0.9 })),
   ];
   mg.userData.mxEmissive = out.emissive;

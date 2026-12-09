@@ -114,3 +114,33 @@ light, a cool white of about 4000 K. The tube under the fascia is what lights th
 customer's face; the two inside light the kit. Shuttered stalls have none. Still to hook up in
 the close-up dressing (not in the list because they are created with it): chiller interiors
 (`fridgeInside`, 0.38), chiller headers (0.9), the lit can labels (0.32).
+
+## Item 3: under the roof
+
+`src/game/hawker/hallRoof.ts`: `roofPlan()` says where everything hangs (the hall calls it through
+`maxwellHall.maxwellRoofPlan()`, and so does the close-up dressing, so both levels agree).
+
+- Roof sheet: the underside is now its own material, the same corrugation in a shaded mid grey
+  (`#8f9190`), so it no longer outshines the trusses; the top stays pale zinc. The translucent
+  strips were emissive 0.9 and are 0.3 by day, 0 at night (`mxSkylight`). The pendant's lit
+  opening was an unlit white disc and is an emissive surface (`mxPendant`, 0.9 day, 2.0 night).
+- Trusses: unchanged, and orange as in every photograph (see the survey above).
+- Lanterns: 94 round red lanterns 45 cm across in two rows down each aisle, one per truss per row,
+  on cords from the bottom chords, bottoms about 3.5 m above the floor; a 22 cm one at each of the
+  104 pilaster heads. Close-up: pleated paper (128 x 256 texture), gold collars, tassel; far:
+  70 and 38 triangles in the zone's vertex-coloured mesh.
+- Pendants: 92 cream drums with a domed cap, two rows per aisle, midway between trusses.
+- Fans: 46 white three-blade fans on 1.5 m rods, two staggered rows per aisle; each is now one mesh
+  (it was four), still handed to the engine in `ceilingFans` to turn.
+- Twin-tube battens down both side corridors (24; tubes use `mxTubes`), a conduit run with a
+  junction box at every truss.
+- Signs from one 512 atlas (`mxHallSigns`): four blue hexagonal tray-return signs, eight direction
+  boards, four exit signs, eight long banners. Wording is invented except "Tray Return Point".
+
+Not built: the white wall fans fixed to some trusses and columns, the boxed ventilation duct in
+the aisle with blue stools (2024 (10)), the speakers and cameras on the chords, bird netting.
+
+For the lighting agent: the eight `nightLights` point lights are where they were, untouched. The
+lantern paper in the close-up dressing (`mxLanternPaper`, emissive 0.1) is where a lit lantern
+would be raised at night if the hall's lanterns are to glow; in the photographs they are unlit
+decoration by day. Fans cast no shadow of their own motion.

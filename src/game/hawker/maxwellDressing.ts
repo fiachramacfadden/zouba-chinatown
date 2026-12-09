@@ -16,7 +16,8 @@
 import * as THREE from 'three';
 import { dressTables, foodLod, TABLE_LOD } from './tableDressing';
 import { setTableEnv } from './tableSet';
-import { MX_ZONE_COUNT, mxZone, mxZoneDist } from '../maxwellHall';
+import { maxwellRoofPlan, MX_ZONE_COUNT, mxZone, mxZoneDist } from '../maxwellHall';
+import { lanternGeo, lanternPaperTex } from './hallRoof';
 import * as BGU from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAXWELL_CENTER_X, MAXWELL_CENTER_Z, MAXWELL_ROT_Y } from '../chinatownGps';
 import { maxwellStallLayout, MAXWELL_HERO_STALLS, MX_FLOOR, MX_SLOT_W, type MaxwellUnit } from '../maxwellStalls';
@@ -744,6 +745,29 @@ export class MaxwellDressing {
       const mesh = new THREE.Mesh(g, mat);
       mesh.name = 'stallCables';
       this.root.add(mesh);
+    }
+
+    // ---------------- lanterns under the roof and at the stall fronts (hallRoof.ts), close-up level
+    {
+      const RP = maxwellRoofPlan();
+      const paperTex = this.keep(lanternPaperTex());
+      const paper = this.keep(new THREE.MeshStandardMaterial({ map: paperTex, emissive: '#ff3a22', emissiveMap: paperTex, emissiveIntensity: 0.1, roughness: 0.7 }));
+      paper.name = 'mxLanternPaper';
+      const gold = this.keep(new THREE.MeshStandardMaterial({ color: '#b8922e', metalness: 0.7, roughness: 0.4 }));
+      const tassel = this.keep(new THREE.MeshStandardMaterial({ color: '#dcae1a', roughness: 0.85 }));
+      for (const [list, scale, drop] of [[RP.lanterns, 1, 1.56], [RP.stallLanterns, 0.5, 0.32]] as const) {
+        const g = lanternGeo(scale, true, drop);
+        for (const k of ['paper', 'trim', 'tassel'] as const) {
+          g[k].name = `lantern${scale}${k}`;
+          this.keep(g[k]);
+        }
+        for (const h of list) {
+          const m = trs(h.x, h.y, h.z, 0, h.ry ?? 0, 0);
+          S.add(g.paper, paper, m);
+          S.add(g.trim, gold, m);
+          S.add(g.tassel, tassel, m);
+        }
+      }
     }
 
     // ---------------- tables: plated food, drinks, tissue packets, trays
