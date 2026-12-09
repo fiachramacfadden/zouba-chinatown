@@ -140,6 +140,29 @@ export function bake(): BakedImage[] {
       L.col[k * 3] = c[0]; L.col[k * 3 + 1] = c[1]; L.col[k * 3 + 2] = c[2];
       L.rough[k] = clamp01(L.rough[k] + g * 0.45);
     }
+    // the photograph's lower column (South Bridge Rd 2014): olive broken by red-brown blotches where
+    // primer and older coats show through thin paint; the door's outline a dark line of dirt in the joint
+    {
+      const dr = HLAMP_BASE_RECTS.door;
+      for (let k = 0; k < gb.S * gb.S; k++) {
+        if (!gb.mask[k]) continue;
+        const x = gb.pos[k * 3], y = gb.pos[k * 3 + 1], z = gb.pos[k * 3 + 2];
+        let c: [number, number, number] = [L.col[k * 3], L.col[k * 3 + 1], L.col[k * 3 + 2]];
+        const bl = sstep(0.55, 0.72, fbm3(x * 18, y * 7, z * 18, 4, 81)) * (0.5 + 0.5 * fbm3(x * 70, y * 40, z * 70, 2, 82));
+        c = mix3(c, lin('#55372a'), bl * 0.45);
+        if (door(k)) {
+          const px = k % gb.S - dr[0], py = ((k / gb.S) | 0) - dr[1];
+          const u = px / dr[2], v = py / dr[3];
+          const D = HLAMP_DOOR, yy = D.y0 + (1 - v) * (D.y1 - D.y0);
+          const re = D.w / 2, endD = Math.max(0, re - Math.min(yy - D.y0, D.y1 - yy));
+          const e = Math.min(Math.min(u, 1 - u) * 2 * Math.sqrt(Math.max(0, re * re - endD * endD)), re - endD);
+          const line = sstep(0.0035, 0.001, e);
+          c = mix3(c, [0.025, 0.022, 0.018], line * 0.8);
+          L.rough[k] = clamp01(L.rough[k] + line * 0.3);
+        }
+        L.col[k * 3] = c[0]; L.col[k * 3 + 1] = c[1]; L.col[k * 3 + 2] = c[2];
+      }
+    }
     bareMetal(gb, L, { where: inRect(gb, HLAMP_BASE_RECTS.lockSocket), col: [0.42, 0.33, 0.17], rough: 0.45, seed: 3, tarnish: 1.0 });
     out.push(...compose(gb, L, 'hlamp_base'));
   }

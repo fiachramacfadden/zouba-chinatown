@@ -248,7 +248,7 @@
   ],
   "fallsShort": [
     "Both photographs show the stands at about 10 px to the frame bar: the snap section, the mitres, the bow of the cover and the feet are built as such stands are commonly made, not from a measurement. The panel's aspect (0.6 x 0.9 m poster) cannot be settled from two oblique views.",
-    "The photographed black stand's bar reads wider (about 7% of the panel) than the model's 32 mm (4.9%), and its legs join in a rail along the ground; the model follows the silver stand: bare legs on rubber feet. The stay sits at half height, the photo's at about 40%.",
+    "Third pass: the stay now sits at 40 per cent of the height as photographed, and the black stand's ground rail is built as an option (buildAFrame({ rail: true }); the second stand in the context shot). Still differs: the photographed black stand's frame bar reads wider (about 7% of the panel) than the model's 32 mm (4.9%), and there is no black livery (one texture set, silver only).",
     "The cover is drawn as an added reflection (sky and sun from the scene's environment, Fresnel from the standard material): it does not reflect nearby objects (the shop front, passers-by), does not dim the print behind it, and its smears are only as fine as a 296 x 132 px cell allows. The joints are true gaps but under 0.5 mm: they show in the macro shot and vanish beyond about 1.5 m.",
     "The bars of one frame share four strips of texture with the other frame (mirrored), so the same scuffs appear on both faces of a stand and on every stand.",
     "Menus are invented (restaurant name, dishes and prices are plausible, bilingual and correctly written, but not a real shop); every stand shows the same two posters.",

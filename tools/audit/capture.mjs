@@ -24,6 +24,7 @@ const t0 = Date.now();
 await p.waitForFunction(`(()=>{const m=window.__zb.loadMarks;return m&&m.world&&m.batched&&m.cars&&m.people})()`, { timeout: 480000, polling: 1000 }).catch(() => logs.push('load marks timeout'));
 console.log('loaded in', Math.round((Date.now() - t0) / 1000), 's', JSON.stringify(await p.evaluate(() => window.__zb.loadMarks)));
 await p.evaluate(`window.__skipTitle&&window.__skipTitle(); window.__prog&&window.__prog.learn&&window.__prog.learn('zou','che');`);
+if (process.env.ZB_DUMP) console.log('dump', JSON.stringify(await p.evaluate(process.env.ZB_DUMP).catch((e) => 'dump error ' + e.message)));
 console.log('rooms', JSON.stringify(await p.evaluate(() => window.__interiors ? window.__interiors.debug().map((r) => [r.id, r.layout]) : null)));
 for (const v0 of views) {
   let v = v0;
@@ -53,6 +54,7 @@ for (const v0 of views) {
   await new Promise((r) => setTimeout(r, v.wait ?? 9000));
   if (!v.hud) await p.evaluate(`[...document.querySelectorAll('div')].forEach(d=>{d.querySelector('canvas')||d.style.setProperty('visibility','hidden')})`);
   await p.screenshot({ path: `${prefix}_${v.n}.png` });
+  if (v.dump) console.log('dump', v.n, JSON.stringify(await p.evaluate(v.dump).catch((e) => 'dump error ' + e.message)));
   await p.evaluate(`[...document.querySelectorAll('div')].forEach(d=>d.style.removeProperty('visibility'))`);
   console.log('shot', v.n);
 }

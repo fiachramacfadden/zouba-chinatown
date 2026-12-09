@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { hexBolt, lathe, Mesher, ObjectLod, rbox, roundSection, RT, sweepYZ, T, triCount, type DetailObject, type Part, type ProfPt, type Rect } from './kit';
 import { capRR, loftRR, tube } from './kitExtra';
 import { objectMaterial } from './materials';
-import { addItem, boxCell, GOODS_COUNTS, hash, sheet, type Bins, type Item } from './kioskGoods';
+import { addItem, boxCell, GOODS_COUNTS, hash as hash0, sheet, type Bins, type Item } from './kioskGoods';
 
 /**
  * A Pagoda St street-market kiosk with its stock, from the 2025 street photographs and the July
@@ -105,11 +105,51 @@ const patch = (r: Rect): Rect => [r[0] + r[2] * 0.5 - 2, r[1] + r[3] * 0.5 - 2, 
 const BACKZ = -hd + 0.07; // face of the boards on the back wall
 const LEFTM = RT(-hw + 0.06, 0, 0, 0, Math.PI / 2, 0); // local x = -z (front of the kiosk at -x), faces +x
 const RIGHTM = RT(hw - 0.07, 0, -0.675, 0, -Math.PI / 2, 0); // faces -x
-const TOTEM = RT(-1.42, K.deck, 1.62, 0, 0.1, 0);
-const RACKM = T(-0.2, K.deck, 1.62);
-const TABLEM = T(0.85, K.deck, 1.58);
-const SPINM = RT(1.75, K.deck, 1.72, 0, 0.4, 0);
-const CHARMM = T(0.85, 0, 1.88);
+// The stands out front move with the stall variant (KIOSK_VARIANTS): `useVariant(v)` sets these.
+let TOTEM = RT(-1.42, K.deck, 1.62, 0, 0.1, 0);
+let RACKM = T(-0.2, K.deck, 1.62);
+let TABLEM = T(0.85, K.deck, 1.58);
+let SPINM = RT(1.75, K.deck, 1.72, 0, 0.4, 0);
+let CHARMM = T(0.85, 0, 1.88);
+
+/**
+ * Stall variants. No two Pagoda St kiosks in the 2025 photographs carry the same stands in the same
+ * places: each variant moves, drops or keeps the stands out front (x along the kiosk front, yaw),
+ * re-deals every design in the stock (`rot`) and re-rolls which hooks are thin or empty (`salt`).
+ * `beam`: paper lanterns along the front beam (on some kiosks only in photos 01 and 02).
+ * v0 is the kiosk of the workshop sheet, unchanged.
+ */
+export interface KioskVariant {
+  totes?: [number, number]; rack?: number; table?: number; spin?: [number, number]; charms?: number;
+  beam: boolean; salt: number;
+}
+export const KIOSK_VARIANTS: KioskVariant[] = [
+  { totes: [-1.42, 0.1], rack: -0.2, table: 0.85, spin: [1.75, 0.4], charms: 0.85, beam: true, salt: 0 },
+  { totes: [-0.3, -0.08], rack: -1.5, table: 0.95, spin: [1.78, 1.1], beam: false, salt: 1 },
+  { totes: [-1.42, 0.06], rack: 0.95, table: -0.2, spin: [1.78, 2.2], charms: -0.2, beam: true, salt: 2 },
+  { rack: -0.8, table: 0.35, spin: [-1.78, 0.8], charms: 0.35, beam: false, salt: 3 },
+  { totes: [1.42, -0.1], rack: 0.2, table: -0.85, spin: [-1.78, 2.9], charms: -0.85, beam: true, salt: 4 },
+  { totes: [1.0, 0.05], rack: -1.42, table: -0.25, charms: -0.25, beam: false, salt: 5 },
+  // shut (photo 02, 11:46 on a Monday): every stand taken in, the tarp drawn (stallDressing DRESS_CLOSED)
+  { beam: false, salt: 6 },
+];
+/** the shut kiosk's variant (no stands out front); streets pick from the others for open kiosks */
+export const KIOSK_SHUT = 6;
+let VAR = 0;
+/** Point the builders at variant v (geometry, layout and far panels are cached per variant). */
+export function useVariant(v: number) {
+  VAR = ((v % KIOSK_VARIANTS.length) + KIOSK_VARIANTS.length) % KIOSK_VARIANTS.length;
+  const c = KIOSK_VARIANTS[VAR], far = 99;
+  TOTEM = RT(c.totes ? c.totes[0] : far, K.deck, 1.62, 0, c.totes ? c.totes[1] : 0, 0);
+  RACKM = T(c.rack ?? far, K.deck, 1.62);
+  TABLEM = T(c.table ?? far, K.deck, 1.58);
+  SPINM = RT(c.spin ? c.spin[0] : far, K.deck, 1.72, 0, c.spin ? c.spin[1] : 0, 0);
+  CHARMM = T(c.charms ?? far, 0, 1.88);
+}
+const has = () => {
+  const c = KIOSK_VARIANTS[VAR];
+  return { totes: !!c.totes, rack: c.rack !== undefined, table: c.table !== undefined, spin: !!c.spin, charms: c.charms !== undefined, beam: c.beam };
+};
 const COUNTER = { x: 1.7, z: 0.25, w: 0.5, d: 0.9, h: 0.9 };
 const STOOL = RT(1.05, K.deck, 0.2, 0, 0.5, 0);
 const FANM = RT(hw - 0.2, 2.1, 0.5, 0.3, -Math.PI / 2 - 0.35, 0);
@@ -129,12 +169,17 @@ export const KIOSK_LIGHTS = [
   { pos: [0, 2.3, 0.05] as [number, number, number], color: '#eef3ff', intensity: 4.5, distance: 7 },
   { pos: [0, 2.9, 1.55] as [number, number, number], color: '#eef3ff', intensity: 3, distance: 6 },
 ];
+/** the fascia sign's plane: x along, y up from its middle, facing +z (0.72 m high, K.W + 0.1 wide) */
+export const KIOSK_SIGN = RT(0, 2.76, hd + 0.2, 0.24, 0, 0);
 /** plan footprint for collision (x0, z0, x1, z1 in the kiosk frame): the deck with everything on it */
 export const KIOSK_FOOTPRINT: [number, number, number, number] = [-hw - 0.1, -hd - 0.2, hw + 0.1, hd + 0.9];
 
 /** Far-level panels: a plane (x across, y up from its foot, facing +z of M), its size, its `klod` rect. */
 export interface KioskPanel { id: string; M: THREE.Matrix4; w: number; h: number; rect: Rect; cut?: boolean; cross?: boolean }
-export const KIOSK_PANELS: KioskPanel[] = [
+/** far panels of the current variant (stands that the variant leaves out have none) */
+export function kioskPanels(): KioskPanel[] {
+  const H = has();
+  const all: KioskPanel[] = [
   { id: 'back', M: T(0, 0.82, BACKZ + 0.02), w: 4.1, h: 1.6, rect: [0, 0, 1024, 400] },
   { id: 'left', M: LEFTM.clone().multiply(T(0, 0.62, 0.03)), w: 2.3, h: 1.8, rect: [0, 400, 460, 360] },
   { id: 'right', M: RIGHTM.clone().multiply(T(0, 0.62, 0.03)), w: 0.9, h: 1.8, rect: [462, 400, 180, 360] },
@@ -145,17 +190,39 @@ export const KIOSK_PANELS: KioskPanel[] = [
   { id: 'charms', M: CHARMM.clone().multiply(T(0, 1.3, 0)), w: 1.05, h: 1.0, rect: [363, 760, 184, 175], cut: true },
   { id: 'beam', M: T(0, 1.92, hd + 0.02), w: 4.2, h: 0.5, rect: [549, 760, 462, 55], cut: true },
   { id: 'counter', M: T(1.4, K.deck, COUNTER.z + COUNTER.d / 2), w: 1.3, h: 1.3, rect: [549, 818, 206, 206], cut: true },
-];
+  ];
+  return all.filter((p) => (p.id === 'totes' ? H.totes : p.id === 'spin' ? H.spin : p.id === 'rack' ? H.rack : p.id === 'table' ? H.table : p.id === 'charms' ? H.charms : p.id === 'beam' ? H.beam : true));
+}
+/** the panels of v0 (kept for callers of the first version) */
+export const KIOSK_PANELS: KioskPanel[] = kioskPanels();
 
 // ---- the stock: what hangs and stands where ------------------------------------------------------
 
-let layoutCache: Item[] | null = null;
-/** Every item of stock with its place, the same every time (LOD 0 builds them; the far panels are drawn from them). */
+const layoutCache = new Map<number, Item[]>();
+/** how far each family's designs are re-dealt per variant step (0 = same designs) */
+const ROT: Partial<Record<Item['f'], [number, number]>> = {
+  card: [7, GOODS_COUNTS.card], magnet: [13, GOODS_COUNTS.magnet], snack: [5, GOODS_COUNTS.snack], box: [3, GOODS_COUNTS.box],
+  plush: [5, GOODS_COUNTS.plush], tote: [5, GOODS_COUNTS.tote], tee: [5, GOODS_COUNTS.tee], fan: [5, GOODS_COUNTS.fan], charm: [3, GOODS_COUNTS.pendant],
+};
+/**
+ * Every item of stock of the current variant with its place, the same every time (LOD 0 builds
+ * them; the far panels are drawn from the v0 layout).
+ */
 export function kioskLayout(): Item[] {
-  if (layoutCache) return layoutCache;
+  const cached = layoutCache.get(VAR);
+  if (cached) return cached;
   const L: Item[] = [];
   let sd = 1;
-  const add = (f: Item['f'], d: number, M: THREE.Matrix4, panel: string, extra: Partial<Item> = {}) => L.push({ f, d, M, panel, seed: (sd += 1.618), ...extra });
+  const V0 = KIOSK_VARIANTS[VAR], H = has(), salt = V0.salt * 17.31;
+  const PANEL_ON: Record<string, boolean> = { totes: H.totes, rack: H.rack, table: H.table, spin: H.spin, charms: H.charms, beam: H.beam };
+  const add = (f: Item['f'], d: number, M: THREE.Matrix4, panel: string, extra: Partial<Item> = {}) => {
+    if (PANEL_ON[panel] === false) return;
+    const r = ROT[f];
+    if (r && VAR) d = (d + VAR * r[0]) % r[1];
+    if (extra.d2 !== undefined && VAR) extra = { ...extra, d2: (extra.d2 + VAR * 7) % GOODS_COUNTS.charm };
+    L.push({ f, d, M, panel, seed: (sd += 1.618) + salt, ...extra });
+  };
+  const hash = (n: number) => hash0(n + salt);
   const NC = GOODS_COUNTS;
   const rI = (s: number, n: number) => Math.floor(hash(s) * n) % n;
 
@@ -284,7 +351,8 @@ export function kioskLayout(): Item[] {
   for (let i = 0; i < 5; i++) add('plush', (i * 5 + 2) % NC.plush, RT(0.8 + i * 0.15, K.deck + 0.5 + 0.062, -hd + 0.36, -0.1, (hash(i * 3.1) - 0.5) * 0.7, (hash(i * 7.1) - 0.5) * 0.2), 'none', { s: 1.05 });
   // 14. on the counter
   add('price', 0, RT(COUNTER.x - 0.1, K.deck + COUNTER.h + 0.02, COUNTER.z + 0.36, 0, -0.6, 0), 'counter');
-  return (layoutCache = L);
+  layoutCache.set(VAR, L);
+  return L;
 }
 
 /** Plain box in rbox's atlas layout (four sides in a row, top and bottom beside them): 12 triangles, for the far levels. */
@@ -343,7 +411,7 @@ function frame(q: Q): { frame: THREE.BufferGeometry; glass: THREE.BufferGeometry
   const rz0 = -hd - 0.2, rz1 = hd + 0.75, rc = (rz0 + rz1) / 2, rl = rz1 - rz0;
   qbox(q, m, K.W + 0.5, 0.1, rl, 0.006, R.roof, T(0, K.roofY + 0.05, rc));
   // fascia sign: leans out over the opening; the unit plate beside it
-  const SG = RT(0, 2.76, hd + 0.2, 0.24, 0, 0);
+  const SG = KIOSK_SIGN;
   qbox(q, m, K.W + 0.1, 0.03, 0.72, 0.003, R.signBack, SG.clone().multiply(RT(0, 0, -0.016, Math.PI / 2, 0, 0)));
   m.quad(V(-hw - 0.05, -0.36, 0.0005).applyMatrix4(SG), V(0, -0.36, 0.0005).applyMatrix4(SG), V(0, 0.36, 0.0005).applyMatrix4(SG), V(-hw - 0.05, 0.36, 0.0005).applyMatrix4(SG), R.sign);
   m.quad(V(0, -0.36, 0.0005).applyMatrix4(SG), V(hw + 0.05, -0.36, 0.0005).applyMatrix4(SG), V(hw + 0.05, 0.36, 0.0005).applyMatrix4(SG), V(0, 0.36, 0.0005).applyMatrix4(SG), R.signR);
@@ -449,9 +517,12 @@ function fittings(q: Q): { fit: THREE.BufferGeometry; tube: THREE.BufferGeometry
   qbox(q, m, K.W - K.post, 0.04, 0.04, 0.002, R.angle, T(0, K.beamY + 0.02, 0.02));
   qbox(q, m, 1.3, 0.03, 0.03, 0.002, R.angle, T(-0.5, K.beamY + 0.02, -0.72));
   // rack and table (their stock is in the layout)
-  rackFrame(m, q, RACKM);
-  qbox(q, m, 0.9, 0.03, 0.6, 0.003, R.table, TABLEM.clone().multiply(T(0, 0.735, 0)));
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) qbox(q, m, 0.03, 0.72, 0.03, 0.003, R.rack, TABLEM.clone().multiply(T(sx * 0.42, 0.36, sz * 0.27)));
+  const H = has();
+  if (H.rack) rackFrame(m, q, RACKM);
+  if (H.table) {
+    qbox(q, m, 0.9, 0.03, 0.6, 0.003, R.table, TABLEM.clone().multiply(T(0, 0.735, 0)));
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) qbox(q, m, 0.03, 0.72, 0.03, 0.003, R.rack, TABLEM.clone().multiply(T(sx * 0.42, 0.36, sz * 0.27)));
+  }
   if (q === 1) return { fit: m.build(), tube: tb.build() };
 
   // ---- close-up only from here ----
@@ -482,7 +553,7 @@ function fittings(q: Q): { fit: THREE.BufferGeometry; tube: THREE.BufferGeometry
     m.quad(P(x - 0.016, 0.9, 0.035), P(x + 0.016, 0.9, 0.035), P(x + 0.016, 2.3, 0.032), P(x - 0.016, 2.3, 0.032), R.strap);
   }
   // the grid stand for the tote bags: a welded wire panel on two feet
-  {
+  if (H.totes) {
     const G = TOTEM;
     for (let i = 0; i <= 16; i++) line(m, [V(-0.62 + i * 0.0775, 0.4, 0), V(-0.62 + i * 0.0775, 1.9, 0)], i % 16 === 0 ? 0.006 : 0.002, R.grid, 3, G);
     for (let j = 0; j <= 20; j++) line(m, [V(-0.62, 0.4 + j * 0.075, 0.003), V(0.62, 0.4 + j * 0.075, 0.003)], j % 20 === 0 ? 0.006 : 0.002, R.grid, 3, G);
@@ -492,9 +563,9 @@ function fittings(q: Q): { fit: THREE.BufferGeometry; tube: THREE.BufferGeometry
     }
   }
   // table baskets
-  for (const sx of [-1, 1]) tray(m, TABLEM.clone().multiply(T(sx * 0.23, 0.75, -0.08)), 0.36, 0.3, 0.13, 0.025, R.basket);
+  if (H.table) for (const sx of [-1, 1]) tray(m, TABLEM.clone().multiply(T(sx * 0.23, 0.75, -0.08)), 0.36, 0.3, 0.13, 0.025, R.basket);
   // the spinner: weighted base, pole, four card panels, a topper board
-  {
+  if (H.spin) {
     const from = m.vertexCount;
     lathe(m, [[0.0005, 0], [0.27, 0, 's'], [0.27, 0.02, 's'], [0.25, 0.035], [0.05, 0.05], [0.022, 0.08, 's'], [0.022, 1.98, 's'], [0.0005, 1.985]], R.spin, { seg: 16, sub: 1 });
     m.transform(from, SPINM);
@@ -506,7 +577,7 @@ function fittings(q: Q): { fit: THREE.BufferGeometry; tube: THREE.BufferGeometry
     board(m, SPINM.clone().multiply(T(0, 1.85, -0.004)), 0.26, 0.2, 0.008, R.topper);
   }
   // the charm rack: three bars in a wire frame on two chains from the soffit
-  {
+  if (H.charms) {
     const G = CHARMM;
     for (let r = 0; r < 3; r++) line(m, [V(-0.48, 2.262 - r * 0.28, 0), V(0.48, 2.262 - r * 0.28, 0)], 0.004, R.grid, 4, G);
     for (const sx of [-1, 1]) {
@@ -606,7 +677,7 @@ function fittings(q: Q): { fit: THREE.BufferGeometry; tube: THREE.BufferGeometry
 
 function panels(q: Q): THREE.BufferGeometry {
   const m = new Mesher();
-  for (const p of KIOSK_PANELS) {
+  for (const p of kioskPanels()) {
     const r: Rect = [p.rect[0] + 1, p.rect[1] + 1, p.rect[2] - 2, p.rect[3] - 2];
     if (q === 2 && p.id === 'counter') continue;
     const nu = p.cut ? 1 : Math.max(1, Math.round(p.w / 0.6)), nv = p.cut ? 1 : 2;
@@ -619,7 +690,7 @@ function panels(q: Q): THREE.BufferGeometry {
 // ---- light from the tubes, baked per vertex ------------------------------------------------------------
 
 /** `klit`: how much of the battens' light reaches each vertex (0..1), for the materials' lit term. */
-function addLit(g: THREE.BufferGeometry, gain = 1): THREE.BufferGeometry {
+export function addLit(g: THREE.BufferGeometry, gain = 1): THREE.BufferGeometry {
   const P = g.attributes.position, N = g.attributes.normal;
   const out = new Float32Array(P.count);
   const samples: THREE.Vector3[] = [];
@@ -642,7 +713,7 @@ function addLit(g: THREE.BufferGeometry, gain = 1): THREE.BufferGeometry {
 }
 
 /** the fascia print is lit by its floodlights: the same term, set by hand */
-function signLit(g: THREE.BufferGeometry): THREE.BufferGeometry {
+export function signLit(g: THREE.BufferGeometry): THREE.BufferGeometry {
   const P = g.attributes.position, N = g.attributes.normal, L = g.attributes.klit as THREE.BufferAttribute;
   for (let i = 0; i < P.count; i++) if (P.getY(i) > K.beamY - 0.1 && P.getZ(i) > hd + 0.08 && N.getZ(i) > 0.9 && P.getY(i) < K.roofY + 0.2) L.setX(i, 0.5 + 0.3 * (P.getY(i) - 2.4) / 0.7);
   return g;
@@ -661,9 +732,11 @@ export interface KioskGeometry {
   /** painted panels (`klod`); empty at LOD 0 */
   panels: THREE.BufferGeometry;
 }
-const cache = new Map<Q, KioskGeometry>();
-export function kioskGeometry(q: Q): KioskGeometry {
-  let s = cache.get(q);
+const cache = new Map<string, KioskGeometry>();
+export function kioskGeometry(q: Q, variant = VAR): KioskGeometry {
+  useVariant(variant);
+  const key = VAR + ':' + q;
+  let s = cache.get(key);
   if (s) return s;
   const f = frame(q), ft = fittings(q);
   const bins: Bins = { A: new Mesher(), S: new Mesher(), P: new Mesher() };
@@ -673,7 +746,7 @@ export function kioskGeometry(q: Q): KioskGeometry {
     goods: addLit(bins.A.build()), soft: addLit(bins.S.build()), plush: addLit(bins.P.build()),
     panels: addLit(q === 0 ? new Mesher().build() : panels(q)),
   };
-  cache.set(q, s);
+  cache.set(key, s);
   return s;
 }
 
@@ -688,7 +761,8 @@ export function kioskItemsGeometry(items: Item[]): { goods: THREE.BufferGeometry
 // The stock is lit by the battens through one shared uniform: emitted = albedo x uKLit x klit.
 const KLIT = { value: new THREE.Vector3(0.1, 0.1, 0.1) };
 const LIT_DAY = 0.16, LIT_NIGHT = 0.46;
-function lit<M extends THREE.MeshStandardMaterial>(m: M): M {
+/** the battens' lit term (emitted = albedo x uKLit x klit) on any material whose geometry has `klit` */
+export function lit<M extends THREE.MeshStandardMaterial>(m: M): M {
   if (m.userData.klit) return m;
   m.userData.klit = true;
   const prev = m.onBeforeCompile.bind(m), prevKey = m.customProgramCacheKey.bind(m);
@@ -728,12 +802,14 @@ export const kioskMaterials = {
  * as on the street) and raises the light they throw on the stock; KIOSK_LIGHTS lists where real
  * lights may be added for a kiosk the player is standing at.
  */
-export function buildKiosk(): DetailObject {
+export function buildKiosk(variant = 0): DetailObject {
+  useVariant(variant);
+  const v = VAR;
   glassMat ??= new THREE.MeshStandardMaterial({ color: '#b9c8c6', transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0, depthWrite: false, side: THREE.DoubleSide });
   tubeMat ??= new THREE.MeshStandardMaterial({ color: '#f3f5f8', emissive: '#f2f6ff', emissiveIntensity: 1.1, roughness: 0.4 });
   tubeMat.name = 'obj:kioskTube';
   const lod = (q: Q) => {
-    const s = kioskGeometry(q), M = kioskMaterials;
+    const s = kioskGeometry(q, v), M = kioskMaterials;
     const parts: Part[] = [
       { name: 'kioskFrame', geometry: s.frame, material: M.frame(q) },
       { name: 'kioskFit', geometry: s.fit, material: M.fit(q) },
