@@ -18,6 +18,19 @@ Counts: "window" = features in the file; "disc" = features with their first vert
 | `trees.json` | 2878 | 1737 | NParks Trees.SG tree inventory, public ArcGIS feature service https://services6.arcgis.com/s5gdswleLl0QthYa/arcgis/rest/services/TreesSG_TreeInformation_All/FeatureServer/0 (site https://treessg.nparks.gov.sg) | NParks Trees.SG public map service; no explicit licence published on the service (attribute NParks). Heritage-tree subset also on data.gov.sg under Singapore Open Data Licence v1.0 | Tree data (c) National Parks Board (NParks), Trees.SG |
 | `heritage_trees.json` | 2 | 1 | data.gov.sg NParks Heritage Trees (https://data.gov.sg/datasets/d_644ff187b6d14d6316f47284a4a6c81f/view) | Singapore Open Data Licence v1.0 | Contains information from NParks Heritage Trees accessed on 2026-12-06 from data.gov.sg, made available under the terms of the Singapore Open Data Licence version 1.0 |
 
+Use and licence status of `trees.json` (2026-12-09, hero trees on `am-herotrees`): every street tree is
+placed at its Trees.SG position with its Trees.SG species; height from the inventory's height band,
+girth from its girth at 1.3 m. Crown size is not in the source (no canopy field) and comes from the
+species file (`src/game/trees/hero/species/`, sources in `docs/trees/REFS.md`). **The licence question is
+still open:** the Trees.SG feature service publishes no licence, and the full inventory is not on
+data.gov.sg (only the heritage-tree subset, SODL v1.0). The only commercial-safe alternative found is
+OpenStreetMap (ODbL), which has 11 `natural=tree` nodes in this window against 2,878 Trees.SG records,
+so it cannot replace it. Written permission from NParks (or a SODL release of the inventory) is needed
+before a commercial release; until then the layer stays flagged here and in the playbook (section 4).
+data.gov.sg could not be reached from the build environment on 2026-12-09 to re-check. No other data
+was added for the fallen leaves (they are generated from the crown size; densities in
+`src/game/trees/hero/litter.ts`).
+
 ## Street furniture and traffic control (LTA)
 
 | File | Window | Disc | Source | Licence | Attribution |

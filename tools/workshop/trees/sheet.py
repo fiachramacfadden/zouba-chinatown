@@ -5,8 +5,12 @@ honest 'still differs' list (worst first). JPEG under 600 kB.
   python3 tools/workshop/trees/sheet.py <spec.json>
 
 spec: {"out": "docs/trees/shots/hero/tree_bark.jpg", "title": "...", "cols": 2, "width": 1800,
-       "tiles": [{"img": "out/trees/angsana/bark40.png", "cap": "..."}],
+       "score": "4/10 ...", "tiles": [{"img": "out/trees/angsana/bark40.png", "cap": "..."}],
        "numbers": ["..."], "differs": ["..."], "refs": ["..."]}
+A tile's "img" may start with "refs:" for a look-only reference photo in the refs-lookonly worktree
+($ZB_REFS, default /tmp/refs: git worktree add /tmp/refs origin/refs-lookonly); the photo is only
+ever pasted into the sheet, never committed. "crop": [x0, y0, x1, y1] as fractions crops a tile.
+The sheet's longer side is kept under 2000 px.
 """
 import json
 import os
@@ -53,7 +57,13 @@ rows = []
 for i in range(0, len(tiles), cols):
     row = []
     for t in tiles[i:i + cols]:
-        im = Image.open(os.path.join(REPO, t['img'])).convert('RGB')
+        src = t['img']
+        if src.startswith('refs:'):
+            src = os.path.join(os.environ.get('ZB_REFS', '/tmp/refs'), src[5:])
+        im = Image.open(src if os.path.isabs(src) else os.path.join(REPO, src)).convert('RGB')
+        if t.get('crop'):
+            x0, y0, x1, y1 = t['crop']
+            im = im.crop((int(x0 * im.width), int(y0 * im.height), int(x1 * im.width), int(y1 * im.height)))
         span = t.get('span', 1)
         w = tw * span + pad * (span - 1)
         h = int(im.height * w / im.width)
@@ -74,7 +84,9 @@ for key, head in [('numbers', 'Numbers'), ('differs', 'Still differs (worst firs
         lines += ls
     blocks.append((head, lines))
 
-H = pad + 44
+score = spec.get('score')
+score_lines = wrap('Score: ' + score, font(22, True), W - 2 * pad, dummy) if score else []
+H = pad + 44 + 28 * len(score_lines)
 for row in rows:
     H += max(im.height + 8 + 21 * len(cap) for im, cap in row) + pad
 for head, lines in blocks:
@@ -83,6 +95,9 @@ sheet = Image.new('RGB', (W, H), (246, 245, 241))
 d = ImageDraw.Draw(sheet)
 d.text((pad, pad), spec['title'], font=F_T, fill=(20, 20, 20))
 y = pad + 44
+for l in score_lines:
+    d.text((pad, y), l, font=font(22, True), fill=(150, 30, 20))
+    y += 28
 for row in rows:
     x = pad
     rh = 0
@@ -103,6 +118,9 @@ for head, lines in blocks:
         y += 23
     y += pad
 
+if max(sheet.size) >= 2000:
+    k = 1999 / max(sheet.size)
+    sheet = sheet.resize((int(sheet.width * k), int(sheet.height * k)), Image.LANCZOS)
 out = os.path.join(REPO, spec['out'])
 os.makedirs(os.path.dirname(out), exist_ok=True)
 q = 88
@@ -111,6 +129,6 @@ while True:
     if os.path.getsize(out) < 600 * 1024 or q < 40:
         break
     q -= 6
-    if q < 64 and sheet.width > 1400:
+    if q < 64 and max(sheet.size) > 1400:
         sheet = sheet.resize((int(sheet.width * 0.85), int(sheet.height * 0.85)), Image.LANCZOS)
 print(out, os.path.getsize(out) // 1024, 'kB', 'q', q)

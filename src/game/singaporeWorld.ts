@@ -34,7 +34,7 @@ import { buildStreetSigns, loadStreetNamesZh } from './streetSigns';
 import { buildLampHaze } from './lampHaze';
 import { applyHallLight } from './maxwellLight';
 import { buildSurveyTrees, loadSurveyTrees, surveyCovers } from './surveyTrees';
-import { heroTreesEnabled, registerHeroSpots } from './trees/hero/system';
+import { heroTreesEnabled, registerHeroSpots, registerHeroGround } from './trees/hero/system';
 import { heroSpeciesFor } from './trees/hero/species/index';
 import { inRing, kerbIsland, ringEdgeDist, type IslandBed, type KerbIsland } from './kerbIslands';
 
@@ -1974,7 +1974,11 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
             // opt-in hero trees (src/game/trees/hero): those species are drawn by the hero system
             hero: heroTreesEnabled() ? heroSpeciesFor : undefined,
           });
-          if (st.heroSpots.length) registerHeroSpots(st.heroSpots);
+          if (st.heroSpots.length) {
+            // fallen leaves lie on the footpath (PAVE_Y, 0.135 m) or the road; the gutter is where the kerb stops them
+            registerHeroGround({ y: (x, z) => (street.onCarriageway(x, z) ? 0 : 0.135), road: street.onCarriageway });
+            registerHeroSpots(st.heroSpots);
+          }
           treeTrunkBlocked = st.blocked;
           treeTrunkCarBlocked = st.carBlocked;
           (window as any).__surveyTrees = st;

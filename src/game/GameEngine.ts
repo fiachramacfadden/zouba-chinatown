@@ -7270,7 +7270,7 @@ export class GameEngine {
     this.syncMaterialMirrors();
     this.quality.beginGpu();
     updateObjectLods(this.camera.position);
-    heroTreesTick(this.scene, this.renderer, this.camera.position, elapsed, this.quality.tier);
+    heroTreesTick(this.scene, this.renderer, this.camera, elapsed, this.quality.tier);
     this.pipeline.render(elapsed);
     this.quality.endGpu();
     this.emitTelemetry(now);

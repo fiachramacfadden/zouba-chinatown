@@ -44,7 +44,25 @@ for (const v of views) {
   await page.waitForTimeout(v.wait ?? 8000);
   if (v.heroWait && !OFF) await page.waitForFunction('[...window.__heroTrees.group.children].some((g) => g.name === "heroTree:hero")', undefined, { polling: 2000, timeout: 900000 }).catch(() => console.log('  no hero tree built'));
   await page.waitForTimeout(3000);
-  const info = await page.evaluate(() => { const r = window.__zb.renderer.info; return { calls: r.render.calls, tris: r.render.triangles, geometries: r.memory.geometries, textures: r.memory.textures }; });
+  // the whole frame (every pass, the shadow map included): count one engine frame at a time, twice
+  // (the shadow map is redrawn every other frame on high), and keep the larger
+  const info = await page.evaluate(() => new Promise((res) => {
+    const r = window.__zb.renderer;
+    const out = [];
+    const one = (k) => requestAnimationFrame(() => {
+      r.info.autoReset = false;
+      r.info.reset();
+      requestAnimationFrame(() => {
+        out.push({ calls: r.info.render.calls, tris: r.info.render.triangles });
+        r.info.autoReset = true;
+        if (k > 0) one(k - 1);
+        else res({ calls: Math.max(...out.map((o) => o.calls)), tris: Math.max(...out.map((o) => o.tris)), frames: out, geometries: r.info.memory.geometries, textures: r.info.memory.textures });
+      });
+    });
+    one(1);
+  }));
+  const mem = await page.evaluate('window.__heroTrees ? +window.__heroTrees.memory().toFixed(1) : null');
+  info.heroTreesMB = mem;
   await page.evaluate(`[...document.querySelectorAll('div')].forEach(d=>{d.querySelector('canvas')||d.style.setProperty('visibility','hidden')})`);
   await page.screenshot({ path: `${prefix}_${v.n}.png` });
   await page.evaluate(`[...document.querySelectorAll('div')].forEach(d=>d.style.removeProperty('visibility'))`);

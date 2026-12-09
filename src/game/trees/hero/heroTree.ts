@@ -1,13 +1,35 @@
 import * as THREE from 'three';
 import { growSkeleton, type GrowOpts, type Skeleton } from './grow';
 import { buildBark, windNodes, type Bole, type WindNodes } from './barkMesh';
-import { buildLeafProto, crownOcclusion, placeLeaves } from './leaves';
+import { buildLeafProto, crownOcclusion, placeLeaves, type LeafInstances } from './leaves';
 import type { HeroSpecies } from './types';
+import { epiphyteData, type EpiphyteData } from './epiphytes';
 
 // One hero tree: skeleton -> bark -> leaves -> epiphytes, at a level of detail. The same
 // skeleton feeds every level, so the levels agree in silhouette.
 
 export type HeroLevel = 0 | 1 | 2;
+
+/**
+ * Bark tessellation per level (triangle counts for the reference angsana, 19 m, in brackets):
+ *  0 hero  every limb and twig below the real-leaf band, thin twigs dropped above it  (~275 k)
+ *  1 near  limbs over 4 cm                                                           (~46 k)
+ *  2 mid   limbs over 7 cm                                                           (~15 k)
+ * The hero budget was 1.2 M before 2026-12-09; a GPU check measured 24.8 M triangles under one
+ * tree (two heroes, leaves and bark drawn again into the shadow map).
+ */
+export const HERO_BARK_LOD: ((tile: number, roots: boolean) => import('./barkMesh').BarkMeshOpts)[] = [
+  (tile, roots) => ({ tile, minRadius: 0, radialDensity: 18, maxRadial: 14, ringSpacing: 0.45, boleRadial: 72, boleRing: 12, thinAbove: { y: HERO_REAL_LEAF_Y, r: 0.006 }, roots }),
+  (tile) => ({ tile, minRadius: 0.04, radialDensity: 8, maxRadial: 8, ringSpacing: 0.35, boleRadial: 24, boleRing: 4, roots: false }),
+  (tile) => ({ tile, minRadius: 0.07, radialDensity: 6, maxRadial: 6, ringSpacing: 0.25, boleRadial: 12, boleRing: 2, roots: false }),
+];
+
+/**
+ * On the hero, leaves below this height (m above the base) are modelled leaf by leaf (leaflets,
+ * rachis, fold): the ones a person under the tree sees within a few metres. Above it each leaf
+ * is one card from the baked leaf atlas (the same leaf, same outline and normals, 2 triangles).
+ */
+export const HERO_REAL_LEAF_Y = 5.5;
 
 export interface HeroBuild {
   sk: Skeleton;
@@ -22,16 +44,7 @@ export function buildHeroStructure(sp: HeroSpecies, seed: number, level: HeroLev
   const sk = growSkeleton(sp, seed, o);
   const wind = windNodes(sk, seed);
   const t0 = performance.now();
-  const { geo, bole } = buildBark(sk, sp, seed, wind, {
-    tile: sp.bark.tile,
-    minRadius: [0, 0.012, 0.05][level],
-    radialDensity: [42, 18, 8][level],
-    maxRadial: [40, 16, 8][level],
-    ringSpacing: [1, 0.6, 0.35][level],
-    boleRadial: [128, 40, 14][level],
-    boleRing: [28, 8, 3][level],
-    roots: roots && level < 2,
-  });
+  const { geo, bole } = buildBark(sk, sp, seed, wind, HERO_BARK_LOD[level](sp.bark.tile, roots && level < 2));
   const tris = (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
   return {
     sk,
@@ -72,6 +85,8 @@ export interface HeroTreeOpts {
   leafDensity?: number;
   /** pods and (in season) flowers */
   fruits?: boolean;
+  /** hero level: modelled leaves only low in the crown, leaf cards above (as in the game); default on */
+  hybrid?: boolean;
 }
 
 export interface HeroTree {
@@ -102,7 +117,32 @@ export async function buildHeroTree(sp: HeroSpecies, seed: number, o: HeroTreeOp
     const lm = leafMaterial(sp, b.treeH, renderer);
     const d = heroLeafData(sp, seed, b, o.leafDensity ?? 1);
     let leafTris = 0;
-    d.sets.forEach((set, p) => {
+    // as in the game: modelled leaves low in the crown, one baked card per leaf above
+    const hybrid = level === 0 && renderer && o.hybrid !== false;
+    const split = hybrid ? splitLeaves(d.sets, HERO_REAL_LEAF_Y) : { real: d.sets, card: [] as LeafSet[] };
+    if (hybrid) {
+      const la = await leafCardAtlas(sp, renderer!);
+      const cm = leafMaterial(sp, b.treeH, renderer, la, { perLeaf: true });
+      const { leafCardProto } = await import('./cards');
+      split.card.forEach((set, p) => {
+        if (!set.count) return;
+        const g = leafCardProto(la.cells[p], p);
+        g.setAttribute('windA', new THREE.InstancedBufferAttribute(set.wind, 4));
+        g.setAttribute('leafAO', new THREE.InstancedBufferAttribute(set.ao, 1));
+        const im = new THREE.InstancedMesh(g, cm.material, set.count);
+        (im.instanceMatrix.array as Float32Array).set(set.matrices);
+        im.instanceColor = new THREE.InstancedBufferAttribute(set.color, 3);
+        im.customDepthMaterial = cm.depth;
+        im.castShadow = im.receiveShadow = true;
+        im.frustumCulled = false;
+        im.name = 'heroLeafCards';
+        group.add(im);
+        leafTris += (g.index!.count / 3) * set.count;
+      });
+      stats.leafCards = split.card.reduce((a, x) => a + x.count, 0);
+    }
+    split.real.forEach((set, p) => {
+      if (!set.count) return;
       const g = buildLeafProto(sp, 1000 + p * 7, { rows: level === 0 && p < 1 ? 3 : 2 });
       g.setAttribute('windA', new THREE.InstancedBufferAttribute(set.wind, 4));
       g.setAttribute('leafAO', new THREE.InstancedBufferAttribute(set.ao, 1));
@@ -161,6 +201,25 @@ export function heroLeafData(sp: HeroSpecies, seed: number, b: HeroBuild, densit
   return inst;
 }
 
+type LeafSet = LeafInstances['sets'][number];
+/** splits leaf instances into the modelled ones (below `y`) and the carded ones (above) */
+export function splitLeaves(sets: LeafSet[], y: number) {
+  const part = (keep: (yy: number) => boolean) =>
+    sets.map((s) => {
+      const ids: number[] = [];
+      for (let i = 0; i < s.count; i++) if (keep(s.matrices[i * 16 + 13])) ids.push(i);
+      const m = new Float32Array(ids.length * 16), w = new Float32Array(ids.length * 4), c = new Float32Array(ids.length * 3), a = new Float32Array(ids.length);
+      ids.forEach((i, k) => {
+        m.set(s.matrices.subarray(i * 16, i * 16 + 16), k * 16);
+        w.set(s.wind.subarray(i * 4, i * 4 + 4), k * 4);
+        c.set(s.color.subarray(i * 3, i * 3 + 3), k * 3);
+        a[k] = s.ao[i];
+      });
+      return { matrices: m, wind: w, color: c, ao: a, count: ids.length };
+    });
+  return { real: part((yy) => yy < y), card: part((yy) => yy >= y) };
+}
+
 // ---------------------------------------------------------------- levels 1-3
 
 export interface HeroVariant {
@@ -172,6 +231,7 @@ export interface HeroVariant {
   bark: [THREE.BufferGeometry, THREE.BufferGeometry];
   cards: [THREE.BufferGeometry, THREE.BufferGeometry];
   bole: Bole;
+  epi: EpiphyteData;
   stats: Record<string, number>;
 }
 
@@ -192,22 +252,30 @@ export async function sprayAtlas(sp: HeroSpecies, renderer: THREE.WebGLRenderer,
   return a;
 }
 
+const leafAtlases = new Map<string, import('./cards').LeafCardAtlas>();
+/** one baked leaf-card atlas per species and renderer (the hero crown's carded leaves) */
+export async function leafCardAtlas(sp: HeroSpecies, renderer: THREE.WebGLRenderer, px = 1024) {
+  const k = sp.id + '|' + px;
+  let a = leafAtlases.get(k);
+  if (!a) {
+    const { heroTexturesReady, heroTexture } = await import('./materials');
+    heroTexture(`/textures/trees/hero/${sp.id}_leaf_a.webp`, true, renderer);
+    heroTexture(`/textures/trees/hero/${sp.id}_leaf_x.webp`, false, renderer);
+    await heroTexturesReady();
+    const { bakeLeafCards } = await import('./cards');
+    a = bakeLeafCards(renderer, sp, px);
+    leafAtlases.set(k, a);
+  }
+  return a;
+}
+
 /** a variant's near and mid geometry (no textures, no GPU): can run on the main thread or a worker */
 export function buildVariant(sp: HeroSpecies, seed: number, atlas: { cols: number; rows: number; size: number }, o: GrowOpts = {}, buildCards?: typeof import('./cards').buildCards): HeroVariant {
   const t0 = performance.now();
   const sk = growSkeleton(sp, seed, o);
   const wind = windNodes(sk, seed);
-  const mk = (level: 1 | 2) =>
-    buildBark(sk, sp, seed, wind, {
-      tile: sp.bark.tile,
-      minRadius: [0, 0.025, 0.05][level],
-      radialDensity: [42, 12, 7][level],
-      maxRadial: [40, 12, 7][level],
-      ringSpacing: [1, 0.45, 0.3][level],
-      boleRadial: [128, 36, 14][level],
-      boleRing: [28, 6, 2.5][level],
-      roots: false, // in the game the trees stand in grates and paved beds
-    });
+  // in the game the trees stand in grates and paved beds: no surface roots
+  const mk = (level: 1 | 2) => buildBark(sk, sp, seed, wind, HERO_BARK_LOD[level](sp.bark.tile, false));
   const b1 = mk(1), b2 = mk(2);
   // crown occlusion from the hero leaf density (leaf centres approximated by shoot nodes)
   const cs: number[] = [];
@@ -219,11 +287,14 @@ export function buildVariant(sp: HeroSpecies, seed: number, atlas: { cols: numbe
   }
   const bc = buildCards!;
   const c1 = bc(sk, wind, atlas, occ, { perShoot: 1.0, keep: 1, scale: 1.15, seed });
-  const c2 = bc(sk, wind, atlas, occ, { perShoot: 1, keep: 0.7, scale: 1.4, seed: seed + 1 });
+  // level 2's larger, sparser cards read a little lighter than level 1's: toned to match (tree_lods sheet)
+  const c2 = bc(sk, wind, atlas, occ, { perShoot: 1, keep: 0.7, scale: 1.4, seed: seed + 1, tone: 0.96 });
   const tri = (g: THREE.BufferGeometry) => Math.round((g.index ? g.index.count : g.attributes.position.count) / 3);
+  // the bird's-nest ferns: the same ferns as the hero grown from this seed (drawn at levels 0-1)
+  const epi = epiphyteData(sk, sp, seed, wind);
   return {
-    sp, seed, sk, treeH: { value: sk.height }, bark: [b1.geo, b2.geo], cards: [c1, c2], bole: b1.bole,
-    stats: { ms: Math.round(performance.now() - t0), bark1: tri(b1.geo), cards1: tri(c1), bark2: tri(b2.geo), cards2: tri(c2) },
+    sp, seed, sk, treeH: { value: sk.height }, bark: [b1.geo, b2.geo], cards: [c1, c2], bole: b1.bole, epi,
+    stats: { ms: Math.round(performance.now() - t0), bark1: tri(b1.geo), cards1: tri(c1), bark2: tri(b2.geo), cards2: tri(c2), ferns: epi.index.length / 3 },
   };
 }
 

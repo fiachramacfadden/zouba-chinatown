@@ -164,7 +164,7 @@ export function bakeSprays(renderer: THREE.WebGLRenderer, sp: HeroSpecies, px = 
  * Attributes match the leaf material: uv, windA (the shoot's limb hierarchy), windB (flutter),
  * color (leaf tint), leafAO (crown occlusion at the shoot).
  */
-export function buildCards(sk: Skeleton, wind: WindNodes, atlas: Pick<SprayAtlas, 'cols' | 'rows' | 'size'>, occ: (x: number, y: number, z: number) => number, o: { perShoot: number; keep: number; scale: number; seed: number }) {
+export function buildCards(sk: Skeleton, wind: WindNodes, atlas: Pick<SprayAtlas, 'cols' | 'rows' | 'size'>, occ: (x: number, y: number, z: number) => number, o: { perShoot: number; keep: number; scale: number; seed: number; tone?: number }) {
   const r = rng(o.seed * 7.7 + 3);
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], wa: number[] = [], wb: number[] = [], col: number[] = [], ao: number[] = [], idx: number[] = [];
   const up = new THREE.Vector3(0, 1, 0);
@@ -184,7 +184,7 @@ export function buildCards(sk: Skeleton, wind: WindNodes, atlas: Pick<SprayAtlas
     const mid = p0.clone().lerp(p1, 0.5);
     const out = new THREE.Vector3(mid.x, 0, mid.z).normalize();
     const a = occ(mid.x, mid.y, mid.z);
-    const tint = 1.0 + r.gauss() * 0.06;
+    const tint = (o.tone ?? 1) * (1.0 + r.gauss() * 0.06);
     const S = atlas.size * o.scale * Math.max(0.7, len / 0.8);
     const nCards = Math.floor(o.perShoot) + (r.next() < o.perShoot % 1 ? 1 : 0);
     for (let k = 0; k < nCards; k++) {
@@ -227,6 +227,144 @@ export function buildCards(sk: Skeleton, wind: WindNodes, atlas: Pick<SprayAtlas
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setAttribute('leafAO', new THREE.Float32BufferAttribute(ao, 1));
   g.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+  g.computeBoundingSphere();
+  return g;
+}
+
+// ---------------------------------------------------------------- per-leaf cards (hero crown)
+
+/** a baked compound leaf per prototype: where it sits in the atlas and in the leaf's own frame */
+export interface LeafCardAtlas {
+  albedo: THREE.Texture;
+  normal: THREE.Texture;
+  /** per prototype: leaf-frame bounds (x across, z along the rachis) and the mean droop y(z) */
+  cells: { x0: number; x1: number; z0: number; z1: number; y: [number, number, number] }[];
+  cols: number;
+  rows: number;
+  targets: THREE.WebGLRenderTarget[];
+}
+
+/** leaf-frame bounds of a prototype and its droop at the base, middle and tip */
+export function leafProtoBounds(g: THREE.BufferGeometry) {
+  const P = g.attributes.position as THREE.BufferAttribute;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (let i = 0; i < P.count; i++) {
+    x0 = Math.min(x0, P.getX(i)); x1 = Math.max(x1, P.getX(i));
+    z0 = Math.min(z0, P.getZ(i)); z1 = Math.max(z1, P.getZ(i));
+  }
+  const ys: [number, number][] = [[0, 0], [0, 0], [0, 0]];
+  for (let i = 0; i < P.count; i++) {
+    const k = Math.min(2, Math.floor(((P.getZ(i) - z0) / Math.max(1e-4, z1 - z0)) * 3));
+    ys[k][0] += P.getY(i);
+    ys[k][1]++;
+  }
+  const pad = 0.004;
+  return { x0: x0 - pad, x1: x1 + pad, z0: z0 - pad, z1: z1 + pad, y: ys.map(([s, n]) => (n ? s / n : 0)) as [number, number, number] };
+}
+
+/**
+ * Bakes each leaf prototype seen square-on from above (+y, the leaf's upper side) into a 2 x 2
+ * atlas: albedo with alpha and the leaf's normals in the card's tangent frame. The crown of a hero
+ * tree draws most of its leaves as one card each from this atlas; they keep the leaf's exact
+ * outline, leaflet count, colour and shading at 2 triangles instead of ~45.
+ */
+export function bakeLeafCards(renderer: THREE.WebGLRenderer, sp: HeroSpecies, px = 1024): LeafCardAtlas {
+  const cols = 2, rows = 2, cell = px / cols;
+  const map = heroTexture(`/textures/trees/hero/${sp.id}_leaf_a.webp`, true, renderer);
+  const aux = heroTexture(`/textures/trees/hero/${sp.id}_leaf_x.webp`, false, renderer);
+  const mk = () => {
+    const t = new THREE.WebGLRenderTarget(px, px, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true });
+    t.texture.wrapS = t.texture.wrapT = THREE.ClampToEdgeWrapping;
+    t.texture.anisotropy = 4;
+    return t;
+  };
+  const tA = mk(), tN = mk();
+  tA.texture.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.ShaderMaterial({ vertexShader: BAKE_VS, fragmentShader: BAKE_FS, uniforms: { uMap: { value: map }, uAux: { value: aux }, uMode: { value: 0 } }, side: THREE.DoubleSide });
+  const protos = Array.from({ length: 4 }, (_, i) => buildLeafProto(sp, 1000 + i * 7, { rows: 3 }));
+  const cells = protos.map(leafProtoBounds);
+  const prevT = renderer.getRenderTarget();
+  const prevC = renderer.getClearColor(new THREE.Color());
+  const prevA = renderer.getClearAlpha();
+  const prevAuto = renderer.autoClear;
+  renderer.autoClear = false;
+  const leaf = new THREE.Color(sp.leaf.upper);
+  for (const [mode, target] of [[0, tA], [1, tN]] as [number, THREE.WebGLRenderTarget][]) {
+    mat.uniforms.uMode.value = mode;
+    renderer.setRenderTarget(target);
+    renderer.setClearColor(mode === 0 ? leaf : new THREE.Color(0.5, 0.5, 1), 0);
+    renderer.clear();
+    protos.forEach((g, p) => {
+      const b = cells[p];
+      const im = new THREE.InstancedMesh(g, mat, 1);
+      im.setMatrixAt(0, new THREE.Matrix4());
+      im.frustumCulled = false;
+      const scene = new THREE.Scene();
+      scene.add(im);
+      // looking down -y with +z up the image: image right is -x, so u runs along -x, v along +z
+      const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+      const hw = (b.x1 - b.x0) / 2, hh = (b.z1 - b.z0) / 2;
+      const cam = new THREE.OrthographicCamera(-hw, hw, hh, -hh, 0.01, 2);
+      cam.position.set(cx, 1, cz);
+      cam.up.set(0, 0, 1);
+      cam.lookAt(cx, 0, cz);
+      cam.updateMatrixWorld();
+      const i = p % cols, j = Math.floor(p / cols);
+      // the cell through the target's own viewport (renderer.setViewport() scales by the pixel ratio)
+      target.viewport.set(i * cell, j * cell, cell, cell);
+      target.scissor.set(i * cell, j * cell, cell, cell);
+      target.scissorTest = true;
+      renderer.setRenderTarget(target);
+      renderer.clearDepth();
+      renderer.render(scene, cam);
+      im.dispose();
+    });
+  }
+  for (const t of [tA, tN]) {
+    t.viewport.set(0, 0, px, px);
+    t.scissor.set(0, 0, px, px);
+    t.scissorTest = false;
+  }
+  renderer.setRenderTarget(prevT);
+  renderer.setClearColor(prevC, prevA);
+  renderer.autoClear = prevAuto;
+  mat.dispose();
+  protos.forEach((g) => g.dispose());
+  return { albedo: tA.texture, normal: tN.texture, cells, cols, rows, targets: [tA, tN] };
+}
+
+/**
+ * The card for one leaf prototype, in the leaf's frame (instanced exactly like the modelled leaf):
+ * two triangles at the leaf's mean droop (a compound leaf sags 2-3 cm over its length: not worth a
+ * fold). windB carries the flutter phase and the distance along the leaf, as on the modelled leaf.
+ */
+export function leafCardProto(cell: LeafCardAtlas['cells'][number], p: number, cols = 2, rows = 2) {
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], wb: number[] = [];
+  const i = p % cols, j = Math.floor(p / cols);
+  const inset = 0.5 / 512;
+  for (let k = 0; k < 2; k++) {
+    const t = k;
+    const z = cell.z0 + (cell.z1 - cell.z0) * t;
+    const y = k ? (cell.y[1] + cell.y[2]) / 2 : (cell.y[0] + cell.y[1]) / 2;
+    for (const s of [0, 1]) {
+      const x = s ? cell.x0 : cell.x1; // u runs along -x
+      pos.push(x, y, z);
+      // shading normal: up, bent a little across the blade so the card does not shade flat
+      const nx = (s ? -1 : 1) * 0.25, nz = (k - 0.5) * -0.2;
+      const l = Math.hypot(nx, 1, nz);
+      nor.push(nx / l, 1 / l, nz / l);
+      uv.push((i + inset + s * (1 - 2 * inset)) / cols, (j + inset + t * (1 - 2 * inset)) / rows);
+      wb.push(s * 3.1 + k * 1.3, Math.max(0, z), 0, 0);
+    }
+  }
+  // front face toward +y (the upper side): counter-clockwise seen from above
+  const idx = [0, 1, 2, 1, 3, 2];
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('windB', new THREE.Float32BufferAttribute(wb, 4));
+  g.setIndex(idx);
   g.computeBoundingSphere();
   return g;
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addFade } from './fade';
 import { rng } from './rng';
 import { NodeKind, type Skeleton } from './grow';
 import type { WindNodes } from './barkMesh';
@@ -105,6 +106,27 @@ export function epiphyteData(sk: Skeleton, sp: HeroSpecies, seed: number, wind: 
     }
   }
   return { position: new Float32Array(P), normal: new Float32Array(N), color: new Float32Array(C), windA: new Float32Array(W), index: new Uint32Array(I), count: used.length };
+}
+
+export function epiphyteGeometry(d: EpiphyteData) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(d.position, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(d.normal, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(d.color, 3));
+  g.setAttribute('windA', new THREE.BufferAttribute(d.windA, 4));
+  g.setIndex(new THREE.BufferAttribute(d.index, 1));
+  g.computeBoundingSphere();
+  return g;
+}
+
+/** fern material for the instanced levels (dither fade per instance) */
+export function epiphyteMaterial(treeH: { value: number }) {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, side: THREE.DoubleSide });
+  addWind(material, treeH);
+  addFade(material, 'attr');
+  const depth = windDepth(treeH, false);
+  addFade(depth, 'attr');
+  return { material, depth };
 }
 
 const mats = new Map<string, { material: THREE.Material; depth: THREE.Material }>();

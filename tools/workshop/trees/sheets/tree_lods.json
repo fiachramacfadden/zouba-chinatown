@@ -1,53 +1,37 @@
 {
  "out": "docs/trees/shots/hero/tree_lods.jpg",
- "title": "Angsana hero tree: levels of detail and the game switch, stage 2",
- "cols": 2,
+ "title": "Hero trees: levels of detail rebuilt (budgets, dissolves, shadows), 2026-12-09",
+ "score": "levels of detail as a system: no pop in our captures, inside the triangle budgets; the trees themselves 4/10 (gap 6), see the still-differs list. Before: 24.8 M triangles under one tree (owner's GPU check); now 2.06 M (high), 1.52 M (medium), 0.53 M (low) for the whole frame, shadow map included.",
+ "cols": 4,
  "tiles": [
-  {
-   "img": "out/trees/angsana/lodClose-L0.png",
-   "cap": "Level 0 hero (< 35 m, nearest 1-2 trees): 4.67 M triangles (bark 1.12 M, 66,924 compound leaves 3.54 M, 4 instanced draws + bark)."
-  },
-  {
-   "img": "out/trees/angsana/lodClose-L1.png",
-   "cap": "Level 1 near: 114 k triangles (bark over 2.5 cm 98 k, one baked spray card per shoot 16 k). 2 draws per variant for all trees at this level."
-  },
-  {
-   "img": "out/trees/angsana/lodClose-L2.png",
-   "cap": "Level 2 mid: 37 k triangles (limbs over 5 cm 26 k, 0.7 cards per shoot at 1.4x 11 k)."
-  },
-  {
-   "img": "out/trees/angsana/lodClose-L3.png",
-   "cap": "Level 3 far: 2 triangles, hemi-octahedral impostor, 8 x 8 baked views blended 4 at a time, lit by the game's sun and sky with light through the leaves; no shadow cast."
-  },
-  {
-   "img": "out/trees/game/off_maxA.png",
-   "cap": "In the game, Maxwell Rd, switch off (?herotrees=0): the existing survey trees."
-  },
-  {
-   "img": "out/trees/game/on2_maxA.png",
-   "cap": "Same view, switch on (?herotrees=1): the surveyed angsanas (and every Yellow Flame) drawn by the hero system; the nearest is a unique hero grown in a worker (4.9 s under SwiftShader), the rest levels 1-3."
-  },
-  {
-   "img": "out/trees/game/off_maxB.png",
-   "cap": "Across the road, switch off."
-  },
-  {
-   "img": "out/trees/game/on2_maxB.png",
-   "cap": "Across the road, switch on: the weeping rims and dappled crown shade on the carriageway."
-  }
+  {"img": "out/trees/angsana/lodClose-L0.png", "crop": [0.12, 0, 0.88, 0.9], "cap": "L0 hero, 22 m: 0.71 M tris (bark 274 k; 5.8 k leaves below 5.5 m modelled, 64 k leaf cards above). Was 5.3 M."},
+  {"img": "out/trees/angsana/lodClose-L1.png", "crop": [0.12, 0, 0.88, 0.9], "cap": "L1 near: 63 k (limbs over 4 cm 46 k, one spray card per shoot 17 k). Same skeleton as L0. Was 119 k."},
+  {"img": "out/trees/angsana/lodClose-L2.png", "crop": [0.12, 0, 0.88, 0.9], "cap": "L2 mid: 27 k (limbs over 7 cm 15 k, cards 12 k). Was 40 k."},
+  {"img": "out/trees/angsana/lodClose-L3.png", "crop": [0.12, 0, 0.88, 0.9], "cap": "L3 far: 2 tris, impostor baked from this variant (one per variant now). Reads ~15 % smaller than L2: still differs."},
+  {"img": "out/trees/walk/high_tree16.png", "crop": [0.23, 0.12, 0.7, 0.62], "cap": "Hero settled (18 m)."},
+  {"img": "out/trees/walk/high_fadeset_tree16_1_0.5.png", "crop": [0.23, 0.12, 0.7, 0.62], "cap": "Same frame half-way through the 0.6 s dissolve L1 -> hero: branches do not move (one skeleton); each pixel from one level."},
+  {"img": "out/trees/walk/high_fadeset_tree40_2_0.5.png", "crop": [0.22, 0.3, 0.78, 0.72], "cap": "L2 -> L1 half-way at 41 m: the shade on the ground dissolves with the tree (depth pass dithers too)."},
+  {"img": "refs:set5/angsana/Angsana_tree_6.jpg", "cap": "Reference, look-only: angsana street tree, Singapore, 2013-12-21 (Wikimedia Commons, CC BY-SA 3.0). Not the same framing: no dated Chinatown angsana photo in the sets."},
+  {"img": "out/trees/walk/high_under.png", "cap": "High, under an angsana on the street harness: 2.06 M tris whole frame (camera 1.52 M, shadow 0.54 M), 113 calls, 2 heroes, 33 trees in view."},
+  {"img": "out/trees/walk/high_street.png", "cap": "High, along the street: 2.31 M (camera 1.72 M, shadow 0.59 M), 117 calls. Dappled shade from level 1-2 casters; fallen leaflets in the gutter."},
+  {"img": "out/trees/walk/medium_under.png", "cap": "Medium, same stop: 1.52 M (camera 1.03 M, shadow 0.49 M), 74 calls, 1 hero."},
+  {"img": "out/trees/walk/low_under.png", "cap": "Low, same stop: 0.53 M (camera 0.28 M, shadow 0.25 M), 41 calls, no hero; cards show their edges from below."}
  ],
  "numbers": [
-  "Mean crown colour at 22 m (sRGB, sunlit leaf pixels): L0 47/59/11, L1 38/51/11, L2 42/58/13, L3 45/57/18.",
-  "Distances low / medium / high: hero < 35 m for 0 / 1 / 2 trees; near < 30 / 50 / 70 m; mid < 90 / 130 / 170 m; far beyond; 10 % hysteresis. Variants per species 3 / 4 / 6 (instanced), every tree its own height, yaw and variant.",
-  "Textures per material: bark 4, leaves 3, cards 2 (spray atlas baked on the GPU at load, 1024 x 512), impostor 2 (2048 px, 1024 on low). The engine's ~10 units + at most 4 = 14 of 16.",
-  "GPU memory at high, both species (119 surveyed trees in the cleared play area: 19 angsanas, 100 Yellow Flames; 6 variants each; textures with mips): ~369 MB by the system's own estimate, plus ~60 MB per live hero. Low tier (3 variants, no heroes, bark textures drawn down to 1024 px, half-size bakes): ~130 MB, estimated by hand, not yet measured. Budgets 1.2 / 2.5 / 4 GB for the whole game.",
-  "Build at load: the variants are grown and meshed in a worker (the page does not stall); only the GPU bakes run on the main thread (milliseconds on a GPU; 2-3 min in total under SwiftShader)."
+  "Street harness (tools/workshop/trees/walk.mjs): 25 angsanas 25 m apart and 41 Yellow Flames 15 m apart, surveyed heights; renderer counts for one whole frame (every pass, shadow map included), SwiftShader 1280 x 800.",
+  "High (6 variants, 2 heroes < 30 m, L1 < 60 m, L2 < 160 m): frame triangles 1.39-2.35 M at 5 street stops (under 2.06 M, along 2.31 M, across 1.77 M, row end 1.69 M); 73-121 draw calls; GPU estimate 385 MB after load, 423-488 MB with 3 hero variants per species cached.",
+  "Medium (4 variants, 1 hero < 24 m, L1 < 45 m, L2 < 120 m, bark 1024 px): 1.20-1.52 M; 72-77 calls; 202 MB after load, 232-274 MB with heroes cached.",
+  "Low (3 variants, no hero, L1 < 25 m, L2 < 80 m, bark 512 px, every tree casts at L2): 0.46-0.55 M; 39-47 calls; 77 MB.",
+  "Per tree (gate tools/workshop/trees/lodgate.ts, 3 seeds each): angsana hero 0.66-0.72 M, near 63-66 k, mid 23-27 k; Yellow Flame hero 0.29-0.39 M, near 29-32 k, mid 15 k. Budgets 0.9 M / 70 k / 30 k.",
+  "Shadow map: hero never drawn (casts through its own L1); L1 casters within 40 / 30 / 0 m, L2 beyond, none outside the sun's box. Memory figures are the system's own estimate from buffer sizes and loaded texture sizes, not a GPU profiler."
  ],
  "differs": [
-  "Level 0 is too heavy for anything but a strong GPU: 4.7 M triangles. The leaves need a cheaper hero (merged leaflets beyond ~10 m from the camera inside the same tree) before the medium tier gets one.",
-  "Switching levels pops: there is no cross-fade (dithered alpha) between levels yet.",
-  "The impostor does not cast a shadow and has no parallax between its views; it is slightly smaller than the tree (crown edge trimmed at the bake's square).",
-  "Level 1 cards are flat sprays: from below, a near tree shows card edges.",
-  "Memory figures are the system's estimate, not measured with a GPU profiler."
+  "Measured on SwiftShader, not on the owner's GPU: frame time and real GPU memory still to be measured there (the triangle and call counts are the renderer's own).",
+  "Impostor (L3) reads about 15 % smaller than L2 in the studio, so the L2 -> L3 dissolve at 160 m (high) / 80 m (low) shrinks the crown slightly. Cause not found yet (bake bounds and runtime quad agree on paper).",
+  "L1 silhouette is a little wider at the weeping rim than the hero (cards are 1.15x the shoot): visible as a slight change of outline during the L1 -> hero dissolve at 30 m.",
+  "Mid-dissolve the dither pattern is visible in a still frame (0.6 s); there is no temporal AA in the pipeline to smooth it.",
+  "Above 5.5 m hero leaves are cards and twigs under 6 mm are left out: from directly below at 10-20 m the upper crown loses its thinnest twigs.",
+  "Hero girth follows the variant scaled to the surveyed height, not the surveyed girth (angsana girths 1.6-3.9 m on Maxwell Rd).",
+  "Low tier: spray cards show their edges from below."
  ]
 }
