@@ -184,9 +184,10 @@ float zbNoise( vec2 p ) {
 /*
  * Rain: open ground (facing up, near street level, not under a roof in the height field) turns dark
  * and glossy, with standing water in the low spots. Runs before lighting, on roughness and albedo.
+ * Materials with their own rain model (the hero ground, src/game/ground/hero) define ZB_OWN_WET.
  */
 const WET = /* glsl */ `
-#if defined( STANDARD )
+#if defined( STANDARD ) && !defined( ZB_OWN_WET )
 if ( zbNightP.z > 0.01 ) {
   mat3 zbIw = transpose( mat3( viewMatrix ) );
   vec3 zbWp = cameraPosition + zbIw * ( - vViewPosition );

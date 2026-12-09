@@ -12,6 +12,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildShophouseLayer } from './shophouses';
 import { interiorBlocked, interiorFloorY } from '../interiors';
 import { buildLtaBusStop } from './busStop';
+import { heroGroundEnabled } from './ground/hero/switch';
 import { buildStreetscape, createStreetGround, graniteSlabTexture, ROAD_Y, worldUvBox } from './streetscape';
 import { loadLtaKerbs, loadLtaRoadData } from './ltaRoadPaint';
 import { fitRoadsToKerbs, setFittedRoads } from './kerbFit';
@@ -1706,6 +1707,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         const spec = KERB_ISLANDS.find(({ at }) => inRing(k, at[0], at[1]));
         if (spec) kerbIslands.push(kerbIsland(k, spec.bed, spec.maxBed));
       }
+      const beforeStreet = new Set(scene.children);
       const street = buildStreetscape(
         scene,
         data.roads,
@@ -1717,6 +1719,13 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         kerbIslands
       );
       streetOnCarriageway = street.onCarriageway;
+      // Hero ground (opt-in, ?heroGround=1): photographic street floor on the stretches in
+      // public/data/hero_ground/stretches.json; the floor built above is hidden inside them
+      if (heroGroundEnabled()) {
+        const added = scene.children.filter((c) => !beforeStreet.has(c));
+        const tier = (/[?&]gfx=(low|medium|high)/.exec(location.search)?.[1] ?? 'medium') as 'low' | 'medium' | 'high';
+        void import('./ground/hero/game').then((m) => m.startHeroGround(scene, added, streetGround.mesh, tier)).catch((e) => console.warn('[hero] ground failed', e));
+      }
       // Maxwell Food Centre forecourt: one clean field of flamed granite slabs from the steps to the kerb
       {
         const f = maxwellLocalToWorldXZ(0, 52);

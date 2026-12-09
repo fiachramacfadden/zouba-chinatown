@@ -20,6 +20,7 @@ import { lampLights } from './ltaFurniture';
 import { ffwLights } from './shophouses';
 import { ccSpillLights } from './chinatownComplex';
 import { updateObjectLods } from './objects/lod';
+import { heroGroundFrame } from './ground/hero/frame';
 import { chunkInstancedMeshes, collectChunkableInstances, type InstanceSnapshot } from './instanceChunks';
 import { installAuditHook } from './props/devHooks';
 import { PropSystem } from './props/propSystem';
@@ -7268,6 +7269,7 @@ export class GameEngine {
     this.syncMaterialMirrors();
     this.quality.beginGpu();
     updateObjectLods(this.camera.position);
+    heroGroundFrame(this.renderer, this.scene, this.camera);
     this.pipeline.render(elapsed);
     this.quality.endGpu();
     this.emitTelemetry(now);
