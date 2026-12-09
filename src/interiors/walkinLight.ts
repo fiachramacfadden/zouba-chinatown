@@ -71,6 +71,7 @@ const MAX_RECT = 12;
 const MAX_BLOB = 56;
 
 interface Live {
+  root: THREE.Object3D;
   spec: WalkinLightSpec;
   U: Record<string, THREE.IUniform>;
   frame: InteriorFrame;
@@ -131,7 +132,7 @@ export function applyWalkinLight(root: THREE.Object3D, frame: InteriorFrame, spe
     uWlSkyY: { value: spec.skyAbove || 1e6 },
     uWlFront: { value: spec.front },
   };
-  const l: Live = { spec, U, frame };
+  const l: Live = { root, spec, U, frame };
   live.push(l);
   if (!poll && typeof window !== 'undefined') {
     poll = window.setInterval(() => {
@@ -343,4 +344,35 @@ export function walkinLampLights(night: boolean, center: THREE.Vector3, radius: 
     out.push(s, s.target);
   }
   return out;
+}
+
+/**
+ * The room shader scales the light-well glazing's glow (surfaces above spec.skyAbove) by the time of
+ * day (0.7 by day, 0.02 at night); a path tracer reads the raw emissive. Apply the same factor to those
+ * materials while `fn` runs (the GI bake and photo mode gather), then put them back.
+ */
+export async function withWalkinSkyGlow<T>(night: boolean, fn: () => Promise<T> | T): Promise<T> {
+  const saved = new Map<THREE.MeshStandardMaterial, number>();
+  const k = night ? 0.02 : 0.7;
+  const box = new THREE.Box3();
+  for (const l of live) {
+    if (!l.spec.skyAbove) continue;
+    l.root.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(l.U.uWlInv.value as THREE.Matrix4);
+    l.root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      const mat = m.material as THREE.MeshStandardMaterial;
+      if (!m.isMesh || !mat || Array.isArray(mat) || !(mat.emissiveIntensity > 0) || saved.has(mat)) return;
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      box.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
+      if (box.min.y < l.spec.skyAbove) return;
+      saved.set(mat, mat.emissiveIntensity);
+      mat.emissiveIntensity *= k;
+    });
+  }
+  try {
+    return await fn();
+  } finally {
+    saved.forEach((v, mat) => (mat.emissiveIntensity = v));
+  }
 }

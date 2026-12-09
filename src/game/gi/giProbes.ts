@@ -154,7 +154,17 @@ if ( zbPgP.x > 0.0 ) {
   if ( zbPgA > 0.0 ) {
     zbPgE /= zbPgA;
     zbPgW = min( zbPgA, 1.0 ) * zbPgP.y;
-    reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, zbPgE * material.diffuseColor * RECIPROCAL_PI, zbPgW );
+    vec3 zbPgD = zbPgE * material.diffuseColor * RECIPROCAL_PI;
+    // specular occlusion: reflections of the open sky scaled by how much of the sky's diffuse light the
+    // probes say actually arrives here (a five-foot way's floor no longer mirrors a bright sky)
+    // (as irradiance ratios, so it holds for any albedo; metals, with no diffuse to compare, keep the estimate)
+    const vec3 zbL = vec3( 0.2126, 0.7152, 0.0722 );
+    float zbPgDl = dot( material.diffuseColor, zbL );
+    if ( zbPgDl > 0.02 ) {
+      float zbPgO = clamp( dot( zbPgE, zbL ) * zbPgDl * RECIPROCAL_PI / max( dot( zbPgD0, zbL ), 1e-5 ), 0.0, 1.0 );
+      reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, zbPgS0 * zbPgO, zbPgW );
+    }
+    reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, zbPgD, zbPgW );
     if ( zbPgP.z > 0.5 ) { reflectedLight.directDiffuse *= 0.0; reflectedLight.directSpecular *= 0.0; reflectedLight.indirectSpecular *= 0.0; }
   }
 }

@@ -13,7 +13,7 @@ import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, TIER_SETTINGS } 
 import { bakeLanternGlow, bakeNightLights, bakeWorldAO, nightParams, roofOverhead, sunBox, waoParams } from './worldAO';
 import { GI_BOXES, giParams, loadGiVolumes, setGiDay } from './giVolume';
 import { BAKED_GI_ON, GiProbeSystem, pgParams } from './gi/giProbes';
-import { setWalkinOpeningScale, walkinLampLights } from '../interiors/walkinLight';
+import { setWalkinOpeningScale, walkinLampLights, withWalkinSkyGlow } from '../interiors/walkinLight';
 import { sgtDate, sunPosition } from './env/sunPosition';
 import { decorLights, glowPoints, setStreetLanternsNight } from './streetLanterns';
 import { setHallShaftsDay } from './hallShafts';
@@ -2306,7 +2306,7 @@ export class GameEngine {
           await new Promise((r) => setTimeout(r, 2500));
           const night = state === 'night';
           const warm = new THREE.Color('#ffd3a4'), led = new THREE.Color('#fff0dc');
-          const { grid, stats } = await bakeZoneProbes(
+          const { grid, stats } = await withWalkinSkyGlow(night, () => bakeZoneProbes(
             {
               renderer: this.renderer,
               scene: this.scene,
@@ -2345,7 +2345,7 @@ export class GameEngine {
             },
             zone,
             { spp, bounces, clip, depthSpp: dspp, tile }
-          );
+          ));
           const bin = new Uint8Array(encodeGrid(grid));
           let s = '';
           for (let i = 0; i < bin.length; i += 0x8000) s += String.fromCharCode(...bin.subarray(i, i + 0x8000));
@@ -7420,7 +7420,8 @@ export class GameEngine {
         extraLights: (c, r) => walkinLampLights(this.timeOfDay === 'night', c, r),
         grade: () => this.pipeline.gradePass.uniforms,
       });
-      return this.photo.enter();
+      const photo = this.photo;
+      return withWalkinSkyGlow(this.timeOfDay === 'night', () => photo.enter());
     });
   }
 

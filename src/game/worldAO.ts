@@ -236,6 +236,7 @@ const FRAG = /* glsl */ `
 if ( zbWaoP.x > 0.0 || zbNightP.x > 0.0 || zbGiP.x + zbGiP.y > 0.0${BAKED_GI_ON ? ' || zbPgP.x > 0.0' : ''} ) {
   mat3 zbIv = transpose( mat3( viewMatrix ) );
   vec3 zbN = normalize( zbIv * nonPerturbedNormal );
+  ${BAKED_GI_ON ? 'vec3 zbPgD0 = reflectedLight.indirectDiffuse, zbPgS0 = reflectedLight.indirectSpecular; // open-sky terms, before any occlusion' : ''}
   vec3 zbP = cameraPosition + zbIv * ( - vViewPosition );
   // Step off the surface (out of the wall, up from the floor) so the lookup lands in the air in front of it.
   vec3 zbQ = zbP + zbN * 0.55 + vec3( 0.0, 0.08, 0.0 );
