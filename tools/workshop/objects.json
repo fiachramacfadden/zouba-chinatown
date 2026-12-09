@@ -1,0 +1,424 @@
+{
+  "base": {
+    "ref": "origin/am-integrate2",
+    "exports": {
+      "src/game/ltaFurniture.ts": [
+        "heritageLampGeometry",
+        "stdLampGeometry",
+        "vehicleHeadGeometry",
+        "pedHeadGeometry",
+        "lowBollardGeometry",
+        "unitPole"
+      ]
+    }
+  },
+  "objects": {
+    "heritageLamp": {
+      "title": "1. Heritage lamp post, twin swan-neck lanterns (Pagoda St, Trengganu St)",
+      "shots": {
+        "context": {
+          "pos": [
+            4.6,
+            1.65,
+            3.0
+          ],
+          "target": [
+            0,
+            2.55,
+            0
+          ],
+          "fov": 58
+        },
+        "threeq": {
+          "pos": [
+            1.45,
+            1.25,
+            1.55
+          ],
+          "target": [
+            0,
+            0.78,
+            0
+          ],
+          "fov": 46
+        },
+        "close": {
+          "pos": [
+            0.34,
+            0.62,
+            0.42
+          ],
+          "target": [
+            0,
+            0.47,
+            0
+          ],
+          "fov": 46
+        },
+        "rake": {
+          "pos": [
+            0.5,
+            0.95,
+            0.62
+          ],
+          "target": [
+            0,
+            0.55,
+            0
+          ],
+          "fov": 46,
+          "sun": {
+            "az": 1.9,
+            "el": 0.2
+          },
+          "envScale": 0.45,
+          "sunScale": 1.3
+        },
+        "head": {
+          "pos": [
+            2.6,
+            2.6,
+            0.5
+          ],
+          "target": [
+            0,
+            4.1,
+            0.08
+          ],
+          "fov": 36
+        },
+        "plate": {
+          "pos": [
+            0.75,
+            1.95,
+            0.18
+          ],
+          "target": [
+            0.05,
+            2.2,
+            0
+          ],
+          "fov": 40
+        },
+        "lantern": {
+          "pos": [
+            0.9,
+            3.25,
+            -1.25
+          ],
+          "target": [
+            0,
+            3.55,
+            -0.42
+          ],
+          "fov": 34
+        }
+      },
+      "refs": [
+        {
+          "page": "https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(01).jpg",
+          "date": "2025-02-24",
+          "licence": "CC BY-SA 4.0 (Bahnfrend)",
+          "note": "post over the kiosk roofs, left side, mid distance"
+        },
+        {
+          "page": "https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(02).jpg",
+          "date": "2025-02-24",
+          "licence": "CC BY-SA 4.0 (Bahnfrend)",
+          "note": "clearest head: arms, lanterns, ladder bar (measured from this)"
+        },
+        {
+          "page": "https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(03).jpg",
+          "date": "2025-02-24",
+          "licence": "CC BY-SA 4.0 (Bahnfrend)",
+          "note": "column with stencilled 8, tape, outrigger rod; a second post beyond"
+        }
+      ],
+      "fallsShort": [
+        "The bottom metre (cast base, fluted drum, service door) is not visible in any reference photo: kiosks and people hide it. It is kept as modelled earlier, drawn slimmer, and is unverified.",
+        "Height is estimated from people and kiosk roofs in photo (03): head casting about 4.15 m, high crook about 4.8 m. Could be 0.3 m out.",
+        "Inside the lantern the photos show only a pale underside to the roof; the reflector, holder and opal lamp are a plausible fit, not a copy. No separate wire cage is visible, so none is modelled.",
+        "Paint colour: the photos read dark olive-grey in shade and warmer in sun; the render is a little cleaner and more even than the real column, which has blotchy touch-ups.",
+        "Glass is alpha-blended: it shows sky reflection only weakly, and no refraction.",
+        "The festive light strings and their wiring on the outrigger are not modelled (only the rod, clamp band and tape wrap).",
+        "Per-post numbers are wired from the LTA survey number; the real stencil on Pagoda St may follow a different numbering. Repeated figures (11, 22) on a knocked-over post: only one decal falls with it.",
+        "Not yet seen in the running game on a GPU (LOD switching, transparency order of the panes against other glass)."
+      ],
+      "baseNote": "origin/am-integrate2",
+      "sheetExtra": [
+        "head",
+        "lantern",
+        "plate"
+      ],
+      "numbers": [
+        "twin-head post; a single-head post has the high arm only",
+        "textures: hlamp_base and hlamp_top (albedo, normal, ORM at 1024 each), hlamp_glass_a 256 (pane film, alpha), hlamp_digits_a 512 (stencil figures, alpha), detail_castpaint 256 shared; at most 4 samplers per material"
+      ],
+      "refCrops": [
+        {
+          "file": "lamp_post/lamp_post_2.jpg",
+          "box": [
+            1240,
+            100,
+            1480,
+            460
+          ],
+          "credit": "Pagoda Street, Singapore, 2025 (02), Bahnfrend, CC BY-SA 4.0"
+        },
+        {
+          "file": "lamp_post/lamp_post_3.jpg",
+          "box": [
+            200,
+            150,
+            520,
+            560
+          ],
+          "credit": "Pagoda Street, Singapore, 2025 (03), Bahnfrend, CC BY-SA 4.0"
+        },
+        {
+          "file": "lamp_post/lamp_post_3.jpg",
+          "box": [
+            280,
+            480,
+            460,
+            760
+          ],
+          "credit": "same photograph: column, number, tape"
+        }
+      ],
+      "refBeside": [
+        "head",
+        "lantern"
+      ]
+    },
+    "signalPole": {
+      "title": "2a. Traffic-signal pole: vehicle head, pedestrian head, push button",
+      "shots": {
+        "context": {
+          "pos": [
+            3.4,
+            1.65,
+            3.6
+          ],
+          "target": [
+            0.1,
+            2.2,
+            0
+          ],
+          "fov": 50
+        },
+        "threeq": {
+          "pos": [
+            1.3,
+            2.5,
+            1.75
+          ],
+          "target": [
+            0.1,
+            2.75,
+            0.1
+          ],
+          "fov": 46
+        },
+        "close": {
+          "pos": [
+            0.62,
+            2.42,
+            0.36
+          ],
+          "target": [
+            0.2,
+            2.36,
+            0
+          ],
+          "fov": 46
+        },
+        "rake": {
+          "pos": [
+            0.45,
+            3.1,
+            0.95
+          ],
+          "target": [
+            0,
+            3.2,
+            0.28
+          ],
+          "fov": 46,
+          "sun": {
+            "az": 1.2,
+            "el": 0.35
+          },
+          "envScale": 0.5,
+          "sunScale": 1.3
+        },
+        "button": {
+          "pos": [
+            0.5,
+            1.2,
+            0.22
+          ],
+          "target": [
+            0.1,
+            1.1,
+            0
+          ],
+          "fov": 40
+        },
+        "side": {
+          "pos": [
+            1.6,
+            3.1,
+            0.25
+          ],
+          "target": [
+            0,
+            3.15,
+            0.2
+          ],
+          "fov": 36
+        }
+      },
+      "refs": [
+        {
+          "page": "https://commons.wikimedia.org/wiki/File:Singapore_Traffic-signs_Warning-sign-03.jpg",
+          "date": "2015-02-20",
+          "licence": "CC BY-SA 3.0 (CEphoto, Uwe Aranas)",
+          "note": "Maxwell Rd: pedestrian head from the front, vehicle heads from the side, brackets, posts, street-name sign, warning sign"
+        }
+      ],
+      "refCrops": [
+        {
+          "file": "traffic_light/traffic_light_1.jpg",
+          "box": [
+            0,
+            650,
+            560,
+            2250
+          ],
+          "credit": "Singapore Traffic-signs Warning-sign-03, CEphoto / Uwe Aranas, CC BY-SA 3.0"
+        },
+        {
+          "file": "traffic_light/traffic_light_1.jpg",
+          "box": [
+            1050,
+            1200,
+            1800,
+            2350
+          ],
+          "credit": "same photograph: vehicle heads, side"
+        }
+      ],
+      "refBeside": [
+        "close",
+        "side"
+      ],
+      "baseNote": "origin/am-integrate2",
+      "sheetExtra": [
+        "button",
+        "side"
+      ],
+      "numbers": [
+        "whole assembly as shown (post, one vehicle head, one pedestrian head, one push button); per part: see docs/objects/REFS.md",
+        "textures: one shared 1024 set, signal (albedo, normal, ORM), detail_plastic 256 shared; at most 4 samplers per material"
+      ],
+      "fallsShort": [
+        "Push button unit: no photograph. Box, blue plate, wording and button are generic and unverified against the real Singapore unit.",
+        "Vehicle head is known from one side view only (two modules visible, the top one hidden by a sign): the door face, hinges and latch are a plausible fit. The real cowls look a little longer and slimmer.",
+        "The photographed pedestrian head hangs from a box bracket with the street-name sign above it; the sign is object 3 and is not on this pole.",
+        "Unlit lenses are plain dark discs here; in the game the lit aspects are the existing lens mesh (LED dot pattern of the man, countdown digits are not modelled).",
+        "Housings are evenly black: the photo shows greyer, chalkier plastic with a visible moulding texture and a maker logo; the label text here is generic.",
+        "The post in the game is still the plain scaled cylinder; the detailed post is workshop-only.",
+        "Not yet seen in the running game on a GPU."
+      ]
+    },
+    "stdLamp": {
+      "title": "2b. Standard galvanised street-lighting column",
+      "shots": {
+        "context": {
+          "pos": [
+            6.5,
+            1.65,
+            7.5
+          ],
+          "target": [
+            0,
+            4.6,
+            0.5
+          ],
+          "fov": 62
+        },
+        "threeq": {
+          "pos": [
+            1.45,
+            1.25,
+            -1.55
+          ],
+          "target": [
+            0,
+            0.7,
+            0
+          ],
+          "fov": 46
+        },
+        "close": {
+          "pos": [
+            0.45,
+            0.3,
+            -0.5
+          ],
+          "target": [
+            0.05,
+            0.08,
+            -0.05
+          ],
+          "fov": 46
+        },
+        "rake": {
+          "pos": [
+            0.5,
+            1.05,
+            -0.62
+          ],
+          "target": [
+            0,
+            0.85,
+            0
+          ],
+          "fov": 46,
+          "sun": {
+            "az": -1.9,
+            "el": 0.2
+          },
+          "envScale": 0.45,
+          "sunScale": 1.3
+        },
+        "head": {
+          "pos": [
+            2.2,
+            7.6,
+            3.2
+          ],
+          "target": [
+            0,
+            9.6,
+            0.9
+          ],
+          "fov": 36
+        }
+      },
+      "refs": [],
+      "baseNote": "origin/am-integrate2",
+      "sheetExtra": [
+        "head"
+      ],
+      "numbers": [
+        "textures: slamp (albedo, normal, ORM at 1024), detail_galv 256 shared"
+      ],
+      "fallsShort": [
+        "NO reference photograph: none in the look-only set shows a standard column close up, and the build machine cannot reach any image site. Envelope kept from the earlier model; only generic construction was added. Shaft section (round here; many LTA columns are octagonal), lantern model, door position and any stickers or number labels are unverified.",
+        "Not judged beside a photograph; do not treat as finished."
+      ]
+    }
+  }
+}

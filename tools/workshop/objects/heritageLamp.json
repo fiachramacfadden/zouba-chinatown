@@ -1,0 +1,305 @@
+{
+ "title": "1. Heritage lamp post, twin swan-neck lanterns (Pagoda St, Trengganu St): second pass",
+ "shots": {
+  "context": {
+   "pos": [
+    4.6,
+    1.65,
+    3.0
+   ],
+   "target": [
+    0,
+    2.55,
+    0
+   ],
+   "fov": 58
+  },
+  "threeq": {
+   "pos": [
+    1.45,
+    1.25,
+    1.55
+   ],
+   "target": [
+    0,
+    0.78,
+    0
+   ],
+   "fov": 46
+  },
+  "close": {
+   "pos": [
+    0.34,
+    0.62,
+    0.42
+   ],
+   "target": [
+    0,
+    0.47,
+    0
+   ],
+   "fov": 46
+  },
+  "rake": {
+   "pos": [
+    0.46,
+    1.52,
+    0.4
+   ],
+   "target": [
+    0,
+    1.47,
+    0
+   ],
+   "fov": 42,
+   "sun": {
+    "az": 2.25,
+    "el": 0.22
+   },
+   "envScale": 0.45,
+   "sunScale": 1.3
+  },
+  "head": {
+   "pos": [
+    2.6,
+    2.6,
+    0.5
+   ],
+   "target": [
+    0,
+    4.1,
+    0.08
+   ],
+   "fov": 36
+  },
+  "plate": {
+   "pos": [
+    0.75,
+    1.95,
+    0.18
+   ],
+   "target": [
+    0.05,
+    2.2,
+    0
+   ],
+   "fov": 40
+  },
+  "lantern": {
+   "pos": [
+    0.85,
+    3.05,
+    1.75
+   ],
+   "target": [
+    0,
+    4.07,
+    0.6
+   ],
+   "fov": 30
+  },
+  "glassRoof": {
+   "pos": [
+    0.3,
+    2.72,
+    -0.85
+   ],
+   "target": [
+    0,
+    3.37,
+    -0.436
+   ],
+   "fov": 36
+  },
+  "festive": {
+   "pos": [
+    0.95,
+    2.42,
+    0.62
+   ],
+   "target": [
+    0.04,
+    2.56,
+    0.03
+   ],
+   "fov": 40
+  },
+  "festiveOff": {
+   "pos": [
+    0.95,
+    2.42,
+    0.62
+   ],
+   "target": [
+    0.04,
+    2.56,
+    0.03
+   ],
+   "fov": 40
+  },
+  "base": {
+   "pos": [
+    0.34,
+    0.62,
+    0.42
+   ],
+   "target": [
+    0,
+    0.47,
+    0
+   ],
+   "fov": 46
+  }
+ },
+ "refs": [
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(01).jpg",
+   "date": "2025-02-24",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "post over the kiosk roofs, left side, mid distance"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(02).jpg",
+   "date": "2025-02-24",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "clearest head: arms, lanterns, ladder bar (measured from this)"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(03).jpg",
+   "date": "2025-02-24",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "column with stencilled 8, tape, outrigger rod; a second post beyond"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:People%27s_Park_building,_lanterns_in_Chinatown,_Singapore_-_panoramio.jpg",
+   "date": "about 2016",
+   "licence": "CC BY 3.0 (panoramio upload)",
+   "note": "set2/lantern_signs/lantern_signs_07.jpg: two posts of the same family on Temple St in an EARLIER livery (bronze paint, six-sided frosted lanterns); used for the outrigger rod and ladder bar only"
+  }
+ ],
+ "fallsShort": [
+  "The bottom metre (cast base, fluted drum, service door) is still not visible in any photograph: kiosks and people hide it in all five Pagoda St photos and in lantern_signs_07. It is kept as modelled, with the new paint work, and is unverified.",
+  "Height is estimated from people and kiosk roofs in lamp_post_3.jpg: head casting about 4.15 m, high crook about 4.8 m. Could be 0.3 m out.",
+  "The LED module, the flat bottom pane and the white lining are inferred from a few pixels of one underside view; no photograph shows the lantern lit, so the night colour (3000 K, #ffd9a6) and the look of the lit module are assumed.",
+  "Touch-up patches, runs, the rub band, tape adhesive and the torn sticker are plausible wear, placed by a seeded scatter: the photos confirm only that the column is blotchy, that its lower and upper lengths differ in shade, the white tape wrap and the stencilled 8. At 1.7 x 2.5 mm per texel the brush marks are soft closer than about 0.5 m.",
+  "Every post carries the same patches (one texture set): side by side on Pagoda St the repeat can be found; turning each post by its yaw hides most of it.",
+  "Glass: reflection and dirt only. No refraction, and the panes do not tint what is seen through them (alpha blending cannot); the night glow on the lantern has no shadows (the frame does not shade the lining).",
+  "Festive fixings: see the checked list; the span cables between posts are not built (HLAMP_FESTIVE.eyes gives the anchor points).",
+  "Per-post numbers are wired from the LTA survey number; the real stencil on Pagoda St may follow a different numbering. Repeated figures (11, 22) on a knocked-over post: only one decal falls with it.",
+  "Not yet seen in the running game on a GPU (LOD switching, transparency order of the panes against other glass, the shader patch under the game's 16-unit limit: 4 own samplers on hlamp_top, measured in the workshop only)."
+ ],
+ "baseNote": "origin/am-integrate2",
+ "sheetExtra": [
+  "head",
+  "plate",
+  "festive",
+  "festiveOff"
+ ],
+ "numbers": [
+  "post alone (twin head): {after-lod0.post.tris} triangles at LOD 0 / 1 / 2; single head: {after-lod0.post.single}. Festive fixings (optional part): {after-lod0.festive.tris}, {after-lod0.festive.leds} emitters. The counts above are the post WITH the fixings and one number decal (12 triangles).",
+  "textures: hlamp_base and hlamp_top (albedo, normal, ORM at 1024 each), hlamp_glass_a 256 (pane film, alpha), hlamp_digits_a 512 (stencil figures, alpha), detail_castpaint 256 shared. At most 4 samplers of its own on any material. The panes' reflection uses the scene's environment map (no texture of ours); the LED module, the fairy-light emitters and the night glow on the lantern use no texture.",
+  "night: setNight(true) lights the LED module (emissive 3.2, its 36 emitters 2.9 times that: about 9, bloom threshold 0.7), adds a local point-light term in the hlamp_top shader (inverse-square from HLAMP_LIGHTS, cut off at 0.4 m, no shadows) and lets the panes' dust film glow. Light position for the game: HLAMP_LIGHTS.hi = (0, 4.19, 0.61), .lo = (0, 3.49, -0.44) m."
+ ],
+ "refCrops": [
+  {
+   "file": "lamp_post/lamp_post_2.jpg",
+   "box": [
+    1240,
+    100,
+    1480,
+    460
+   ],
+   "credit": "Pagoda Street, Singapore, 2025 (02), Bahnfrend, CC BY-SA 4.0"
+  },
+  {
+   "file": "lamp_post/lamp_post_3.jpg",
+   "box": [
+    200,
+    150,
+    520,
+    760
+   ],
+   "credit": "Pagoda Street, Singapore, 2025 (03), Bahnfrend, CC BY-SA 4.0"
+  },
+  {
+   "file": "set2/lantern_signs/lantern_signs_07.jpg",
+   "box": [
+    1740,
+    2020,
+    1920,
+    2500
+   ],
+   "credit": "People's Park building, lanterns in Chinatown (panoramio), CC BY 3.0: earlier livery"
+  }
+ ],
+ "refBeside": [
+  "head",
+  "lantern"
+ ],
+ "sheetMore": [
+  {
+   "label": "LANTERN GLASS: against the sky, and from underneath against the dark roof (panes mirror the scene's environment map with a Fresnel term; dirt in the corners)",
+   "items": [
+    {
+     "img": "after-lod0-lantern",
+     "cap": "lantern (against the sky)",
+     "w": "big"
+    },
+    {
+     "img": "after-lod0-glassRoof",
+     "cap": "glassRoof (against the roof)",
+     "w": "big"
+    }
+   ]
+  },
+  {
+   "label": "NIGHT, LOD 0 (the workshop's night is the game's night; the pool on the ground is one warm spot per lantern that the WORKSHOP adds at HLAMP_LIGHTS, standing in for the game's light field)",
+   "items": [
+    {
+     "img": "after-lod0-context-night",
+     "cap": "context, night",
+     "w": "big"
+    },
+    {
+     "img": "after-lod0-lantern-night",
+     "cap": "lantern, night: LED module, lit lining and frame",
+     "w": "big"
+    }
+   ]
+  },
+  {
+   "label": "NIGHT: head, festive lights on, LOD 1 and LOD 2",
+   "items": [
+    {
+     "img": "after-lod0-head-night",
+     "cap": "head",
+     "w": "small"
+    },
+    {
+     "img": "after-lod0-festive-night",
+     "cap": "festive",
+     "w": "small"
+    },
+    {
+     "img": "after-lod1-context-night",
+     "cap": "LOD 1",
+     "w": "small"
+    },
+    {
+     "img": "after-lod2-context-night",
+     "cap": "LOD 2",
+     "w": "small"
+    }
+   ]
+  }
+ ],
+ "checked": [
+  "lamp_post/lamp_post_2.jpg, low lantern at x 1270-1345, y 230-335 (eave 54 px = 0.52 m assumed, so 104 px/m): top rail 0.84 of the eave width, bottom rail 0.56, glazed body 0.51 high, brackets and finial 0.34. Built: 0.83, 0.56, 0.58 (seen level; the photo looks up about 25 degrees, 0.58 x cos 25 = 0.52), 0.34. Was 0.77, 0.40 with a glazed lower tier: now four open scrolled brackets to a finial, as both lanterns in this photo and lamp_post_3.jpg (x 230-330, y 220-350) show.",
+  "lamp_post/lamp_post_3.jpg, lantern at x 230-330, y 220-350 seen from below: the panes are CLEAR (wall colour #186880 through them), the underside shows a pale square about 0.4 of the eave width in a pale lining: built as a flat LED module (116 mm lit face) under a white lining, replacing the earlier hanging opal lamp. Module type and size are an inference from about 12 pixels.",
+  "roof colour: lamp_post_3.jpg box (248,245)-(285,262) #506177, lamp_post_2.jpg box (1290,270)-(1310,285) #515760: dark enamel mirroring the sky. Built: albedo #1b1d21, roughness 0.17.",
+  "column paint: lamp_post_2.jpg x 1348-1356 at y 300-420 (shade side) #3c3d2f, #3e4136, #393b2d; lamp_post_3.jpg x 364-372: #4c5343 at y 420 and #515240 at y 500 (above the joint), #464533 and #484735 at y 620, #3a3b29 at y 700 (below it). Built: albedo #42463b above the joint at 2.62 m, tinted x(0.97, 0.92, 0.86) below; the workshop render reads #565138 lit and #252311 in shade (context shot, lower column): shade side darker and yellower than the photo's, which has more sky fill.",
+  "outrigger rod: lamp_post_3.jpg, 134 px long against a lantern eave of 86 px = 1.56 eaves = 0.81 m; built 0.80 m. Height: with the stencilled 8 at 2.05 m and the head casting at 4.15 m (476 px/m) the rod is at 2.81 m and the white tape wrap at 2.74 m; built at 2.70 and 2.61-2.65 m (0.1 m low; the photo looks up, so the true value lies between).",
+  "festive strings: lamp_post_2.jpg and lamp_post_3.jpg show cables spanning the street with curtains of thin fairy-light drops (pale wire, small emitters); none is seen fixed to a post's rod in these photos. Built on that evidence: the rod, its clamp and an eye at each end (for span cables), plus a curtain of 8 drops (0.22-0.50 m, 44 emitters at 60 mm) hung from the rod, a feed cable and a supply box. The eyes, grips, box and the choice to hang drops from the rod itself are NOT photographed.",
+  "set2/lantern_signs/lantern_signs_07.jpg (Temple St, about 2016), posts at x 80-220 and x 1740-1920: same column, head casting, one-tube swan necks, ladder bar and outrigger rod; paint then bronze (#715c41, #6f5a3d) and lanterns six-sided with frosted panes. Not built: the game shows the 2025 livery."
+ ]
+}
