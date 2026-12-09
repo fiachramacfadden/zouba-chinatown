@@ -490,6 +490,12 @@ interface LifeEntry {
   phase: number;
   /** Seated diner: is the arm currently heading to the mouth. */
   yaw: number;
+  /** a walker: free arms swing wider than the clip's (a per-person gain) */
+  walker?: boolean;
+  swing?: number;
+  /** the arm rotations the swing last wrote: equal now means the mixer has not re-posed the arm since (skip) */
+  qR?: THREE.Quaternion;
+  qL?: THREE.Quaternion;
   /** Meshes hidden because the camera is inside this person (restored when it leaves). */
   camHidden?: THREE.Object3D[];
 }
@@ -511,6 +517,39 @@ const _e = new THREE.Vector3();
  * matrixWorld is current and updates only this bone's matrixWorld (the renderer refreshes the rest), so a
  * chain arm -> forearm costs a handful of matrix products instead of whole-skeleton updates.
  */
+/**
+ * A walker's free arm: the clip's own swing (forward and back about the shoulder, in step with the legs) made
+ * wider by `gain`, the arm a little away from the body and the elbow bending as it swings forward. Clips captured
+ * on a treadmill swing the arms far less than people walking a street (the photos), and every body sharing one
+ * clip swings them alike; the gain differs per person. side: +1 right arm, -1 left.
+ */
+function swingArm(arm: THREE.Object3D | undefined, fore: THREE.Object3D | undefined, fx: number, fz: number, rx: number, rz: number, side: number, gain: number) {
+  if (!arm || !arm.parent) return;
+  const d = boneDir(arm, _d1);
+  if (!d) return;
+  const f = d.x * fx + d.z * fz;
+  const l = d.x * rx + d.z * rz;
+  const nf = Math.max(-0.55, Math.min(0.55, f * gain));
+  const nl = l + side * 0.05;
+  _d2.set(fx * nf + rx * nl, -Math.sqrt(Math.max(0.05, 1 - nf * nf - nl * nl)), fz * nf + rz * nl).normalize();
+  aim(arm, _d2);
+  if (!fore) return;
+  const fd = boneDir(fore, _d1);
+  if (!fd) return;
+  const bend = 0.12 + Math.max(0, nf) * 0.7;
+  aim(fore, fd.set(fd.x + fx * bend, fd.y, fd.z + fz * bend).normalize());
+}
+
+/** World direction from a bone to its child bone (the bone's matrixWorld refreshed from its parent's). */
+function boneDir(bone: THREE.Object3D, out: THREE.Vector3): THREE.Vector3 | null {
+  const child = bone.children.find((c: any) => c.isBone);
+  if (!child || !bone.parent) return null;
+  bone.updateMatrix();
+  bone.matrixWorld.multiplyMatrices(bone.parent.matrixWorld, bone.matrix);
+  const bp = _a.setFromMatrixPosition(bone.matrixWorld);
+  return out.copy(child.position).applyMatrix4(bone.matrixWorld).sub(bp).normalize();
+}
+
 function aim(bone: THREE.Object3D | undefined, dir: THREE.Vector3, k = 1) {
   if (!bone || !bone.parent || k <= 0) return;
   const child = bone.children.find((c: any) => c.name === 'HeadTop_End') ?? bone.children.find((c: any) => c.isBone);
@@ -564,6 +603,7 @@ export class PeopleLife {
       p, act: 'none', arm: bones['RightArm'], fore: bones['RightForeArm'], hand: bones['RightHand'], head: bones['Head'],
       armL: bones['LeftArm'], foreL: bones['LeftForeArm'],
       phase: r() * 10, yaw: 0,
+      walker: walking, swing: 1.5 + r() * 0.9,
     };
     const a = look.archetype;
     const u = r();
@@ -751,6 +791,16 @@ export class PeopleLife {
         // Right hand back on the trolley handle.
         aim(e.arm, _d1.set(-fx * 0.35 - rx * 0.1, -0.93, -fz * 0.35 - rz * 0.1).normalize());
         aim(e.fore, _d2.set(-fx * 0.45, -0.89, -fz * 0.45).normalize());
+      } else if (e.walker && e.act === 'none' && e.arm && !(e.qR && e.qR.equals(e.arm.quaternion))) {
+        swingArm(e.arm, e.fore, fx, fz, rx, rz, 1, e.swing ?? 1.8);
+        (e.qR ??= new THREE.Quaternion()).copy(e.arm.quaternion);
+      }
+      // the swing works from the clip's pose: only when the mixer has just set it (throttled or paused mixers
+      // leave last frame's swung arm in place, and swinging that again would carry the arm up and out)
+      if (e.walker && e.act !== 'eat' && e.act !== 'trolley' && e.armL && !(e.qL && e.qL.equals(e.armL.quaternion))) {
+        (e.armL.parent ?? o).updateWorldMatrix(true, false);
+        swingArm(e.armL, e.foreL, fx, fz, rx, rz, -1, e.swing ?? 1.8);
+        (e.qL ??= new THREE.Quaternion()).copy(e.armL.quaternion);
       }
     }
   }

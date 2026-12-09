@@ -7615,7 +7615,7 @@ export class GameEngine {
    * 'rb:hongle') or any skinned GLB built on the Rocketbox skeleton (url, scaled to h metres) at (x, z) facing
    * heading (radians), in the given clip at time t; animate keeps it playing. debugClearSpawned() removes them.
    */
-  public async debugSpawn(url: string, x: number, z: number, heading = 0, opts: { clip?: string; t?: number; h?: number; female?: boolean; animate?: boolean; seat?: number } = {}) {
+  public async debugSpawn(url: string, x: number, z: number, heading = 0, opts: { clip?: string; t?: number; h?: number; female?: boolean; animate?: boolean; seat?: number; life?: boolean } = {}) {
     if (!this.dbgRb || !this.dbgLoadGltf) return null;
     const female = opts.female ?? true;
     let model: THREE.Object3D;
@@ -7623,9 +7623,12 @@ export class GameEngine {
     if (url.startsWith('rbx:')) {
       // a crowd body by name: 'rbx:<body>@<variant>'
       const [name, v] = url.slice(4).split('@');
-      const h = this.dbgRb.make(female, +(v ?? 1), pickLook(female, +(v ?? 1)), 'ped', { force: name });
+      const look = pickLook(female, +(v ?? 1));
+      const h = this.dbgRb.make(female, +(v ?? 1), look, 'ped', { force: name });
       model = h.model;
       clips = h.clips as unknown as Record<string, THREE.AnimationClip>;
+      // as a street walker: props and arm swing (PeopleLife), for line-ups that compare with the photos
+      if (opts.life) this.life.adopt({ obj: model, kind: 'stroller', female, shakeUntil: 0, react: null }, model, look, Math.floor(x * 31 + z * 17), true);
     } else if (url.startsWith('rb:')) {
       const [arch, v] = url.slice(3).split('@');
       const look = arch === 'hongle' ? hongleLook() : arch === 'teacher' ? teacherLook() : { ...pickLook(female, +(v ?? 1)), archetype: arch as Look['archetype'] };
