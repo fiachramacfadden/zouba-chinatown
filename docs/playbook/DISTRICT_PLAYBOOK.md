@@ -535,6 +535,20 @@ Names: real (stable business, dated source) or invented (say why)
 | Taught street names differing from the signs | Comparison with OSM `name:zh` | Physical sign decides; check before teaching |
 | Reference photos from another country | Reading the file's location | Check where a reference was taken |
 | Ingestion script not committed | Trying to re-run it | Tooling is committed with the data it builds |
+| Detail added to the wrong shape (bus as a box with better wheels) | Real photos beside the render | Photos first: pick the real model, measure proportions from several angles, build the body, then add detail |
+| Agents modelling from memory because they could not reach photos | Their own sheets said so | A vetted, dated, licensed reference set per object exists before modelling starts (section 10) |
+| A photo of an older vehicle overwrote something already correct (bus seats) | Owner | A reference is evidence, not an order: if it disagrees with something the owner accepted, ask; record his decisions in the standards table |
+| Street-name sign with a half-round end and a generic font | Owner's photos | Measure radii, proportions and lettering from a straight-on photo; compare candidate typefaces in a strip before choosing |
+| Proof sheets photographed with no sun shadows (shot tool skipped the engine's shadow follow) | Lighting agent, comparing with the game | Capture tools must go through the engine's own per-frame update; check one sheet frame against live play each round |
+| Sun at mid-afternoon left a north-south street in shade all day | Tones measured in dated midday photos | Light levels, sun time and sun-to-sky ratio come from measured tones in dated photos of that street |
+| Light bake treated shader-coloured ground as white | Shadows over-filled | Every material tells the bake its real albedo |
+| Rooms of plain-building shop bays built on the pavement | A stray room in a street shot | One convention for an opening's end order (left to right from the street) shared by every building type, with a bounds check that rooms lie inside their footprint |
+| Two branches each correct alone froze the game together (knockable clutter rewrote arrays the memory pass had freed) | Trap that names the object | Merge early and often; test builds trap attribute changes after upload; gates keep every browser error with gate and build |
+| Trays long-way-on and drinks overhanging a table | Owner's screenshot | Placement is a function with a check: every footprint inside its surface, no overlaps, for every table shape |
+| Drivers posed under their vehicles; one suited driver in every cab | Before/after sheets | One shared driving position per vehicle class; attire by job |
+| Crowd patch written against an old base crashed and added nobody | Gates and a head count | Rebase before building; state a numeric target (people per street per hour) and measure it |
+| Coverage first, depth later (every shop type lit flat) | Owner | Depth first: one object or scene to the bar beside photos, then the next |
+| Too many agents at once froze the owner's laptop | Owner | Two local agents, one browser job each; no-GPU work goes to the cloud |
 
 ## 9. Still unproven
 
@@ -557,3 +571,67 @@ Names: real (stable business, dated source) or invented (say why)
 - **Tooling in the repo:** gates, profilers, screenshot and first-batch ingestion scripts are not committed.
 - **People upgrade:** requested, not settled.
 - **Open street-level imagery as a systematic reference** (section 4 table): recommended, not yet tried.
+
+## 10. Building the next district in few passes
+
+Chinatown took many passes because the bar, the references and the checks were discovered along the way.
+A new district starts with all three in hand. The aim is one build pass and one correction pass per element,
+not open-ended iteration. Status: **in progress** (the standards table is being filled as each Chinatown
+element reaches the bar; nothing here is proven on a second district).
+
+### The order that avoids rework
+
+1. **References before modelling.** For every element type in the district, collect a dated, licensed,
+   look-only photo set first (straight-on, three-quarter, close-up, night where it matters), prune it by eye,
+   and record title, date, licence and author. Note the gaps and ask the owner for phone photos or a
+   walk-through to close them. No element is modelled from memory.
+2. **Reuse the standard, change only what the place changes.** Each element that has reached the bar in
+   Chinatown is a parametric builder plus a spec (table below). A new district instantiates it with local
+   data (names, counts, colours, positions). A new builder is written only for an element Chinatown does
+   not have, and it goes through the single-object workshop before it enters a street.
+3. **Single object, then street, then district.** Build and judge one object alone beside its photo
+   (workshop sheet: before, after, reference crop, close-up under raking light, three levels of detail,
+   numbers, and an honest "still differs" list). Only then place it. Judge one street beside its dated
+   photo at the photo's time of day. Only then the district.
+4. **Light from measurement.** Sun time, sun-to-sky ratio, exposure and ground tone come from tones measured
+   in dated photos of that street; the bake knows each material's real albedo.
+5. **Checks that make mistakes impossible to ship, not reviews that find them later.** Placement checks
+   (footprints inside surfaces, rooms inside buildings, signs on posts), shader and sampler guards, the
+   attribute trap, a people-per-street count against its target, memory against the tier budget, names
+   check. Each is a gate.
+6. **One owner per element.** Every element type has a named owner in the backlog. "Nobody owned it" is how
+   vehicles and the hawker table stayed below the bar.
+7. **Merge continuously onto one combined build** and run the gates there; branches that live apart for
+   days collide.
+
+### What "at the bar" means for one element
+
+A frame of it at arm's length could pass for a photograph: correct proportions measured from photos; real
+geometry for everything a person would notice (fixings, seams, rims, labels); authored surface wear that is
+subtle and plausible; legible, correct text in the right typeface; lit by the scene; three levels of detail
+inside the budgets; and a sheet that shows it beside the reference with nothing important left in "still
+differs".
+
+### Standards table (fill in as each element is accepted)
+
+| Element | Standard (measured facts and decisions) | Builder / spec | Reference set | Status |
+|---|---|---|---|---|
+| Street-name sign | Two same-size green plates, English over Chinese, gap 0.15 h; plate about 4.5:1; post end square; free-end corner radius 0.30 h with a straight edge between; thin white border following the corners; condensed humanist sans, medium, tracking 0.10 to 0.15 em, cap height about 0.5 h; box bracket to the post | branch `am-signs` | owner's photos (look-only) | built as a single object; owner review pending; not in the game |
+| Heritage lamp post | Swan-neck twin arms, glazed lanterns with a visible lamp, dark olive-grey paint, stencilled number | branch `am-objects` | Pagoda St 2025 | single object; base unverified |
+| Double-decker bus | Alexander Dennis Enviro500 MMC proportions, lush-green livery with dark diagonal sweep; captain in uniform shirt, both hands on a low near-flat wheel; **seats: pale blue patterned with red priority seats (owner's decision)** | branch `am-vehicles` | set2/bus_dd_enviro500 | first body pass; seats to be restored |
+| Single-decker bus | Mercedes-Benz Citaro proportions | branch `am-vehicles` | set2/bus_sd_citaro | first body pass |
+| Taxi | Toyota Prius shape; operator livery kept as is; driver in everyday clothes | branch `am-vehicles` | set2/taxi_* | headlamps only; body pending |
+| Street kiosk | Dense stock as real items (hundreds of hanging cards and boxes), invented shop names, lit inside | branch `am-objects` | Pagoda St 2025; souvenir shops 2026 | single object; soft goods and lighting missing |
+| Hawker table setting | Trays landscape, wholly on the table; drinks never over the rim; food as geometry; no two tables alike | branch `am-table` | Maxwell hall photos | in progress |
+| Midday street light | True local midday sun; sun-to-sky about 5:1; sunlit paving 0.4 to 0.5 linear; shade properly dark; shadows the full length of the street | branch `am-realism` | Pagoda St 2025-02-24 | committed on the branch; not in the combined build |
+| Shop names | Small local and heritage signs keep real names; global giants get invented names; featured walk-in places get a close-sounding invented name | `tools/names`, `docs/licensing/NAMES.md` | n/a | merged into the combined build |
+
+Add a row when the owner accepts an element, with the numbers that made it right. A row is the contract for
+the next district: build to it in one pass, then check the sheet against it.
+
+### Owner decisions that override references
+
+- Bus seats: pale blue patterned, red priority seats.
+- People's Park Complex is red and white.
+- Taxi and bus liveries stay real; the story company keeps its name.
+- Seasonal decor only in season.
