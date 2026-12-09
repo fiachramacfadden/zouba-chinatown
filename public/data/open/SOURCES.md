@@ -351,3 +351,12 @@ Both buildings are drawn in `src/game/plainBuildings.ts` (styles `emporium` and 
 | The Majestic, 80 Eu Tong Sen St (1928 Majestic Theatre, conserved): white walls, green-framed windows, polychrome tile frame, stepped tiled gable, ceramic Cantonese-opera panels, its own name in green capitals | Commons File:The_Majestic,_Singapore,_2025_(01).jpg by Bahnfrend (taken 2025-02-24); File:Chinatown-SG_-_The_Majestic_(2025)_-_img_01.jpg and img_03.jpg by Chainwit. (taken 2025-03-08) | CC BY-SA 4.0 / CC BY 4.0 (look-only) |
 | The Majestic was rebuilt as a three-storey mall and opened on 2003-01-17 | Wikipedia, "The Majestic, Singapore" (read 2026-12-09) | facts only |
 | People's Park Centre, 101 Upper Cross St, is still standing. Its third collective-sale tender (S$1.48 billion guide price) ran from 2026-07-16 to 2026-09-16; no sale result or demolition was found. It is over 45 m tall, so the game keeps its photogrammetry tiles | EdgeProp, "People's Park Centre takes third stab at collective sale with $1.48 bil guide price" (2026-07); Stacked Homes and The Independent SG reports of the same tender | facts only |
+
+## Driving model and driving sound (src/game/drive, src/game/ambientAudio.ts)
+
+| What | Source | Licence | Notes |
+|---|---|---|---|
+| Vehicle dynamics (suspension, tyres, engine, gearbox, assists) | Own code | Owned by the game | Published methods only (ray-cast suspension, simplified magic-formula tyre curve, combined slip, weight transfer); no third-party code or data copied |
+| Open-source engines reviewed and not used | Rapier (Apache-2.0), cannon-es (MIT), Jolt Physics (MIT), ammo.js / Bullet (zlib), three.js examples (MIT) | n/a | Surveyed 2026-12-08; none bundled |
+| Engine, tyre, wind, kerb, air-brake and impact sound | Synthesised at run time (Web Audio) | Owned by the game | No recordings or samples |
+| Vehicle bodies (all) | Own code (procedural) | Owned by the game | `public/models/car.glb` and `car_lod.glb` (no recorded source) removed 2026-12-09; nothing imported remains for vehicles |

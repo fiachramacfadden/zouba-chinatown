@@ -105,11 +105,12 @@ const GradeShader = {
     uSat: { value: 1.0 },
     uContrast: { value: 0.24 },
     uWarm: { value: 1.0 },
+    uSpeedBlur: { value: 0 },
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse; uniform vec2 uTexel; uniform float uTime;
-    uniform float uSharpen, uCA, uVignette, uGrain, uSat, uContrast, uWarm;
+    uniform float uSharpen, uCA, uVignette, uGrain, uSat, uContrast, uWarm, uSpeedBlur;
     varying vec2 vUv;
     float hash(vec2 p){ p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
     void main(){
@@ -125,6 +126,12 @@ const GradeShader = {
              + texture2D(tDiffuse, vUv + vec2(0.0, uTexel.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, uTexel.y)).rgb;
       c += clamp((c - n * 0.25) * uSharpen, -0.06, 0.06);
       c = clamp(c, 0.0, 1.0);
+      // Speed: the frame edges streak toward the centre, the middle stays sharp.
+      float sb = uSpeedBlur * smoothstep(0.1, 0.52, sqrt(r2));
+      if (sb > 0.01) {
+        vec2 st = d * sb * 0.05;
+        c = mix(c, (c + texture2D(tDiffuse, vUv - st).rgb + texture2D(tDiffuse, vUv - st * 2.0).rgb + texture2D(tDiffuse, vUv - st * 3.0).rgb) * 0.25, min(1.0, sb * 3.0));
+      }
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       // Film-like S-curve: a little more depth in the mids without crushing.
       vec3 s = c * c * (3.0 - 2.0 * c);
@@ -161,6 +168,7 @@ function makeFusedOutputMaterial() {
       uSat: { value: 1.0 },
       uContrast: { value: 0.24 },
       uWarm: { value: 1.0 },
+      uSpeedBlur: { value: 0 },
     },
     vertexShader: /* glsl */ `
       precision highp float;
@@ -170,7 +178,7 @@ function makeFusedOutputMaterial() {
     fragmentShader: /* glsl */ `
       precision highp float;
       uniform sampler2D tDiffuse; uniform vec2 uTexel; uniform float uTime;
-      uniform float uSharpen, uVignette, uGrain, uSat, uContrast, uWarm;
+      uniform float uSharpen, uVignette, uGrain, uSat, uContrast, uWarm, uSpeedBlur;
       #include <tonemapping_pars_fragment>
       #include <colorspace_pars_fragment>
       varying vec2 vUv;
@@ -216,6 +224,12 @@ function makeFusedOutputMaterial() {
         vec3 w = -amp / mix(8.0, 5.0, uSharpen);
         c = clamp((c + (cNW + cNE + cSW + cSE) * w) / (1.0 + 4.0 * w), 0.0, 1.0);
         vec2 d = vUv - 0.5;
+        // Speed: the frame edges streak toward the centre, the middle stays sharp.
+        float sb = uSpeedBlur * smoothstep(0.1, 0.52, length(d));
+        if (sb > 0.01) {
+          vec2 st = d * sb * 0.05;
+          c = mix(c, (c + tm(vUv - st) + tm(vUv - st * 2.0) + tm(vUv - st * 3.0)) * 0.25, min(1.0, sb * 3.0));
+        }
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         vec3 s = c * c * (3.0 - 2.0 * c);
         c = mix(c, s, uContrast);
@@ -455,6 +469,12 @@ export class RenderPipeline {
       }
     }
     this.renderer.setRenderTarget(null);
+  }
+
+  /** 0..1: radial streaking at the frame edges while driving fast (0 = off, costs nothing). */
+  setSpeedBlur(v: number) {
+    this.gradePass.uniforms.uSpeedBlur.value = v;
+    this.fusedPass.uniforms.uSpeedBlur.value = v;
   }
 
   render(time: number) {
