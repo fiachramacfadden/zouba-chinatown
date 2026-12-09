@@ -1606,6 +1606,61 @@ export function buildPagodaStalls(
     glassPos.push(...(g.attributes.position.array as Float32Array));
   };
   const stallsOut: { x: number; z: number; fx: number; fz: number }[] = [];
+  const MAGNET = ['#c62828', '#1f6fb2', '#f2c14e', '#2e8b57', '#ffffff', '#e07a3a', '#7b3fa0', '#e8b4c8'];
+  const POSTCARD = ['#5fa8d3', '#f2d16b', '#e86a5a', '#7dbb7d', '#f4f1e8', '#c58fd1'];
+  const TEE_COLS = ['#f2f0ea', '#1f3b63', '#c62828', '#2b2b2b', '#e8d24a', '#9fc6e0', '#e07a9b', '#3f7d4f'];
+  const colored = (g0: THREE.BufferGeometry, c: string) => {
+    const g = g0.index ? g0.toNonIndexed() : g0;
+    if (g.getAttribute('uv')) g.deleteAttribute('uv');
+    col.set(c);
+    const n = g.attributes.position.count;
+    const ca = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) ca.set([col.r, col.g, col.b], i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(ca, 3));
+    parts.push(g);
+  };
+  const shirtShape = (() => {
+    const sh = new THREE.Shape();
+    const P: [number, number][] = [[-0.09, 0], [-0.24, -0.08], [-0.3, -0.2], [-0.2, -0.24], [-0.17, -0.18], [-0.17, -0.62], [0.17, -0.62], [0.17, -0.18], [0.2, -0.24], [0.3, -0.2], [0.24, -0.08], [0.09, 0], [0.05, -0.04], [-0.05, -0.04]];
+    sh.moveTo(...P[0]);
+    for (const q of P.slice(1)) sh.lineTo(...q);
+    return sh;
+  })();
+  /** a tee hanging on a hanger, its collar at (x, y, z), facing yaw */
+  const shirt = (x: number, y: number, z: number, yaw: number, c: string) => {
+    const g = new THREE.ExtrudeGeometry(shirtShape, { depth: 0.015, bevelEnabled: false }).translate(0, -0.03, -0.0075).scale(0.85, 0.85, 1);
+    g.rotateY(yaw);
+    g.translate(x, y, z);
+    colored(g, c);
+    const hg = new THREE.TorusGeometry(0.17, 0.006, 3, 12, Math.PI).rotateZ(0).translate(0, -0.06, 0);
+    hg.rotateY(yaw);
+    hg.translate(x, y, z);
+    colored(hg, '#2a2a2a');
+  };
+  /** white board of fridge magnets, cols x rows, on a wall facing yaw */
+  const magnetBoard = (x: number, z: number, y: number, yaw: number, cols: number, rows: number, seed: number) => {
+    const bw = cols * 0.075 + 0.04, bh = rows * 0.075 + 0.04;
+    box(bw, bh, 0.015, x, y, z, yaw, '#f4f4f2');
+    const MAG = ['#c62828', '#1f6fb2', '#f2c14e', '#2e8b57', '#ffffff', '#e07a3a', '#7b3fa0', '#e8b4c8', '#2b2b2b'];
+    for (let i = 0; i < cols; i++)
+      for (let j = 0; j < rows; j++) {
+        if (hash(seed + i * 7.1 + j * 3.3) < 0.06) continue;
+        const ox = -bw / 2 + 0.057 + i * 0.075, oy = -bh / 2 + 0.057 + j * 0.075;
+        const g = new THREE.BoxGeometry(0.058 + (hash(seed + i + j * 5) - 0.5) * 0.012, 0.05 + (hash(seed * 2 + i + j) - 0.5) * 0.014, 0.012);
+        g.translate(ox, oy, 0.013);
+        g.rotateY(yaw);
+        g.translate(x, y, z);
+        colored(g, MAG[Math.floor(hash(seed + i * 13 + j * 17) * MAG.length)]);
+      }
+  };
+  const lightPos: number[] = [];
+  const lightQuad = (x: number, z: number, y: number, yaw: number, w: number, d: number) => {
+    const g = new THREE.PlaneGeometry(w, d).toNonIndexed();
+    g.rotateX(Math.PI / 2);
+    g.rotateY(yaw);
+    g.translate(x, y, z);
+    lightPos.push(...(g.attributes.position.array as Float32Array));
+  };
   const GOODS = ['#b5342a', '#d8b04a', '#3d6e8f', '#e6e0d0', '#5f8a3f', '#9b5a8a', '#c9772f'];
   const W = 2.9, D = 2.3;
   for (const r of street) {
@@ -1701,33 +1756,114 @@ export function buildPagodaStalls(
           box(W / 2 - 0.1, 0.55, 0.05, gx, Y0 + 0.275, gz, yaw, FR);
           glassQuad(gx, Y0 + 0.55 + (H - 0.75) / 2, gz, yaw, W / 2 - 0.12, H - 0.75);
         }
-        // inside: the back and side walls are racks of goods from floor to ceiling, and a counter
-        for (let k = 0; k < 4; k++)
-          for (let row = 0; row < 3; row++) {
-            const [qx, qz] = at(-W / 2 + 0.42 + k * ((W - 0.84) / 3), -D / 2 + 0.08);
-            goodsQuad(qx, Y0 + 0.7 + row * 0.62, qz, yaw, 0.62, 0.58, 0, [0, 2, 3, 4, 5, 7][Math.floor(hash(h * 13 + k * 3 + row) * 6)]);
-          }
-        for (const a of [-W / 2 + 0.1, W / 2 - 0.1])
-          for (let k = 0; k < 2; k++) {
-            const [qx, qz] = at(a, -D / 2 + 0.55 + k * 0.75);
-            goodsQuad(qx, Y0 + 1.35, qz, yaw + (a < 0 ? Math.PI / 2 : -Math.PI / 2), 0.7, 1.6, 0, [1, 2, 6][Math.floor(hash(h * 17 + k + a) * 3)]);
-          }
+        // inside, lit from a ceiling panel: hanging tees along the back, magnet boards and key-chain
+        // hooks on the side walls, and a low glass display counter at the front
+        lightQuad(...at(0, -0.1), Y0 + H - 0.06, yaw, W - 0.5, D - 0.6);
         {
-          const [kx, kz] = at(W / 4, D / 2 - 0.45);
-          box(W / 2 - 0.2, 0.95, 0.5, kx, Y0 + 0.475, kz, yaw, '#e9e7e1');
+          const [rx, rz] = at(0, -D / 2 + 0.22);
+          box(W - 0.3, 0.025, 0.025, rx, Y0 + 2.2, rz, yaw, '#9a9da0');
+          const nT = 5;
+          for (let k = 0; k < nT; k++) {
+            const a = -W / 2 + 0.45 + k * ((W - 0.9) / (nT - 1));
+            const [tx, tz] = at(a, -D / 2 + 0.22 + k * 0.004);
+            const c = TEE_COLS[Math.floor(hash(h * 31 + k) * TEE_COLS.length)];
+            shirt(tx, Y0 + 2.2, tz, yaw + (hash(h * 7 + k) - 0.5) * 0.12, c);
+            if (hash(h * 3 + k) < 0.7) goodsQuad(tx + Math.sin(yaw) * 0.014, Y0 + 1.86, tz + Math.cos(yaw) * 0.014, yaw, 0.2, 0.2, 0, hash(h + k) < 0.5 ? 0 : 1);
+          }
+          // a lower row of folded tees in cubbies
+          const [cx, cz] = at(0, -D / 2 + 0.25);
+          box(W - 0.3, 0.9, 0.4, cx, Y0 + 0.45, cz, yaw, '#e4e1da');
+          for (let k = 0; k < 8; k++) {
+            const [fx2, fz2] = at(-W / 2 + 0.33 + k * ((W - 0.66) / 7), -D / 2 + 0.46);
+            for (let j = 0; j < 3; j++) box(0.26, 0.035, 0.03, fx2, Y0 + 0.62 + j * 0.04, fz2, yaw, TEE_COLS[Math.floor(hash(h * 11 + k * 3 + j) * TEE_COLS.length)]);
+          }
         }
-        // white tiered racks of magnets and trinkets out front (1 or 2 per kiosk), under the canopy
+        for (const side of [-1, 1]) {
+          const a = side * (W / 2 - 0.08);
+          const ry = yaw - side * Math.PI / 2;
+          magnetBoard(...at(a, -0.15), Y0 + 1.45, ry, 9, 11, h * 19 + side);
+          // key chains on a row of hooks under the board
+          for (let k = 0; k < 10; k++) {
+            const [kx, kz] = at(a - side * 0.03, -0.55 + k * 0.09);
+            box(0.004, 0.07, 0.004, kx, Y0 + 0.93, kz, yaw, '#b8b8b8');
+            box(0.035, 0.035, 0.008, kx, Y0 + 0.87, kz, ry, GOODS[Math.floor(hash(h * 5 + k + side) * GOODS.length)]);
+          }
+        }
+        {
+          // glass display counter: dark frame, glass top and front, trinket boxes inside
+          const [kx, kz] = at(W / 4, D / 2 - 0.4);
+          box(W / 2 - 0.2, 0.08, 0.5, kx, Y0 + 0.04, kz, yaw, FR);
+          box(W / 2 - 0.2, 0.03, 0.5, kx, Y0 + 0.95, kz, yaw, FR);
+          glassQuad(kx, Y0 + 0.97, kz, yaw, W / 2 - 0.24, 0.0001);
+          const [gx2, gz2] = at(W / 4, D / 2 - 0.16);
+          glassQuad(gx2, Y0 + 0.5, gz2, yaw, W / 2 - 0.24, 0.84);
+          for (let j = 0; j < 2; j++)
+            for (let k = 0; k < 6; k++) {
+              const [bx2, bz2] = at(W / 4 - (W / 2 - 0.4) / 2 + k * ((W / 2 - 0.4) / 5), D / 2 - 0.4);
+              box(0.09, 0.06, 0.12, bx2, Y0 + 0.2 + j * 0.38, bz2, yaw, GOODS[Math.floor(hash(h * 23 + k + j * 7) * GOODS.length)]);
+            }
+        }
+        // white tiered racks out front (1 or 2 per kiosk), stocked with boxed snacks, magnets and
+        // key-chain cards; a postcard spinner at the other corner; tote bags hung from the canopy
         const nRacks = hash(h * 9.1) < 0.6 ? 2 : 1;
         for (let k = 0; k < nRacks; k++) {
           const a = nRacks === 1 ? -W / 4 : -W / 4 + (k - 0.5) * 0.75;
           for (let t = 0; t < 4; t++) {
-            const [rx, rz] = at(a, D / 2 + 0.2 + t * 0.07);
-            box(0.62, 0.025, 0.2, rx, Y0 + 0.35 + (3 - t) * 0.3, rz, yaw, '#f3f3f0');
-            goodsQuad(rx, Y0 + 0.47 + (3 - t) * 0.3, rz, yaw, 0.6, 0.22, -0.35, [2, 3, 5, 7][Math.floor(hash(h * 7 + k * 5 + t) * 4)]);
+            const ty = Y0 + 0.35 + (3 - t) * 0.3, tf = D / 2 + 0.2 + t * 0.07;
+            const [rx, rz] = at(a, tf);
+            box(0.62, 0.02, 0.2, rx, ty, rz, yaw, '#f3f3f0');
+            { const [qx, qz] = at(a, tf + 0.1); box(0.62, 0.04, 0.01, qx, ty + 0.02, qz, yaw, '#f3f3f0'); } // lip
+            let u = -0.28;
+            while (u < 0.27) {
+              const kind = hash(h * 41 + k * 9 + t * 3 + u * 17);
+              const wv = kind < 0.4 ? 0.09 : kind < 0.75 ? 0.055 : 0.07;
+              const [ix, iz] = at(a + u + wv / 2, tf);
+              const c = GOODS[Math.floor(hash(h * 7 + k * 5 + t + u * 31) * GOODS.length)];
+              if (kind < 0.4) box(wv - 0.008, 0.12, 0.14, ix, ty + 0.07, iz, yaw, c); // boxed snacks
+              else if (kind < 0.75) for (let j = 0; j < 3; j++) { const [mx, mz] = at(a + u + wv / 2, tf - 0.05 + j * 0.045); box(wv - 0.006, 0.045, 0.012, mx, ty + 0.035, mz, yaw, MAGNET[Math.floor(hash(h + u * 7 + j + t) * MAGNET.length)], -0.5); } // magnets leaning back
+              else box(wv - 0.008, 0.1, 0.01, ix, ty + 0.06, iz, yaw, c, -0.25); // key-chain card
+              u += wv;
+            }
           }
-          for (const e of [-0.3, 0.3]) {
+          for (const e of [-0.31, 0.31]) {
             const [lx, lz] = at(a + e, D / 2 + 0.3);
-            box(0.025, 1.4, 0.3, lx, Y0 + 0.7, lz, yaw, '#f3f3f0');
+            box(0.02, 1.4, 0.32, lx, Y0 + 0.7, lz, yaw, '#f3f3f0');
+          }
+        }
+        {
+          // postcard spinner
+          const [px, pz] = at(W / 2 - 0.35, D / 2 + 0.35);
+          box(0.03, 1.55, 0.03, px, Y0 + 0.78, pz, yaw, '#9a9da0');
+          box(0.3, 0.03, 0.3, px, Y0 + 0.015, pz, yaw, '#5b5e61');
+          for (let t = 0; t < 5; t++)
+            for (let j = 0; j < 6; j++) {
+              const ang = yaw + (j / 6) * Math.PI * 2 + t * 0.3;
+              const cx = px + Math.sin(ang) * 0.11, cz = pz + Math.cos(ang) * 0.11;
+              box(0.1, 0.15, 0.012, cx, Y0 + 0.55 + t * 0.2, cz, ang, POSTCARD[Math.floor(hash(h * 3 + t * 6 + j) * POSTCARD.length)], -0.08);
+            }
+        }
+        if (hash(h * 2.7) < 0.7) {
+          // tote bags and caps hanging from the canopy edge
+          for (let k = 0; k < 3; k++) {
+            const [bx, bz] = at(-W / 2 + 0.3 + k * 0.4, D / 2 + 0.38);
+            const c = ['#f1ece0', '#c62828', '#1f3b63', '#2b2b2b'][Math.floor(hash(h * 5 + k) * 4)];
+            box(0.3, 0.34, 0.03, bx, Y0 + H - 0.62, bz, yaw + (hash(h + k) - 0.5) * 0.2, c);
+            const hg = new THREE.TorusGeometry(0.07, 0.008, 3, 10, Math.PI).translate(0, Y0 + H - 0.45, 0);
+            hg.rotateY(yaw);
+            hg.translate(bx, 0, bz);
+            colored(hg, c);
+          }
+          for (let k = 0; k < 3; k++) {
+            const [cx, cz] = at(W / 2 - 0.3 - k * 0.3, D / 2 + 0.38);
+            const c = ['#c62828', '#2b2b2b', '#f2f0ea', '#1f3b63'][Math.floor(hash(h * 13 + k) * 4)];
+            const crown = new THREE.SphereGeometry(0.09, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.8, 1.1);
+            const brim = new THREE.CylinderGeometry(0.075, 0.075, 0.008, 10, 1, false, -Math.PI / 2, Math.PI).scale(1, 1, 1.3).translate(0, 0, 0.09);
+            for (const gm of [crown, brim]) {
+              gm.rotateX(-Math.PI / 2 + 0.2);
+              gm.rotateY(yaw);
+              gm.translate(cx, Y0 + H - 0.55, cz);
+              colored(gm, c);
+            }
           }
         }
         stallsOut.push({ x, z, fx, fz });
@@ -1773,6 +1909,13 @@ export function buildPagodaStalls(
     const sm = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: 0.55, roughness: 0.4 }));
     sm.name = 'pagodaFascias';
     scene.add(sm);
+  }
+  if (lightPos.length) {
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute('position', new THREE.Float32BufferAttribute(lightPos, 3));
+    const lm = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ color: '#fff4e2', side: THREE.DoubleSide }));
+    lm.name = 'pagodaKioskLights';
+    scene.add(lm);
   }
   if (glassPos.length) {
     const gg = new THREE.BufferGeometry();

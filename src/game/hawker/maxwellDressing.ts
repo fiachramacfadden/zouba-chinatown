@@ -253,7 +253,7 @@ export class MaxwellDressing {
   }
 
   info() {
-    return { ...this.stats, probe: !!this.probe?.pm, top: this.scatter.top.slice(0, 18) };
+    return { ...this.stats, probe: !!this.probe?.pm, zones: this.zones.join(''), live: this.scatter.live() };
   }
 
   private keep<T extends THREE.Material | THREE.Texture | THREE.BufferGeometry>(x: T): T {
