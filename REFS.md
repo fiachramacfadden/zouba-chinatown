@@ -37,3 +37,6 @@ For judging renders only. Never copy into the game or a shipped branch. Each fil
 | traffic_light/traffic_light_3.jpg | File:Singapore (SG), China Town, Pagoda Street -- 2019 -- 4505.jpg | Taken on 4 November  | CC BY-SA 4.0 | <a href="https://www.wikidata.org/wiki/Q34788025" class="extiw" title="d:Q3 | https://commons.wikimedia.org/wiki/File:Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4505.jpg |
 
 This branch holds reference photographs for comparison only. It is never merged into any game branch and nothing here ships.
+
+## set5 (2026-12-09)
+Look-only photos for cloud agents that cannot reach Wikimedia Commons: set5/temple (Buddha Tooth Relic Temple and Museum, incl. 2024-2025 street views), set5/angsana (Pterocarpus indicus trees, bark, Singapore street angsanas). Source, date and licence per file in set5/SOURCES.txt; NC files excluded. Never copy into game branches.
