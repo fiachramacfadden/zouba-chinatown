@@ -1,0 +1,9 @@
+{
+  "name": "zouba-texture-tools",
+  "private": true,
+  "type": "module",
+  "description": "Build-time texture pipeline: converts shipped textures to KTX2 (Basis Universal). Kept apart from the game's own dependencies.",
+  "dependencies": {
+    "sharp": "^0.33.5"
+  }
+}

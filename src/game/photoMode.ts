@@ -157,7 +157,7 @@ function texAverage(t: THREE.Texture | null | undefined): THREE.Vector4 | null {
         ctx.drawImage(img, 0, 0, N, N);
         px = ctx.getImageData(0, 0, N, N).data;
       }
-    } else if (img?.data && img.width && img.height && !(t as any).isCompressedTexture) {
+    } else if (img?.data && img.width && img.height && (!(t as any).isCompressedTexture || img === (t.image as any)?.zbThumb)) {
       // DataTexture: stride through it
       const d = img.data as ArrayLike<number>;
       const ch = Math.max(1, Math.round(d.length / (img.width * img.height)));

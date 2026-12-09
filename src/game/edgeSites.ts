@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { textureLoader } from './ktx';
 import { weatherGrass } from './roadSurface';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildStreetTree, leafCardMaterial, shrubClump } from './foliage';
@@ -187,7 +188,7 @@ export function buildEdgeSites(scene: THREE.Scene, barkMat: THREE.Material): Edg
     const deck = grow(enclosure, 1.2);
     const verge = grow(enclosure, 7);
     const grassMat = new THREE.MeshStandardMaterial({ color: '#8fa86f', roughness: 1 });
-    const tl = new THREE.TextureLoader();
+    const tl = textureLoader;
     const gt = tl.load('/textures/pbr/civ_grass_diff.jpg');
     gt.wrapS = gt.wrapT = THREE.RepeatWrapping;
     gt.colorSpace = THREE.SRGBColorSpace;

@@ -4,6 +4,8 @@ import tailwindcss from '@tailwindcss/vite';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+// @ts-expect-error plain JS helper shared with the texture tools
+import { bakeKey } from './tools/textures/bakekey.mjs';
 
 /**
  * Writes .br and .gz next to every compressible file in the build output (JS, CSS, HTML, JSON,
@@ -39,7 +41,9 @@ function precompress(): Plugin {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  // Baked canvas atlases (src/game/ktx.ts) are used only by the build they were made from; never in dev.
+  define: { __ZB_BAKE_KEY__: JSON.stringify(command === 'build' ? bakeKey() : 'dev') },
   plugins: [react(), tailwindcss(), precompress()],
   build: {
     chunkSizeWarningLimit: 900,
@@ -65,4 +69,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

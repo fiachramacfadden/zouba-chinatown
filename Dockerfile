@@ -6,7 +6,9 @@ COPY package*.json ./
 RUN npm ci
 
 COPY . .
-RUN npm run build
+# Prebuilt textures come from a private bucket (tools/textures/pack.mjs); without it the build encodes them.
+ARG ZB_TEXPACK_BUCKET=""
+RUN ZB_TEXPACK_BUCKET=$ZB_TEXPACK_BUCKET npm run build
 
 ENV NODE_ENV=production
 ENV PORT=8080

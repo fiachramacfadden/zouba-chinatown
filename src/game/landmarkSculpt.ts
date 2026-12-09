@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { textureLoader } from './ktx';
 import { releaseAfterUpload } from './gpuMemory';
 import { registerNightGlow } from './templeKit';
 
@@ -55,7 +56,7 @@ export function sculptMaterial(name: string): THREE.MeshStandardMaterial {
   let m = matCache.get(name);
   if (m) return m;
   const lo = gfxTier() === 'low' ? '_lo' : '';
-  const L = new THREE.TextureLoader();
+  const L = textureLoader;
   const map = L.load(`/textures/landmarks/${name}_color${lo}.jpg`);
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   const normalMap = L.load(`/textures/landmarks/${name}_normal${lo}.jpg`);

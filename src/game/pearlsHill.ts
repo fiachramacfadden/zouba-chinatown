@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { textureLoader } from './ktx';
 import { weatherGrass } from './roadSurface';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { leafCardMaterial, shrubClump } from './foliage';
@@ -67,7 +68,7 @@ export function chainLinkTexture(): THREE.Texture {
 export function buildPearlsHill(scene: THREE.Scene): { collide: Ring } {
   const group = new THREE.Group();
   group.name = 'pearls-hill';
-  const tl = new THREE.TextureLoader();
+  const tl = textureLoader;
   const load = (u: string, srgb: boolean) => {
     const t = tl.load(u);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;

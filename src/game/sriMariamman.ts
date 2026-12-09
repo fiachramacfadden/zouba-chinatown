@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { textureLoader } from './ktx';
 import { Kit, templeMaterials, registerNightGlow, type AddOpts } from './templeKit';
 import { SculptBatch, TierLOD, sculptLib, sculptMaterial, gfxTier, weatheredPlaster, type SculptLib } from './landmarkSculpt';
 import { releaseAfterUpload } from './gpuMemory';
@@ -28,7 +29,7 @@ function materials() {
   if (mats) return mats;
   const tm = templeMaterials();
   const lo = gfxTier() === 'low' ? '_lo' : '';
-  const L = new THREE.TextureLoader();
+  const L = textureLoader;
   const map = L.load(`/textures/landmarks/smtrim_color${lo}.jpg`);
   map.colorSpace = THREE.SRGBColorSpace; map.wrapS = THREE.RepeatWrapping; map.anisotropy = 8;
   const normalMap = L.load(`/textures/landmarks/smtrim_normal${lo}.jpg`);

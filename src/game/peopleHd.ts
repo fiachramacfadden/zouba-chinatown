@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { isUploaded, releaseSource } from './gpuMemory';
+import { dropTexData, loadKtxData, recData, setTexData, texData, type TexData } from './ktx';
 
 /**
  * Close-up detail for the Rocketbox crowd.
@@ -153,7 +154,7 @@ interface BodyMaps {
   /** close-up map file stems under /models/rbhd: body and head colour, body and head normal */
   files: { bc: string; bn: string; hc: string; hn: string };
   /** colour and normal texture per part, shared by every material of this body */
-  tex: Record<Part, { c: THREE.Texture; n: THREE.Texture; cLow: THREE.Source; nLow: THREE.Source }>;
+  tex: Record<Part, { c: THREE.Texture; n: THREE.Texture; cLow: TexData; nLow: TexData }>;
   state: 'low' | 'loading' | 'high';
   near: number; // nearest wearer, metres
   lastWanted: number;
@@ -170,7 +171,15 @@ function flatNormalSource() {
   return new THREE.Source(c);
 }
 
-async function loadImage(url: string): Promise<ImageBitmap | HTMLImageElement> {
+/** A close-up map: its KTX2 copy (stays compressed on the GPU), or without one the WebP as a bitmap. */
+async function loadImage(url: string): Promise<TexData> {
+  const ktx = await loadKtxData(url).catch(() => null);
+  if (ktx) return ktx;
+  const img = await loadBitmap(url);
+  return { source: new THREE.Source(img), mipmaps: [], format: THREE.RGBAFormat, compressed: false, generateMipmaps: true };
+}
+
+async function loadBitmap(url: string): Promise<ImageBitmap | HTMLImageElement> {
   if (typeof createImageBitmap === 'function') {
     const r = await fetch(url);
     if (!r.ok) throw new Error(`${url}: ${r.status}`);
@@ -232,7 +241,7 @@ export class RbHd {
         n.needsUpdate = true;
         m.map.colorSpace = THREE.NoColorSpace; // decoded in the shader (rbLinearMap)
         m.map.needsUpdate = true;
-        tex[part] = { c: m.map, n, cLow: m.map.source, nLow: flat };
+        tex[part] = { c: m.map, n, cLow: texData(m.map), nLow: texData(n) };
         this.lowSources.add(m.map.source);
         this.lowSources.add(flat);
       }
@@ -272,16 +281,16 @@ export class RbHd {
     )
       .then((imgs) => {
         if (b.state !== 'loading') {
-          for (const im of imgs) (im as ImageBitmap).close?.();
+          for (const im of imgs) (im.source.data as ImageBitmap)?.close?.();
           return;
         }
         parts.forEach((p, i) => {
           const t = b.tex[p];
           // (a high map still in place from a release that was overtaken is closed as it is replaced)
-          const put = (tx: THREE.Texture, low: THREE.Source, img: ImageBitmap | HTMLImageElement) => {
+          const put = (tx: THREE.Texture, low: TexData, img: TexData) => {
             const old = tx.source;
-            this.swap(tx, new THREE.Source(img));
-            if (old !== low) (old.data as ImageBitmap)?.close?.();
+            this.swap(tx, img);
+            if (old !== low.source) (old.data as ImageBitmap)?.close?.();
           };
           this.queue.push(() => put(t.c, t.cLow, imgs[i * 2]));
           this.queue.push(() => put(t.n, t.nLow, imgs[i * 2 + 1]));
@@ -302,8 +311,8 @@ export class RbHd {
       for (const [tx, low] of [[t.c, t.cLow], [t.n, t.nLow]] as const) {
         this.queue.push(() => {
           const hi = tx.source;
-          if (hi === low || b.state !== 'low') return;
-          this.swap(tx, low);
+          if (hi === low.source || b.state !== 'low') return;
+          this.swap(tx, recData(tx) ?? low);
           (hi.data as ImageBitmap)?.close?.();
         });
       }
@@ -314,15 +323,19 @@ export class RbHd {
   private renderer: THREE.WebGLRenderer | null = null;
   /** The low (glTF) sources the maps fall back to: their pixels must stay for the re-upload. */
   private lowSources = new Set<THREE.Source>();
-  private swap(t: THREE.Texture, src: THREE.Source) {
+  private swap(t: THREE.Texture, d: TexData) {
+    const src = d.source;
     t.dispose(); // immutable texture storage: a new size needs a new GL texture
-    t.source = src;
+    setTexData(t, d);
     t.anisotropy = src.data && (src.data as { width: number }).width > 1024 ? 8 : 1;
     t.needsUpdate = true;
     this.renderer?.initTexture(t);
     // a high map is never uploaded again (going back to low swaps the source): once on the GPU the page's
     // 2048 px bitmap is dead weight (16 MB each, a dozen or more in a crowd)
-    if (this.renderer && isUploaded(this.renderer, t) && !this.lowSources.has(src)) releaseSource(src);
+    if (this.renderer && isUploaded(this.renderer, t) && !this.lowSources.has(src)) {
+      if (d.compressed) dropTexData(t);
+      else releaseSource(src);
+    }
   }
 
   update(dt: number, camera: THREE.Camera, renderer: THREE.WebGLRenderer) {

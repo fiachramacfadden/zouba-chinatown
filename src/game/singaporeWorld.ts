@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { textureLoader } from './ktx';
 import { buildStreetLanterns } from './streetLanterns';
 import { ffwLights } from './shophouses';
 import { addContactShadows } from './contactShadows';
@@ -183,7 +184,7 @@ interface ChinatownOsmData {
 }
 
 function loadTex(
-  loader: THREE.TextureLoader,
+  loader: { load(url: string): THREE.Texture },
   path: string,
   srgb = true,
   rx = 1,
@@ -317,7 +318,7 @@ export function samplePolyline(
  * (All surrounding Singapore buildings/temples/shophouses/skyscrapers stream from Google Maps Photorealistic 3D Tiles!)
  */
 export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityResult {
-  const loader = new THREE.TextureLoader();
+  const loader = textureLoader;
   const colliders: ColliderBox[] = [];
   /** NParks survey tree trunks (surveyTrees.ts), a grid lookup */
   let treeTrunkBlocked: ((x: number, z: number, pad: number) => boolean) | null = null;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { textureLoader } from './ktx';
 import { KOPITIAM_DISHES, KOPITIAM_DRINKS } from '../food/boards';
 
 // Shared facade materials for the shophouse and plain-building layers:
@@ -8,7 +9,7 @@ import { KOPITIAM_DISHES, KOPITIAM_DRINKS } from '../food/boards';
 //    shopfronts (shelves, counters and tube-lit ceilings seen in parallax behind the glass);
 //  - Peranakan glazed tiles, louvred-shutter leaf geometry for instancing.
 
-const loader = new THREE.TextureLoader();
+const loader = textureLoader;
 const texCache = new Map<string, THREE.Texture>();
 function pbr(name: string, srgb: boolean) {
   let t = texCache.get(name);

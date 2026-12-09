@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { textureLoader } from './ktx';
 import { FACADE_NIGHT, plasterize } from './facadeKit';
 import { EdgeFrame, Quads, fbm, heightToNormal, makeCanvas, rng, streaks, tex, weatherCanvas } from './procTex';
 
@@ -598,7 +599,7 @@ function spline(knots: [number, number][], s: number) {
   return knots[knots.length - 1][1];
 }
 
-const texLoader = new THREE.TextureLoader();
+const texLoader = textureLoader;
 function pbrTex(file: string, srgb: boolean, rep = 1) {
   const t = texLoader.load('/textures/pbr/' + file);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;

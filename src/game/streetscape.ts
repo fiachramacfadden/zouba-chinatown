@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadTexture } from './ktx';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { queueStaticCollider } from './busStop';
 import { buildStreetFurniture } from './streetFurniture';
@@ -255,7 +256,7 @@ export function createStreetGround(scene: THREE.Scene): StreetGround {
   // into the colour, moss taken out of the clay joints). Grey 100 x 200 mm units for Pagoda St and the general
   // footpaths (Commons 2019-11-04 / 2025-02-24); weathered terracotta for Trengganu St (Commons 2025-02-24).
   const scan = (f: string, srgb: boolean) => {
-    const t = new THREE.TextureLoader().load('/textures/pbr/' + f);
+    const t = loadTexture('/textures/pbr/' + f);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = 8;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;

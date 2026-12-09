@@ -7,6 +7,13 @@ import * as THREE from 'three';
  */
 const WEBP = new Set([
   '/textures/foliage_atlas.png',
+  '/textures/foliage/raintree_atlas.png',
+  '/textures/foliage/shrub_atlas.png',
+  '/textures/foliage/broadleaf_atlas.png',
+  '/textures/foliage/tembusu_atlas.png',
+  '/textures/foliage/shrubmix_atlas.png',
+  '/textures/foliage/bougainvillea_atlas.png',
+  '/textures/foliage/flowerbed_atlas.png',
   '/textures/tree_bark.jpg',
   '/textures/foliage/palm_trunk.jpg',
   '/textures/pbr/brick_walk_diffuse.jpg',

@@ -14,6 +14,7 @@
 // Everything repeated is instanced (scatter.ts); small props draw only near the camera. Reflective
 // materials use a reflection probe captured inside the hall once the dressing is built.
 import * as THREE from 'three';
+import { loadTexture } from '../ktx';
 import { dressTables, foodLod, TABLE_LOD } from './tableDressing';
 import { MX_ZONE_COUNT, mxZone, mxZoneDist } from '../maxwellHall';
 import * as BGU from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -267,7 +268,7 @@ export class MaxwellDressing {
     const units = maxwellStallLayout(MAXWELL_HERO_STALLS);
     const steam: SteamSource[] = [];
     // ---- materials local to the dressing
-    const dishTex = this.keep(new THREE.TextureLoader().load(DISH_ATLAS_URL));
+    const dishTex = this.keep(loadTexture(DISH_ATLAS_URL));
     dishTex.colorSpace = THREE.SRGBColorSpace;
     dishTex.anisotropy = 8;
     const food = atlasInstanced(this.keep(new THREE.MeshPhysicalMaterial({ map: dishTex, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3 })), 8, 8);

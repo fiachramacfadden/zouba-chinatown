@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadTexture } from './ktx';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // Shared foliage kit for street trees and median shrubs.
@@ -13,20 +14,9 @@ function hash(n: number) {
   return s - Math.floor(s);
 }
 
-let loader: THREE.TextureLoader | null = null;
-// The big leaf atlases ship as WebP too (alpha kept, ~5x smaller than the PNG masters).
-const WEBP = new Set([
-  '/textures/foliage/raintree_atlas.png',
-  '/textures/foliage/shrub_atlas.png',
-  '/textures/foliage/broadleaf_atlas.png',
-  '/textures/foliage/tembusu_atlas.png',
-  '/textures/foliage/shrubmix_atlas.png',
-  '/textures/foliage/bougainvillea_atlas.png',
-  '/textures/foliage/flowerbed_atlas.png',
-]);
+// The leaf atlases load as KTX2 (ktx.ts); without it, as the WebP copies listed in textureUrls.ts.
 function tex(url: string) {
-  loader ??= new THREE.TextureLoader();
-  const t = loader.load(WEBP.has(url) ? url.replace(/\.png$/, '.webp') : url);
+  const t = loadTexture(url);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   t.generateMipmaps = true;

@@ -2,11 +2,12 @@
 // materials, a per-room canvas atlas for menu boards, signs and prints, and a cheap baked ambient
 // occlusion in vertex colours (corners, floor edges and the back of the room darken a little).
 import * as THREE from 'three';
+import { textureLoader } from '../game/ktx';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // ---------------------------------------------------------------- textures and materials
 
-const loader = new THREE.TextureLoader();
+const loader = textureLoader;
 const texCache = new Map<string, THREE.Texture>();
 function tex(url: string, srgb: boolean): THREE.Texture {
   let t = texCache.get(url);

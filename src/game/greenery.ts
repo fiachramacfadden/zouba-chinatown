@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { textureLoader } from './ktx';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PAVE_Y, ROAD_Y, SURFACE_CAR_PARKS, islandKerbTexture, type RoadLike } from './streetscape';
 import { weatherGrass, weatherKerb } from './roadSurface';
@@ -394,7 +395,7 @@ let lawnMat: THREE.MeshStandardMaterial | null = null;
 /** ambientCG grass (civ_grass_*), tinted per vertex for wear */
 function lawnMaterial() {
   if (lawnMat) return lawnMat;
-  const L = new THREE.TextureLoader();
+  const L = textureLoader;
   const map = L.load('/textures/pbr/civ_grass_diff.jpg');
   map.colorSpace = THREE.SRGBColorSpace;
   const nor = L.load('/textures/pbr/civ_grass_nor.jpg');
