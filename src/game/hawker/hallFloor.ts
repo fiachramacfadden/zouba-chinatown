@@ -460,6 +460,8 @@ export function hallFloorMaterial(t: HallFloorTex): THREE.MeshStandardMaterial {
     polygonOffsetUnits: -2,
   });
   m.name = 'mxFloor';
+  // glazed tiles reflect the hall probe (maxwellLight.ts setHallEnv)
+  m.userData.hallEnv = true;
   return m;
 }
 

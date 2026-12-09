@@ -1395,7 +1395,19 @@ export class GameEngine {
       const dt = Math.min(0.2, (now - this.adaptAt) / 1000);
       this.adaptAt = now;
       const c = this.camera.position;
-      const target = this.timeOfDay === 'day' ? 1 + 0.9 * roofOverhead(c.x, c.y, c.z) : 1;
+      // Metered (renderPipeline.ts MeterPass): the log-average luminance of the frame against the open street's
+      // (0.11), compensated to the power 0.855 as a camera on average metering mostly does. Calibrated beside the
+      // photographs: the open street stays at 1, the Maxwell hall (meter 0.06-0.14) at 0.9-1.6, which puts its
+      // frame mean at the 2024-05-14 photos' (about 90 of 255, it was 140 with the old under-a-roof gain), and a
+      // Pagoda St five-foot way (0.033) at 2.8, exposed for the shade as in the set7 photographs. Until the first
+      // reading (or without async read-back) the roof estimate stands in.
+      const lum = this.pipeline.meterPass.lum;
+      const target =
+        this.timeOfDay !== 'day'
+          ? 1
+          : lum > 0
+            ? Math.min(3, Math.max(0.8, Math.pow(0.11 / lum, 0.855)))
+            : 1 + 1.8 * roofOverhead(c.x, c.y, c.z);
       this.adaptNow += (target - this.adaptNow) * (1 - Math.exp(-dt / 0.7));
       this.pipeline.setAdapt(this.adaptNow);
     }
@@ -2771,6 +2783,7 @@ export class GameEngine {
    */
   private mxDressing: MaxwellDressing | null = null;
   private mxDressingFrames = 0;
+  private mxProbeTod = '';
   private updateMaxwellDressing(t: number) {
     const lod = this.city?.maxwellStallLod;
     if (!lod || !this.gpuReady) return;
@@ -2794,9 +2807,15 @@ export class GameEngine {
     }
     if (!this.mxDressing) return;
     this.mxDressing.update(c, t);
+    // capture 30 frames after the build, and again 30 frames after the time of day changes (the night hall must
+    // not reflect the daylight)
+    if (this.timeOfDay !== this.mxProbeTod) {
+      this.mxProbeTod = this.timeOfDay;
+      if (this.mxDressingFrames > 30) this.mxDressingFrames = 0;
+    }
     if (++this.mxDressingFrames === 30) {
       try {
-        this.mxDressing.captureProbe(this.renderer, this.scene);
+        this.mxDressing.captureProbe(this.renderer, this.scene, this.timeOfDay);
       } catch (e) {
         console.warn('Maxwell probe failed', e);
       }
