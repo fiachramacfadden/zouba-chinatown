@@ -7,7 +7,7 @@ import type { DetailObject } from '../../../src/game/objects/kit';
 // and an access cover. The road, the pavers and the yellow lines are workshop scenery only (plain
 // canvas textures made here); every other piece is the game's own builder.
 
-const canvas = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, srgb = true) => {
+export const canvas = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, srgb = true) => {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -18,10 +18,10 @@ const canvas = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => voi
   t.anisotropy = 8;
   return t;
 };
-const rnd = (seed: number) => () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+export const rnd = (seed: number) => () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
 
 /** herringbone of 200 x 100 mm clay pavers, 1.6 m square, tiling; returns colour and bump */
-function pavers() {
+export function pavers() {
   const N = 16, P = 64, S = N * P;
   const cols = ['#857c74', '#93847a', '#9d8273', '#a98b78', '#7a736d', '#9a7a6c', '#8e867c', '#a89582', '#807064', '#8b8178', '#77706a'];
   const bricks: { x: number; y: number; w: number; h: number; c: string }[] = [];
@@ -53,7 +53,7 @@ function pavers() {
   return { map, bump };
 }
 
-function asphalt() {
+export function asphalt() {
   return canvas(512, 512, (g) => {
     g.fillStyle = '#3b3c3e';
     g.fillRect(0, 0, 512, 512);
