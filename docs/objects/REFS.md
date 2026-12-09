@@ -29,7 +29,7 @@ below disagree, the note is current.
 | 2a traffic-signal pole | `notes/signalPole.md` | heads, cowls, brackets and post to `set3/push_button_signal` 01, 03, 05, 08 and `traffic_light_1`; LED-dot lenses with a state per aspect, pedestrian figures and countdown (`objects/signalLens.ts`); the galvanised box above the pedestrian head belonged to the street-name sign and is gone; no photograph shows a backing board, so none is built | assembly 23,800 / 4,358 / 484 |
 | 2b standard column | `notes/stdLamp.md` | no longer without a photograph: found in the backgrounds of `set2/bus_dd_enviro500/bus_dd_enviro500_03.jpg` and `_07.jpg`, `set2/police/police_02.jpg`, `set3/bus_stop_sg/bus_stop_sg_01.jpg`; rebuilt as an octagonal three-length shaft with a black foot, number plate (`buildStdLampDigit`), bent arm and LED lantern (`led: true`), night state | single 3,920 / 852 / 98 |
 | 3 street-name sign | `notes/streetSign.md` | not reworked (merged from `am-signs`); integration note only | see section 3 |
-| 4 litter bin | `notes/litterBin.md` | not reworked, as instructed. `set3/bus_stop_sg/bus_stop_sg_07.jpg` does show the green public bin (a round drum): the built bin is the wrong shape; see the note | 7,710 / 698 / 164 |
+| 4 litter bin | `notes/litterBin.md` | third pass: rebuilt as the round drum of `set3/bus_stop_sg/bus_stop_sg_07.jpg` (base, cover with bead and three cut openings, domed lid, off-centre stainless dish, emblem, grey bag) | 24,592 / 3,400 / 544 |
 | 5 ground furniture | `notes/ground.md` | not reworked; integration note only | see the note |
 | 6 market kiosk | `notes/kiosk.md` | stock rebuilt as real items to `set3/kiosk_goods/kiosk_goods_03.jpg` and `lamp_post_2.jpg` (bagged keyring cards on pegboard hooks, magnets, plush, tote bags, T-shirts, fans, charms, snacks, beam lanterns: 869 items in 190 designs, `objects/kioskGoods.ts`), stool, cash box, wall fan, LED battens with a night state, cables, flaking posts; far levels are painted panels; second sheet `shots/kiosk_goods.jpg` | 155,060 / 1,364 / 440 |
 | 7 A-frame, hanging sign | `notes/shopSigns.md` | A-frame as a mitred aluminium snap frame with a bowed reflective cover (`aframeCover`) and bent legs; hanging sign unchanged | A-frame 3,836 / 236 / 32; sign 3,140 / 868 / 112 |
@@ -266,7 +266,7 @@ falls short:
 
 | Object | Note | Sheet | Photograph? | In the game? |
 | --- | --- | --- | --- | --- |
-| 4 litter bin | `notes/litterBin.md` | `shots/litterBin.jpg` | none shows one | yes (`litterBins`, three levels) |
+| 4 litter bin | `notes/litterBin.md` | `shots/litterBin.jpg` | one: `set3/bus_stop_sg/bus_stop_sg_07.jpg` | yes (`litterBins`, three levels) |
 | 5 bollards, tactile paving, kerbs, gully, access cover | `notes/ground.md` | `shots/ground.jpg` | cover, kerb, gully, two bollards; none for tactile paving or the dropped kerb | no |
 | 8 bus stop | `notes/busStop.md` | `shots/busStop.jpg` | two partial shelter views from elsewhere on the island; none of a pole sign or route panel | no |
 | 9 potted kumquat | `notes/pottedKumquat.md` | `shots/pottedKumquat.jpg` | one small, half-hidden view | no |
@@ -279,5 +279,4 @@ since moved to the start of `buildPhotorealisticSingapore()`, so any builder may
 
 After the second pass: the push-button unit, the lit countdown, an arrow aspect and the post foot
 (2a), tactile paving and the dropped kerb (5), and the bottom metre of the heritage lamp post (1).
-The litter bin (4) has a photograph it was not yet rebuilt to.
 These were built from what such objects certainly have and are marked unverified on their sheets.
