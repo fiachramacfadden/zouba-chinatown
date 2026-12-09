@@ -5,6 +5,8 @@ import { MAXWELL_ROT_Y, maxwellLocalToWorldXZ } from './chinatownGps';
 import { addPalms, leafCardMaterial, shrubClump } from './foliage';
 import { graniteSlabTexture } from './streetscape';
 import { queueStaticCollider } from './busStop';
+import { MEALS, MX_STOOL_COLOURS, MX_TABLE_COLOURS, layoutTable, mxStoolColour, mxTableSpec } from './hawker/tableLayout';
+import { farFurniture, farSetting, farTint, type FarAdd } from './hawker/tableFar';
 import {
   canvasTex,
   CN_FONT,
@@ -309,12 +311,17 @@ class Batch {
  * keep the stand-in's draw calls down). hawker/maxwellDressing.ts swaps the simple
  * stall props and table food of a zone for its detailed dressing while the camera is near it.
  */
-export const MX_TABLE_COLOURS = ['#2f7a4e', '#c8612c'];
-export const MX_STOOL_COLOUR = '#e9b923';
-/** Which top colour a table has (index into MX_TABLE_COLOURS): mostly green, some orange. */
+export { MX_TABLE_COLOURS };
+export const MX_STOOL_COLOUR = MX_STOOL_COLOURS[0];
+/** most people the hall seats at its tables */
+export const MX_MAX_DINERS = 62;
+/**
+ * Which top colour a table has (index into MX_TABLE_COLOURS). In the 2024 photographs the hall is
+ * nearly all orange tables, with green ones in the end bays.
+ */
 export function mxTableColour(tx: number, tz: number): number {
   const h = Math.abs(Math.sin(tx * 3.7 + tz * 11.3) * 9137.7) % 1;
-  return h < 0.62 ? 0 : 1;
+  return Math.abs(tz) > 30 || h < 0.08 ? 0 : 1;
 }
 export const MX_ZONE_COLS = [-20, 0, 20];
 export const MX_ZONE_Z0 = -36;
@@ -1232,141 +1239,24 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   B.add(pilasterMat, new THREE.BoxGeometry(MX_INNER_FRONT * 2, 0.12, 2.0), mat4(0, F + 3.0, 0));
 
   // ---------------- Tables & stools ----------------
-  // Diners' food: a varied mix of noodle soups, rice plates, nasi lemak on banana
-  // leaf, prata with curry, satay, desserts and drinks. Every food surface is a
-  // circle textured from one shared atlas, so the lot merges into a few meshes.
-  const MEALS: { k: DishKind; v: 'plate' | 'bowl' | 'mound'; w: number; halal?: boolean; chop?: boolean; curry?: boolean }[] = [
-    { k: 'chicken_rice', v: 'plate', w: 9 }, { k: 'char_kway_teow', v: 'plate', w: 5, chop: true }, { k: 'wanton_mee', v: 'plate', w: 4, chop: true },
-    { k: 'fishball_mee', v: 'plate', w: 3, chop: true }, { k: 'laksa', v: 'bowl', w: 5 }, { k: 'fish_soup', v: 'bowl', w: 4 },
-    { k: 'prawn_mee', v: 'bowl', w: 3, chop: true }, { k: 'economic_rice', v: 'plate', w: 5 }, { k: 'hokkien_mee', v: 'plate', w: 3 },
-    { k: 'carrot_cake_black', v: 'plate', w: 2 }, { k: 'roast_meat_rice', v: 'plate', w: 3 }, { k: 'porridge', v: 'bowl', w: 3 },
-    { k: 'bak_chor_mee', v: 'plate', w: 2, chop: true }, { k: 'popiah', v: 'plate', w: 2 }, { k: 'yong_tau_foo', v: 'bowl', w: 2, chop: true },
-    { k: 'nasi_lemak', v: 'plate', w: 6, halal: true }, { k: 'mee_rebus', v: 'bowl', w: 3, halal: true }, { k: 'mee_soto', v: 'bowl', w: 3, halal: true },
-    { k: 'nasi_padang', v: 'plate', w: 3, halal: true }, { k: 'satay', v: 'plate', w: 3, halal: true }, { k: 'mee_goreng', v: 'plate', w: 2, halal: true },
-    { k: 'prata', v: 'plate', w: 5, halal: true, curry: true }, { k: 'thosai', v: 'plate', w: 2, curry: true }, { k: 'biryani', v: 'plate', w: 3, halal: true },
-    { k: 'chicken_chop', v: 'plate', w: 3 }, { k: 'fish_chips', v: 'plate', w: 1 }, { k: 'ice_kachang', v: 'mound', w: 3 },
-    { k: 'chendol', v: 'bowl', w: 2 }, { k: 'tau_suan', v: 'bowl', w: 1 }, { k: 'kaya_toast', v: 'plate', w: 1 },
-  ];
-  const DRINKS: { k: DishKind; w: number }[] = [
-    { k: 'kopi', w: 28 }, { k: 'teh_tarik', w: 16 }, { k: 'sugarcane', w: 12 }, { k: 'bandung', w: 8 }, { k: 'lime_juice', w: 8 },
-    { k: 'barley', w: 6 }, { k: 'coconut', w: 6 }, { k: 'cans', w: 10 },
-  ];
+  // The far level of the tables (hawker/tableFar.ts): the same layout the close-up dressing draws
+  // (hawker/tableLayout.ts), so trays lie landscape in front of their diners and everything stands
+  // wholly on the table at every distance. Dishes are their photos on discs from one small atlas.
   const atlasKinds = [...new Set<DishKind>(MEALS.map((m) => m.k))];
   const { tex: atlasTex, cols: atlasCols } = paintFoodAtlas(atlasKinds, 128);
   const atlasMat = new THREE.MeshStandardMaterial({ map: atlasTex, roughness: 0.45 });
   const cellOf = new Map(atlasKinds.map((k, i) => [k, i] as const));
-  /** Planar top-down UVs into the atlas cell for `kind` (works for discs and mounds). */
-  const atlasUV = (geo: THREE.BufferGeometry, kind: DishKind, r: number) => {
-    const i = cellOf.get(kind) ?? 0;
-    const c = i % atlasCols;
-    const rw = Math.floor(i / atlasCols);
-    const pos = geo.attributes.position;
-    const uv = geo.attributes.uv;
-    const k = 0.49;
-    for (let j = 0; j < pos.count; j++) {
-      uv.setXY(j, (c + 0.5 + (pos.getX(j) / r) * k) / atlasCols, 1 - (rw + 0.5 + (pos.getZ(j) / r) * k) / atlasCols);
-    }
+  const foodDisc = (kind: string, r: number) => {
+    const geo = new THREE.CircleGeometry(r, 10).rotateX(-Math.PI / 2);
+    const i = cellOf.get(kind as DishKind) ?? 0;
+    const c = i % atlasCols, rw = Math.floor(i / atlasCols);
+    const pos = geo.attributes.position, uv = geo.attributes.uv;
+    for (let j = 0; j < pos.count; j++) uv.setXY(j, (c + 0.5 + (pos.getX(j) / r) * 0.49) / atlasCols, 1 - (rw + 0.5 + (pos.getZ(j) / r) * 0.49) / atlasCols);
     return geo;
   };
-  const foodDisc = (kind: DishKind, r: number) => atlasUV(new THREE.CircleGeometry(r, 22).rotateX(-Math.PI / 2), kind, r);
-  const pick = <T extends { w: number }>(arr: T[], h: number): T => {
-    const tot = arr.reduce((s, a) => s + a.w, 0);
-    let x = h * tot;
-    for (const a of arr) if ((x -= a.w) <= 0) return a;
-    return arr[arr.length - 1];
-  };
-  const bowlGeo = () =>
-    new THREE.LatheGeometry([new THREE.Vector2(0.001, 0), new THREE.Vector2(0.045, 0), new THREE.Vector2(0.05, 0.008), new THREE.Vector2(0.082, 0.035), new THREE.Vector2(0.1, 0.07), new THREE.Vector2(0.097, 0.072)], 18);
-  const plateMats = [plateMat, new THREE.MeshStandardMaterial({ color: '#f3efe4', roughness: 0.3 })];
-  const bowlMats = [plateMat, new THREE.MeshStandardMaterial({ color: '#f2ead6', roughness: 0.35 }), new THREE.MeshStandardMaterial({ color: '#e9eef2', roughness: 0.3 })];
-  const trayMats = {
-    halal: new THREE.MeshStandardMaterial({ color: '#2e8b57', roughness: 0.5 }), // green trays: halal crockery return
-    other: [trayMat, new THREE.MeshStandardMaterial({ color: '#7a5a3a', roughness: 0.5 }), new THREE.MeshStandardMaterial({ color: '#8a8f96', roughness: 0.5 })],
-  };
-  const drinkMat: Partial<Record<DishKind, THREE.MeshStandardMaterial>> = {
-    kopi: new THREE.MeshStandardMaterial({ color: '#4a2510', roughness: 0.15 }),
-    teh_tarik: new THREE.MeshStandardMaterial({ color: '#b98a5a', roughness: 0.4 }),
-    sugarcane: new THREE.MeshStandardMaterial({ color: '#c3cf6e', roughness: 0.15, transparent: true, opacity: 0.92 }),
-    bandung: new THREE.MeshStandardMaterial({ color: '#f29ab6', roughness: 0.2 }),
-    lime_juice: new THREE.MeshStandardMaterial({ color: '#b8dc5a', roughness: 0.15, transparent: true, opacity: 0.9 }),
-    barley: new THREE.MeshStandardMaterial({ color: '#e2d6b2', roughness: 0.2, transparent: true, opacity: 0.92 }),
-  };
-  const glassCup = new THREE.MeshStandardMaterial({ color: '#eaf6ff', roughness: 0.05, transparent: true, opacity: 0.3, depthWrite: false });
-  const strawMats = [new THREE.MeshStandardMaterial({ color: '#e8413a' }), new THREE.MeshStandardMaterial({ color: '#2a8ad8' }), new THREE.MeshStandardMaterial({ color: '#f2c12e' })];
-  const cutlery = new THREE.MeshStandardMaterial({ color: '#d5d9de', metalness: 0.85, roughness: 0.25 });
-  const chopMat = new THREE.MeshStandardMaterial({ color: '#c9a66b', roughness: 0.6 });
-  const tissueMats = ['#ffffff', '#f8d7e3', '#d7ecf8', '#fff1c4'].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }));
-  const T = F + 0.7625; // table top
-
-  const placeMeal = (x: number, z: number, face: number, hseed: number) => {
-    const r = rand(Math.floor(hseed * 1e6) + 11);
-    const meal = pick(MEALS, r());
-    const spin = r() * Math.PI * 2;
-    let y = T;
-    if (r() < 0.55) {
-      const tm = meal.halal ? trayMats.halal : trayMats.other[Math.floor(r() * 3)];
-      BL.add(tm, new THREE.BoxGeometry(0.4, 0.018, 0.3), mat4(x, T + 0.009, z, 0, face, 0));
-      BL.add(tm, new THREE.BoxGeometry(0.4, 0.03, 0.012), mat4(x + Math.sin(face) * 0.0, T + 0.02, z, 0, face, 0).multiply(mat4(0, 0, 0.144)));
-      BL.add(tm, new THREE.BoxGeometry(0.4, 0.03, 0.012), mat4(x, T + 0.02, z, 0, face, 0).multiply(mat4(0, 0, -0.144)));
-      y += 0.018;
-    }
-    if (meal.v === 'plate') {
-      BL.add(plateMats[Math.floor(r() * 2)], new THREE.CylinderGeometry(0.125, 0.1, 0.022, 22), mat4(x, y + 0.011, z));
-      BL.add(atlasMat, foodDisc(meal.k, 0.125), mat4(x, y + 0.0225, z, 0, spin, 0));
-      // spoon and fork resting on the rim (chopsticks for noodles)
-      const side = mat4(x, y + 0.026, z, 0, face, 0);
-      if (meal.chop) {
-        for (const o of [-0.012, 0.012]) BL.add(chopMat, new THREE.CylinderGeometry(0.004, 0.003, 0.23, 4), side.clone().multiply(mat4(0.15 + o, 0, 0, Math.PI / 2, 0, 0)));
-      } else {
-        BL.add(cutlery, new THREE.BoxGeometry(0.018, 0.004, 0.17), side.clone().multiply(mat4(0.04, 0, 0.02, 0, 0.2, 0)));
-        BL.add(cutlery, new THREE.BoxGeometry(0.016, 0.004, 0.16), side.clone().multiply(mat4(-0.04, 0, 0.02, 0, -0.2, 0)));
-      }
-    } else {
-      BL.add(bowlMats[Math.floor(r() * 3)], bowlGeo(), mat4(x, y, z));
-      BL.add(atlasMat, foodDisc(meal.k, 0.094), mat4(x, y + 0.066, z, 0, spin, 0));
-      if (meal.v === 'mound') {
-        const heap = new THREE.SphereGeometry(0.088, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-        heap.scale(1, 1.15, 1);
-        BL.add(atlasMat, atlasUV(heap, meal.k, 0.088), mat4(x, y + 0.066, z, 0, spin, 0));
-      }
-      // soup spoon
-      BL.add(meal.halal || meal.k === 'ice_kachang' ? cutlery : plateMat, new THREE.BoxGeometry(0.03, 0.012, 0.12), mat4(x, y + 0.075, z, 0, face + 0.5, 0).multiply(mat4(0.04, 0.0, 0.03, -0.3, 0, 0)));
-      if (meal.chop) for (const o of [-0.012, 0.012]) BL.add(chopMat, new THREE.CylinderGeometry(0.004, 0.003, 0.23, 4), mat4(x, y + 0.08, z, 0, face, 0).multiply(mat4(o, 0, 0, Math.PI / 2, 0, 0)));
-    }
-    if (meal.curry) {
-      const cx = x + Math.cos(face) * 0.17;
-      const cz = z - Math.sin(face) * 0.17;
-      const bg = bowlGeo().scale(0.5, 0.6, 0.5);
-      BL.add(stainless, bg, mat4(cx, y, cz));
-      BL.add(atlasMat, foodDisc('curry_noodle', 0.047), mat4(cx, y + 0.042, cz));
-    }
-  };
-  const placeDrink = (x: number, z: number, hseed: number) => {
-    const r = rand(Math.floor(hseed * 1e6) + 29);
-    const d = pick(DRINKS, r());
-    const y = T;
-    if (d.k === 'kopi' || (d.k === 'teh_tarik' && r() < 0.6)) {
-      BL.add(plateMat, new THREE.CylinderGeometry(0.065, 0.058, 0.01, 18), mat4(x, y + 0.005, z));
-      BL.add(plateMat, new THREE.CylinderGeometry(0.043, 0.034, 0.068, 16), mat4(x, y + 0.044, z));
-      BL.add(drinkMat[d.k]!, new THREE.CircleGeometry(0.039, 16).rotateX(-Math.PI / 2), mat4(x, y + 0.074, z));
-      BL.add(plateMat, new THREE.TorusGeometry(0.018, 0.005, 5, 10), mat4(x + 0.048, y + 0.048, z));
-      BL.add(cutlery, new THREE.BoxGeometry(0.009, 0.003, 0.08), mat4(x - 0.02, y + 0.012, z + 0.045, 0, 0.9, 0));
-    } else if (d.k === 'coconut') {
-      const co = new THREE.SphereGeometry(0.075, 12, 10);
-      co.scale(1, 1.1, 1);
-      BL.add(M.coconut, co, mat4(x, y + 0.08, z));
-      BL.add(plateMat, new THREE.CircleGeometry(0.03, 12).rotateX(-Math.PI / 2), mat4(x, y + 0.163, z));
-      BL.add(strawMats[0], new THREE.CylinderGeometry(0.004, 0.004, 0.18, 5), mat4(x + 0.02, y + 0.2, z, 0, 0, -0.3));
-    } else if (d.k === 'cans') {
-      BL.add(canCols[Math.floor(r() * canCols.length)], new THREE.CylinderGeometry(0.033, 0.033, 0.12, 14), mat4(x, y + 0.06, z));
-      BL.add(M.alu, new THREE.CylinderGeometry(0.03, 0.033, 0.006, 14), mat4(x, y + 0.123, z));
-    } else {
-      // tall glass: iced teh, sugarcane, bandung (pink), lime, barley
-      BL.add(drinkMat[d.k]!, new THREE.CylinderGeometry(0.033, 0.028, 0.11, 14), mat4(x, y + 0.057, z));
-      BL.add(glassCup, new THREE.CylinderGeometry(0.038, 0.032, 0.13, 14, 1, true), mat4(x, y + 0.065, z));
-      BL.add(strawMats[Math.floor(r() * 3)], new THREE.CylinderGeometry(0.004, 0.004, 0.19, 5), mat4(x + 0.012, y + 0.15, z, 0, 0, -0.18));
-    }
-  };
+  // one plain material carries every colour per vertex: a zone of tables is two draw calls
+  const farFlat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 });
+  const farAdd: FarAdd = (mat, geo, m) => (mat === 'food' ? BL.add(atlasMat, geo, m) : BL.add(farFlat, farTint(mat, geo), m));
 
   let dinerCount = 0;
   // main aisles (two columns each) plus one row along each perimeter corridor under the eave,
@@ -1384,63 +1274,18 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
           const tx = ac + col;
           const tz = half * (k0 + k * 2.5);
           out.maxwellTables.push({ lx: tx, lz: tz });
-          const tableMat = tableMats[mxTableColour(tx, tz)];
-          BL.add(tableMat, new THREE.CylinderGeometry(0.47, 0.47, 0.04, 24), mat4(tx, F + 0.745, tz));
-          BL.add(tableMat, new THREE.CylinderGeometry(0.485, 0.485, 0.035, 24, 1, true), mat4(tx, F + 0.745, tz));
-          BL.add(blackIron, new THREE.CylinderGeometry(0.05, 0.05, 0.72, 8), mat4(tx, F + 0.37, tz));
-          BL.add(blackIron, new THREE.BoxGeometry(0.9, 0.04, 0.07), mat4(tx, F + 0.02, tz, 0, Math.PI / 4, 0));
-          BL.add(blackIron, new THREE.BoxGeometry(0.9, 0.04, 0.07), mat4(tx, F + 0.02, tz, 0, -Math.PI / 4, 0));
-          const stoolMat = stoolYellow;
-          let occupied = false;
-          for (let s = 0; s < 4; s++) {
-            const a = Math.PI / 4 + (s * Math.PI) / 2;
-            const sx = Math.cos(a) * 0.86;
-            const sz = Math.sin(a) * 0.86;
-            BL.add(stoolMat, new THREE.CylinderGeometry(0.19, 0.19, 0.06, 18), mat4(tx + sx, F + 0.46, tz + sz));
-            BL.add(blackIron, new THREE.CylinderGeometry(0.035, 0.035, 0.46, 6), mat4(tx + sx, F + 0.23, tz + sz));
-            const h = Math.abs(Math.sin(tx * 12.9898 + tz * 78.233 + s * 37.719) * 43758.5453) % 1;
-            // direction from the seat toward the table centre, as a y-rotation
-            const face = Math.atan2(-sx, -sz) + Math.PI / 2;
-            if (dinerCount < 62 && h < 0.36) {
-              const w = maxwellLocalToWorldXZ(tx + sx, tz + sz);
-              out.hawkerDiners.push({
-                x: w.x,
-                y: F,
-                z: w.z,
-                heading: MAXWELL_ROT_Y + Math.atan2(-sx, -sz),
-                female: dinerCount % 2 === 1,
-                outfit: dinerCount + 2,
-              });
-              dinerCount++;
-              occupied = true;
-              const px = tx + sx * 0.45;
-              const pz = tz + sz * 0.45;
-              placeMeal(px, pz, face, h);
-              const hd = (h * 7.31) % 1;
-              if (hd < 0.75) {
-                // drink beside the food, toward the diner's right hand
-                const rx = Math.cos(a + Math.PI / 2) * 0.22;
-                const rz = Math.sin(a + Math.PI / 2) * 0.22;
-                placeDrink(tx + sx * 0.5 + rx, tz + sz * 0.5 + rz, hd);
-              }
-            } else if (h > 0.36 && h < 0.5) {
-              // "chope": a tissue packet reserving the seat, on the table edge or the stool
-              const onStool = h < 0.4;
-              const cx = onStool ? tx + sx : tx + sx * 0.55;
-              const cz = onStool ? tz + sz : tz + sz * 0.55;
-              BL.add(tissueMats[Math.floor(h * 400) % tissueMats.length], new THREE.BoxGeometry(0.1, 0.028, 0.072), mat4(cx, onStool ? F + 0.504 : T + 0.014, cz, 0, h * 20, 0));
-            }
-          }
-          if (!occupied) {
-            const hh = Math.abs(Math.sin(tx * 3.1 + tz * 1.7) * 9973.1) % 1;
-            if (hh < 0.3) {
-              // left-over crockery waiting for the cleaners
-              placeMeal(tx + 0.18, tz - 0.12, hh * 6, hh);
-              placeDrink(tx - 0.2, tz + 0.15, hh + 0.5);
-            } else if (hh < 0.45) {
-              BL.add(tissueMats[0], new THREE.BoxGeometry(0.1, 0.028, 0.072), mat4(tx + 0.1, T + 0.014, tz + 0.05, 0, hh * 9, 0));
-            }
-          }
+          const base = mat4(tx, F, tz);
+          farFurniture(farAdd, base, mxTableColour(tx, tz), mxStoolColour(mxTableColour(tx, tz), tz));
+          // who sits where: the hall seats at most MX_MAX_DINERS people, in table order (mxDinerSeats)
+          const spec = mxTableSpec(tx, tz, () => dinerCount++ < MX_MAX_DINERS);
+          spec.seats.forEach((seat, s) => {
+            if (seat.state !== 'diner') return;
+            const w = maxwellLocalToWorldXZ(tx + seat.x, tz + seat.z);
+            const n = out.hawkerDiners.length;
+            out.hawkerDiners.push({ x: w.x, y: F, z: w.z, heading: MAXWELL_ROT_Y + Math.atan2(-seat.x, -seat.z), female: n % 2 === 1, outfit: n + 2 });
+            void s;
+          });
+          farSetting(farAdd, base, spec, layoutTable(spec), foodDisc);
         }
       }
     }

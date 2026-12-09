@@ -10,9 +10,22 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const REPO = path.resolve(here, '..', '..');
 export const OUT = path.resolve(process.env.ZB_OUT || path.join(REPO, 'out'), 'workshop');
 
-export function prepareBase() {
-  const cfg = JSON.parse(fs.readFileSync(path.join(here, 'objects.json'), 'utf8')).base;
-  const dir = path.join(OUT, 'base');
+/**
+ * With no argument: the shared base of objects.json. With an object id whose objects/<id>.json
+ * names its own `baseRef` (and optional `baseExports`), that ref goes to out/workshop/base-<slug>/
+ * (slug = the ref with every non-alphanumeric run turned into '-').
+ */
+export function prepareBase(objId) {
+  let cfg = JSON.parse(fs.readFileSync(path.join(here, 'objects.json'), 'utf8')).base;
+  let dir = path.join(OUT, 'base');
+  const own = objId && path.join(here, 'objects', objId + '.json');
+  if (own && fs.existsSync(own)) {
+    const o = JSON.parse(fs.readFileSync(own, 'utf8'));
+    if (o.baseRef) {
+      cfg = { ref: o.baseRef, exports: o.baseExports || {} };
+      dir = path.join(OUT, 'base-' + o.baseRef.replace(/[^A-Za-z0-9]+/g, '-'));
+    }
+  }
   const sha = execFileSync('git', ['rev-parse', cfg.ref], { cwd: REPO }).toString().trim();
   const stamp = path.join(dir, '.sha');
   const want = sha + JSON.stringify(cfg.exports);
@@ -29,4 +42,4 @@ export function prepareBase() {
   return dir;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) console.log(prepareBase());
+if (process.argv[1] === fileURLToPath(import.meta.url)) console.log(prepareBase(process.argv[2]));
