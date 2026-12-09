@@ -1,0 +1,199 @@
+{
+ "title": "Sign type 4: individual raised letters (records: Jin Yu Man Tang 金玉满堂 brass channel letters; Thye Shen Medical Hall 泰生藥行 cast characters on the plaster)",
+ "noBefore": true,
+ "shots": {
+  "context": {
+   "pos": [
+    0,
+    1.6,
+    4.484999999999999
+   ],
+   "target": [
+    0,
+    3.202,
+    0
+   ],
+   "fov": 40,
+   "sun": {
+    "az": 0.75,
+    "el": 0.95
+   }
+  },
+  "threeq": {
+   "pos": [
+    2.4667499999999998,
+    1.7,
+    2.7806999999999995
+   ],
+   "target": [
+    0,
+    3.3,
+    0.06
+   ],
+   "fov": 40,
+   "sun": {
+    "az": 0.75,
+    "el": 0.95
+   }
+  },
+  "close": {
+   "pos": [
+    0.718,
+    3.26,
+    0.9099999999999999
+   ],
+   "target": [
+    0.46799999999999997,
+    3.32,
+    0.06
+   ],
+   "fov": 40,
+   "sun": {
+    "az": 0.75,
+    "el": 0.95
+   }
+  },
+  "rake": {
+   "pos": [
+    -1.23,
+    3.2399999999999998,
+    0.76
+   ],
+   "target": [
+    -0.78,
+    3.32,
+    0.06
+   ],
+   "fov": 36,
+   "sun": {
+    "az": 1.45,
+    "el": 0.28
+   },
+   "envScale": 0.45,
+   "sunScale": 1.3
+  },
+  "side": {
+   "pos": [
+    2.35,
+    3.42,
+    0.2
+   ],
+   "target": [
+    0.6,
+    3.33,
+    0.05
+   ],
+   "fov": 26,
+   "sun": {
+    "az": 0.75,
+    "el": 0.95
+   }
+  },
+  "plaster": {
+   "pos": [
+    0.9,
+    4.3,
+    1.9
+   ],
+   "target": [
+    0,
+    4.55,
+    0
+   ],
+   "fov": 36,
+   "sun": {
+    "az": 0.75,
+    "el": 0.95
+   }
+  }
+ },
+ "sheetTop": [
+  {
+   "label": "BEFORE (what the game drew) and AFTER, straight on, same camera",
+   "items": [
+    {
+     "img": "before-lod0-context",
+     "cap": "before: {before-lod0.record}"
+    },
+    {
+     "img": "after-lod0-context",
+     "cap": "after: {after-lod0.sign}"
+    }
+   ]
+  },
+  {
+   "label": "BEFORE and AFTER, three-quarter",
+   "items": [
+    {
+     "img": "before-lod0-threeq",
+     "cap": "before"
+    },
+    {
+     "img": "after-lod0-threeq",
+     "cap": "after"
+    }
+   ]
+  },
+  {
+   "label": "NIGHT (halo behind the brass letters) and the typeface comparison",
+   "items": [
+    {
+     "file": "after-lod0-context-night.png",
+     "cap": "night, straight on"
+    },
+    {
+     "file": "after-lod0-threeq-night.png",
+     "cap": "night, three-quarter"
+    }
+   ]
+  },
+  {
+   "label": "Typefaces: the game's own sign texts in the bundled faces (why each is used: docs/signs/REFS.md section 3)",
+   "items": [
+    {
+     "file": "strip.png",
+     "w": "full",
+     "cap": ""
+    }
+   ]
+  }
+ ],
+ "sheetExtra": [
+  "side",
+  "plaster"
+ ],
+ "numbers": [
+  "signs shown: {after-lod0.signs}",
+  "triangles per sign, LOD 0 / 1 / 2: {after-lod0.signTris}",
+  "face textures LOD 0: {after-lod0.faceTexture}",
+  "face textures LOD 1: {after-lod1.faceTexture}; LOD 2: {after-lod2.faceTexture}",
+  "hardware: one shared 1024 set signkit (albedo, normal, ORM) for every sign in the district; a face is albedo + normal + ORM + one shared detail tile = 4 samplers"
+ ],
+ "refs": [
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Lim_Chee_Guan_sign.jpg",
+   "date": "2013-03-29",
+   "licence": "CC0",
+   "note": "brass channel letters on a dark red fascia, a second line of plain raised letters, the shadows they throw"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Shops_along_South_Bridge_Road,_Singapore_-_20120103-02.jpg",
+   "date": "2012-01-03",
+   "licence": "CC BY-SA 3.0",
+   "note": "black brush characters fixed to the plaster, read right to left"
+  },
+  {
+   "page": "https://en.wikipedia.org/wiki/Channel_letter",
+   "date": "read 2026-12-09 (search extract)",
+   "licence": "text source",
+   "note": "channel letter kinds and return depths"
+  }
+ ],
+ "fallsShort": [
+  "The letters are solids built from the outline of the painted lettering (face plus returns), so they stand off the panel and shadow it; fixings behind them (studs, raceways, cables) are not modelled.",
+  "The photographed channel letters carry exposed neon tube on their faces; here the night state is a halo painted on the panel, with no tube.",
+  "Outlines are traced from the typeface at about 1 mm tolerance: sharp close up, but returns are faceted and the brass shows no seams, rivets or dents.",
+  "The characters on plaster are a brush typeface (Yuji Syuku or Zen Antique), not the hand of the calligrapher who wrote the real shop's name.",
+  "At the far level the letters are painted flat into the face."
+ ]
+}

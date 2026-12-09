@@ -6,11 +6,11 @@
    "pos": [
     0,
     1.6,
-    4.4
+    3.6
    ],
    "target": [
     0,
-    3.15,
+    3.249,
     0
    ],
    "fov": 40,
@@ -21,14 +21,14 @@
   },
   "threeq": {
    "pos": [
-    2.2,
+    1.9800000000000002,
     1.7,
-    2.6
+    2.232
    ],
    "target": [
-    0.1,
-    3.25,
-    0
+    0,
+    3.35,
+    0.05
    ],
    "fov": 40,
    "sun": {
@@ -38,13 +38,13 @@
   },
   "close": {
    "pos": [
-    0.55,
-    3.3,
-    0.95
+    0.49,
+    3.31,
+    0.9
    ],
    "target": [
-    0.3,
-    3.36,
+    0.24,
+    3.37,
     0.05
    ],
    "fov": 40,
@@ -55,12 +55,12 @@
   },
   "rake": {
    "pos": [
-    -0.75,
-    3.3,
-    0.8
+    -0.8500000000000001,
+    3.29,
+    0.75
    ],
    "target": [
-    -0.3,
+    -0.4,
     3.37,
     0.05
    ],
@@ -109,7 +109,7 @@
  },
  "sheetTop": [
   {
-   "label": "BEFORE (the flat board the game drew) and AFTER, straight on from the street, same camera",
+   "label": "BEFORE (what the game drew) and AFTER, straight on, same camera",
    "items": [
     {
      "img": "before-lod0-context",
@@ -139,11 +139,21 @@
    "items": [
     {
      "file": "after-lod0-context-night.png",
-     "cap": "night"
+     "cap": "night, straight on"
     },
     {
+     "file": "after-lod0-threeq-night.png",
+     "cap": "night, three-quarter"
+    }
+   ]
+  },
+  {
+   "label": "Typefaces: the game's own sign texts in the bundled faces (why each is used: docs/signs/REFS.md section 3)",
+   "items": [
+    {
      "file": "strip.png",
-     "cap": "typeface strips drawn with the bundled faces"
+     "w": "full",
+     "cap": ""
     }
    ]
   }
@@ -153,9 +163,11 @@
   "foot"
  ],
  "numbers": [
-  "sign alone, triangles LOD 0 / 1 / 2: {after-lod0.signTris}",
-  "face texture LOD 0: {after-lod0.faceTexture}; LOD 1: {after-lod1.faceTexture}; LOD 2: {after-lod2.faceTexture}",
-  "hardware: shared 1024 set signkit (albedo, normal, ORM) for every sign in the district; face: albedo + normal + ORM + one shared detail tile = 4 samplers"
+  "signs shown: {after-lod0.signs}",
+  "triangles per sign, LOD 0 / 1 / 2: {after-lod0.signTris}",
+  "face textures LOD 0: {after-lod0.faceTexture}",
+  "face textures LOD 1: {after-lod1.faceTexture}; LOD 2: {after-lod2.faceTexture}",
+  "hardware: one shared 1024 set signkit (albedo, normal, ORM) for every sign in the district; a face is albedo + normal + ORM + one shared detail tile = 4 samplers"
  ],
  "refs": [
   {

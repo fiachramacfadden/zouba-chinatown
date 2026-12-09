@@ -1699,6 +1699,14 @@ export function paintSignCanvas(i: number): HTMLCanvasElement {
   return S.c;
 }
 
+/** One shop's projecting sign as the old blade atlas drew it (256 x 128). */
+export function paintBladeCanvas(i: number): HTMLCanvasElement {
+  const S = cv(256, 128);
+  S.ctx.scale(0.5, 0.5);
+  paintSign(S.ctx, 0, 0, 512, 256, SHOPS[i], i * 5 + 1);
+  return S.c;
+}
+
 /** UV rectangle [u0, v0, u1, v1] (v measured upward) of tile (col,row) in a grid with rows counted from the top. */
 export function tileUV(col: number, row: number, cols: number, rows: number, inset = 0.002): [number, number, number, number] {
   return [col / cols + inset, 1 - (row + 1) / rows + inset, (col + 1) / cols - inset, 1 - row / rows - inset];

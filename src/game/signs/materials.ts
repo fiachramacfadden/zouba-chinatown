@@ -11,6 +11,8 @@ import type { FaceTex } from './paint';
 
 /** night level of lit faces (0 day .. 1 night); one uniform shared by every sign material */
 export const SIGN_NIGHT = { value: 0 };
+/** emission of a fully lit face at night; each face's own strength is in the alpha of its albedo (paint.ts) */
+export const SIGN_GLOW = 2.4;
 export function setSignNight(n: boolean | number) {
   SIGN_NIGHT.value = typeof n === 'number' ? n : n ? 1 : 0;
 }
@@ -74,7 +76,7 @@ export function faceMaterial(o: FaceMatOpts): THREE.MeshStandardMaterial {
   }
   const det = fine && o.level === 0 ? detail(o.finish ?? 'castpaint') : null;
   if (det) m.userData.extraSamplers = [det];
-  const glow = { value: new THREE.Vector2(o.glow ?? 0, o.dayGlow ?? 0) };
+  const glow = { value: new THREE.Vector2(o.glow ?? SIGN_GLOW, o.dayGlow ?? 0.04) };
   const uni = { uSignNight: SIGN_NIGHT, uGlow: glow, uDetail: { value: det }, uDetailK: { value: new THREE.Vector3(1 / TILE[o.finish ?? 'castpaint'], 0.35, 0.25) } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uni);

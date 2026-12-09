@@ -252,9 +252,16 @@ export function layoutFace(s: SignSpec, w: number, h: number): Layout {
       runs.push(r);
       if (showEn) words.forEach((wd, i) => runs.push(fit({ text: wd, face: s.enFace, em: enEm0, x: w / 2, y: h - pad - enH + w * 0.15 + (i + 0.5) * enEm0 * 1.25, layer: 1, track: 0.02 }, w - pad * 1.6)));
     } else if (words.length) {
-      // English only: one word per line down the sign
-      const em = Math.min(w * 0.3, (h - pad * 2) / (words.length * 1.3));
-      words.forEach((wd, i) => runs.push(fit({ text: wd, face: s.enFace, em, x: w / 2, y: h / 2 + (i - (words.length - 1) / 2) * em * 1.3, layer: 0, track: 0.02 }, w - pad * 1.6)));
+      // English only: the letters one under another, a gap between words
+      const chars = Array.from(upper(enRaw)).filter((ch) => ch !== "'" && ch !== '.');
+      const units = chars.reduce((a, ch) => a + (ch === ' ' ? 0.5 : 1), 0);
+      const em = Math.min(w * 0.62, (h - pad * 2) / (units * 1.04));
+      let y = h / 2 - (units * em * 1.04) / 2;
+      for (const ch of chars) {
+        const a = (ch === ' ' ? 0.5 : 1) * em * 1.04;
+        if (ch !== ' ') runs.push(fit({ text: ch, face: s.enFace, em, x: w / 2, y: y + a / 2, layer: 0 }, w - pad * 1.6));
+        y += a;
+      }
     }
     const b = w * 0.05;
     rules.push({ x: b, y: b, w: w - b * 2, h: h - b * 2, layer: 1, stroke: w * 0.018 });
@@ -333,6 +340,8 @@ export function layoutFace(s: SignSpec, w: number, h: number): Layout {
     const eh = english(runs, en, s.enFace, h * (sub ? 0.4 : 0.46), w / 2, sub ? h * 0.42 : h * 0.5, iw, 0, s.type === 'letters' ? trackCaps + 0.05 : trackCaps, h * 0.3);
     if (sub) runs.push(fit({ text: subUp, face: s.enFace === 'didot' || s.enFace === 'script' || s.enFace === 'script2' ? 'serif' : s.enFace, em: h * 0.13, x: w / 2, y: h * 0.42 + eh / 2 + h * 0.17, layer: 1, track: 0.16 }, iw));
   }
+  // cut letters: the English is cut out too; only a small trade line is painted on the panel
+  if (s.type === 'letters') for (const r of runs) if (r.layer === 1 && r.em > h * 0.15) r.layer = 0;
   if (s.type === 'fascia' && s.variant === 'paint') {
     const b = h * 0.07;
     rules.push({ x: b, y: b, w: w - b * 2, h: h - b * 2, layer: 1, stroke: Math.max(0.004, h * 0.014) });
@@ -354,7 +363,7 @@ function drawRule(g: CanvasRenderingContext2D, r: Rule, ppm: number, fill: strin
   else g.fillRect(r.x * ppm, r.y * ppm, r.w * ppm, r.h * ppm);
 }
 /** mask of one layer (0..255 in the red channel) */
-function mask(L: Layout, layer: 0 | 1, W: number, H: number, ppm: number, ox = 0, oy = 0): Uint8ClampedArray {
+export function mask(L: Layout, layer: 0 | 1, W: number, H: number, ppm: number, ox = 0, oy = 0): Uint8ClampedArray {
   const g = canvas(W, H);
   g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
   g.translate(ox, oy);
@@ -374,6 +383,11 @@ export const SWATCH = 0.08;
  * (SWATCH of the texture's height): left half the letter-face finish, right half the returns.
  */
 export function paintFace(s: SignSpec, wM: number, hM: number, o: PaintOpts): FaceTex {
+  const g = paintFaceSteps(s, wM, hM, o);
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+/** The same in steps of a few milliseconds each, so a face can be painted across frames. */
+export function* paintFaceSteps(s: SignSpec, wM: number, hM: number, o: PaintOpts): Generator<void, FaceTex, void> {
   const ppm = o.ppm;
   const W = Math.max(8, Math.round(wM * ppm)), Hf = Math.max(8, Math.round(hM * ppm));
   const Hs = Math.max(2, Math.round((Hf * SWATCH) / (1 - SWATCH))), H = Hf + Hs;
@@ -407,7 +421,9 @@ export function paintFace(s: SignSpec, wM: number, hM: number, o: PaintOpts): Fa
   const age = s.age, sd = (s.seed * 31) | 0;
   const P = surface(s, { bg, fg, acc, age, sd, wM, hM, ppm, flat: !!o.flatLetters });
   const px = { c: [0, 0, 0] as RGB, h: 0, rough: 0.5, metal: 0, ao: 1, emit: 0 };
+  yield;
   for (let y = 0; y < H; y++) {
+    if (y % 24 === 23) yield;
     const inSw = y >= Hf;
     for (let x = 0; x < W; x++) {
       const k = y * W + x, xm = x / ppm, ym = y / ppm;
@@ -420,7 +436,7 @@ export function paintFace(s: SignSpec, wM: number, hM: number, o: PaintOpts): Fa
           px.c = mix(px.c, [cd[k * 4] / 255, cd[k * 4 + 1] / 255, cd[k * 4 + 2] / 255], a * P.overlay);
         }
       }
-      if (s.lamp && !inSw) px.emit = Math.max(px.emit, (0.16 + 0.5 * Math.exp(-ym * 2.2 / Math.max(0.3, hM))) * (0.75 + 0.25 * Math.sin((xm / wM) * Math.PI)));
+      if (s.lamp && !inSw) px.emit = Math.max(px.emit, 0.54 * (0.16 + 0.5 * Math.exp(-ym * 2.2 / Math.max(0.3, hM))) * (0.75 + 0.25 * Math.sin((xm / wM) * Math.PI)));
       albedo[k * 4] = px.c[0] * 255; albedo[k * 4 + 1] = px.c[1] * 255; albedo[k * 4 + 2] = px.c[2] * 255; albedo[k * 4 + 3] = clamp01(px.emit) * 255;
       if (fine) {
         hgt[k] = px.h;
@@ -430,6 +446,7 @@ export function paintFace(s: SignSpec, wM: number, hM: number, o: PaintOpts): Fa
   }
   const normal = fine ? new Uint8ClampedArray(W * H * 4) : new Uint8ClampedArray(0);
   if (fine) {
+    yield;
     for (let y = 0; y < H; y++)
       for (let x = 0; x < W; x++) {
         const k = y * W + x;
@@ -583,15 +600,17 @@ function surface(s: SignSpec, I: SurfIn): Surf {
           // contact shadow under a letter standing off the wall
           c = mix(c, scale(c, 0.72), Math.max(a1 * 0.5, sstep(0.012, 0, dout) * 0.25));
         }
-        p.c = c; p.h = hh; p.rough = rough; p.metal = metal; p.ao = 1; p.emit = I.flat ? a1 * (s.variant === 'acrylic' ? 0.9 : 0) : 0;
+        p.c = c; p.h = hh; p.rough = rough; p.metal = metal; p.ao = 1; p.emit = I.flat ? a1 * (s.variant === 'acrylic' ? 0.7 : 0) : 0;
+        // metal letters are lit from the front by a spot lamp on the canopy edge: a soft wash over panel and letters
+        if (s.variant === 'brass' || s.variant === 'black') p.emit = Math.max(p.emit, 0.22 * (0.6 + 0.4 * Math.sin((x / wM) * Math.PI)) * (1 - 0.4 * (y / hM)));
         // halo of back-lit letters on the panel (night)
-        if (s.variant !== 'plaster' && s.variant !== 'acrylic') p.emit = Math.max(p.emit, sstep(0.07, 0.0, dout) * 0.55 * (I.flat ? 1 - a1 : 1));
+        if (s.variant !== 'plaster' && s.variant !== 'acrylic') p.emit = Math.max(p.emit, sstep(0.07, 0.0, dout) * 0.42 * (I.flat ? 1 - a1 : 1));
       },
       swatch(p, u, x, y) {
         if (u < 0.5) {
           const n = fbm(x * 30, y * 30, 3, sd + 5), tar = s.variant === 'brass' ? clamp01(age * 1.2 * fbm(x * 8, y * 8, 3, sd + 6)) : 0;
           p.c = mix(scale(capCol, 0.92 + n * 0.16), [0.33, 0.27, 0.13], tar * 0.6);
-          p.h = 0; p.rough = capRough + tar * 0.3 + (n - 0.5) * 0.1; p.metal = capMetal; p.ao = 1; p.emit = s.variant === 'acrylic' ? 0.9 : 0;
+          p.h = 0; p.rough = capRough + tar * 0.3 + (n - 0.5) * 0.1; p.metal = capMetal; p.ao = 1; p.emit = s.variant === 'acrylic' ? 0.7 : s.variant === 'plaster' ? 0 : 0.3;
         } else swatchPlain(p, s.variant === 'acrylic' ? [0.2, 0.2, 0.21] : scale(capCol, 0.7), s.variant === 'brass' ? 0.4 : 0.5, capMetal, x, y);
       },
     };
@@ -660,7 +679,6 @@ function surface(s: SignSpec, I: SurfIn): Surf {
         let c = mix(paper, scale(paper, 0.86), n * (0.3 + age * 0.5));
         if (card) c = scale(c, 0.93 + 0.07 * Math.sin(y * 1500)); // corrugation showing through
         c = mix(c, mix(ink, c, age * 0.25), Math.max(a1, a2));
-        if (s.variant === 'stickers') c = [0.5, 0.5, 0.5];
         p.c = c; p.h = (fnz - 0.5) * 0.00004 + (card ? Math.sin(y * 1500) * 0.00012 : 0); p.rough = s.variant === 'stickers' ? 0.25 : 0.8; p.metal = 0; p.ao = 1; p.emit = 0;
       },
       swatch(p, u, x, y) { swatchPlain(p, paper, 0.8, 0, x, y); },
@@ -697,7 +715,7 @@ function surface(s: SignSpec, I: SurfIn): Surf {
       c = mix(c, inkCol, ink * (1 - thin));
       // peeling at edges and around fixings on old boards
       const edgeD = Math.min(x, y, wM - x, hM - y);
-      const flake = sstep(0.72 - age * 0.22, 0.82, fbm(x * 42, y * 42, 4, sd + 4) + sstep(0.06, 0, edgeD) * 0.22) * sstep(0.45, 0.9, age);
+      const flake = sstep(0.8 - age * 0.1, 0.88, fbm(x * 30, y * 30, 4, sd + 4) * 0.8 + fbm(x * 4, y * 4, 2, sd + 14) * 0.2 + sstep(0.05, 0, edgeD) * 0.2) * sstep(0.5, 0.95, age);
       let hh = (fnz - 0.5) * 0.00005 + (vinyl ? ink * 0.0001 : ink * 0.00004 + (brush - 0.5) * 0.00003), rough = vinyl ? 0.32 + chalk * 0.3 : 0.48 + chalk * 0.4, metal = 0, ao = 1;
       let rust = 0, head = 0;
       for (const [sx, sy] of screws) {
@@ -730,7 +748,9 @@ function stickers(g: CanvasRenderingContext2D, W: number, H: number, seed: numbe
   const u = W / 4;
   const items: [string, string, string, FaceId][] = [['TAPGO', '#0a6e5c', '#ffffff', 'grot'], ['LIONCARD', '#b3201c', '#ffe7a0', 'cond'], ['QuikQR', '#f2b21c', '#1a1a1a', 'grot'], ['PUSH', '#1f3f7a', '#ffffff', 'gothic'], ['SCAN TO PAY', '#ffffff', '#222222', 'cond'], ['扫码付款', '#ffffff', '#c8102e', 'hei']];
   g.clearRect(0, 0, W, H);
-  let x = u * 0.15, y = u * 0.15;
+  g.fillStyle = '#222'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = fontCss('cond', u * 0.34);
+  g.fillText('WE ACCEPT', W / 2, u * 0.32);
+  let x = u * 0.15, y = u * 0.62;
   for (let i = 0; i < 6 && y + u * 0.6 < H; i++) {
     const it = items[Math.floor(R() * items.length)], w = u * (1.3 + R() * 0.5), h = u * (0.5 + R() * 0.25);
     if (x + w > W) { x = u * 0.15 + R() * u * 0.2; y += u * 0.95; if (y + h > H) break; }

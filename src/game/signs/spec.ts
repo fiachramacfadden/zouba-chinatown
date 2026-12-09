@@ -137,7 +137,7 @@ export function mainSign(src: SignSource, seed: number): SignSpec | null {
   if (k === 'to let' || k === 'closed') { type = 'banner'; }
   else if (src.layout === 'mart') { type = 'lightbox'; }
   else if (src.lit) { type = 'lightbox'; }
-  else if (src.cn && oldName && bgL > 0.6 && mount.includes('facade')) { type = 'letters'; variant = 'plaster'; }
+  else if (src.cn && oldName && bgL > 0.6 && mount.includes('facade') && k !== 'japanese') { type = 'letters'; variant = 'plaster'; }
   else if (src.cn && oldName && (bgL < 0.3 || isRedish(src.bg)) && (isGoldish(src.fg) || (script === 'trad' && lum(src.fg) > 0.75)) && OLD_TRADE.has(k)) { type = 'carved'; }
   else if (src.cn && script === 'trad' && bgL < 0.3) { type = 'carved'; }
   else if (src.cn && src.cnStyle === 'kai' && isGoldish(src.fg) && bgL < 0.35) { type = 'carved'; }
@@ -177,6 +177,15 @@ export function mainSign(src: SignSource, seed: number): SignSpec | null {
     if (spec.script === 'simp') spec.inscription = undefined; // the date formulas are written in traditional characters
   }
   return spec;
+}
+
+/** A sign of a given type for a shop, whatever the rules above would pick (workshop, tests). */
+export function signOfType(src: SignSource, seed: number, type: SignType, variant: string): SignSpec {
+  const main = mainSign(src, seed);
+  const sc0 = scriptOf(src.cn);
+  const script: SignSpec['script'] = main?.script ?? (sc0 === 'mixed' ? 'trad' : sc0);
+  const f = faces(type, variant, src, script, seed);
+  return { type, variant, kind: src.kind, cn: src.cn, en: src.en, sub: src.sub, script, rtl: false, ...f, bg: src.bg, fg: src.fg, accent: src.band ?? '', age: 0.2 + 0.6 * hash01(seed * 3.3 + 1.1), lit: type === 'lightbox' || (type === 'vertical' && variant === 'box'), seed };
 }
 
 /** The other signs a shop carries, from its surveyed mounts and its trade. */
