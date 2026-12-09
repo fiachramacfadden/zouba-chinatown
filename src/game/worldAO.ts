@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GI_FRAG, GI_PARS, giParams, giUniforms } from './giVolume';
+import { BAKED_GI_ON, PG_APPLY, PG_PARS, pgUniforms } from './gi/giProbes';
 import { SUN_DIR } from './renderPipeline';
 
 /**
@@ -156,7 +157,8 @@ if ( zbHallS.x > 0.0 ) {
   float zbHin = smoothstep( 0.0, 1.5, min( min( zbHx, zbHallS.x - zbHx ), min( zbHz, zbHallS.y - zbHz ) ) ) * step( -0.3, zbHy ) * step( zbHy, zbHallS.w );
   if ( zbHin > 0.0 ) {
     vec3 zbHn = normalize( zbHi * nonPerturbedNormal );
-    reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * mix( 1.0, zbHallA.w, zbHin ) + zbHin * zbHallA.rgb * ( 0.6 + 0.4 * zbHn.y ) * material.diffuseColor * RECIPROCAL_PI;
+    float zbHg = zbHin * ( 1.0 - zbPgW );
+    reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * mix( 1.0, zbHallA.w, zbHg ) + zbHg * zbHallA.rgb * ( 0.6 + 0.4 * zbHn.y ) * material.diffuseColor * RECIPROCAL_PI;
     #ifndef ZB_HALL_OWN
     // The stalls, for what the hall's own shader does not reach (people, the close-up dressing): inside a unit its
     // ceiling tube (1.2 m in from the front, 2.88 m over the floor), in front of it the lightbox (0.29 m out,
@@ -216,17 +218,18 @@ if ( zbRoomS.x > 0.0 ) {
   float zbRin = step( 0.0, zbRx ) * step( zbRx, zbRoomS.x ) * smoothstep( zbRoomZ.x - 0.35, zbRoomZ.x + 0.25, zbRz ) * step( zbRz, zbRoomS.y ) * step( -0.3, zbRy ) * step( zbRy, zbRoomS.w + 3.5 );
   if ( zbRin > 0.0 ) {
     vec3 zbRn = normalize( zbRi * nonPerturbedNormal );
-    float zbRk = mix( 1.0, zbRoomA.w, zbRin );
+    float zbRg = zbRin * ( 1.0 - zbPgW ); // the probes carry the room's bounce where they cover it
+    float zbRk = mix( 1.0, zbRoomA.w, zbRg );
     // people and loose things inside: the sun does not reach them (the room's own surfaces see to that themselves)
     float zbRs = mix( 1.0 - zbRin, 1.0, zbRoomOwn );
     reflectedLight.directDiffuse *= zbRs;
     reflectedLight.directSpecular *= zbRs;
-    reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * zbRk + zbRin * zbRoomA.rgb * zbRoomTint * mix( ( 1.0 + ( zbRoomZ.y - 1.0 ) * 0.4 ) * ( 0.38 + 0.62 * clamp( zbRn.y * 0.85 + 0.4, 0.0, 1.0 ) ), 0.62 + 0.38 * zbRn.y, zbRoomOwn ) * zbRoomOcc * material.diffuseColor * RECIPROCAL_PI;
+    reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * zbRk + zbRg * zbRoomA.rgb * zbRoomTint * mix( ( 1.0 + ( zbRoomZ.y - 1.0 ) * 0.4 ) * ( 0.38 + 0.62 * clamp( zbRn.y * 0.85 + 0.4, 0.0, 1.0 ) ), 0.62 + 0.38 * zbRn.y, zbRoomOwn ) * zbRoomOcc * material.diffuseColor * RECIPROCAL_PI;
 #ifdef ZB_OWN_ENV
     // a material that carries a reflection of the room itself (interiors/room/stainless.ts roomEnv) keeps it: only the sky is shut out
     reflectedLight.indirectSpecular *= mix( 1.0, zbRoomOcc, zbRin );
 #else
-    reflectedLight.indirectSpecular = reflectedLight.indirectSpecular * zbRk + zbRin * zbRoomA.rgb * 0.3 * zbRoomOcc * ( 1.0 - material.roughness ) * material.specularColor;
+    reflectedLight.indirectSpecular = reflectedLight.indirectSpecular * mix( 1.0, zbRoomA.w, zbRin ) + zbRg * zbRoomA.rgb * 0.3 * zbRoomOcc * ( 1.0 - material.roughness ) * material.specularColor;
 #endif
     // People and loose things: a key light from overhead and the open front (the lamps above the tables and the
     // daylight through the shopfront), so they are modelled like the room around them, not lit flat
@@ -273,6 +276,7 @@ uniform vec4 zbPpl[ ${PPL_MAX} ];
 uniform vec4 zbPplP;
 uniform vec4 zbRoomLP[ ${ROOM_LAMPS} ]; uniform vec4 zbRoomLC[ ${ROOM_LAMPS} ];
 float zbRoomOcc = 1.0;
+float zbPgW = 0.0; // weight of the baked probe light at this pixel (gi/giProbes.ts)
 float zbRoomOwn = 0.0;
 vec3 zbRoomTint = vec3( 1.0 );
 float zbHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
@@ -307,9 +311,10 @@ if ( zbNightP.z > 0.01 ) {
 
 const FRAG = /* glsl */ `
 #if defined( STANDARD )
-if ( zbWaoP.x > 0.0 || zbNightP.x > 0.0 || zbGiP.x + zbGiP.y > 0.0 ) {
+if ( zbWaoP.x > 0.0 || zbNightP.x > 0.0 || zbGiP.x + zbGiP.y > 0.0${BAKED_GI_ON ? ' || zbPgP.x > 0.0' : ''} ) {
   mat3 zbIv = transpose( mat3( viewMatrix ) );
   vec3 zbN = normalize( zbIv * nonPerturbedNormal );
+  ${BAKED_GI_ON ? 'vec3 zbPgD0 = reflectedLight.indirectDiffuse, zbPgS0 = reflectedLight.indirectSpecular; // open-sky terms, before any occlusion' : ''}
   vec3 zbP = cameraPosition + zbIv * ( - vViewPosition );
   // Step off the surface (out of the wall, up from the floor) so the lookup lands in the air in front of it.
   vec3 zbQ = zbP + zbN * 0.55 + vec3( 0.0, 0.08, 0.0 );
@@ -338,7 +343,7 @@ if ( zbWaoP.x > 0.0 || zbNightP.x > 0.0 || zbGiP.x + zbGiP.y > 0.0 ) {
       zbTint = mix( vec3( 1.0 ), vec3( 1.07, 1.0, 0.9 ), ( 1.0 - zbV ) * zbWaoP.y );
     }
     // Baked path-traced irradiance (giVolume.ts) where a volume covers this point; the estimate elsewhere.
-    ${GI_FRAG}
+    ${BAKED_GI_ON ? 'vec3 zbGiE = vec3( 0.0 ); float zbGiW = 0.0;' : GI_FRAG}
     vec3 zbEst = reflectedLight.indirectDiffuse * zbV * zbTint;
     vec3 zbGiL = zbGiE * material.diffuseColor * RECIPROCAL_PI * zbGiP.z;
     const vec3 zbLw = vec3( 0.2126, 0.7152, 0.0722 );
@@ -348,6 +353,8 @@ if ( zbWaoP.x > 0.0 || zbNightP.x > 0.0 || zbGiP.x + zbGiP.y > 0.0 ) {
       reflectedLight.directDiffuse = vec3( 0.0 ); reflectedLight.directSpecular = vec3( 0.0 ); reflectedLight.indirectSpecular = vec3( 0.0 );
       reflectedLight.indirectDiffuse = vec3( zbGiW, dot( zbGiE, zbLw ), dot( zbEst, zbLw ) / max( dot( material.diffuseColor, zbLw ), 0.02 ) ) * 0.5;
     }
+    // Path-traced probe zones (gi/giProbes.ts) replace both where they cover the point.
+    ${BAKED_GI_ON ? PG_APPLY : ''}
     // a local reflection probe (the hall's, the dressing's) already holds the roof and the walls: only the sky
     // environment needs the sky visibility
     #if defined( ZB_LOCAL_ENV ) && defined( USE_ENVMAP )
@@ -488,7 +495,8 @@ let patched = false;
 export function installWorldAO() {
   if (patched) return;
   patched = true;
-  THREE.ShaderChunk.aomap_pars_fragment = THREE.ShaderChunk.aomap_pars_fragment + PARS + GI_PARS;
+  THREE.ShaderChunk.aomap_pars_fragment =
+    THREE.ShaderChunk.aomap_pars_fragment + PARS + (BAKED_GI_ON ? '#if defined( STANDARD )\nuniform vec4 zbGiP;\n#endif\n' + PG_PARS : GI_PARS);
   THREE.ShaderChunk.aomap_fragment = THREE.ShaderChunk.aomap_fragment + FRAG + FAR_SUN + ROOM + HALL + PPL;
   THREE.ShaderChunk.roughnessmap_fragment = THREE.ShaderChunk.roughnessmap_fragment + WET;
   THREE.ShaderChunk.opaque_fragment = THREE.ShaderChunk.opaque_fragment + SSR_ALPHA;
@@ -515,6 +523,7 @@ export function installWorldAO() {
     u.zbRoomLP = { value: roomLampP };
     u.zbRoomLC = { value: roomLampC };
     giUniforms(u);
+    if (BAKED_GI_ON) pgUniforms(u);
   }
 }
 installWorldAO();

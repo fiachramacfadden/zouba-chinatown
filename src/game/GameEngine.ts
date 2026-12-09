@@ -13,6 +13,9 @@ import { setSkylineFallback } from './skyline';
 import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, TIER_SETTINGS } from './renderPipeline';
 import { bakeLanternGlow, bakeNightLights, bakeWorldAO, nightParams, PPL_MAX, pplParams, pplSpots, roofOverhead, ssrParams, sunBox, waoParams } from './worldAO';
 import { GI_BOXES, giParams, loadGiVolumes, setGiDay } from './giVolume';
+import { BAKED_GI_ON, GiProbeSystem, pgParams } from './gi/giProbes';
+import { setWalkinOpeningScale, walkinLampLights, withWalkinSkyGlow } from '../interiors/walkinLight';
+import { hallLightsForBake } from './maxwellLight';
 import { sgtDate, sunPosition } from './env/sunPosition';
 import { decorLights, glowPoints, setStreetLanternsNight } from './streetLanterns';
 import { setHeroObjectsNight } from './objects/switch';
@@ -2477,7 +2480,10 @@ export class GameEngine {
         const wetQ = /[?&]wet=([\d.]+)/.exec(location.search);
         if (wetQ) nightParams.z = Math.min(1, Number(wetQ[1]));
         else subscribeLiveWeather((w) => (nightParams.z = w.rainAmount));
-        if (/[?&]bakegi/.test(location.search)) {
+        if (/[?&]bakegi=/.test(location.search)) {
+          // Probe bake (gi/giProbeBake.ts, scripts/bake-gi.mjs): wait for the late landmarks, then trace each zone.
+          window.setTimeout(() => void this.bakeGiProbes(), 14000);
+        } else if (/[?&]bakegi/.test(location.search)) {
           // Offline bake (dev): wait for the late landmarks, then trace each box (puppeteer collects the PNGs).
           window.setTimeout(() => void this.bakeGiVolumes(), 14000);
         } else if (!/[?&]nogi/.test(location.search)) {
@@ -2492,6 +2498,121 @@ export class GameEngine {
   }
 
   private giStarted = false;
+  /** Baked probe GI (gi/giProbes.ts), opt-in with ?gi=baked; null when off. */
+  private giProbes: GiProbeSystem | null = null;
+  private giOpenAt = 0;
+  private updateBakedGi(dt: number) {
+    if (!this.giProbes || this.giProbes.tier !== this.quality.tier) {
+      this.giProbes = new GiProbeSystem(this.renderer, this.quality.tier);
+      (window as any).__giProbes = this.giProbes;
+      (window as any).__pgP = pgParams; // console: __pgP.y = 0 compares without, __pgP.z = 1 shows probe light only
+    }
+    this.giProbes.setLightState(this.lightState);
+    this.giProbes.update(this.camera.position, Math.min(dt, 0.25));
+    // walk-in rooms inside a baked zone: the probes carry the daylight through their wells and doors
+    const now = performance.now();
+    if (now - this.giOpenAt > 1000) {
+      this.giOpenAt = now;
+      const g = this.giProbes;
+      setWalkinOpeningScale((x, z) => g.covers(x, z), 1 - pgParams.y);
+    }
+  }
+  /**
+   * ?bakegi=kaya,sbr3:40-80&gistates=day,night&gispp=64&gibounces=4: path-trace the listed GI zones
+   * (gi/giZones.ts; ":i0-i1" bakes only that stretch of probes along the zone). Each zone is visited
+   * (the player is moved there so rooms and detail build), then baked once per light state. Results
+   * land on window.__giOut as base64 .bin files; window.__giDone is set at the end (scripts/bake-gi.mjs).
+   */
+  private async bakeGiProbes(query = location.search) {
+    const q = new URLSearchParams(query);
+    (window as any).__giRebake = (qs: string) => this.bakeGiProbes(qs); // dev: bake again without a reload
+    (window as any).__giDone = false;
+    const log = (s: string) => console.log('[gibake] ' + s);
+    const W = window as any;
+    W.__giOut = {};
+    W.__giStats = [];
+    try {
+      const [{ bakeZoneProbes }, { GI_ZONES }, { encodeGrid }] = await Promise.all([
+        import('./gi/giProbeBake'),
+        import('./gi/giZones'),
+        import('./gi/giFormat'),
+      ]);
+      const states = (q.get('gistates') ?? 'day,night').split(',') as ('day' | 'night')[];
+      const spp = Number(q.get('gispp') ?? 64), bounces = Number(q.get('gibounces') ?? 4), dspp = Number(q.get('gidepth') ?? 4);
+      const tile = Number(q.get('gitile') ?? 8);
+      for (const item of (q.get('bakegi') ?? '').split(',').filter(Boolean)) {
+        const [id, range] = item.split(':');
+        const zone = GI_ZONES.find((z) => z.id === id);
+        if (!zone) { log(`unknown zone ${id}`); continue; }
+        const clip = range ? (range.split('-').map(Number) as [number, number]) : undefined;
+        // go there: lazy rooms, LOD and detail build round the player
+        const i0 = clip ? clip[0] : 0, i1 = clip ? clip[1] : zone.len / zone.step;
+        const um = ((i0 + i1) / 2) * zone.step, vm = zone.wid / 2;
+        this.playerPos.set(zone.ox + zone.ux * um - zone.uz * vm, 0.12, zone.oz + zone.uz * um + zone.ux * vm);
+        await new Promise((r) => setTimeout(r, Number(q.get('giwait') ?? 12000)));
+        for (const state of states) {
+          this.setTimeOfDay(state);
+          await new Promise((r) => setTimeout(r, 2500));
+          const night = state === 'night';
+          const warm = new THREE.Color('#ffd3a4'), led = new THREE.Color('#fff0dc');
+          const { grid, stats } = await withWalkinSkyGlow(night, () => bakeZoneProbes(
+            {
+              renderer: this.renderer,
+              scene: this.scene,
+              sun: this.sunLight,
+              envIntensity: this.scene.environmentIntensity ?? DAY_ENV,
+              night,
+              // also the hall's daylight shafts and the stalls' steam (fake volumetrics: solid to a tracer)
+              exclude: (o) => this.waoExclude(o) || /^(hallShaft|steam|smoke|haze)/i.test(o.name),
+              log,
+              addLights: (target, c, radius) => {
+                let n = 0;
+                const near = (x: number, y: number, z: number) => Math.hypot(x - c.x, y - c.y, z - c.z) < radius;
+                // the room lamps the walk-in shader draws (they are no scene lights)
+                const lamps = walkinLampLights(night, c, radius);
+                if (lamps.length) target.add(...lamps);
+                n += lamps.length / 2;
+                // the Maxwell hall's tube rows, stall tubes and lightboxes (shader-only in the game)
+                const hall = hallLightsForBake(night, c, radius);
+                if (hall.length) target.add(...hall);
+                n += hall.length / 2;
+                if (!night) return n;
+                // street lamps and five-foot-way tubes, which the game draws as light pools (worldAO.ts):
+                // the pool's irradiance straight below is pi * power, so a lamp of pi * power * h^2 candela
+                for (const l of lampLights) {
+                  if (!near(l.x, l.h, l.z)) continue;
+                  const s = new THREE.SpotLight(l.warm ? warm : led, Math.PI * (l.warm ? 0.8 : 0.95) * l.h * l.h, 0, 1.2, 0.8, 2);
+                  s.position.set(l.x, l.h, l.z);
+                  s.target.position.set(l.x, 0, l.z);
+                  target.add(s, s.target);
+                  n++;
+                }
+                for (const l of ffwLights) {
+                  if (!near(l.x, l.h, l.z)) continue;
+                  const p = new THREE.PointLight(led, Math.PI * l.power * 1.45 * l.h * l.h * 0.5, 0, 2);
+                  p.position.set(l.x, l.h, l.z);
+                  target.add(p);
+                  n++;
+                }
+                return n;
+              },
+            },
+            zone,
+            { spp, bounces, clip, depthSpp: dspp, tile }
+          ));
+          const bin = new Uint8Array(encodeGrid(grid));
+          let s = '';
+          for (let i = 0; i < bin.length; i += 0x8000) s += String.fromCharCode(...bin.subarray(i, i + 0x8000));
+          W.__giOut[`${zone.id}_${state}`] = btoa(s);
+          W.__giStats.push(stats);
+        }
+      }
+    } catch (err) {
+      log('failed: ' + String((err as Error)?.stack ?? err));
+      W.__giError = String(err);
+    }
+    W.__giDone = true;
+  }
   /** ?bakegi: path-trace the irradiance volumes (giBake.ts); results land on window.__giBake. */
   private async bakeGiVolumes() {
     const { bakeGI } = await import('./giBake');
@@ -7895,6 +8016,7 @@ export class GameEngine {
     shopRooms.update(this.camera.position, dt);
     heroShopfronts.setTier(this.quality.tier);
     heroShopfronts.update(this.camera.position, this.timeOfDay === 'night');
+    if (BAKED_GI_ON) this.updateBakedGi(rawDt);
     this.updateVehicle(dt);
     this.updateEntry(dt, now);
     this.updateAmbient(dt, elapsed);
@@ -8009,9 +8131,11 @@ export class GameEngine {
         exclude: () => [this.skyDome.mesh],
         renderFrame: () => this.pipeline.render(this.clock.elapsedTime),
         night: () => this.timeOfDay === 'night',
+        extraLights: (c, r) => walkinLampLights(this.timeOfDay === 'night', c, r),
         grade: () => this.pipeline.gradePass.uniforms,
       });
-      return this.photo.enter();
+      const photo = this.photo;
+      return withWalkinSkyGlow(this.timeOfDay === 'night', () => photo.enter());
     });
   }
 

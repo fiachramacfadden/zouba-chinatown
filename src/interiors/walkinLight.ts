@@ -92,7 +92,7 @@ function setState(l: Live, night: boolean) {
   (l.U.uWlOpenC.value as THREE.Vector3[]).forEach((v, i) => {
     const o = s.openings[i];
     if (!o) return void v.set(0, 0, 0);
-    const c = night ? o.nightColor : o.dayColor, p = night ? o.night : o.day;
+    const c = night ? o.nightColor : o.dayColor, p = (night ? o.night : o.day) * (openScale.get(l) ?? 1);
     v.set(c[0] * p, c[1] * p, c[2] * p);
   });
 }
@@ -360,3 +360,79 @@ export function adoptWalkinLight(obj: THREE.Object3D, roomRoot: THREE.Object3D):
   return lastTod === 'night' ? s.ambientNight : s.ambientDay;
 }
 
+/**
+ * The built rooms' lamps in world space, for the baked-GI tracer (gi/giProbeBake.ts): position, the
+ * strength the room shader gives them (irradiance straight below at 1 m, so a light of that many
+ * candela) and the beam exponent.
+ */
+export function walkinLampsWorld(night: boolean) {
+  const out: { pos: THREE.Vector3; color: THREE.Color; power: number; beam: number }[] = [];
+  for (const l of live) {
+    const m = new THREE.Matrix4().copy(l.U.uWlInv.value as THREE.Matrix4).invert();
+    const k = night ? 1 : l.spec.lampsDay;
+    for (const lamp of l.spec.lamps) {
+      out.push({ pos: new THREE.Vector3(lamp.x, lamp.y, lamp.z).applyMatrix4(m), color: new THREE.Color(...lamp.color), power: lamp.power * k, beam: lamp.beam });
+    }
+  }
+  return out;
+}
+
+/**
+ * Daylight-opening strength per room (1 = as designed). Where a baked GI zone covers a room the
+ * probes already carry the sky that comes through its well and door, so the opening term steps aside.
+ */
+const openScale = new WeakMap<Live, number>();
+export function setWalkinOpeningScale(inside: (x: number, z: number) => boolean, k: number) {
+  for (const l of live) {
+    const m = new THREE.Matrix4().copy(l.U.uWlInv.value as THREE.Matrix4).invert();
+    const c = new THREE.Vector3(l.spec.width / 2, 1, l.spec.depth / 2).applyMatrix4(m);
+    const s = inside(c.x, c.z) ? k : 1;
+    if (openScale.get(l) === s) continue;
+    openScale.set(l, s);
+    setState(l, lastTod === 'night');
+  }
+}
+
+/** The room lamps as scene lights of the same strength (spot lights aimed down, cone from the beam). */
+export function walkinLampLights(night: boolean, center: THREE.Vector3, radius: number) {
+  const out: THREE.Object3D[] = [];
+  for (const l of walkinLampsWorld(night)) {
+    if (l.pos.distanceTo(center) > radius) continue;
+    const s = new THREE.SpotLight(l.color, l.power, 0, l.beam > 0 ? Math.min(1.45, Math.acos(Math.pow(0.1, 1 / l.beam))) : 1.5, 1, 2);
+    s.position.copy(l.pos);
+    s.target.position.set(l.pos.x, l.pos.y - 1, l.pos.z);
+    out.push(s, s.target);
+  }
+  return out;
+}
+
+/**
+ * The room shader scales the light-well glazing's glow (surfaces above spec.skyAbove) by the time of
+ * day (0.7 by day, 0.02 at night); a path tracer reads the raw emissive. Apply the same factor to those
+ * materials while `fn` runs (the GI bake and photo mode gather), then put them back.
+ */
+export async function withWalkinSkyGlow<T>(night: boolean, fn: () => Promise<T> | T): Promise<T> {
+  const saved = new Map<THREE.MeshStandardMaterial, number>();
+  const k = night ? 0.02 : 0.7;
+  const box = new THREE.Box3();
+  for (const l of live) {
+    if (!l.spec.skyAbove) continue;
+    l.root.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(l.U.uWlInv.value as THREE.Matrix4);
+    l.root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      const mat = m.material as THREE.MeshStandardMaterial;
+      if (!m.isMesh || !mat || Array.isArray(mat) || !(mat.emissiveIntensity > 0) || saved.has(mat)) return;
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      box.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
+      if (box.min.y < l.spec.skyAbove) return;
+      saved.set(mat, mat.emissiveIntensity);
+      mat.emissiveIntensity *= k;
+    });
+  }
+  try {
+    return await fn();
+  } finally {
+    saved.forEach((v, mat) => (mat.emissiveIntensity = v));
+  }
+}

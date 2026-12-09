@@ -20,7 +20,7 @@ function precompress(): Plugin {
       outDir = path.resolve(c.root, c.build.outDir);
     },
     closeBundle() {
-      const exts = /\.(js|mjs|css|html|json|svg|hdr|glb|wasm|txt)$/;
+      const exts = /\.(js|mjs|css|html|json|svg|hdr|glb|wasm|txt|bin)$/;
       const walk = (dir: string): string[] =>
         fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
           const p = path.join(dir, e.name);
