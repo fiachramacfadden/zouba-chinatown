@@ -14,6 +14,24 @@ const jobs = new Map<number, Pending & { worker: number }>();
 const inFlight = new Set<Promise<void>>();
 let nextId = 1;
 let broken = typeof Worker === 'undefined';
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Each worker keeps its own JS heap and the buffers of its last bake (about 85 MB apiece in Safari).
+ * Bakes come in bursts (loading, the first police car), so once the queue has been empty for a few
+ * seconds the workers are ended; the next bake starts fresh ones.
+ */
+const IDLE_MS = 4000;
+function endWorkersWhenIdle() {
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    idleTimer = null;
+    if (jobs.size) return;
+    for (const w of workers) w.terminate();
+    workers.length = 0;
+    load.length = 0;
+  }, IDLE_MS);
+}
 
 function fill(tex: BakedTextures, a: BakedArrays) {
   (tex.map.image.data as Uint8ClampedArray).set(a.col);
@@ -51,6 +69,7 @@ function worker(): number {
         if (!j) return;
         jobs.delete(e.data.id);
         load[j.worker]--;
+        if (!jobs.size) endWorkersWhenIdle();
         if (e.data.out) {
           fill(j.tex, e.data.out);
           j.resolve();
@@ -80,6 +99,10 @@ function bakeAsync(style: ModelStyle, inp: BakeInput): BakedTextures | null {
   inFlight.add(done);
   done.then(() => inFlight.delete(done));
   try {
+    if (idleTimer) {
+      clearTimeout(idleTimer);
+      idleTimer = null;
+    }
     const wi = worker();
     const id = nextId++;
     jobs.set(id, { inp, tex, resolve, worker: wi });
