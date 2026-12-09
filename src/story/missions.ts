@@ -53,7 +53,7 @@ const L = (who: string, hz: string, py: string, en: string, showEn = true): Line
 /** a line in English, with the odd known or taught word in it */
 const E = (who: string, en: string): Line => ({ who, hz: '', py: '', en });
 const HL = '红乐';
-const HL_PHONE = '红乐 · phone';
+const HL_PHONE = '红乐 · Alice Hong (phone)';
 const HL_RADIO = '红乐 · radio';
 const NPC = 'npc-hongle';
 const HER: Anchor = { spot: NPC };
@@ -110,7 +110,7 @@ async function pullUp(ctx: MissionCtx, text: string) {
 export const FICTION_NOTICE: MissionNotice = {
   title: 'This is a work of fiction and parody.',
   body: [
-    '红乐, Megaswee Pte Ltd, and every person, company, deal, crate and air fryer in this story are invented. The story does not depict real events, real companies or real people, and it makes no claim about anyone’s conduct. Any resemblance to real persons or businesses is coincidental, and any resemblance to the news is satire.',
+    '红乐 (Alice Hong), Megaswee Pte Ltd, and every person, company, deal, crate and air fryer in this story are invented. The story does not depict real events, real companies or real people, and it makes no claim about anyone’s conduct. Any resemblance to real persons or businesses is coincidental, and any resemblance to the news is satire.',
     'The streets are real; the spies are not. Please do not try to buy ten thousand air fryers.',
   ],
   cn: '本故事纯属虚构，是一部讽刺喜剧。人物、公司和事件都是编的。',
@@ -122,10 +122,10 @@ export const FICTION_NOTICE: MissionNotice = {
 // while she talks, and hand the guard at the car-park barrier the right card.
 const S1 = {
   meet: {
-    teach: ['ninhao', 'mingpian'],
+    teach: ['ninhao', 'mingpian', 'hongle'],
     lines: [
       L(HL, '您好。', 'nín hǎo.', 'Hello. (您好: the polite 你好.)'),
-      E(HL, 'I am 红乐, Megaswee. My 名片. Take it with both hands.'),
+      E(HL, 'I am 红乐. Alice Hong, in English. My 名片: both hands.'),
       E(HL, 'One hand? … Fine.'),
       E('', 'You give her yours: a used kopi receipt. She files it with perfect dignity.'),
       E(HL, 'I need a driver. Get a 车. 走!'),
@@ -143,7 +143,7 @@ const S1 = {
     lines: [
       E('Car-park guard', '您好! Card, please.'),
       E('Car-park guard', 'A kopi receipt? Ha. The 名片, please.'),
-      E('Car-park guard', 'Megaswee. Go in. Your boss choped the visitor bay with a tissue packet. Since March.'),
+      E('Car-park guard', 'Megaswee. Go in. Ms Hong choped the visitor bay with a tissue packet.'),
       E('Car-park guard', 'Wah, so polite!'),
     ],
   },
@@ -197,12 +197,12 @@ const m1: MissionDef = {
   title: 'The Business Card',
   blurb: 'A stranger in red wants a driver. Meet her at Amoy Street Food Centre.',
   glyph: '红',
-  giver: '红乐 Hóng Lè',
+  giver: '红乐 · Alice Hong',
   startSpot: NPC,
   radius: 5,
   needs: ['nihao', 'zaijian', 'diancai', 'zou', 'qu', 'che'],
   unlockHint: 'Learn 你好, 再见, 去 and 车, and order chicken rice (点菜)',
-  teach: ['ninhao', 'mingpian'],
+  teach: ['ninhao', 'mingpian', 'hongle'],
   uses: ['nihao', 'zou', 'qu', 'che', 'zaijian'],
   scenes: S1,
   reward: { cash: 60, face: 0.1, xp: 50, badge: 'xinghui' },
@@ -210,19 +210,30 @@ const m1: MissionDef = {
   asks: () => [choiceQuiz(c1Card())],
   async run(ctx) {
     const m = S1.meet.lines;
+    storyWorld.showCard(null);
     homeHongle();
     ctx.host.react(NPC, 'wave', 2500);
     // 1. she greets you: 您好 is taught on the spot, above her
     await ctx.line(m[0]);
     await ctx.teach('ninhao', HER);
-    // 2. the card: 名片 above her, and you take it with both hands
-    await ctx.teach('mingpian', HER);
+    // 2. the card: she holds it out between you (红乐 on the front), and you take it with both hands
+    const me = here(ctx);
+    const her = ctx.host.spotXZ(NPC) ?? me;
+    const cp = { x: her.x + (me.x - her.x) * 0.45, z: her.z + (me.z - her.z) * 0.45 };
+    storyWorld.showCard({ ...cp, y: ctx.host.groundY(cp.x, cp.z) + 1.6 }, faceTo(cp, me));
+    const onCard: Anchor = { x: cp.x, z: cp.z, h: 1.95 };
+    await ctx.teach('mingpian', onCard);
     await ctx.line(m[1]);
     ctx.objective('Take the 名片 with both hands: hold both Shift keys', null, '名片');
     const both = await bothHands(9000);
     ctx.objective('', null);
     if (both) ctx.bonus('Both hands', 10);
-    else await ctx.line(m[2]);
+    // turned over: "Alice Hong" on the back. Her two names, taught on the card (hold Q for the why)
+    storyWorld.flipCard();
+    await ctx.teach('hongle', onCard);
+    await ctx.sleep(1800);
+    storyWorld.showCard(null);
+    if (!both) await ctx.line(m[2]);
     await ctx.line(m[3]);
     await ctx.line(m[4]);
     // 3. a car, then her
@@ -449,7 +460,7 @@ const S3 = {
   reception: {
     teach: ['zhegebunengshuo'],
     lines: [
-      E('Receptionist', '您好! And what do you do?'),
+      E('Receptionist', '您好! Ms Hong’s new driver? What do you do?'),
       E('Receptionist', 'Wah. So mysterious. Go in.'),
       E('Receptionist', 'You sell… air? OK. Go in.'),
     ],
@@ -482,7 +493,7 @@ const m3: MissionDef = {
   title: 'The Office Party',
   blurb: 'Megaswee’s party in Swee Tower, Cecil Street. Bring the boxes up.',
   glyph: '便',
-  giver: '红乐 Hóng Lè',
+  giver: '红乐 · Alice Hong',
   startSpot: 'car-swee-van',
   radius: 4.5,
   needs: ['anhao'],
@@ -563,7 +574,7 @@ const S4 = {
   bakkwa: {
     teach: ['taiguile'],
     lines: [
-      E('Bak kwa uncle', 'Half a kilo for 红乐? Eighty dollars.'),
+      E('Bak kwa uncle', 'Half a kilo for Alice? Eighty dollars.'),
       E('Bak kwa uncle', 'Aiyoh. Forty, can or not?'),
       E('', 'Eighty it is. 红乐 calls it daylight robbery and eats a slice anyway.'),
       E('Bak kwa uncle', 'So much air fryer… What does she really make?'),
@@ -613,7 +624,7 @@ const m4: MissionDef = {
   title: 'The Fee',
   blurb: '红乐 has “collections” to do and a fee to agree. Pick her up.',
   glyph: '万',
-  giver: '红乐 Hóng Lè',
+  giver: '红乐 · Alice Hong',
   startSpot: NPC,
   radius: 5,
   needs: ['bufangbian', 'duoshaoqian'],
@@ -918,7 +929,7 @@ const m6: MissionDef = {
   title: 'The Server Room',
   blurb: 'Swee DC1, an unmarked loading bay. Get in, find the room, get out.',
   glyph: '机',
-  giver: '红乐 Hóng Lè',
+  giver: '红乐 · Alice Hong',
   startSpot: 'story-dc1-door',
   radius: 4,
   needs: ['jieche'],

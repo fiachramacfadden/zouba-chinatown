@@ -205,6 +205,7 @@ export const MEGASWEE: InteriorDef = {
       sky: paint(atlas, 1024, 200, skyline),
       board: paint(atlas, 420, 260, whiteboard),
       name: paint(atlas, 600, 120, plaque('MEGASWEE PTE LTD', '#08-08 · SWEE TOWER')),
+      boss: paint(atlas, 360, 90, plaque('ALICE HONG', 'FOUNDER & CEO')),
       lift: paint(atlas, 240, 80, plaque('LIFT', '', '#2b2f33')),
       sales: paint(atlas, 260, 70, plaque('HEAD OF SALES', '', '#f4efe4', '#3b2a1e')),
       poster: paint(atlas, 360, 504, catPoster),
@@ -249,6 +250,7 @@ export const MEGASWEE: InteriorDef = {
     b.slab({ color: '#cf4a26', roughness: 0.45 }, 8.8, 0, 9.6, W - WT, 1.05, 10.3);
     b.slab(M.whiteTop, 8.75, 1.05, 9.55, W - WT, 1.09, 10.35);
     b.panel(ATLAS, 5.2, 2.2, D - WT - 0.02, 2.6, 0.52, Math.PI, R.name);
+    b.panel(ATLAS, 5.2, 1.62, D - WT - 0.02, 1.2, 0.3, Math.PI, R.boss);
     b.box(M.steel, W - 1.6, 0, D - WT - 0.04, 1.2, 2.2, 0.06);
     b.box(M.black, W - 1.6, 0, D - WT - 0.08, 0.02, 2.2, 0.02);
     b.panel(ATLAS, W - 1.6, 2.45, D - WT - 0.02, 0.72, 0.24, Math.PI, R.lift);

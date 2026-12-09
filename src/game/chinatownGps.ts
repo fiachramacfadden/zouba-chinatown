@@ -411,7 +411,7 @@ export const CHINATOWN_SPOTS: ChinatownSpot[] = [
     // Megaswee's founder, at Amoy Street Food Centre (her "office canteen"). An original character.
     id: 'npc-hongle',
     kind: 'npc',
-    name: 'Hong Le (Megaswee)',
+    name: 'Alice Hong (Megaswee)',
     cnName: '红乐 · 红姐',
     ...localXZToGps(-242.5, -131.0),
     heading: 0.2,
