@@ -20,7 +20,7 @@ import {
   pass, mrt, output, normalView, velocity, diffuseColor, metalness, roughness, packNormalToRGB, unpackRGBToNormal, sample,
   vec2, vec3, vec4, float, uniform, uv, screenUV, length, dot, smoothstep, mix, clamp, sqrt, fract, renderOutput, Fn,
   atan, asin, max, pow, normalize, positionWorld, cameraPosition, texture, select, time, screenCoordinate,
-  Discard, dFdx, dFdy, mx_noise_float, abs, min as tslMin,
+  Discard, dFdx, dFdy, mx_noise_float, abs, min as tslMin, convertToTexture,
 } from 'three/tsl';
 import { ports, type Port } from './ports';
 import { traa } from 'three/examples/jsm/tsl/display/TRAANode.js';
@@ -116,7 +116,12 @@ export class WebGPUPipeline {
   readonly isWebGPU = true;
   quality: GfxQuality = 'medium';
   tone: ToneCurve = 'neutral';
-  ssrOn = true;
+  /**
+   * Screen-space reflections on high. Off by default: with three 0.187's SSRNode in this graph the whole frame went
+   * black (no error: most likely NaN from the reflection pass carried through the TRAA history), seen on
+   * SwiftShader. ?ssr=1 turns it on for testing on a real GPU.
+   */
+  ssrOn = typeof location !== 'undefined' && new URLSearchParams(location.search).get('ssr') === '1';
   aaMode: 'traa' | 'spatial' = 'traa';
   /** the engine reads .lum for eye adaptation; 0 = no reading (the engine falls back to its roof estimate) */
   readonly meterPass = { lum: 0, every: 6 };
@@ -245,7 +250,7 @@ export class WebGPUPipeline {
         const diff = scenePass.getTextureNode('diffuseColor');
         lit = vec4(color.rgb.mul(gi.a).add(diff.rgb.mul(gi.rgb)), color.a);
         if (this.ssrOn) {
-          const refl: any = ssr(lit, depth, sceneNormal, { metalnessNode: nTex.a, roughnessNode: diff.a, camera: cam, reflectNonMetals: true } as never);
+          const refl: any = ssr(convertToTexture(lit), depth, sceneNormal, { metalnessNode: nTex.a, roughnessNode: diff.a, camera: cam, reflectNonMetals: true } as never);
           refl.maxDistance.value = 45;
           refl.thickness.value = 0.25;
           refl.resolutionScale = 0.5;
