@@ -225,7 +225,7 @@ if ( zbRoomS.x > 0.0 ) {
     reflectedLight.directDiffuse *= zbRs;
     reflectedLight.directSpecular *= zbRs;
     reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * zbRk + zbRg * zbRoomA.rgb * zbRoomTint * mix( ( 1.0 + ( zbRoomZ.y - 1.0 ) * 0.4 ) * ( 0.38 + 0.62 * clamp( zbRn.y * 0.85 + 0.4, 0.0, 1.0 ) ), 0.62 + 0.38 * zbRn.y, zbRoomOwn ) * zbRoomOcc * material.diffuseColor * RECIPROCAL_PI;
-    reflectedLight.indirectSpecular = reflectedLight.indirectSpecular * zbRk + zbRg * zbRoomA.rgb * 0.3 * zbRoomOcc * ( 1.0 - material.roughness ) * material.specularColor;
+    reflectedLight.indirectSpecular = reflectedLight.indirectSpecular * mix( 1.0, zbRoomA.w, zbRin ) + zbRg * zbRoomA.rgb * 0.3 * zbRoomOcc * ( 1.0 - material.roughness ) * material.specularColor;
     // People and loose things: a key light from overhead and the open front (the lamps above the tables and the
     // daylight through the shopfront), so they are modelled like the room around them, not lit flat
     if ( zbRoomOwn < 0.5 ) {

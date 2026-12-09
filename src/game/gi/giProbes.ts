@@ -172,7 +172,8 @@ if ( zbPgP.x > 0.0 ) {
     float zbPgDl = dot( material.diffuseColor, zbL );
     if ( zbPgDl > 0.02 ) {
       float zbPgO = clamp( dot( zbPgE, zbL ) * zbPgDl * RECIPROCAL_PI / max( dot( zbPgD0, zbL ), 1e-5 ), 0.0, 1.0 );
-      reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, zbPgS0 * zbPgO, zbPgW );
+      // only ever darker than the estimate: lamps raise the irradiance but are not in the sky map
+      reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, min( reflectedLight.indirectSpecular, zbPgS0 * zbPgO ), zbPgW );
     }
     reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, zbPgD, zbPgW );
     if ( zbPgP.z > 0.5 ) { reflectedLight.directDiffuse *= 0.0; reflectedLight.directSpecular *= 0.0; reflectedLight.indirectSpecular *= 0.0; }
@@ -302,7 +303,6 @@ export class GiProbeSystem {
     for (const { z } of near) {
       if (this.res.some((r) => r.zone.id === z.id) || this.loading.has(z.id) || this.failed.has(z.id)) continue;
       void this.load(z);
-      break; // one at a time
     }
   }
 

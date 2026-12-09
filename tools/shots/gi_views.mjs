@@ -4,14 +4,14 @@
 //   <view>_gi.png     the live game with ?gi=baked
 //   <view>_photo.png  path-traced photo mode (taken from the ?gi=off page)
 // plus <view>_gionly.png (probe light alone: __pgP.z = 1) and stats.json (frame times, GI memory).
-// GFX=low|medium|high (default high). PHOTO_OPTS='{"scale":0.5}' passes photo-mode tuning (window.__photoOpts). Needs public/gi/*.bin in the build (dist/gi).
+// ONLY=view,view limits the views. GFX=low|medium|high (default high). PHOTO_OPTS='{"scale":0.5}' passes photo-mode tuning (window.__photoOpts). Needs public/gi/*.bin in the build (dist/gi).
 import { CHROME, ANGLE, url } from '../lib/env.mjs';
 import puppeteer from 'puppeteer-core';
 import fs from 'fs';
 import path from 'path';
 const [, , outDir, viewsFile, photoSamples] = process.argv;
 const HERE = path.dirname(new URL(import.meta.url).pathname);
-const views = JSON.parse(fs.readFileSync(viewsFile || path.join(HERE, 'views.gi.json'), 'utf8'));
+const views = JSON.parse(fs.readFileSync(viewsFile || path.join(HERE, 'views.gi.json'), 'utf8')).filter((v) => !process.env.ONLY || process.env.ONLY.split(',').includes(v.n));
 const SPP = Number(photoSamples || 64);
 fs.mkdirSync(outDir, { recursive: true });
 const stats = {};
@@ -45,6 +45,9 @@ async function session(mode) {
     }, v);
     await sleep(v.wait ?? 15000);
     if (mode === 'gi') {
+      // zones stream in over a few frames (slow ones on software GL): wait until they are bound and faded in
+      await p.waitForFunction((n) => window.__giProbes && window.__giProbes.stats.zones.length >= n, { timeout: 180000, polling: 1000 }, v.zones ?? 1).catch(() => console.log(v.n, 'zones not all bound'));
+      await sleep(8000);
       const st = await p.evaluate(() => window.__giProbes && { ...window.__giProbes.stats, tier: window.__giProbes.tier });
       stats[v.n] = { ...(stats[v.n] || {}), gi: st };
       console.log(v.n, 'gi', JSON.stringify(st));
@@ -59,7 +62,8 @@ async function session(mode) {
     } else if (SPP > 0) {
       const t0 = Date.now();
       await p.evaluate((o) => { if (o) window.__photoOpts = JSON.parse(o); window.__zb.photoMode(true); }, process.env.PHOTO_OPTS || '');
-      await p.waitForFunction((n) => { const ph = window.__zb.photo; return ph && ph.stats && ph.stats.samples >= n; }, { timeout: 0, polling: 2000 }, SPP);
+      await sleep(3000); // let the previous view's stats go
+      await p.waitForFunction((n) => { const ph = window.__zb.photo; return ph && ph.phase === 'tracing' && ph.stats && ph.stats.samples >= n; }, { timeout: 0, polling: 2000 }, SPP);
       await sleep(1000);
       await p.screenshot({ path: path.join(outDir, `${v.n}_photo.png`) });
       const ps = await p.evaluate(() => window.__zb.photo.stats);
