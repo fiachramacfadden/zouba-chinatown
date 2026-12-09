@@ -196,3 +196,7 @@ Opt-in (`?heroTemple=1`). Geometry, sculpture (the lions), materials and the tex
 ## Hero shophouse (src/game/facades/hero)
 
 No third-party assets. Geometry, textures and shaders are written in code. The front of 71 Pagoda Street was measured from one photograph that is looked at only and is not in the repository: Commons "Singapore (SG), China Town, Pagoda Street -- 2019 -- 4505.jpg" by Dietmar Rabich (CC BY-SA 4.0). All references are listed in `docs/facades/REFS.md`.
+
+## Hero food (src/game/food/hero/*)
+- The close-up kaya toast set (toast, kaya, butter, soft-boiled eggs, soy, cup, saucer, glass mug, coffee, spoon, marble top, receipt, tissue pack) is procedural and original to ZǒuBa: geometry and every texture are made in code. The shop name and the prints are invented; no real brand appears.
+- Reference photos (Wikimedia Commons, studied only; crops appear in the review sheets under docs/food/shots/hero/ with file name, date and licence): see "Hero food" in public/data/open/SOURCES.md and `set6/kaya/SOURCES.txt` on the look-only reference branch.

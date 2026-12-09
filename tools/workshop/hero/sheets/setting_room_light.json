@@ -1,0 +1,42 @@
+{
+  "title": "Hero food 7: the set under three lights",
+  "rows": [
+    {
+      "label": "Kopitiam room light (two twin-tube fluorescent battens overhead, daylight from the open shopfront to the five-foot way at the left) and the neutral food-photography light (softbox back left, white card front right) used for judging the objects.",
+      "cells": [
+        {
+          "img": "setting/set.png",
+          "cap": "RENDER, kopitiam room light, review renderer"
+        },
+        {
+          "img": "setting/set-photo.png",
+          "cap": "RENDER, neutral food-photography light, review renderer"
+        }
+      ]
+    },
+    {
+      "label": "The game's lighting: one real-time frame through RenderPipeline (high tier: screen-space AO, bloom, Khronos neutral tone curve, grade), the room as an environment map and one shadowed light per lamp; beside a photograph taken under kopitiam light.",
+      "cells": [
+        {
+          "img": "setting/set-rt.png",
+          "cap": "RENDER, one real-time frame, the game's post chain"
+        },
+        {
+          "ref": "set6/kaya/Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg",
+          "cap": "PHOTOGRAPH under coffee-shop light: Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg, 2026-10-05, CC BY-SA 4.0 (Commons)"
+        }
+      ]
+    }
+  ],
+  "numbers": [
+    "Kopitiam rig: battens 1.2 m x 9 cm at 1.6 m above the table (cool white, slightly green), shopfront opening 3 m x 1.9 m at 3.4 m, cream walls and white ceiling as a dome; white balance set on the tubes.",
+    "Review renderer: per frame 3 shadowed lights on the emitters and 3 on the dome, every third frame 3 from below for the table's bounce; {setting/set/spp} frames; lens radius 1.8 mm (a phone's main camera).",
+    "Exposure is set per rig so that the white plate sits just under clipping, as a phone exposes it."
+  ],
+  "differs": [
+    "The room is a model, not the room: the photograph's light has a dozen sources (tubes, signs, the street, a neighbour's shirt) and every glossy thing reflects them. The render's reflections are three rectangles and a gradient.",
+    "The real-time frame: shadows are single-light shadows; with no bounce from the table the sides of the toast and the cup fall too dark while the marble sits near clipping. It needs its own tuning inside the actual room, which this branch has not done.",
+    "No colour bounces between objects in any of the three (see the setting sheet).",
+    "The game's walk-in rooms light their furniture in their own shader (walkinLight.ts), not with scene lights; the hero food uses scene lights and the scene's environment, so in the real room it must be given matching lights by the host. Not done here."
+  ]
+}

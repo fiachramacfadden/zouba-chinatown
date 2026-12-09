@@ -1,0 +1,80 @@
+{
+ "kaya_toast": {
+  "plate": {
+   "file": "set6/kaya/Kaya_toast_on_a_plate.jpg",
+   "date": "2020-10-18",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Kaya_toast_on_a_plate.jpg"
+  }
+ },
+ "eggs": {
+  "bowl": {
+   "file": "set6/kaya/Ya_Kun_Koya_toast,_eggs_and_coffee.jpg",
+   "crop": [
+    290,
+    205,
+    740,
+    542
+   ]
+  },
+  "close": {
+   "file": "set6/kaya/Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg",
+   "crop": [
+    770,
+    150,
+    1280,
+    532
+   ]
+  }
+ },
+ "kopi_cup": {
+  "side": {
+   "file": "set6/kaya/Kopi.jpg"
+  },
+  "above": {
+   "file": "set6/kaya/Ya_Kun_Koya_toast,_eggs_and_coffee.jpg",
+   "crop": [
+    0,
+    100,
+    330,
+    348
+   ]
+  },
+  "top": {
+   "file": "set6/kaya/Ya_Kun_Koya_toast,_eggs_and_coffee.jpg",
+   "crop": [
+    0,
+    100,
+    330,
+    320
+   ]
+  }
+ },
+ "kopi_glass": {
+  "pair": {
+   "file": "set6/kaya/Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg",
+   "crop": [
+    0,
+    0,
+    800,
+    533
+   ]
+  }
+ },
+ "setting": {
+  "set": {
+   "file": "set6/kaya/Ya_Kun_Koya_toast,_eggs_and_coffee.jpg"
+  }
+ },
+ "table_top": {
+  "top": {
+   "file": "set6/kaya/Stainless_Steel_Kopi_Pot_(2).jpg",
+   "crop": [
+    0,
+    1100,
+    1280,
+    1707
+   ]
+  }
+ }
+}

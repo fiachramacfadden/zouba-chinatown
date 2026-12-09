@@ -463,3 +463,7 @@ The sign faces themselves (lettering, lacquer, gilding, paint, acrylic) are pain
 | Paints of nos. 69, 73 and 75 Pagoda Street (`units/pagodaRow.ts`) | read from the same photograph (4505) | CC BY-SA 4.0 (look-only) | their dimensions are no. 71's; shop names invented |
 | Cable bundles on the beam, grime on piers, floodlight shape | looked at on Commons "Singapore (SG), China Town, Smith Street -- 2019 -- 4521.jpg" (2019-11-04, CC BY-SA 4.0), "Five foot way in Chinatown, Singapore - 20121017.jpg" (CC BY 2.0) and photograph 4505 | look-only | per-file sources in `set7/street/SOURCES.txt` on the reference branch; listed in `docs/facades/REFS.md` |
 | Where nos. 69, 73, 75 stand for the street switch | OpenStreetMap address points already in `pois.json`, and one plot pitch from no. 71 | ODbL (already listed above) | could be one plot out |
+
+## Hero food (src/game/food/hero)
+
+Every surface of the close-up kaya toast set (bread, kaya, butter, eggs, soy, cup and saucer print, coffee, glass, marble, receipt, tissue pack) is made in code at run time; no third-party image, model or texture is used. Reference photographs were looked at only (branch `refs-lookonly`, `set6/kaya/SOURCES.txt`); crops of them appear in the review sheets under `docs/food/shots/hero/` beside the renders, each captioned with its file name, date and licence (CC BY 2.0, CC BY 4.0, CC BY-SA 4.0, CC0, Wikimedia Commons). The receipt and tissue pack carry invented text and no real brand.

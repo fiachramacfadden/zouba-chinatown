@@ -1,0 +1,274 @@
+{
+ "slab": {
+  "close": {
+   "pos": [
+    0.09,
+    0.14,
+    0.16
+   ],
+   "target": [
+    -0.02,
+    0.005,
+    0.0
+   ],
+   "fovH": 38,
+   "lens": 1.8,
+   "rig": "photo"
+  }
+ },
+ "kaya_toast": {
+  "plate": {
+   "az": -6,
+   "el": 36,
+   "fill": 1.06,
+   "shift": [
+    0.0,
+    0.03
+   ],
+   "focusBias": -0.02,
+   "fovH": 57,
+   "lens": 1.8,
+   "rig": "window",
+   "w": 1200,
+   "h": 1200,
+   "spp": 64
+  },
+  "macro": {
+   "az": -14,
+   "el": 24,
+   "fill": 1.9,
+   "shift": [
+    0.2,
+    -0.03
+   ],
+   "focusBias": -0.035,
+   "fovH": 44,
+   "lens": 1.2,
+   "rig": "window",
+   "w": 1200,
+   "h": 960,
+   "spp": 48
+  },
+  "bars": {
+   "az": 0,
+   "el": 52,
+   "fill": 0.9,
+   "fovH": 44,
+   "lens": 1.8,
+   "rig": "kopitiam",
+   "w": 1200,
+   "h": 1070,
+   "spp": 48
+  }
+ },
+ "eggs": {
+  "bowl": {
+   "az": 4,
+   "el": 47,
+   "fill": 0.84,
+   "shift": [
+    0.0,
+    -0.02
+   ],
+   "fovH": 46,
+   "lens": 1.4,
+   "rig": "kopitiam",
+   "w": 1200,
+   "h": 900,
+   "spp": 64
+  },
+  "close": {
+   "az": -14,
+   "el": 38,
+   "fill": 1.1,
+   "shift": [
+    0.0,
+    -0.02
+   ],
+   "fovH": 44,
+   "lens": 1.8,
+   "rig": "window",
+   "w": 1200,
+   "h": 900,
+   "spp": 48
+  },
+  "table": {
+   "az": 20,
+   "el": 32,
+   "fill": 0.44,
+   "shift": [
+    0.12,
+    0.0
+   ],
+   "fovH": 50,
+   "lens": 1.8,
+   "rig": "kopitiam",
+   "w": 1200,
+   "h": 800,
+   "spp": 64
+  }
+ },
+ "spoon": {
+  "top": {
+   "az": 10,
+   "el": 55,
+   "fill": 0.9,
+   "fovH": 40,
+   "lens": 1.4,
+   "rig": "kopitiam",
+   "w": 1000,
+   "h": 500,
+   "spp": 24
+  },
+  "side": {
+   "az": 0,
+   "el": 8,
+   "fill": 0.9,
+   "fovH": 40,
+   "lens": 1.0,
+   "rig": "kopitiam",
+   "w": 1000,
+   "h": 400,
+   "spp": 24
+  }
+ },
+ "kopi_cup": {
+  "side": {
+   "az": 8,
+   "el": 14,
+   "fill": 0.8,
+   "shift": [
+    0.0,
+    0.0
+   ],
+   "fovH": 26,
+   "lens": 7.0,
+   "focusBias": -0.03,
+   "rig": "kopitiam",
+   "w": 1200,
+   "h": 800,
+   "spp": 64
+  },
+  "above": {
+   "az": 20,
+   "el": 50,
+   "fill": 0.66,
+   "fovH": 46,
+   "lens": 1.8,
+   "rig": "kopitiam",
+   "w": 1200,
+   "h": 900,
+   "spp": 64
+  },
+  "top": {
+   "az": -25,
+   "el": 38,
+   "fill": 1.25,
+   "shift": [
+    -0.05,
+    -0.12
+   ],
+   "fovH": 40,
+   "lens": 1.6,
+   "rig": "kopitiam",
+   "w": 1200,
+   "h": 800,
+   "spp": 64
+  }
+ },
+ "kopi_glass": {
+  "pair": {
+   "az": 0,
+   "el": 30,
+   "fill": 0.88,
+   "shift": [
+    0.0,
+    -0.04
+   ],
+   "fovH": 50,
+   "lens": 1.8,
+   "rig": "kopitiam",
+   "w": 1200,
+   "h": 800,
+   "spp": 64
+  },
+  "sweat": {
+   "az": -30,
+   "el": 12,
+   "fill": 1.5,
+   "shift": [
+    0.25,
+    0.0
+   ],
+   "fovH": 36,
+   "lens": 2.5,
+   "rig": "kopitiam",
+   "w": 1200,
+   "h": 800,
+   "spp": 64
+  }
+ },
+ "table_top": {
+  "top": {
+   "az": 10,
+   "el": 42,
+   "fill": 0.72,
+   "fovH": 50,
+   "lens": 1.8,
+   "rig": "kopitiam",
+   "w": 1200,
+   "h": 800,
+   "spp": 64
+  },
+  "low": {
+   "az": -25,
+   "el": 14,
+   "fill": 0.9,
+   "fovH": 40,
+   "lens": 2.5,
+   "rig": "kopitiam",
+   "w": 1200,
+   "h": 700,
+   "spp": 64
+  }
+ },
+ "setting": {
+  "set": {
+   "az": 8,
+   "el": 36,
+   "fill": 1.0,
+   "shift": [
+    0.0,
+    0.02
+   ],
+   "fovH": 55,
+   "lens": 1.8,
+   "rig": "kopitiam",
+   "w": 1400,
+   "h": 1050,
+   "spp": 64
+  },
+  "order": {
+   "az": 0,
+   "el": 55,
+   "fill": 0.95,
+   "fovH": 60,
+   "lens": 1.8,
+   "rig": "kopitiam",
+   "w": 1400,
+   "h": 1050,
+   "spp": 64
+  },
+  "two_m": {
+   "az": 25,
+   "el": 28,
+   "fill": 0.22,
+   "fovH": 40,
+   "lens": 2.0,
+   "rig": "kopitiam",
+   "w": 1200,
+   "h": 800,
+   "spp": 32
+  }
+ }
+}

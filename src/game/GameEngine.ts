@@ -84,6 +84,7 @@ import { getLiveWeather } from './env/liveWeather';
 import { setTouchDriving } from './drive/touchControls';
 import { advanceShopGlass } from './facadeKit';
 import { interiors } from '../interiors';
+import { heroFood } from './food/hero';
 import type { RoomPeopleApi } from './shopRooms/types';
 import { shopRooms } from './shopRooms/system';
 import { EntryDirector } from './vehicles/entry';
@@ -796,6 +797,8 @@ export class GameEngine {
     bootMark('quality');
     this.city = buildPhotorealisticSingapore(this.scene);
     interiors.attach(this.scene);
+    heroFood.attach(this.scene); // opt-in close-up food (off unless ?herofood=1); builds nothing until a table places a setting
+    (window as any).__heroFood = heroFood;
     shopRooms.attach(this.scene, this.renderer);
     // walking into a shop: muffle the street, a café murmur, and name the place
     const named = new Map<string, number>();
@@ -7398,6 +7401,7 @@ export class GameEngine {
 
     this.updatePlayer(dt);
     interiors.update(this.playerPos.x, this.playerPos.z, this.camera.position.x, this.camera.position.z);
+    heroFood.update(this.camera, dt);
     shopRooms.setTier(this.quality.tier);
     shopRooms.setPeopleApi(this.roomPeople);
     shopRooms.update(this.camera.position, dt);
