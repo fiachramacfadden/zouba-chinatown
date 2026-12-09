@@ -28,8 +28,10 @@ case "${1:-start}" in
     port="${ZB_PORT:-8080}"; n=0
     while busy "$port"; do port=$((port + 1)); n=$((n + 1)); [ $n -gt 200 ] && { echo "no free port" >&2; exit 1; }; done
     cd "$REPO"
+    # the log is appended to, with a line per start: a browser error report must survive a restart
+    echo "== $(date '+%Y-%m-%d %H:%M:%S') start port $port build $(grep -o 'index-[^"]*\.js' dist/index.html | head -1)" >> "$OUT/server.log"
     GOOGLE_MAPS_API_KEY="${ZB_TILES_KEY:-}" GEMINI_API_KEY=invalid GOOGLE_PLACES_API_KEY= ZB_NO_TTS=1 PORT="$port" \
-      nohup node dist-server/index.js > "$OUT/server.log" 2>&1 &
+      nohup node dist-server/index.js >> "$OUT/server.log" 2>&1 &
     echo $! > "$PIDF"; echo "$port" > "$PORTF"
     for i in $(seq 1 40); do
       curl -fs "http://localhost:$port/api/build" >/dev/null 2>&1 && break

@@ -82,6 +82,7 @@ import { JackedDrivers, type Reaction } from './vehicles/jackedDriver';
 import { parkedRegistry, type ParkedEntry } from './vehicles/parkedRegistry';
 import { BusSystem, type RideBus } from './bus/busRide';
 import { installShaderGuard, samplerAudit } from './shaderGuard';
+import { installAttributeGuard } from './attrGuard';
 import { createParkedVehicle } from './vehicles';
 import { buildMotorcycle } from './motorcycle';
 import { COACH_HALF_LEN, COACH_HALF_WID } from './coach';
@@ -701,6 +702,7 @@ export class GameEngine {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     // a shader that fails to compile draws nothing, silently: report it (see shaderGuard.ts)
     installShaderGuard(this.renderer, () => this.scene ?? null);
+    installAttributeGuard(() => this.scene ?? null);
     (window as any).__zbSamplers = () => samplerAudit(this.renderer, this.scene ?? null);
     // The tier sets the real cap (adaptive quality); 1.25 until it is applied.
     this.basePixelRatio = Math.min(window.devicePixelRatio, 1.25);

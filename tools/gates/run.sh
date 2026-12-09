@@ -58,6 +58,15 @@ run() { # run <name> <node args...>
   done
   local verdict=PASS; [ $rc -ne 0 ] && { verdict=FAIL; failed=$((failed + 1)); }
   [ $rc -eq 124 ] || [ $rc -eq 142 ] && verdict="FAIL (time limit)"
+  # browser error reports the server received during this gate (the server log is kept, never lost with a restart)
+  if [ -f "$ZB_OUT/server.log" ]; then
+    local total; total=$(grep -c '^\[client\]' "$ZB_OUT/server.log")
+    if [ "$total" -gt "${CLIENT_SEEN:-0}" ]; then
+      grep '^\[client\]' "$ZB_OUT/server.log" | tail -n +$(( ${CLIENT_SEEN:-0} + 1 )) | sed "s|^|$(date '+%Y-%m-%d %H:%M:%S') $n $served |" >> "$LOGS/client_errors.log"
+      echo "$n: $(( total - ${CLIENT_SEEN:-0} )) client error report(s), see client_errors.log" | tee -a "$SUM"
+    fi
+    CLIENT_SEEN=$total
+  fi
   local line="$verdict $n exit=$rc pass=$(grep -c PASS "$LOGS/$n.log") fail=$(grep -c FAIL "$LOGS/$n.log") | $(grep -v '^$' "$LOGS/$n.log" | tail -1 | cut -c1-160)"
   echo "$line" | tee -a "$SUM"
 }
@@ -66,6 +75,7 @@ tests_env() { URL="$1" PORT="$port" OUT="$ZB_OUT/gates/$2" CHROME="$(node -e "im
 [ $# -eq 0 ] && { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 set -- $(for g in "$@"; do [ "$g" = all ] && echo openA openB openC openD jack_all learn order first10 bus_ride lessons radio story || echo "$g"; done)
 echo "== $(date '+%Y-%m-%d %H:%M:%S') $ZB_URL $served: $*" >> "$SUM"
+CLIENT_SEEN=$(grep -c '^\[client\]' "$ZB_OUT/server.log" 2>/dev/null || echo 0)
 cd "$REPO"
 for g in "$@"; do case $g in
   open)      run open tools/gates/open.mjs ;;
