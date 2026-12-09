@@ -103,6 +103,13 @@ export class HeroPerson {
     for (const u of this.updaters) u(dt);
   }
 
+  /** Workshop shots pass their spec on (flags for life, speech, carried things). */
+  applyShot(spec: unknown) {
+    (this.life as unknown as { applyShot?: (s: unknown) => void } | null)?.applyShot?.(spec);
+    for (const f of this.shotHooks) f(spec);
+  }
+  readonly shotHooks: ((spec: unknown) => void)[] = [];
+
   /** Bind the skinned meshes of another file built on the same skeleton (clothes, hair) to her bones and add them. */
   attach(scene: THREE.Object3D): THREE.SkinnedMesh[] {
     const out: THREE.SkinnedMesh[] = [];
