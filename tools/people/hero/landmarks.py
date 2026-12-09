@@ -71,7 +71,7 @@ def find(b, v):
     L["top"] = hp[hp[:, 1].argmax()]
     # face height unit: nasion to menton (about 0.105 m on an adult woman)
     L["face_h"] = float(L["nasion"][1] - L["menton"][1])
-    L["hairline"] = np.array([0.0, L["glabella"][1] + 0.052 * L["face_h"] / 0.105, 0.0])
+    L["hairline"] = np.array([0.0, L["brow_l"][1] + 0.031 * L["face_h"] / 0.105, 0.0])
     m = mid & (hp[:, 2] > 0.02)
     q = hp[m]
     L["hairline"] = q[np.abs(q[:, 1] - L["hairline"][1]).argmin()]

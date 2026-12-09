@@ -162,10 +162,10 @@ function setLight(mode: NonNullable<ShotSpec['light']>, target: THREE.Vector3) {
 const heroes = new Map<string, HeroPerson>();
 let shown: HeroPerson | null = null;
 async function hero(name: string, lod: HeroLod, clay: boolean, flags: Record<string, number | string | boolean> = {}) {
-  const k = `${name}:${lod}:${clay}:${flags.clothes !== false}:${flags.props !== false}`;
+  const k = `${name}:${lod}:${clay}:${flags.clothes !== false}:${flags.props !== false}:${flags.hair !== false}`;
   let h = heroes.get(k);
   if (!h) {
-    h = await loadHero({ name, lod, clay, clothes: flags.clothes !== false, props: flags.props !== false });
+    h = await loadHero({ name, lod, clay, clothes: flags.clothes !== false, props: flags.props !== false, hair: flags.hair !== false });
     heroes.set(k, h);
   }
   if (shown && shown !== h) scene.remove(shown.group);

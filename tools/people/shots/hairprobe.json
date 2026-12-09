@@ -1,0 +1,91 @@
+{
+ "f": {
+  "cam": {
+   "pos": [
+    0,
+    1.47,
+    1.5
+   ],
+   "target": [
+    0,
+    1.45,
+    0.05
+   ],
+   "fov": 12
+  },
+  "w": 640,
+  "h": 760,
+  "flags": {
+   "clothes": false,
+   "props": false
+  }
+ },
+ "q": {
+  "cam": {
+   "pos": [
+    0,
+    1.47,
+    1.5
+   ],
+   "target": [
+    0,
+    1.45,
+    0.05
+   ],
+   "fov": 12
+  },
+  "yaw": -40,
+  "light": "studioSide",
+  "w": 640,
+  "h": 760,
+  "flags": {
+   "clothes": false,
+   "props": false
+  }
+ },
+ "b": {
+  "cam": {
+   "pos": [
+    0,
+    1.47,
+    1.5
+   ],
+   "target": [
+    0,
+    1.45,
+    0.05
+   ],
+   "fov": 12
+  },
+  "yaw": 150,
+  "w": 640,
+  "h": 760,
+  "flags": {
+   "clothes": false,
+   "props": false
+  }
+ },
+ "sun": {
+  "cam": {
+   "pos": [
+    0,
+    1.47,
+    1.5
+   ],
+   "target": [
+    0,
+    1.45,
+    0.05
+   ],
+   "fov": 12
+  },
+  "yaw": 20,
+  "light": "midday",
+  "w": 640,
+  "h": 760,
+  "flags": {
+   "clothes": false,
+   "props": false
+  }
+ }
+}

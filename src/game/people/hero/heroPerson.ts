@@ -11,6 +11,7 @@ import { loadSkinMaps, loadSkinTexture, makeSkinMaterial } from './heroSkin';
 import { addClothes } from './heroClothes';
 import { addProps } from './heroProps';
 import { HeroLife } from './heroLife';
+import { addHair } from './heroHair';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 export type HeroLod = 0 | 1 | 2 | 3;
@@ -26,6 +27,7 @@ export interface HeroOptions {
   /** Leave parts out (workshop shots of the body alone). */
   clothes?: boolean;
   props?: boolean;
+  hair?: boolean;
 }
 
 const CLIPS_URL = '/models/rb/rb_f_anims.glb';
@@ -226,6 +228,7 @@ export async function loadHero(opts: HeroOptions = {}): Promise<HeroPerson> {
     }
   }
   if (!clay) {
+    if (opts.hair !== false) await addHair(hero);
     if (opts.clothes !== false) await addClothes(hero);
     if (opts.props !== false) await addProps(hero);
   }
