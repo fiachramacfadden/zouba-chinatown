@@ -6,6 +6,8 @@ import { addPalms, buildSpeciesTree, clippedBandSeg, leafCard, leafCardMaterial,
 import { LANDMARK_FOOTPRINTS } from './landmarks';
 import { surveyCovers } from './surveyTrees';
 import { inRing, insetRing, ringEdgeDist, type KerbIsland } from './kerbIslands';
+import { buildKiosk, KIOSK, KIOSK_FOOTPRINT } from './objects/kiosk';
+import { addInstancedLods } from './objects/lod';
 
 // Landmark frontages stay open (Street View: no street trees in front of these): the Buddha Tooth
 // Relic Temple forecourt, Sri Mariamman, Masjid Jamae. Axis-aligned bounds, padded at use.
@@ -1422,130 +1424,10 @@ function buildTemplePlanters(scene: THREE.Scene, o: GreeneryOpts, rings: [number
 
 // ---------------------------------------------------------------- Pagoda St market
 
-/** Souvenir goods atlas, 4 x 2 tiles of 256 x 256: tees (0,1), magnets (2), fans (3), tote bags
- * (4), key chains (5), batik scarves (6), postcards (7). */
-function souvenirAtlas() {
-  return canvasTex(1024, 512, (g) => {
-    let seed = 7;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const tile = (i: number, f: () => void) => {
-      g.save();
-      g.translate((i % 4) * 256, Math.floor(i / 4) * 256);
-      g.beginPath();
-      g.rect(0, 0, 256, 256);
-      g.clip();
-      f();
-      g.restore();
-    };
-    const tee = (body: string, ink: string, word: string, cn: string) => () => {
-      g.fillStyle = body;
-      g.beginPath();
-      g.moveTo(70, 30); g.lineTo(100, 20); g.quadraticCurveTo(128, 42, 156, 20); g.lineTo(186, 30);
-      g.lineTo(240, 72); g.lineTo(212, 104); g.lineTo(190, 90); g.lineTo(190, 246); g.lineTo(66, 246);
-      g.lineTo(66, 90); g.lineTo(44, 104); g.lineTo(16, 72); g.closePath(); g.fill();
-      g.strokeStyle = 'rgba(0,0,0,0.18)'; g.lineWidth = 2; g.stroke();
-      // fold shading
-      g.fillStyle = 'rgba(0,0,0,0.08)'; g.fillRect(120, 60, 10, 180);
-      g.fillStyle = ink; g.textAlign = 'center';
-      g.font = 'bold 30px "Arial Black", Arial, sans-serif'; g.fillText(word, 128, 150);
-      g.font = 'bold 34px "PingFang SC","Hiragino Sans GB",sans-serif'; g.fillText(cn, 128, 196);
-      g.beginPath(); g.arc(128, 100, 18, 0, Math.PI * 2); g.fill();
-    };
-    tile(0, tee('#f2f0ea', '#c62828', 'SINGAPORE', '狮城'));
-    tile(1, tee('#1f3b63', '#f2d25a', 'I ♥ SG', '新加坡'));
-    tile(2, () => {
-      g.fillStyle = '#d9d4c6'; g.fillRect(0, 0, 256, 256);
-      const cols = ['#c62828', '#f2b632', '#2e7d32', '#1565c0', '#ffffff', '#8e24aa'];
-      for (let y = 10; y < 250; y += 40) for (let x = 10; x < 250; x += 40) {
-        g.fillStyle = cols[Math.floor(rnd() * cols.length)];
-        if (rnd() < 0.5) { g.beginPath(); g.arc(x + 16, y + 16, 15, 0, Math.PI * 2); g.fill(); }
-        else g.fillRect(x + 2, y + 4, 30, 24);
-        g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x + 8, y + 12, 16, 4);
-      }
-    });
-    tile(3, () => {
-      g.fillStyle = '#5a1e1a'; g.fillRect(0, 0, 256, 256);
-      for (let k = 0; k < 4; k++) {
-        const cx = 64 + (k % 2) * 128, cy = 110 + Math.floor(k / 2) * 110;
-        for (let r = 0; r < 14; r++) {
-          const a = Math.PI + (r / 13) * Math.PI;
-          g.strokeStyle = r % 2 ? '#e8c36a' : '#c0392b'; g.lineWidth = 7;
-          g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * 58, cy + Math.sin(a) * 58); g.stroke();
-        }
-      }
-    });
-    tile(4, () => {
-      g.fillStyle = '#e7dcc4'; g.fillRect(40, 70, 176, 180);
-      g.strokeStyle = '#e7dcc4'; g.lineWidth = 10; g.beginPath(); g.arc(128, 70, 50, Math.PI, 0); g.stroke();
-      g.fillStyle = '#b71c1c'; g.font = 'bold 40px "PingFang SC",sans-serif'; g.textAlign = 'center'; g.fillText('牛车水', 128, 160);
-      g.fillStyle = '#333'; g.font = 'bold 20px Arial'; g.fillText('CHINATOWN', 128, 200);
-    });
-    tile(5, () => {
-      g.fillStyle = '#3a3a3a'; g.fillRect(0, 0, 256, 256);
-      for (let y = 20; y < 256; y += 58) for (let x = 20; x < 256; x += 54) {
-        g.strokeStyle = '#cfcfcf'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + 14, y); g.lineTo(x + 14, y + 16); g.stroke();
-        g.fillStyle = ['#e53935', '#fdd835', '#43a047', '#ffffff'][Math.floor(rnd() * 4)];
-        g.beginPath(); g.arc(x + 14, y + 30, 13, 0, Math.PI * 2); g.fill();
-      }
-    });
-    tile(6, () => {
-      for (let y = 0; y < 256; y += 8) { g.fillStyle = y % 16 ? '#1b5e7a' : '#d98b2b'; g.fillRect(0, y, 256, 8); }
-      for (let k = 0; k < 30; k++) { g.fillStyle = 'rgba(255,240,200,0.7)'; g.beginPath(); g.arc(rnd() * 256, rnd() * 256, 6 + rnd() * 10, 0, Math.PI * 2); g.fill(); }
-    });
-    tile(7, () => {
-      g.fillStyle = '#b0a890'; g.fillRect(0, 0, 256, 256);
-      const sk = ['#7fb3d5', '#f5b041', '#58d68d', '#ec7063', '#a569bd'];
-      for (let y = 8; y < 250; y += 82) for (let x = 8; x < 250; x += 82) {
-        g.fillStyle = '#fafafa'; g.fillRect(x, y, 76, 76);
-        g.fillStyle = sk[Math.floor(rnd() * sk.length)]; g.fillRect(x + 5, y + 5, 66, 50);
-        g.fillStyle = '#555'; g.fillRect(x + 8, y + 40, 60, 12);
-      }
-    });
-  });
-}
-
-/** Lit kiosk fascias (2 x 4 cells), invented shop names in the street's real sign styles. */
-function kioskSignAtlas(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 512;
-  const g = c.getContext('2d')!;
-  const signs: [string, string, string, string][] = [
-    ['The Lucky Merlion', 'Souvenir · Magnet · Gift', '#c8161d', '#ffffff'],
-    ['牛车水礼品', 'Chinatown Gifts', '#1f6b3a', '#ffffff'],
-    ['Pagoda Souvenir', 'Keychain · T-shirt · Fan', '#b5121b', '#ffe9a8'],
-    ['Kopi & Kaya Gifts', 'Local snacks · Postcards', '#7a1f14', '#f6d36a'],
-    ['SG Memories', 'Souvenir · Chocolate', '#0f4c81', '#ffffff'],
-    ['红灯笼工艺', 'Red Lantern Crafts', '#d0141c', '#ffd75e'],
-    ['Little Red Dot', 'Gifts · Tees · Magnets', '#e2231a', '#ffffff'],
-    ['Ah Kong Trading', 'Fans · Chopsticks · Tea', '#2b2b2b', '#f2c14e'],
-  ];
-  signs.forEach(([a, b, bg, fg], i) => {
-    const x = (i % 2) * 512, y = Math.floor(i / 2) * 128;
-    g.fillStyle = bg;
-    g.fillRect(x, y, 512, 128);
-    g.fillStyle = 'rgba(255,255,255,0.12)';
-    g.fillRect(x, y, 512, 10);
-    g.fillStyle = fg;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    let fs = 54;
-    const font = (n: number) => `bold ${n}px "PingFang SC","Heiti SC","Arial Black",Arial,sans-serif`;
-    g.font = font(fs);
-    while (g.measureText(a).width > 470 && fs > 20) g.font = font(--fs);
-    g.fillText(a, x + 256, y + 50);
-    g.font = '22px Arial,sans-serif';
-    g.fillText(b, x + 256, y + 100);
-  });
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
-}
-
 /**
- * Pagoda Street market (Street View): a row of small stalls with shed canopies along both
- * shopfront sides of the pedestrian mall, leaving the middle clear. One merged vertex-coloured mesh.
+ * Pagoda Street market: the Chinatown Street Market kiosks (objects/kiosk.ts, three levels of detail,
+ * instanced) in bays along both shopfront sides of the pedestrian mall, leaving the middle clear.
+ * Returns the kiosks' collision footprints.
  */
 export function buildPagodaStalls(
   scene: THREE.Scene,
@@ -1555,117 +1437,15 @@ export function buildPagodaStalls(
   const rings: [number, number][][] = [];
   const street = roads.filter((r) => r.n === 'Pagoda Street' && r.p.length >= 2);
   const others = roads.filter((r) => r.n !== 'Pagoda Street' && r.p.length >= 2);
-  const parts: THREE.BufferGeometry[] = [];
-  const col = new THREE.Color();
-  const box = (w: number, h: number, d: number, x: number, y: number, z: number, yaw: number, c: string, tilt = 0) => {
-    const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
-    if (tilt) g.rotateX(tilt);
-    g.rotateY(yaw);
-    g.translate(x, y, z);
-    col.set(c);
-    const n = g.attributes.position.count;
-    const ca = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      ca[i * 3] = col.r;
-      ca[i * 3 + 1] = col.g;
-      ca[i * 3 + 2] = col.b;
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(ca, 3));
-    g.deleteAttribute('uv');
-    parts.push(g);
-  };
-  const goodsPos: number[] = [], goodsUv: number[] = [];
-  /** textured quad facing the stall front (local +z), tilted back by `tilt` radians, atlas tile 0..7 */
-  const goodsQuad = (x: number, y: number, z: number, yaw: number, w: number, h: number, tilt: number, tile: number) => {
-    const g = new THREE.PlaneGeometry(w, h).toNonIndexed();
-    g.rotateX(tilt);
-    g.rotateY(yaw);
-    g.translate(x, y, z);
-    const uv = g.attributes.uv as THREE.BufferAttribute;
-    const ox = (tile % 4) * 0.25, oy = 0.5 - Math.floor(tile / 4) * 0.5;
-    for (let i = 0; i < uv.count; i++) goodsUv.push(ox + uv.getX(i) * 0.25, oy + uv.getY(i) * 0.5);
-    goodsPos.push(...(g.attributes.position.array as Float32Array));
-  };
-  const signPos: number[] = [], signUv: number[] = [];
-  /** lit fascia quad, atlas cell 0..7 (2 x 4 cells), pushed `out` m in front of its board */
-  const signQuad = (x: number, y: number, z: number, yaw: number, w: number, h: number, out: number, cell: number) => {
-    const g = new THREE.PlaneGeometry(w, h).toNonIndexed();
-    g.translate(0, 0, out);
-    g.rotateY(yaw);
-    g.translate(x, y, z);
-    const uv = g.attributes.uv as THREE.BufferAttribute;
-    const ox = (cell % 2) * 0.5, oy = 0.75 - Math.floor(cell / 2) * 0.25;
-    for (let i = 0; i < uv.count; i++) signUv.push(ox + uv.getX(i) * 0.5, oy + uv.getY(i) * 0.25);
-    signPos.push(...(g.attributes.position.array as Float32Array));
-  };
-  const glassPos: number[] = [];
-  const glassQuad = (x: number, y: number, z: number, yaw: number, w: number, h: number) => {
-    const g = new THREE.PlaneGeometry(w, h).toNonIndexed();
-    g.rotateY(yaw);
-    g.translate(x, y, z);
-    glassPos.push(...(g.attributes.position.array as Float32Array));
-  };
   const stallsOut: { x: number; z: number; fx: number; fz: number }[] = [];
-  const MAGNET = ['#c62828', '#1f6fb2', '#f2c14e', '#2e8b57', '#ffffff', '#e07a3a', '#7b3fa0', '#e8b4c8'];
-  const POSTCARD = ['#5fa8d3', '#f2d16b', '#e86a5a', '#7dbb7d', '#f4f1e8', '#c58fd1'];
-  const TEE_COLS = ['#f2f0ea', '#1f3b63', '#c62828', '#2b2b2b', '#e8d24a', '#9fc6e0', '#e07a9b', '#3f7d4f'];
-  const colored = (g0: THREE.BufferGeometry, c: string) => {
-    const g = g0.index ? g0.toNonIndexed() : g0;
-    if (g.getAttribute('uv')) g.deleteAttribute('uv');
-    col.set(c);
-    const n = g.attributes.position.count;
-    const ca = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) ca.set([col.r, col.g, col.b], i * 3);
-    g.setAttribute('color', new THREE.BufferAttribute(ca, 3));
-    parts.push(g);
-  };
-  const shirtShape = (() => {
-    const sh = new THREE.Shape();
-    const P: [number, number][] = [[-0.09, 0], [-0.24, -0.08], [-0.3, -0.2], [-0.2, -0.24], [-0.17, -0.18], [-0.17, -0.62], [0.17, -0.62], [0.17, -0.18], [0.2, -0.24], [0.3, -0.2], [0.24, -0.08], [0.09, 0], [0.05, -0.04], [-0.05, -0.04]];
-    sh.moveTo(...P[0]);
-    for (const q of P.slice(1)) sh.lineTo(...q);
-    return sh;
-  })();
-  /** a tee hanging on a hanger, its collar at (x, y, z), facing yaw */
-  const shirt = (x: number, y: number, z: number, yaw: number, c: string) => {
-    const g = new THREE.ExtrudeGeometry(shirtShape, { depth: 0.015, bevelEnabled: false }).translate(0, -0.03, -0.0075).scale(0.85, 0.85, 1);
-    g.rotateY(yaw);
-    g.translate(x, y, z);
-    colored(g, c);
-    const hg = new THREE.TorusGeometry(0.17, 0.006, 3, 12, Math.PI).rotateZ(0).translate(0, -0.06, 0);
-    hg.rotateY(yaw);
-    hg.translate(x, y, z);
-    colored(hg, '#2a2a2a');
-  };
-  /** white board of fridge magnets, cols x rows, on a wall facing yaw */
-  const magnetBoard = (x: number, z: number, y: number, yaw: number, cols: number, rows: number, seed: number) => {
-    const bw = cols * 0.075 + 0.04, bh = rows * 0.075 + 0.04;
-    box(bw, bh, 0.015, x, y, z, yaw, '#f4f4f2');
-    const MAG = ['#c62828', '#1f6fb2', '#f2c14e', '#2e8b57', '#ffffff', '#e07a3a', '#7b3fa0', '#e8b4c8', '#2b2b2b'];
-    for (let i = 0; i < cols; i++)
-      for (let j = 0; j < rows; j++) {
-        if (hash(seed + i * 7.1 + j * 3.3) < 0.06) continue;
-        const ox = -bw / 2 + 0.057 + i * 0.075, oy = -bh / 2 + 0.057 + j * 0.075;
-        const g = new THREE.BoxGeometry(0.058 + (hash(seed + i + j * 5) - 0.5) * 0.012, 0.05 + (hash(seed * 2 + i + j) - 0.5) * 0.014, 0.012);
-        g.translate(ox, oy, 0.013);
-        g.rotateY(yaw);
-        g.translate(x, y, z);
-        colored(g, MAG[Math.floor(hash(seed + i * 13 + j * 17) * MAG.length)]);
-      }
-  };
-  const lightPos: number[] = [];
-  const lightQuad = (x: number, z: number, y: number, yaw: number, w: number, d: number) => {
-    const g = new THREE.PlaneGeometry(w, d).toNonIndexed();
-    g.rotateX(Math.PI / 2);
-    g.rotateY(yaw);
-    g.translate(x, y, z);
-    lightPos.push(...(g.attributes.position.array as Float32Array));
-  };
-  const GOODS = ['#b5342a', '#d8b04a', '#3d6e8f', '#e6e0d0', '#5f8a3f', '#9b5a8a', '#c9772f'];
-  const W = 2.9, D = 2.3;
+  const matrices: THREE.Matrix4[] = [];
+  // the kiosk as measured (4.2 m wide, 4.4 with its deck; 2.4 m deep), one every 4.5 m
+  const W = KIOSK.W + 0.2, D = KIOSK.D, STEP = 4.5;
+  /** paving of the mall (the kiosk's own deck stands on it) */
+  const FLOOR = 0.12;
   for (const r of street) {
     for (const side of [-1, 1]) {
-      for (const s of walk(r.p, W, 1.5)) {
+      for (const s of walk(r.p, STEP, 1.5)) {
         const nx = -s.tz * side, nz = s.tx * side; // towards this side's shopfronts
         // back the stall onto the shopfront line on this side
         // (deepest of three parallel probes, so a colonnade column doesn't count as the facade)
@@ -1700,231 +1480,32 @@ export function buildPagodaStalls(
           if (!insideBuilding(bx, bz, 0.9) || insideBuilding(bx - nx * 2.4, bz - nz * 2.4, 0)) flush = false;
         }
         if (!flush) continue;
-        const h = hash(x * 0.71 + z * 1.37);
-        // facing the walkway: local +z is the stall front
+        // facing the walkway: local +z is the kiosk's open front
         const yaw = Math.atan2(-nx, -nz);
         const fx = -nx, fz = -nz;
         const at = (a: number, f: number): [number, number] => [x + s.tx * a + fx * f, z + s.tz * a + fz * f];
-        // Chinatown Street Market kiosks as rebuilt in 2017-18 (Commons: Pagoda St 2019-11-04 and
-        // 2025-02-24): enclosed kiosks with a dark grey steel frame, glass display sides, a flat roof
-        // with a projecting canopy and a lit fascia, packed with magnets, key chains and tees, and
-        // white tiered racks of goods spilling onto the paving in front. Almost every bay trades.
-        const Y0 = 0.12, H = 2.6, FR = '#3b3e41';
-        for (const a of [-W / 2 + 0.05, W / 2 - 0.05])
-          for (const f of [-D / 2 + 0.05, D / 2 - 0.05]) {
-            const [px, pz] = at(a, f);
-            box(0.09, H, 0.09, px, Y0 + H / 2, pz, yaw, FR);
-          }
-        // roof slab and the canopy over the front, with the fascia under its lip
-        {
-          // Roof as built (Commons, Pagoda St 2025-02-24): a thin metal deck inside a steel channel frame that
-          // carries on 0.75 m past the front as the canopy, a raised glazed lantern over the back half, a
-          // gutter along the rear edge, and the fascia sign hung under the canopy lip.
-          const RC = '#6c7073', DK = '#a9acad';
-          const [rx, rz] = at(0, 0.25);
-          box(W + 0.02, 0.035, D + 0.46, rx, Y0 + H + 0.05, rz, yaw, DK); // deck
-          for (const a of [-W / 2 - 0.02, W / 2 + 0.02]) { const [ex, ez] = at(a, 0.25); box(0.05, 0.14, D + 0.5, ex, Y0 + H + 0.03, ez, yaw, RC); } // side channels
-          for (const f of [-D / 2, D / 2 + 0.5]) { const [ex, ez] = at(0, f); box(W + 0.09, 0.14, 0.05, ex, Y0 + H + 0.03, ez, yaw, RC); } // front and rear channels
-          for (let q = 1; q < 3; q++) { const [ex, ez] = at(-W / 2 + (W * q) / 3, 0.25); box(0.04, 0.08, D + 0.44, ex, Y0 + H - 0.01, ez, yaw, RC); } // purlins under the deck
-          { const [gx2, gz2] = at(0, -D / 2 - 0.07); box(W + 0.09, 0.09, 0.1, gx2, Y0 + H - 0.04, gz2, yaw, '#8e9294'); } // rear gutter
-          // lantern: low glazed box that lets daylight into the kiosk
-          {
-            const LW = W - 0.7, LD = D * 0.42, LH = 0.34;
-            const [lx, lz] = at(0, -D * 0.12);
-            for (const a of [-LW / 2, LW / 2]) for (const f of [-LD / 2, LD / 2]) { const [qx, qz] = at(a, -D * 0.12 + f); box(0.05, LH, 0.05, qx, Y0 + H + 0.07 + LH / 2, qz, yaw, RC); }
-            box(LW + 0.14, 0.04, LD + 0.14, lx, Y0 + H + 0.09 + LH, lz, yaw, DK);
-            for (const f of [-LD / 2, LD / 2]) { const [qx, qz] = at(0, -D * 0.12 + f); glassQuad(qx, Y0 + H + 0.07 + LH / 2, qz, yaw, LW - 0.06, LH - 0.04); }
-            for (const a of [-LW / 2, LW / 2]) { const [qx, qz] = at(a, -D * 0.12); glassQuad(qx, Y0 + H + 0.07 + LH / 2, qz, yaw + Math.PI / 2, LD - 0.06, LH - 0.04); }
-          }
-          // two canopy brackets back to the front posts
-          for (const a of [-W / 2 + 0.05, W / 2 - 0.05]) { const [qx, qz] = at(a, D / 2 + 0.24); box(0.05, 0.05, 0.5, qx, Y0 + H - 0.06, qz, yaw, RC); }
-          const [cx, cz] = at(0, D / 2 + 0.47);
-          box(W + 0.08, 0.36, 0.06, cx, Y0 + H - 0.14, cz, yaw, FR);
-          signQuad(cx, Y0 + H - 0.14, cz, yaw, W - 0.1, 0.3, 0.032, Math.floor(hash(h * 5.3) * 8));
-        }
-        // solid back (against the five-foot way) and side walls: dark plinth, glass above
-        {
-          const [bx, bz] = at(0, -D / 2 + 0.03);
-          box(W - 0.1, H - 0.1, 0.05, bx, Y0 + (H - 0.1) / 2, bz, yaw, '#5b5e61');
-          for (const a of [-W / 2 + 0.05, W / 2 - 0.05]) {
-            const [sx, sz] = at(a, 0);
-            box(0.05, 0.55, D - 0.1, sx, Y0 + 0.275, sz, yaw, FR);
-            glassQuad(sx, Y0 + 0.55 + (H - 0.75) / 2, sz, yaw + Math.PI / 2, D - 0.12, H - 0.75);
-          }
-          // front: a display window on one side of the counter opening
-          const [gx, gz] = at(-W / 4, D / 2 - 0.05);
-          box(W / 2 - 0.1, 0.55, 0.05, gx, Y0 + 0.275, gz, yaw, FR);
-          glassQuad(gx, Y0 + 0.55 + (H - 0.75) / 2, gz, yaw, W / 2 - 0.12, H - 0.75);
-        }
-        // inside, lit from a ceiling panel: hanging tees along the back, magnet boards and key-chain
-        // hooks on the side walls, and a low glass display counter at the front
-        lightQuad(...at(0, -0.1), Y0 + H - 0.06, yaw, W - 0.5, D - 0.6);
-        {
-          const [rx, rz] = at(0, -D / 2 + 0.22);
-          box(W - 0.3, 0.025, 0.025, rx, Y0 + 2.2, rz, yaw, '#9a9da0');
-          const nT = 5;
-          for (let k = 0; k < nT; k++) {
-            const a = -W / 2 + 0.45 + k * ((W - 0.9) / (nT - 1));
-            const [tx, tz] = at(a, -D / 2 + 0.22 + k * 0.004);
-            const c = TEE_COLS[Math.floor(hash(h * 31 + k) * TEE_COLS.length)];
-            shirt(tx, Y0 + 2.2, tz, yaw + (hash(h * 7 + k) - 0.5) * 0.12, c);
-            if (hash(h * 3 + k) < 0.7) goodsQuad(tx + Math.sin(yaw) * 0.014, Y0 + 1.86, tz + Math.cos(yaw) * 0.014, yaw, 0.2, 0.2, 0, hash(h + k) < 0.5 ? 0 : 1);
-          }
-          // a lower row of folded tees in cubbies
-          const [cx, cz] = at(0, -D / 2 + 0.25);
-          box(W - 0.3, 0.9, 0.4, cx, Y0 + 0.45, cz, yaw, '#e4e1da');
-          for (let k = 0; k < 8; k++) {
-            const [fx2, fz2] = at(-W / 2 + 0.33 + k * ((W - 0.66) / 7), -D / 2 + 0.46);
-            for (let j = 0; j < 3; j++) box(0.26, 0.035, 0.03, fx2, Y0 + 0.62 + j * 0.04, fz2, yaw, TEE_COLS[Math.floor(hash(h * 11 + k * 3 + j) * TEE_COLS.length)]);
-          }
-        }
-        for (const side of [-1, 1]) {
-          const a = side * (W / 2 - 0.08);
-          const ry = yaw - side * Math.PI / 2;
-          magnetBoard(...at(a, -0.15), Y0 + 1.45, ry, 9, 11, h * 19 + side);
-          // key chains on a row of hooks under the board
-          for (let k = 0; k < 10; k++) {
-            const [kx, kz] = at(a - side * 0.03, -0.55 + k * 0.09);
-            box(0.004, 0.07, 0.004, kx, Y0 + 0.93, kz, yaw, '#b8b8b8');
-            box(0.035, 0.035, 0.008, kx, Y0 + 0.87, kz, ry, GOODS[Math.floor(hash(h * 5 + k + side) * GOODS.length)]);
-          }
-        }
-        {
-          // glass display counter: dark frame, glass top and front, trinket boxes inside
-          const [kx, kz] = at(W / 4, D / 2 - 0.4);
-          box(W / 2 - 0.2, 0.08, 0.5, kx, Y0 + 0.04, kz, yaw, FR);
-          box(W / 2 - 0.2, 0.03, 0.5, kx, Y0 + 0.95, kz, yaw, FR);
-          glassQuad(kx, Y0 + 0.97, kz, yaw, W / 2 - 0.24, 0.0001);
-          const [gx2, gz2] = at(W / 4, D / 2 - 0.16);
-          glassQuad(gx2, Y0 + 0.5, gz2, yaw, W / 2 - 0.24, 0.84);
-          for (let j = 0; j < 2; j++)
-            for (let k = 0; k < 6; k++) {
-              const [bx2, bz2] = at(W / 4 - (W / 2 - 0.4) / 2 + k * ((W / 2 - 0.4) / 5), D / 2 - 0.4);
-              box(0.09, 0.06, 0.12, bx2, Y0 + 0.2 + j * 0.38, bz2, yaw, GOODS[Math.floor(hash(h * 23 + k + j * 7) * GOODS.length)]);
-            }
-        }
-        // white tiered racks out front (1 or 2 per kiosk), stocked with boxed snacks, magnets and
-        // key-chain cards; a postcard spinner at the other corner; tote bags hung from the canopy
-        const nRacks = hash(h * 9.1) < 0.6 ? 2 : 1;
-        for (let k = 0; k < nRacks; k++) {
-          const a = nRacks === 1 ? -W / 4 : -W / 4 + (k - 0.5) * 0.75;
-          for (let t = 0; t < 4; t++) {
-            const ty = Y0 + 0.35 + (3 - t) * 0.3, tf = D / 2 + 0.2 + t * 0.07;
-            const [rx, rz] = at(a, tf);
-            box(0.62, 0.02, 0.2, rx, ty, rz, yaw, '#f3f3f0');
-            { const [qx, qz] = at(a, tf + 0.1); box(0.62, 0.04, 0.01, qx, ty + 0.02, qz, yaw, '#f3f3f0'); } // lip
-            let u = -0.28;
-            while (u < 0.27) {
-              const kind = hash(h * 41 + k * 9 + t * 3 + u * 17);
-              const wv = kind < 0.4 ? 0.09 : kind < 0.75 ? 0.055 : 0.07;
-              const [ix, iz] = at(a + u + wv / 2, tf);
-              const c = GOODS[Math.floor(hash(h * 7 + k * 5 + t + u * 31) * GOODS.length)];
-              if (kind < 0.4) box(wv - 0.008, 0.12, 0.14, ix, ty + 0.07, iz, yaw, c); // boxed snacks
-              else if (kind < 0.75) for (let j = 0; j < 3; j++) { const [mx, mz] = at(a + u + wv / 2, tf - 0.05 + j * 0.045); box(wv - 0.006, 0.045, 0.012, mx, ty + 0.035, mz, yaw, MAGNET[Math.floor(hash(h + u * 7 + j + t) * MAGNET.length)], -0.5); } // magnets leaning back
-              else box(wv - 0.008, 0.1, 0.01, ix, ty + 0.06, iz, yaw, c, -0.25); // key-chain card
-              u += wv;
-            }
-          }
-          for (const e of [-0.31, 0.31]) {
-            const [lx, lz] = at(a + e, D / 2 + 0.3);
-            box(0.02, 1.4, 0.32, lx, Y0 + 0.7, lz, yaw, '#f3f3f0');
-          }
-        }
-        {
-          // postcard spinner
-          const [px, pz] = at(W / 2 - 0.35, D / 2 + 0.35);
-          box(0.03, 1.55, 0.03, px, Y0 + 0.78, pz, yaw, '#9a9da0');
-          box(0.3, 0.03, 0.3, px, Y0 + 0.015, pz, yaw, '#5b5e61');
-          for (let t = 0; t < 5; t++)
-            for (let j = 0; j < 6; j++) {
-              const ang = yaw + (j / 6) * Math.PI * 2 + t * 0.3;
-              const cx = px + Math.sin(ang) * 0.11, cz = pz + Math.cos(ang) * 0.11;
-              box(0.1, 0.15, 0.012, cx, Y0 + 0.55 + t * 0.2, cz, ang, POSTCARD[Math.floor(hash(h * 3 + t * 6 + j) * POSTCARD.length)], -0.08);
-            }
-        }
-        if (hash(h * 2.7) < 0.7) {
-          // tote bags and caps hanging from the canopy edge
-          for (let k = 0; k < 3; k++) {
-            const [bx, bz] = at(-W / 2 + 0.3 + k * 0.4, D / 2 + 0.38);
-            const c = ['#f1ece0', '#c62828', '#1f3b63', '#2b2b2b'][Math.floor(hash(h * 5 + k) * 4)];
-            box(0.3, 0.34, 0.03, bx, Y0 + H - 0.62, bz, yaw + (hash(h + k) - 0.5) * 0.2, c);
-            const hg = new THREE.TorusGeometry(0.07, 0.008, 3, 10, Math.PI).translate(0, Y0 + H - 0.45, 0);
-            hg.rotateY(yaw);
-            hg.translate(bx, 0, bz);
-            colored(hg, c);
-          }
-          for (let k = 0; k < 3; k++) {
-            const [cx, cz] = at(W / 2 - 0.3 - k * 0.3, D / 2 + 0.38);
-            const c = ['#c62828', '#2b2b2b', '#f2f0ea', '#1f3b63'][Math.floor(hash(h * 13 + k) * 4)];
-            const crown = new THREE.SphereGeometry(0.09, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.8, 1.1);
-            const brim = new THREE.CylinderGeometry(0.075, 0.075, 0.008, 10, 1, false, -Math.PI / 2, Math.PI).scale(1, 1, 1.3).translate(0, 0, 0.09);
-            for (const gm of [crown, brim]) {
-              gm.rotateX(-Math.PI / 2 + 0.2);
-              gm.rotateY(yaw);
-              gm.translate(cx, Y0 + H - 0.55, cz);
-              colored(gm, c);
-            }
-          }
-        }
+        // one stock layout for every kiosk (it carries lettering, so it is never mirrored)
+        matrices.push(new THREE.Matrix4().compose(new THREE.Vector3(x, FLOOR, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(1, 1, 1)));
         stallsOut.push({ x, z, fx, fz });
-        // Collision follows what stands in the bay (the open frame is walk-in): the four posts, plus the
-        // counter and rack of a trading bay or the A-frame board of an empty one. (It used to block
-        // the whole 2.9 x 2.3 m bay: an invisible box round every open stall.)
-        const sq = (a: number, f: number, h: number) => {
-          const [cx, cz] = at(a, f);
-          rings.push([[cx - h, cz - h], [cx + h, cz - h], [cx + h, cz + h], [cx - h, cz + h]]);
-        };
-        // the kiosk is enclosed: collide with its footprint and the racks out front
-        rings.push([at(-W / 2, -D / 2), at(W / 2, -D / 2), at(W / 2, D / 2 + 0.55), at(-W / 2, D / 2 + 0.55)]);
-        void sq;
+        // collide with the deck and everything on it (KIOSK_FOOTPRINT, in the kiosk frame)
+        const [x0, z0, x1, z1] = KIOSK_FOOTPRINT;
+        rings.push([at(x0, z0), at(x1, z0), at(x1, z1), at(x0, z1)]);
       }
     }
   }
-  if (!parts.length) return rings;
-  const g = mergeGeometries(parts, false);
-  parts.forEach((p) => p.dispose());
-  if (!g) return rings;
-  if (goodsPos.length) {
-    const gg = new THREE.BufferGeometry();
-    gg.setAttribute('position', new THREE.Float32BufferAttribute(goodsPos, 3));
-    gg.setAttribute('uv', new THREE.Float32BufferAttribute(goodsUv, 2));
-    gg.computeVertexNormals();
-    const gm = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ map: souvenirAtlas(), roughness: 0.7, side: THREE.DoubleSide, alphaTest: 0.5 }));
-    gm.castShadow = true;
-    gm.receiveShadow = true;
-    gm.name = 'pagodaGoods';
-    scene.add(gm);
-  }
-  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }));
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  mesh.name = 'pagodaStalls';
-  scene.add(mesh);
-  if (signPos.length) {
-    const sg = new THREE.BufferGeometry();
-    sg.setAttribute('position', new THREE.Float32BufferAttribute(signPos, 3));
-    sg.setAttribute('uv', new THREE.Float32BufferAttribute(signUv, 2));
-    sg.computeVertexNormals();
-    const tex = kioskSignAtlas();
-    const sm = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: 0.55, roughness: 0.4 }));
-    sm.name = 'pagodaFascias';
-    scene.add(sm);
-  }
-  if (lightPos.length) {
-    const lg = new THREE.BufferGeometry();
-    lg.setAttribute('position', new THREE.Float32BufferAttribute(lightPos, 3));
-    const lm = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ color: '#fff4e2', side: THREE.DoubleSide }));
-    lm.name = 'pagodaKioskLights';
-    scene.add(lm);
-  }
-  if (glassPos.length) {
-    const gg = new THREE.BufferGeometry();
-    gg.setAttribute('position', new THREE.Float32BufferAttribute(glassPos, 3));
-    gg.computeVertexNormals();
-    const gm = new THREE.Mesh(gg, new THREE.MeshPhysicalMaterial({ color: '#cfe0e4', transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0, side: THREE.DoubleSide, depthWrite: false }));
-    gm.name = 'pagodaGlass';
-    gm.renderOrder = 2;
-    scene.add(gm);
+  if (matrices.length) {
+    const kiosk = buildKiosk();
+    let night: boolean | null = null;
+    const d0 = kiosk.lodDistances[0];
+    const hook = () => {
+      const zb = (window as unknown as { __zb?: { timeOfDay?: string; quality?: { tier?: string } } }).__zb;
+      const n = zb?.timeOfDay === 'night';
+      if (n !== night) kiosk.setNight((night = n));
+      // the close level is about 155,000 triangles a kiosk: on the low tier only within 7 m (it holds up at 2 m)
+      kiosk.lodDistances[0] = zb?.quality?.tier === 'low' ? 7 : d0;
+    };
+    // small cells: a cell holds one or two kiosks, so only the nearest few go to the close level
+    addInstancedLods({ scene, obj: kiosk, matrices, name: (part, lod) => part + (lod === 1 ? '' : 'L' + lod), cell: 6, onBeforeRender: hook });
   }
   (window as unknown as { __pagodaStalls?: typeof stallsOut }).__pagodaStalls = stallsOut;
   return rings;
