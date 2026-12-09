@@ -563,7 +563,17 @@ export class RenderPipeline {
   setAdapt(a: number) {
     if (Math.abs(a - this.adapt) < 0.002) return;
     this.adapt = a;
-    this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[this.tone] * this.adapt;
+    this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[this.tone] * this.adapt * this.exposureK;
+  }
+  /**
+   * Weather exposure (the atmosphere, opt-in): under rain cloud the camera opens up as a real one would for the
+   * dimmer street (1 otherwise).
+   */
+  private exposureK = 1;
+  setExposureK(k: number) {
+    if (Math.abs(k - this.exposureK) < 0.002) return;
+    this.exposureK = k;
+    this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[this.tone] * this.adapt * this.exposureK;
   }
   /** Set when the adaptive-resolution system is under pressure: AO is dropped until it recovers. */
   private aoSuspended = false;
@@ -631,7 +641,7 @@ export class RenderPipeline {
     delete fm.defines.AGX_TONE_MAPPING;
     fm.defines[t === 'neutral' ? 'NEUTRAL_TONE_MAPPING' : t === 'agx' ? 'AGX_TONE_MAPPING' : 'ACES_FILMIC_TONE_MAPPING'] = '';
     fm.needsUpdate = true;
-    this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[t] * this.adapt;
+    this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[t] * this.adapt * this.exposureK;
   }
 
   setQuality(q: GfxQuality) {
@@ -730,7 +740,7 @@ export class RenderPipeline {
     // night 1.2: the set7 night photographs (frame means 78-92) are exposed for the lit street; at 1.0 the street
     // read as underexposed (means 45-60) at the same framing
     this.baseExposure = night ? (dusk ? 1.0 : 1.2) : DAY_EXPOSURE;
-    this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[this.tone] * this.adapt;
+    this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[this.tone] * this.adapt * this.exposureK;
     this.aoPass.configuration.intensity = night ? 2.4 : 3.2;
     if (this.skyMesh) this.skyMesh.visible = !night;
     this.applyPassToggles();

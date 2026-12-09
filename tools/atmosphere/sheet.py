@@ -71,7 +71,7 @@ def main():
         y = 70 + r * rowH
         v = row["view"]
         ims = []
-        for c, src in enumerate([f"{cfg['before']}_{v}.png", f"{cfg['after']}_{v}.png", os.path.join(cfg["refs"], row["ref"])]):
+        for c, src in enumerate([f"{cfg['before']}_{v}.png", f"{cfg['after']}_{v}.png", os.path.join(os.environ.get("ATMO_REFS", cfg["refs"]), row["ref"])]):
             if os.path.exists(src):
                 im = fit(Image.open(src).convert("RGB"), COL, H)
                 sheet.paste(im, (16 + c * (COL + 8), y))

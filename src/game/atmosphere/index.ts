@@ -38,7 +38,7 @@ export interface AtmoHost {
   sun: THREE.DirectionalLight;
   hemi: THREE.HemisphereLight;
   /** the pipeline (sky material, reflection switch) */
-  pipeline: { ssrWet: boolean; applyPassToggles(): void };
+  pipeline: { ssrWet: boolean; applyPassToggles(): void; setExposureK(k: number): void };
   /** headlamps of moving and parked vehicles near the camera, world position and direction */
   headlamps: () => { p: THREE.Vector3; d: THREE.Vector3 }[];
 }
@@ -181,7 +181,7 @@ class Atmosphere {
     }
     // overcast: the sun goes, the sky closes to a bright grey, shadows soften (the eye adaptation lifts the rest)
     this.sun!.apply(night || dusk ? 1 : 1 - 0.85 * oc);
-    this.hemi!.apply(night || dusk ? 1 : 1 + 0.7 * oc);
+    this.hemi!.apply(night || dusk ? 1 : 1 + 1.6 * oc);
     const sm = (h.pipeline as unknown as { skyMat?: THREE.ShaderMaterial | null }).skyMat;
     if (sm) {
       // rain cloud: the photographed sky becomes an even bright grey-white (rain photos: sky luma 215 to 247)
@@ -191,7 +191,11 @@ class Atmosphere {
       (u.uHaze.value as THREE.Color).copy(DAY_HAZE).lerp(RAIN_SKY, oc);
     }
     // under cloud the open sky is the light: the environment's share rises as the sun's falls
-    this.env!.apply(night || dusk ? 1 : 1 + 0.9 * oc);
+    // Without the sun an open level surface gets about 1.1 against 3.9 (sky 0.6 + sun 3.3, renderPipeline SKY_LIGHT):
+    // the cloud itself is bright (the rain photographs' skies are 215-247), so the sky's light more than doubles,
+    // and a camera opens up about a stop for the rest (rain photographs: frame luma 118-123, ground 87-125).
+    this.env!.apply(night || dusk ? 1 : 1 + 1.6 * oc);
+    h.pipeline.setExposureK(night || dusk ? 1 : 1 + 0.55 * oc);
     // humid glow round the lamps: grows with rain
     const humid = Math.min(1, 0.3 + rain * 0.9 + film * 0.1);
     const amt = 0.16 * (1 + humid * 1.6);

@@ -1,0 +1,6 @@
+[
+ {"n": "dryPagoda", "x": 36, "z": 277, "hdg": -61, "pitch": 2, "wet": 0, "rain": 0, "ref": "Pagoda_Street,_Singapore,_2025_(01).jpg"},
+ {"n": "rainPagoda", "x": 36, "z": 277, "hdg": -61, "pitch": 2, "wet": 1, "rain": 0.8, "ref": "Singapore_Street.jpg"},
+ {"n": "rainRoad", "x": -9.5, "z": 4.5, "hdg": 223, "pitch": -5, "wet": 1, "rain": 0.6, "ref": "Bury_Road,_Singapore_(2025)_wet.jpg"},
+ {"n": "nightRainPagoda", "x": 36, "z": 277, "hdg": -61, "pitch": 2, "night": true, "wet": 1, "rain": 0.8, "ref": "Chinatown,_Singapore,_at_night_-_20140214.jpg"}
+]

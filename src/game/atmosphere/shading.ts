@@ -88,7 +88,7 @@ if ( zbAtmoQ.x + zbAtmoP.w + zbAtmoP.y > 0.004 ) {
   diffuseColor.rgb *= mix( 1.0, mix( 0.9, 0.64, zbPoro ), zbSoak );
   // gloss: sealed faces at once, porous ones only once the film stands on them, and then as a smeared sheen (the
   // film follows the texture of the paver or the aggregate: no sharp mirror outside the puddles)
-  float zbGl = mix( 0.1, mix( 0.42, 0.33, zbFilm ), zbPoro );
+  float zbGl = mix( 0.1, mix( 0.42, 0.24 + 0.09 * ( 1.0 - zbUp ), zbFilm ), zbPoro );
   roughnessFactor = mix( roughnessFactor, min( roughnessFactor, zbGl ), zbFilm * mix( 1.0, zbFilm, zbPoro ) );
   // standing water in the low spots of open ground (the hero ground authors its own basins)
   float zbN2 = zbNoise( zbWp.xz * 0.28 ) * 0.7 + zbNoise( zbWp.xz * 1.3 ) * 0.3;

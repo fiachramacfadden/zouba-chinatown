@@ -27,7 +27,7 @@ await p.waitForFunction(`(()=>{const m=window.__zb.loadMarks;return m&&m.world&&
 console.log('loaded in', Math.round((Date.now() - t0) / 1000), 's', JSON.stringify(await p.evaluate(() => window.__zb.loadMarks)));
 // On SwiftShader the GPU warm-up (texture uploads spread over frames of 3 to 4 s) never finishes, so the world AO
 // and night-light bake that follows it never runs: no night field, no wet parameters, no atmosphere. Bake once here.
-console.log('bake', JSON.stringify(await p.evaluate(() => { const had = !!window.__nightP; if (!had) window.__zb.bakeWorldAO(); return { had, now: !!window.__nightP, atmo: !!window.__atmo }; }).catch((e) => e.message)));
+console.log('bake', JSON.stringify(await p.evaluate(() => { const had = !!window.__nightP; if (!had) window.__zb.bakeWorldAO(); return { had, now: !!window.__nightP, atmo: !!window.__atmo, hero: window.__heroGround ? window.__heroGround.stats().summary : null }; }).catch((e) => e.message)));
 await p.evaluate(`window.__skipTitle&&window.__skipTitle(); window.__prog&&window.__prog.learn&&window.__prog.learn('zou','che');`);
 console.log('rooms', JSON.stringify(await p.evaluate(() => window.__interiors ? window.__interiors.debug().map((r) => [r.id, r.layout]) : null)));
 const stats = {};
@@ -60,14 +60,18 @@ for (const v0 of views) {
   await new Promise((r) => setTimeout(r, v.wait ?? 9000));
   if (!v.hud) await p.evaluate(`[...document.querySelectorAll('div')].forEach(d=>{d.querySelector('canvas')||d.style.setProperty('visibility','hidden')});[...document.querySelectorAll('canvas')].forEach(c=>{if(c!==window.__zb.renderer.domElement)c.style.setProperty('visibility','hidden')})`);
   await p.screenshot({ path: `${prefix}_${v.n}.png` });
+  await p.evaluate((n) => { window.__statN = n; }, Number(process.env.ZB_STATN || 6));
   stats[v.n] = await p.evaluate(async () => {
-    const r = window.__zb.renderer; const inf = r.info; const N = 6;
+    const r = window.__zb.renderer; const inf = r.info; const N = window.__statN || 6;
     inf.autoReset = false; inf.reset();
+    // draw calls spent in the hero ground's planar mirror (render target 'heroReflection'), if it is drawn
+    if (!r.__planarWrap) { r.__planarWrap = true; const R = r.render.bind(r); r.render = (sc, cam) => { const t = r.getRenderTarget(); const c0 = inf.render.calls; R(sc, cam); if (t && t.texture && t.texture.name === 'heroReflection') window.__planarCalls = (window.__planarCalls || 0) + inf.render.calls - c0; }; }
+    window.__planarCalls = 0;
     const t0 = performance.now();
     for (let i = 0; i < N; i++) await new Promise((res) => requestAnimationFrame(res));
     const ms = (performance.now() - t0) / N;
     const o = { calls: Math.round(inf.render.calls / N), tris: Math.round(inf.render.triangles / N), frameMs: Math.round(ms), geometries: inf.memory.geometries, textures: inf.memory.textures,
-      heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, atmo: window.__atmo ? window.__atmo.stats() : null };
+      heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, planarCalls: Math.round((window.__planarCalls || 0) / N), atmo: window.__atmo ? window.__atmo.stats() : null };
     inf.autoReset = true; return o;
   }).catch((e) => ({ err: e.message.slice(0, 200) }));
   console.log('stats', v.n, JSON.stringify(stats[v.n]));
