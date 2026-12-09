@@ -1,7 +1,7 @@
 // Checks the crowd plan (src/game/crowd/crowdPlan.ts) against the counts measured in dated photos
 // (docs/crowds/MEASURE.md) and prints the people-per-100 m2 table by street and hour.
 //   npx tsx scripts/crowd-plan-check.ts
-import { ACTIVITY_MIX, GROUP_SIZES, STREETS, densityAt, streetDef, whoMix, type DayKind } from '../src/game/crowd/crowdPlan';
+import { ACTIVITY_MIX, GROUP_SIZES, STREETS, densityAt, hawkerOccupancy, streetDef, whoMix, type DayKind } from '../src/game/crowd/crowdPlan';
 
 let fail = 0;
 const check = (name: string, got: number, want: number, tol: number) => {
@@ -16,7 +16,12 @@ check('Pagoda Mon 11:23 (2025 (01): 25 in ~450 m2)', densityAt(pagoda, 11 + 23 /
 check('Pagoda Mon 11:46 (2025 (02): 12 in ~240 m2)', densityAt(pagoda, 11 + 46 / 60, 'weekday'), 5.0, 1.2);
 check('Pagoda Sat 13:34 (2026-01-10: 33 in ~405 m2)', densityAt(pagoda, 13 + 34 / 60, 'saturday'), 8.1, 1.2);
 check('Smith Fri 10:22 (2018 (01): 8 in ~600 m2)', densityAt(smith, 10 + 22 / 60, 'weekday'), 1.3, 0.5);
-check('Smith Fri 18:05 (2014: ~50 in ~800 m2)', densityAt(smith, 18 + 5 / 60, 'weekday'), 6.2, 1.2);
+check('Smith Fri 18:05 (2014: ~50 in ~800 m2, food street era, shape only)', densityAt(smith, 18 + 5 / 60, 'weekday'), 6.2, 1.5);
+check('Smith Mon 11:50 (2025 (01): 18 in ~400 m2, newest)', densityAt(smith, 11 + 50 / 60, 'weekday'), 4.5, 1.0);
+check('Maxwell aisles Tue 14:07 (maxwell_02: ~9 in ~260 m2)', densityAt(streetDef('Maxwell Food Centre'), 14 + 7 / 60, 'weekday'), 3.5, 0.8);
+check('Maxwell seats Tue 14:07 (maxwell_02: 26 at ~25 tables, ~100 seats)', hawkerOccupancy(14 + 7 / 60, 'weekday'), 0.26, 0.05);
+check('Temple forecourt Sun 10:12 (BTRTM 2025 img_01: 16 in ~320 m2)', densityAt(streetDef('Buddha Tooth Relic Temple'), 10 + 12 / 60, 'sunday'), 5.0, 1.0);
+check('South Bridge Rd Fri 17:55 (2014 (01): 12 in ~700 m2)', densityAt(streetDef('South Bridge Road'), 17 + 55 / 60, 'weekday'), 1.7, 0.6);
 
 for (const [k, m] of Object.entries(ACTIVITY_MIX)) {
   const s = Object.values(m).reduce((a, b) => a + b, 0);

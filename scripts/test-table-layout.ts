@@ -34,7 +34,11 @@ const sides = (w: number, d: number, perLong: number, ends: boolean): { x: numbe
 
 /** Every table the game has: shape and where its seats are. */
 const TABLES: { name: string; shape: TableShape; seats: { x: number; z: number }[] }[] = [
-  { name: 'Maxwell round 1.0 m, 4 stools', shape: { kind: 'round', r: MX_TABLE_R }, seats: [0, 1, 2, 3].map(mxSeatPos) },
+  // The table has six stools (MX_SEAT_COUNT). Three diners on alternate stools must always get a tray each.
+  // Four (the most the hall seats at one table) always include two neighbours 60 degrees apart, whose trays
+  // cannot both lie on a 1 m top: one of them eats off the plate, as people do there (the dish check covers it).
+  { name: 'Maxwell round 1.0 m, 3 of 6 stools', shape: { kind: 'round', r: MX_TABLE_R }, seats: [0, 2, 4].map(mxSeatPos) },
+  { name: 'Maxwell round 1.0 m, 4 of 6 stools', shape: { kind: 'round', r: MX_TABLE_R }, seats: [0, 1, 3, 4].map(mxSeatPos) },
   { name: 'round 1.0 m, 6 stools (as photographed)', shape: { kind: 'round', r: 0.5 }, seats: ring(6, MX_STOOL_RING) },
   { name: 'round 0.92 m, 4 stools (previous size)', shape: { kind: 'round', r: 0.46 }, seats: ring(4, 0.7, Math.PI / 4) },
   { name: 'kopitiam marble round 0.75 m, 3 seats', shape: { kind: 'round', r: 0.375 }, seats: ring(3, 0.6) },
@@ -145,9 +149,9 @@ function outline(f: Footprint): [number, number][] {
 }
 
 // ---- the guarantee must not be met by leaving things out
-const mx = fullHouse['Maxwell round 1.0 m, 4 stools'];
+const mx = fullHouse['Maxwell round 1.0 m, 3 of 6 stools'];
 if (dishes < wanted * 0.995) fail(`only ${dishes} of ${wanted} served seats got their dish`);
-if (mx[0] < 1) fail('four trays never fit on the Maxwell table: check tray sizes against the table');
+if (mx[0] < 1) fail('three trays on alternate stools never fit on the Maxwell table: check tray sizes against the table');
 if (TRAY_SIZES.some(([w, d]) => w < 0.35 || w > 0.45 || d < 0.27 || d > 0.33 || w <= d)) fail('tray sizes outside 35-45 x 27-33 cm, or not landscape');
 
 // ---- one tray model everywhere: the far level draws the close-up tray (rim and all), not a slab, and

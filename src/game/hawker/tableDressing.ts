@@ -11,7 +11,7 @@
 // This file also keeps the photo relief used for the food on the stall counters (foodLod).
 import * as THREE from 'three';
 import { MX_FLOOR } from '../maxwellStalls';
-import { MX_MAX_DINERS, mxTableColour } from '../maxwellHall';
+import { mxSeating, mxTableColour } from '../maxwellHall';
 import { dishAtlasImage, dishCell, DISH_COLS } from './dishPhotos';
 import * as G from './propGeo';
 import type { PropMats } from './propMats';
@@ -147,14 +147,14 @@ export function* dressTables(S: Scatter, _M: PropMats, _food: THREE.Material, ke
     [17.45, [0], 10, 7.4],
   ];
   const D0 = Math.max(0, TABLE_LOD.relief);
-  let diners = 0;
+  const seating = mxSeating();
   for (const [ac, cols, kN, k0] of runs)
     for (const col of cols)
       for (let k = 0; k < kN; k++)
         for (const half of [-1, 1]) {
           const tx = ac + col, tz = half * (k0 + k * 2.5);
           const base = new THREE.Matrix4().makeTranslation(tx, F, tz);
-          const spec = mxTableSpec(tx, tz, () => diners++ < MX_MAX_DINERS);
+          const spec = mxTableSpec(tx, tz, seating.dinerAt, seating.occupied);
           const items = layoutTable(spec);
           const tableColour = mxTableColour(tx, tz);
           const e = { tableColour, stoolColour: mxStoolColour(tableColour, tz), spin: (tx * 7 + tz * 3) % 6.28 };

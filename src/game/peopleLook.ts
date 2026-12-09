@@ -462,6 +462,8 @@ function tartanTex() {
 // ------------------------------------------------------------------ life: props and pose layers
 
 export type Activity = 'none' | 'phone' | 'eat' | 'umbrella' | 'bag' | 'plastic' | 'trolley';
+/** What the sky is doing, for who carries an open umbrella (set every frame by the engine). */
+export const umbrellaWeather = { rain: 0, sunny: true, /** the crowd director (heroCrowd) is on: weather-led umbrellas */ on: false };
 
 /** Minimal view of an engine person this module needs (structural, so the engine type stays private). */
 export interface LivingPerson {
@@ -571,13 +573,26 @@ export class PeopleLife {
     else if (p.kind === 'diner') e.act = model.userData.zbTablePose ? 'none' : 'eat'; // shop-room diners are posed onto their own table (shopRooms/roomPose.ts)
     // staff behind counters (aprons, uniforms) keep their hands free
     else if (p.kind === 'cook' || p.kind === 'npc' || p.kind === 'chat' || model.userData.zbStaff) e.act = 'none';
-    else if (walking) {
+    else if (walking && !umbrellaWeather.on) {
+      // the old street walkers (switch heroCrowd off), unchanged
       const v = r();
       if ((a === 'auntie' || a === 'malayF' || a === 'indianF') && v < 0.35) e.act = 'trolley';
       else if (v < 0.2) e.act = 'phone';
       else if (v < 0.32 && (look.female || a === 'uncle')) e.act = 'umbrella';
       else if (v < 0.5) e.act = 'bag';
       else if (v < 0.6) e.act = 'plastic';
+    } else if (walking) {
+      const v = r();
+      const tourist = a === 'tourist' || a === 'touristF';
+      // umbrellas follow the weather (umbrellaWeather): most people in rain; in the midday sun mostly older women
+      const elderly = a === 'auntie' || a === 'uncle';
+      const um = umbrellaWeather.rain > 0.2 ? 0.75 : umbrellaWeather.sunny ? (look.female ? (elderly ? 0.28 : 0.1) : elderly ? 0.06 : 0.02) : 0;
+      if (r() < um) e.act = 'umbrella';
+      else if ((a === 'auntie' || a === 'malayF' || a === 'indianF') && v < 0.35) e.act = 'trolley';
+      // tourists photograph and check maps far more than locals
+      else if (v < (tourist ? 0.36 : 0.2)) e.act = 'phone';
+      else if (v < 0.47) e.act = 'bag';
+      else if (v < 0.59) e.act = 'plastic';
     } else {
       // Queueing / standing: half are on their phones, as in any Singapore queue.
       const v = r();
@@ -1340,6 +1355,10 @@ export interface RbMakeOpts {
   force?: string;
   /** work clothes (apron, cap, headscarf, uniform shirt) for hawkers and shop staff */
   attire?: RbAttire;
+  /** a food-delivery rider (coloured tee and insulated box) when the body can wear it */
+  delivery?: boolean;
+  /** faces already worn by people near where this one will stand (crowd director): avoided if possible */
+  avoidFaces?: Set<string>;
 }
 
 const ARCH_FILTER: Record<Archetype, Pick<PickWant, 'eth' | 'age'>> = {
@@ -1373,7 +1392,10 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>, opt
   // Only this tier's share of the pool is downloaded (crowdCatalog.ts RESIDENT_CAP): the bodies the engine names
   // (player, police, hawkers, 红乐) and a spread over the crowd mix.
   const tier = crowdTier(opts.tier);
-  const wanted = chooseResident(RESIDENT_CAP[tier]);
+  // with the crowd director (heroCrowd) medium keeps every body resident: 32 bodies (about 28 faces) repeat faces
+  // within a single street view of 40 people; all 61 cost about 80 MB more (5 MB a body with mipmaps)
+  const crowdOn = typeof location !== 'undefined' && (/[?&]heroCrowd=1/.test(location.search) || (() => { try { return localStorage.getItem('zb.heroCrowd') === '1'; } catch { return false; } })());
+  const wanted = chooseResident(crowdOn && tier === 'medium' ? RESIDENT_CAP.high : RESIDENT_CAP[tier]);
   const texLoader = new THREE.TextureLoader();
   const loadMask = (url: string) =>
     texLoader.loadAsync(url).then((t) => {
@@ -1455,6 +1477,7 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>, opt
   });
   const residentStreet = [...scenes.values()].map((s) => s.body).filter((b) => b.street);
   const picker = new CrowdPicker(residentStreet);
+  picker.faceAware = crowdOn;
   const anyOf = (female: boolean) => residentStreet.find((b) => b.sex === (female ? 'f' : 'm') && b.age !== 'child')?.name ?? 'Male_Adult_16_MaleAdult10';
   return {
     tier,
@@ -1486,7 +1509,7 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>, opt
       } else {
         // Everyone else (walkers, queues, diners, drivers, locals): the anti-repeat picker over the resident pool.
         const r0 = rng(v * 7349 + (female ? 31 : 0) + 11);
-        const want: PickWant = { female, role: mo.keepArchetype ? 'npc' : role === 'diner' ? 'diner' : 'ped', child: mo.child, at: mo.at };
+        const want: PickWant = { female, role: mo.keepArchetype ? 'npc' : role === 'diner' ? 'diner' : 'ped', child: mo.child, at: mo.at, avoidFaces: mo.avoidFaces };
         if (mo.keepArchetype) Object.assign(want, ARCH_FILTER[look.archetype]);
         if (mo.eth) want.eth = [mo.eth];
         picked = mo.force ? scenes.get(mo.force)?.body ?? null
@@ -1534,7 +1557,7 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>, opt
         const eth = src.body.eth;
         const roll = r();
         if (src.body.roles.includes('student') && src.body.age !== 'elder' && roll < 0.3 && (role === 'ped' || role === 'diner')) extra = 'school';
-        else if (!female && cw.top && /tee|polo|hoodie/.test(cw.top) && src.body.age !== 'child' && roll > 0.9 && role === 'ped') extra = 'delivery';
+        else if (!female && cw.top && /tee|polo|hoodie/.test(cw.top) && src.body.age !== 'child' && src.body.age !== 'elder' && (roll > 0.9 || mo.delivery) && role === 'ped') extra = 'delivery';
         const hc = cw.headSlot === 'hair' ? hairColour(r, eth, src.body.age) : cw.headSlot === 'scarf' ? pk(PALETTE.scarf, 0) : null;
         const base = Math.floor(r() * 997);
         const variant = picker.variant(src.body, mo.at, (k) => {

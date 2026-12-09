@@ -37,6 +37,8 @@ export interface SpawnReq {
   x: number; z: number; yaw: number;
   /** a child walking with this body's parent */
   parent?: CrowdBody;
+  /** faces bound near the spawn point (no two alike within FACE_RADIUS) */
+  avoidFaces?: Set<string>;
   cap?: string;
 }
 
@@ -61,6 +63,10 @@ export interface CrowdBody {
   pose: Pose;
   /** the ethnicity of the body (for a child beside a parent) */
   eth?: string;
+  /** the face it wears (crowd bodies share heads): no two alike close together */
+  face?: string;
+  /** fade uniforms of its materials (crowd/fade.ts): 1 solid, 0 gone */
+  fade?: { value: number }[];
 }
 
 export interface CrowdHost {
@@ -103,7 +109,7 @@ interface LaneSpot {
   servedAt: number;
 }
 
-type State = 'walk' | 'stop' | 'queue' | 'chat' | 'sit' | 'keeper';
+type State = 'walk' | 'stop' | 'queue' | 'chat' | 'sit' | 'keeper' | 'pause';
 
 interface Agent {
   id: number;
@@ -142,10 +148,29 @@ interface Agent {
   mode: BodyMode;
   dist: number;
   lastBound: number;
+  /** lane distance at which this walker next considers a short pause (look round, check a phone, wait in shade) */
+  nextPause: number;
+  /** how solid the near body is (0..1); the far crowd draws the rest (crowd/fade.ts) */
+  fade: number;
 }
+
+/** metres within which no two bound people wear the same face (faces read to about 25 m) */
+const FACE_RADIUS = 30;
+/** metres over which a near body dissolves into its far-crowd copy, and seconds a new body takes to dissolve in */
+export const FADE_BAND = 6;
+export const FADE_IN = 0.6;
+/** the far crowd also stands in for people inside the people distance that have no body yet (still being made,
+ *  or over the tier's body cap), but never closer than this */
+export const FAR_MIN = 30;
+/** seconds simulated when the clock is set */
+const PREROLL = 60;
 
 const _v = new THREE.Vector3();
 const _sphere = new THREE.Sphere(new THREE.Vector3(), 1.4);
+
+function who(a: { who: Who }) {
+  return a.who;
+}
 
 function wrap(a: number) {
   while (a > Math.PI) a -= Math.PI * 2;
@@ -267,17 +292,40 @@ export class CrowdDirector {
       if (!r.n || r.p.length < 2) continue;
       const mid = r.p[Math.floor(r.p.length / 2)];
       if (Math.hypot(mid[0] - this.centre.x, mid[1] - this.centre.z) > this.radius + 60) continue;
+      const hall = r.k === 'hall';
       const ped = r.k === 'pedestrian' || r.k === 'footway';
       const road = /primary|secondary|tertiary|residential|unclassified|service|living_street/.test(r.k);
-      if (!ped && !road) continue;
+      if (!ped && !road && !hall) continue;
       const st = streetDef(r.n);
+      if (hall) {
+        // an aisle inside a building (Maxwell Food Centre): one line at the given width, on its own raised floor
+        const cum = cumOf(r.p);
+        let run: [number, number][] = [];
+        const flushHall = () => {
+          if (run.length > 2) {
+            const c = cumOf(run);
+            if (c[c.length - 1] >= 8) this.lanes.push({ id: id++, street: st, pts: run, cum: c, len: c[c.length - 1], width: r.w, spread: Math.max(0.15, r.w * 0.18), spots: [], ends: [[], []] });
+          }
+          run = [];
+        };
+        const lnTmp: Lane = { id: -1, street: st, pts: r.p, cum, len: cum[cum.length - 1], width: 0, spread: 0, spots: [], ends: [[], []] };
+        for (let d = 0; d <= lnTmp.len; d += 1) {
+          sampleLane(lnTmp, d, _p);
+          if (host.blocked(_p.x, _p.z, 0.3)) flushHall();
+          else run.push([_p.x, _p.z]);
+        }
+        flushHall();
+        continue;
+      }
       // pedestrian streets: the open paving between stall fronts (or shop fronts) measured in the game, not the OSM
       // width (Pagoda St: OSM 6.2 m, stall front to stall front 9 m, as in the photos the density was counted on)
       const W = ped ? this.openWidth(r.p, r.w) : r.w;
       // pedestrian streets: three lines across the paving; roads: a line on each footpath (five-foot way side)
-      const offs = ped ? [-W * 0.3, 0, W * 0.3] : [-(r.w / 2 + 1.3), r.w / 2 + 1.3];
+      // (five lines across a pedestrian street, each person wandering about its line: on three lines a view down
+      // the street lined people up one behind another, and the photos show them spread across the whole width)
+      const offs = ped ? [-W * 0.38, -W * 0.19, 0, W * 0.19, W * 0.38] : [-(r.w / 2 + 1.3), r.w / 2 + 1.3];
       const width = ped ? W / offs.length : 3.2;
-      const spread = ped ? Math.max(0.5, W * 0.07) : 0.45;
+      const spread = ped ? Math.max(0.35, W * 0.05) : 0.45;
       for (const off of offs) {
         const line = offsetLine(r.p, off);
         const dense: [number, number][] = [];
@@ -411,8 +459,7 @@ export class CrowdDirector {
         while (nWalk > 0) {
           if (nWalk < 1 && r() > nWalk) break;
           const g = Math.min(groupSize(r()), Math.max(1, Math.round(nWalk + 0.49)));
-          this.addWalkGroup(l, g, who, r);
-          nWalk -= g;
+          nWalk -= this.addWalkGroup(l, g, who, r);
         }
         // standing groups talking at the lane's edge
         let nChat = total * mix.chat;
@@ -444,6 +491,9 @@ export class CrowdDirector {
         }
       }
     }
+    // a minute of the street's life before anyone sees it: people already stopped at stalls, queueing, pausing,
+    // spread along their lanes, instead of everyone setting off walking at once
+    for (let t = 0; t < PREROLL; t += 0.25) this.simulate(0.25, null);
     this.stats.hour = hour;
     this.stats.day = day;
   }
@@ -454,7 +504,7 @@ export class CrowdDirector {
       id: this.nextId++, who, female, child: who === 'child', seed: Math.floor(r() * 1e9), state, mode,
       s: 0, side: 0, sideHome: 0, dir: 1, speed: v0 + (v1 - v0) * r(), until: 0, tS: 0, tSide: 0, faceYaw: 0,
       followers: [], offSide: 0, offBack: 0, x: 0, z: 0, yaw: 0, moving: false, pose: 'idle', phase: r(), heldUntil: 0,
-      dist: Infinity, lastBound: -1e9,
+      dist: Infinity, lastBound: -1e9, nextPause: 8 + r() * 40, fade: 0,
       // caps on about a third of the tourists and a few young locals (M: Pagoda 2025 and 2026 photos)
       cap: (who === 'tourist' && r() < 0.32) || (who === 'local' && r() < 0.08) ? (['#f2f0ea', '#1f2937', '#2f4858', '#b91c1c', '#e8dcc0', '#1e3a8a'] as const)[Math.floor(r() * 6)] : undefined,
     };
@@ -466,8 +516,12 @@ export class CrowdDirector {
     return weighted(r(), m);
   }
 
-  private addWalkGroup(l: Lane, n: number, mix: Record<Who, number>, r: () => number) {
-    const lead = this.newAgent(this.pickWho(mix, r, false), r() < 0.52, r, 'walk', 'walk');
+  private addWalkGroup(l: Lane, n: number, mix: Record<Who, number>, r: () => number): number {
+    let leadWho = this.pickWho(mix, r, false);
+    // delivery riders and other workers go alone; a party of six or more is a tour group
+    if (leadWho === 'worker') n = 1;
+    if (n >= 6) leadWho = 'tourist';
+    const lead = this.newAgent(leadWho, r() < 0.52, r, 'walk', 'walk');
     lead.lane = l;
     lead.s = 2 + r() * Math.max(1, l.len - 4);
     lead.dir = r() < 0.5 ? 1 : -1;
@@ -487,6 +541,7 @@ export class CrowdDirector {
       lead.followers.push(f);
       this.agents.push(f);
     }
+    return n;
   }
 
   private addChatGroup(l: Lane, n: number, mix: Record<Who, number>, r: () => number) {
@@ -529,10 +584,17 @@ export class CrowdDirector {
 
   update(dt: number, camera: THREE.Camera, opts: { nearDist?: number; driving?: boolean } = {}) {
     const t0 = performance.now();
-    dt = Math.min(dt, 0.1);
+    this.simulate(Math.min(dt, 0.1), this.host.player());
+    this.bind(camera, opts);
+    this.apply(dt, (opts.nearDist ?? this.budget.nearDist) * (opts.driving ? 0.6 : 1));
+    if (this.far) this.stats.far = this.far.update(this.agents, camera, this.budget, opts.nearDist ?? this.budget.nearDist);
+    this.stats.updateMs = performance.now() - t0;
+  }
+
+  /** Move everyone on by dt seconds (no bodies touched). */
+  private simulate(dt: number, player: { x: number; z: number } | null) {
     this.time += dt;
     const now = performance.now();
-    const player = this.host.player();
     for (const a of this.agents) {
       if (a.body?.person.stroller && a.body.person.stroller.pauseUntil > now) {
         a.heldUntil = this.time + 0.05; // bumped or waiting for the player: the engine holds them
@@ -560,10 +622,6 @@ export class CrowdDirector {
       a.pose = a.moving ? 'walk' : a.state === 'stop' && a.followers.length && a.seed % 3 === 0 ? 'talk' : 'idle';
       if (a.moving) a.phase = (a.phase + (dt * a.speed) / 1.35) % 1;
     }
-    this.bind(camera, opts);
-    this.apply(dt);
-    if (this.far) this.stats.far = this.far.update(this.agents, camera, this.budget, opts.nearDist ?? this.budget.nearDist);
-    this.stats.updateMs = performance.now() - t0;
   }
 
   private stepLeader(a: Agent, dt: number, player: { x: number; z: number } | null) {
@@ -596,7 +654,38 @@ export class CrowdDirector {
         }
         break;
       }
+      if (a.state === 'walk' && Math.abs(a.s - a.tS) >= a.nextPause && a.tS !== 0) {
+        // a short pause every so often: looking up at a shophouse or a sign, checking a phone, waiting for the
+        // others, catching the shade of the five-foot way (L: no video yet; about one pause per 40 m walked)
+        const r = rng(a.seed + Math.floor(this.time * 3));
+        a.nextPause = 20 + r() * 45;
+        if (r() < (l.street.cls === 'main' ? 0.25 : 0.6)) {
+          a.state = 'pause';
+          a.until = this.time + 2 + r() * (who(a) === 'tourist' ? 9 : 5);
+          a.tS = a.s;
+          a.tSide = a.side;
+          // look across the street at the shopfronts, or along it
+          sampleLane(l, a.s, _p);
+          a.faceYaw = Math.atan2(_p.hx * a.dir, _p.hz * a.dir) + (r() < 0.6 ? (r() < 0.5 ? 1 : -1) * (0.9 + r() * 0.7) : (r() - 0.5) * 0.6);
+          a.moving = false;
+          return;
+        }
+      }
+      if (a.state === 'walk' && a.tS === 0) a.tS = a.s;
       if (a.state === 'walk') {
+        if (Math.abs(a.s - a.tS) >= a.nextPause) a.tS = a.s;
+        // overtaking: a slower walker just ahead on the same line is passed on the side with more room
+        if (a.body) {
+          for (const o of this.agents) {
+            if (o === a || o.lane !== l || o.leader === a) continue;
+            const ahead = (o.s - a.s) * a.dir;
+            if (ahead < 0.4 || ahead > 2.2 || Math.abs(o.side - a.side) > 0.55) continue;
+            if (o.moving && o.dir === a.dir && o.speed >= a.speed * 0.95) continue;
+            const pass = o.side > a.side ? -0.75 : 0.75;
+            a.sideHome = Math.max(-l.spread * 2 - 0.3, Math.min(l.spread * 2 + 0.3, o.side + pass));
+            break;
+          }
+        }
         // step aside round the player
         if (player) {
           sampleLane(l, a.s + a.dir * 1.2, _p);
@@ -612,8 +701,17 @@ export class CrowdDirector {
           sampleLane(l, a.s + a.dir * 0.8, _p);
           if (this.host.blocked(_p.x - _p.hz * a.side, _p.z + _p.hx * a.side, 0.35)) a.sideHome = a.side * 0.5;
         }
-        a.s += a.dir * a.speed * dt;
+        // nobody holds one pace: a slow drift of about 7% either way
+        a.s += a.dir * a.speed * (1 + 0.07 * Math.sin(this.time * 0.37 + (a.seed % 628) / 100)) * dt;
         if (a.s > l.len - 0.5 || a.s < 0.5) this.laneEnd(a);
+      }
+      return;
+    }
+    if (a.state === 'pause') {
+      a.moving = false;
+      if (this.time > a.until) {
+        a.state = 'walk';
+        a.tS = a.s;
       }
       return;
     }
@@ -734,7 +832,7 @@ export class CrowdDirector {
     // every frame: release the clearly far; pick who gets a body by distance (in view first)
     const cand: { a: Agent; p: number }[] = [];
     for (const a of this.agents) {
-      if (a.dist > near + 4) {
+      if (a.dist > near + 0.5) {
         if (a.body) this.unbind(a);
         continue;
       }
@@ -769,7 +867,13 @@ export class CrowdDirector {
   private bindOne(a: Agent): boolean {
     const child = a.who === 'child';
     // a cached body of the same kind first (same mode, who and sex), else a new one
-    let i = this.free.findIndex((b) => b.mode === a.mode && b.who === a.who && b.female === a.female && b.child === child);
+    // and never a face already worn by someone bound within the face radius
+    const faceBusy = (b: CrowdBody) => {
+      if (!b.face) return false;
+      for (const o of this.agents) if (o.body && o.body.face === b.face && Math.hypot(o.x - a.x, o.z - a.z) < FACE_RADIUS) return true;
+      return false;
+    };
+    let i = this.free.findIndex((b) => b.mode === a.mode && b.who === a.who && b.female === a.female && b.child === child && !faceBusy(b));
     let b: CrowdBody | null = null;
     let cached = false;
     if (i >= 0) {
@@ -779,7 +883,7 @@ export class CrowdDirector {
     } else {
       // at the cap, reuse a cached body of the same mode (another look), else free one for a new body
       if (this.made >= this.budget.near + Math.ceil(this.budget.near * 0.25) && this.free.length) {
-        i = this.free.findIndex((q) => q.mode === a.mode && q.child === child);
+        i = this.free.findIndex((q) => q.mode === a.mode && q.child === child && !faceBusy(q));
         if (i >= 0) {
           b = this.free.splice(i, 1)[0];
           cached = true;
@@ -790,7 +894,9 @@ export class CrowdDirector {
       }
       if (!b) {
         const parent = a.leader?.body;
-        b = this.host.spawn({ who: a.who, female: a.female, seed: a.seed, mode: a.mode, x: a.x, z: a.z, yaw: a.yaw, parent, cap: a.cap });
+        const avoidFaces = new Set<string>();
+        for (const o of this.agents) if (o.body?.face && Math.hypot(o.x - a.x, o.z - a.z) < FACE_RADIUS) avoidFaces.add(o.body.face);
+        b = this.host.spawn({ who: a.who, female: a.female, seed: a.seed, mode: a.mode, x: a.x, z: a.z, yaw: a.yaw, parent, cap: a.cap, avoidFaces });
         if (!b) return false;
         this.made++;
       }
@@ -843,10 +949,19 @@ export class CrowdDirector {
     b.pose = pose;
   }
 
-  private apply(dt: number) {
+  private apply(dt: number, near: number) {
     for (const a of this.agents) {
       const b = a.body;
-      if (!b) continue;
+      if (!b) {
+        a.fade = 0;
+        continue;
+      }
+      // dissolve over the last FADE_BAND metres of the people distance, and in over FADE_IN s when a body arrives
+      const fd = Math.max(0, Math.min(1, (near - a.dist) / FADE_BAND));
+      const fb = Math.max(0, Math.min(1, (this.time - a.lastBound) / FADE_IN));
+      a.fade = fd * fb;
+      if (b.fade) for (const u of b.fade) u.value = a.fade;
+      b.root.visible = a.fade > 0.001;
       const y = this.host.floorY(a.x, a.z);
       if (b.mode === 'walk') {
         b.root.position.set(a.x, y > -0.5 ? y : 0.12, a.z);

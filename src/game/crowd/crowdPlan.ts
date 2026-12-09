@@ -9,7 +9,7 @@
 export type DayKind = 'weekday' | 'saturday' | 'sunday';
 
 /** How a street is used, which decides its hourly curve and its activity mix. */
-export type StreetClass = 'market' | 'food' | 'main' | 'side' | 'temple';
+export type StreetClass = 'market' | 'food' | 'main' | 'side' | 'temple' | 'hawker';
 
 export interface StreetDef {
   /** OSM road name (exact) */
@@ -36,7 +36,10 @@ export const STREETS: StreetDef[] = [
   { name: 'Trengganu Street', cls: 'market', peak: 5.8, tourist: 0.5 }, // M: same market, a little less dense in Pagoda (03)
   { name: 'Sago Street', cls: 'market', peak: 3.8, tourist: 0.45 }, // L: no dated photo in the sets
   { name: 'Temple Street', cls: 'market', peak: 4.5, tourist: 0.5 }, // L
-  { name: 'Smith Street', cls: 'food', peak: 6.5, tourist: 0.45 },
+  // Smith: 2025-02-24 11:50 (Shophouse,_Smith_Street,_Singapore,_2025_(01)), the newest photo: 18 in about 400 m2
+  // at the Trengganu St corner = 4.5 at curve 0.64, so a peak of 7.0 (H count, M area; the food street's tables
+  // went in 2021, so the 2014 evening count is of a street that no longer exists)
+  { name: 'Smith Street', cls: 'food', peak: 7.0, tourist: 0.45 },
   { name: 'South Bridge Road', cls: 'main', peak: 1.8, tourist: 0.3 }, // M: footpath counts in Pagoda (03) and the temple shots
   { name: 'New Bridge Road', cls: 'main', peak: 1.6, tourist: 0.2 }, // L
   { name: 'Eu Tong Sen Street', cls: 'main', peak: 1.6, tourist: 0.2 }, // L
@@ -49,6 +52,14 @@ export const STREETS: StreetDef[] = [
   { name: 'Maxwell Road', cls: 'main', peak: 1.0, tourist: 0.15 }, // L
   { name: 'Kreta Ayer Road', cls: 'side', peak: 0.8, tourist: 0.15 }, // L
   { name: 'Banda Street', cls: 'side', peak: 0.6, tourist: 0.2 }, // L
+  // the aisles of Maxwell Food Centre (lanes the engine adds along the stall fronts): about 9 people walking or
+  // standing in the roughly 260 m2 of aisle seen in hawker_maxwell_02 (Tue 14:07) = 3.5 per 100 m2 at curve 0.36,
+  // so a lunch peak of about 10 (M for 14:07, L for the peak)
+  { name: 'Maxwell Food Centre', cls: 'hawker', peak: 10, tourist: 0.2 },
+  // the Buddha Tooth Relic Temple forecourt on South Bridge Rd (lanes from the temple model): about 16 people on
+  // roughly 320 m2 of forecourt and footpath in BTRTM_as_seen_from_Maxwell_MRT_entrance_(2025)_-_img_01 (Sunday
+  // 2025-03-02 10:12) = 5.0 per 100 m2 at curve 0.8 x Sunday 1.3, so a peak of about 4.8 (H count, M area)
+  { name: 'Buddha Tooth Relic Temple', cls: 'temple', peak: 4.8, tourist: 0.5 },
 ];
 /** Any other named road or footpath in the window. */
 export const DEFAULT_STREET: Omit<StreetDef, 'name'> = { cls: 'side', peak: 0.5, tourist: 0.15 };
@@ -70,6 +81,8 @@ const CURVES: Record<StreetClass, number[]> = {
   main: [0.06, 0.03, 0.02, 0.02, 0.03, 0.06, 0.2, 0.55, 0.85, 0.6, 0.5, 0.65, 1.0, 0.95, 0.6, 0.55, 0.6, 0.85, 0.95, 0.75, 0.6, 0.45, 0.3, 0.15],
   side: [0.1, 0.05, 0.02, 0.02, 0.02, 0.04, 0.1, 0.25, 0.45, 0.4, 0.35, 0.5, 0.9, 0.85, 0.45, 0.4, 0.45, 0.65, 0.9, 1.0, 0.95, 0.75, 0.5, 0.25],
   temple: [0.02, 0.01, 0.0, 0.0, 0.01, 0.05, 0.3, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.8, 0.7, 0.7, 0.75, 0.85, 1.0, 0.9, 0.6, 0.3, 0.1, 0.04],
+  // hawker centre aisles: the seat curve below scaled to its lunch peak
+  hawker: [0.02, 0, 0, 0, 0, 0, 0.04, 0.13, 0.23, 0.23, 0.23, 0.53, 1.0, 0.87, 0.36, 0.24, 0.24, 0.4, 0.73, 0.73, 0.51, 0.27, 0.09, 0.03],
 };
 
 /** Weekend factor on the weekday curve, by class (M: Saturday 13:34 Pagoda photo vs Monday 11:23; L otherwise). */
@@ -79,6 +92,7 @@ const WEEKEND: Record<StreetClass, { saturday: number; sunday: number }> = {
   main: { saturday: 0.6, sunday: 0.55 }, // no office crowd
   side: { saturday: 0.9, sunday: 0.8 },
   temple: { saturday: 1.2, sunday: 1.3 },
+  hawker: { saturday: 1.15, sunday: 1.15 },
 };
 
 function curveAt(c: number[], hour: number) {
@@ -107,6 +121,8 @@ export const ACTIVITY_MIX: Record<StreetClass, Record<Activity, number>> = {
   main: { walk: 0.84, browse: 0.03, chat: 0.05, queue: 0.03, sit: 0.03, keeper: 0.02 },
   side: { walk: 0.72, browse: 0.06, chat: 0.08, queue: 0.03, sit: 0.07, keeper: 0.04 },
   temple: { walk: 0.7, browse: 0.1, chat: 0.12, queue: 0.0, sit: 0.06, keeper: 0.02 },
+  // aisles: carrying trays and looking for a seat; queues and diners are the hall's own (maxwellHall.ts)
+  hawker: { walk: 0.85, browse: 0.1, chat: 0.05, queue: 0, sit: 0, keeper: 0 },
 };
 
 /** Walking group sizes (M for 1 and 2, L beyond: judged by eye in the Pagoda 2025 and 2026 photos, where most
@@ -127,7 +143,7 @@ export function whoMix(street: StreetDef, hour: number, day: DayKind): Record<Wh
   const lunch = day === 'weekday' && h >= 11.75 && h <= 14 ? 1 : 0;
   let tourist = street.tourist * (1 - 0.8 * morning);
   let elder = 0.1 + 0.3 * morning;
-  let office = day === 'weekday' ? (street.cls === 'main' ? 0.18 : 0.06) * (1 + 1.5 * lunch) : 0.02;
+  let office = day === 'weekday' ? (street.cls === 'main' || street.cls === 'hawker' ? 0.18 : 0.06) * (1 + 1.5 * lunch) : 0.02;
   const worker = 0.05; // delivery riders, shop assistants on an errand, cleaners
   const child = day === 'weekday' ? 0.03 : 0.06;
   const total = tourist + elder + office + worker + child;
@@ -154,7 +170,20 @@ export const WALK_SPEED: Record<Who, [number, number]> = {
 /** Seconds stopped at a stall or shop front (L: no video in the sets). */
 export const BROWSE_DWELL: [number, number] = [6, 38];
 /** Chance a walker in a market street stops at a stall it passes (L, set so the browse share matches above). */
-export const BROWSE_CHANCE: Record<StreetClass, number> = { market: 0.22, food: 0.12, main: 0.02, side: 0.05, temple: 0.08 };
+export const BROWSE_CHANCE: Record<StreetClass, number> = { market: 0.22, food: 0.12, main: 0.02, side: 0.05, temple: 0.08, hawker: 0.1 };
+
+// ------------------------------------------------------------------ hawker centre seats (Maxwell)
+
+/** Share of Maxwell's table seats with someone eating, by hour (weekday). M at 14:07 (hawker_maxwell_02, Tue
+ *  2024-05-14: 26 seated at the roughly 25 round tables (about 100 seats) that photo sees = 0.26); the lunch peak
+ *  (about 0.75: near-full tables, chope packets on the rest) and the dinner shape are L, from the hall's trading
+ *  hours and the food-street curve above. Capped per tier, below. */
+const HAWKER_CURVE = [0.01, 0, 0, 0, 0, 0, 0.03, 0.1, 0.17, 0.17, 0.17, 0.4, 0.75, 0.65, 0.27, 0.18, 0.18, 0.3, 0.55, 0.55, 0.38, 0.2, 0.07, 0.02];
+/** most seated diners in the hall at once per graphics tier (each is a full skinned body) */
+export const HAWKER_SEAT_CAP: Record<'low' | 'medium' | 'high', number> = { low: 70, medium: 160, high: 300 };
+export function hawkerOccupancy(hour: number, day: DayKind): number {
+  return Math.min(0.75, curveAt(HAWKER_CURVE, hour) * (day === 'weekday' ? 1 : 1.15));
+}
 
 // ------------------------------------------------------------------ budgets per graphics tier
 
@@ -174,9 +203,9 @@ export interface CrowdBudget {
 }
 
 export const BUDGETS: Record<'low' | 'medium' | 'high', CrowdBudget> = {
-  low: { near: 40, nearDist: 45, farDist: 110, far: 160, farLooks: 3, farFrames: 3, spawnsPerFrame: 1 },
-  medium: { near: 120, nearDist: 65, farDist: 160, far: 320, farLooks: 4, farFrames: 4, spawnsPerFrame: 2 },
-  high: { near: 250, nearDist: 110, farDist: 220, far: 500, farLooks: 6, farFrames: 6, spawnsPerFrame: 3 },
+  low: { near: 40, nearDist: 45, farDist: 110, far: 160, farLooks: 4, farFrames: 4, spawnsPerFrame: 1 },
+  medium: { near: 120, nearDist: 65, farDist: 160, far: 320, farLooks: 8, farFrames: 6, spawnsPerFrame: 2 },
+  high: { near: 250, nearDist: 110, farDist: 220, far: 500, farLooks: 12, farFrames: 8, spawnsPerFrame: 3 },
 };
 
 // ------------------------------------------------------------------ deterministic random

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { loadTexture } from './ktx';
+import { heroCrowdOn } from './crowd/heroCrowd';
+import { HAWKER_SEAT_CAP, crowdClock, hawkerOccupancy } from './crowd/crowdPlan';
 import { weatherGrass } from './roadSurface';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAXWELL_ROT_Y, maxwellLocalToWorldXZ } from './chinatownGps';
@@ -315,8 +317,27 @@ class Batch {
  */
 export { MX_TABLE_COLOURS };
 export const MX_STOOL_COLOUR = MX_STOOL_COLOURS[0];
-/** most people the hall seats at its tables */
+/** most people the hall seats at its tables (the old fixed crowd) */
 export const MX_MAX_DINERS = 62;
+/**
+ * Who sits where. The old crowd: the first MX_MAX_DINERS candidate seats in table order. With the crowd director
+ * (heroCrowd) the share of seats taken follows the hour (crowdPlan.hawkerOccupancy), spread over the whole hall
+ * by the seat hash and capped per tier. Both the hall and its table dressing call this, so the food on a table
+ * always matches the people at it. Returns the dinerAt test and the seat hash below which a seat is taken.
+ */
+export function mxSeating(): { dinerAt: (s: number, h: number) => boolean; occupied: number } {
+  if (!heroCrowdOn()) {
+    let n = 0;
+    return { dinerAt: () => n++ < MX_MAX_DINERS, occupied: 0.3 };
+  }
+  const { hour, day } = crowdClock(location.search, false);
+  const tier = new URLSearchParams(location.search).get('tier') ?? new URLSearchParams(location.search).get('gfx');
+  const cap = HAWKER_SEAT_CAP[tier === 'low' || tier === 'high' ? tier : 'medium'];
+  const occupied = Math.min(hawkerOccupancy(hour, day), cap / MX_SEATS);
+  return { dinerAt: () => true, occupied };
+}
+/** seats in the hall: 144 round tables of four */
+const MX_SEATS = 576;
 /**
  * Which top colour a table has (index into MX_TABLE_COLOURS). In the 2024 photographs the hall is
  * nearly all orange tables, with green ones in the end bays.
@@ -950,7 +971,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   const farFlat = stallFlat;
   const farAdd: FarAdd = (mat, geo, m) => (mat === 'food' ? BL.add(atlasMat, geo, m) : BL.add(farFlat, farTint(mat, geo), m));
 
-  let dinerCount = 0;
+  const seating = mxSeating();
   // main aisles (two columns each) plus one row along each perimeter corridor under the eave,
   // where Street View shows green tables and diners right behind the orange columns
   const tableRuns = TABLE_RUNS;
@@ -964,7 +985,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
           const base = mat4(tx, F, tz);
           farFurniture(farAdd, base, mxTableColour(tx, tz), mxStoolColour(mxTableColour(tx, tz), tz));
           // who sits where: the hall seats at most MX_MAX_DINERS people, in table order (mxDinerSeats)
-          const spec = mxTableSpec(tx, tz, () => dinerCount++ < MX_MAX_DINERS);
+          const spec = mxTableSpec(tx, tz, seating.dinerAt, seating.occupied);
           spec.seats.forEach((seat, s) => {
             if (seat.state !== 'diner') return;
             const w = maxwellLocalToWorldXZ(tx + seat.x, tz + seat.z);

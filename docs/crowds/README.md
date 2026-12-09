@@ -15,15 +15,20 @@ crowd's clock (default 12:30 by day, 20:00 at night, weekday); `window.__crowd.s
 | Places | `src/game/crowd/crowdSpots.ts` | Where people stop: Pagoda St stall fronts, shop fronts by trade (browse), bakeries, cafes and bak kwa shops (queues), shop doors (staff), five-foot-way stools (sitters). The stools are real moulded-plastic geometry (about 900 triangles), one instanced mesh |
 | Director | `src/game/crowd/crowdDirector.ts` | Every person is an agent on a street lane: walks, stops at stalls and shop fronts and turns to the goods, queues, walks on round corners. Groups walk together (couples side by side, families with children, a loose file for a guided group) and stop together; a companion turns to the leader now and then. Standing groups talk at the edge of the street; sitters on stools; staff in doorways. Bumped by the player, an agent waits; walkers step round the player |
 | Near crowd | engine (`GameEngine.ts`, `heroCrowd.ts` glue) | The agents nearest the camera get a full skinned person from the engine's own factory: the same Rocketbox bodies, faces, clothes, colour variants, props (phones, umbrellas, bags, plastic bags, backpacks, trolleys) and reactions as everyone else. Tourists get caps (about a third). Bodies are cached and reused as the camera moves |
-| Far crowd | `src/game/crowd/farCrowd.ts` | Beyond the tier's people distance: the same people baked once through their walk cycle into static meshes, drawn instanced (one draw call per look, frame and material). No sprites, no silhouettes, never inside the people distance |
+| Far crowd | `src/game/crowd/farCrowd.ts` | Beyond the tier's people distance: the same people baked once through their walk cycle into static meshes, drawn instanced (one draw call per look, frame and material). Looks are chosen by who and sex, so a person keeps the same kind of body across the hand-off. No sprites, no silhouettes |
+| Hand-off | `src/game/crowd/fade.ts` | Near body and far copy dissolve into each other (screen-door dither, both opaque) over the last 6 m of the people distance, and a new body dissolves in over 0.6 s. The far crowd also stands in for people with no body yet (being made, or over the tier's cap), but never nearer than 30 m |
+| Maxwell | `maxwellHall.ts` `mxSeating`, `hawker/tableDressing.ts` | Seats taken follow the hour (`hawkerOccupancy`: 0.26 at 14:07, about 0.75 at lunch), spread over the whole hall, capped 70 / 160 / 300 by tier; table food always matches the people at it. Set at load from `?clock=` (default 12:30). The engine adds the hall's aisles as crowd lanes (walkers between the stall fronts and the tables) |
+| Temple forecourt | `buddhaTooth.ts` `userData.forecourt` | Three crowd lines on the Buddha Tooth Relic Temple forecourt and at the foot of its steps (temple class) |
+| Variety | `crowdCatalog.ts` `headOf`, `CrowdDirector.bindOne` | Crowd bodies are recombined and 45 of them share 32 heads: the picker and the body cache avoid the same face within 30 m, not just the same body name. Tourists are 40% East Asian-looking, 8% South Asian, the rest Western, African and mixed (they were all Western before) |
+| Behaviour | `crowdDirector.ts` | A minute of street life is simulated whenever the clock is set (people already at stalls, queueing, pausing). Five spread lines on pedestrian streets; pauses (look up at a shophouse, check a phone, wait); pace drifts about 7%; walkers overtake slower people ahead; delivery riders walk alone; groups of six or more are tour groups. Umbrellas follow the weather (`umbrellaWeather` in `peopleLook.ts`): most people in rain, mostly older women in the midday sun. Half the street workers are delivery riders (coloured tee and box) |
 
 ## Levels of detail and budgets
 
 | Tier | Full bodies (cap) | Full bodies to | Far crowd to | Far instances (cap) | Far looks x walk frames | New bodies per frame |
 |---|---|---|---|---|---|---|
-| low | 40 | 45 m | 110 m | 160 | 3 x 3 (+ standing) | 1 |
-| medium | 120 | 65 m | 160 m | 320 | 4 x 4 (+ standing) | 2 |
-| high | 250 | 110 m | 220 m | 500 | 6 x 6 (+ standing) | 3 |
+| low | 40 | 45 m | 110 m | 160 | 4 x 4 (+ standing) | 1 |
+| medium | 120 | 65 m | 160 m | 320 | 8 x 6 (+ standing) | 2 |
+| high | 250 | 110 m | 220 m | 500 | 12 x 8 (+ standing) | 3 |
 
 Full bodies keep the engine's own animation LOD (every frame within 30 m, 15 Hz beyond) and shadow distance.
 Measured memory, draw calls and frame cost are in the stage sheets (`docs/playbook/shots/crowds/`).
@@ -35,6 +40,8 @@ npx tsx scripts/crowd-plan-check.ts                                   # plan aga
 ZB_SOFTWARE_GL=1 ZB_CHROME=<chromium> ZB_QUERY=heroCrowd=1 ZB_DUMP=1 ZB_FRAMES=8 \
   node tools/crowds/capture.mjs out/crowds/x/x tools/crowds/views.json  # frames, counts, agents near each view
 CROWD_RENDERS=out/crowds CROWD_REFS=<refs checkout> python3 tools/crowds/sheet.py <spec.json> <out.jpg>
+# stage 2 sheets: matched views (tools/crowds/views.stage2.json; Maxwell at 14:07 needs clock=14:07 in ZB_QUERY,
+# tools/crowds/views.maxwell.json), crowd on and off per tier at the Pagoda view (views.perf.json)
 ```
 
 ## Coordination

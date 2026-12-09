@@ -6,10 +6,12 @@
 import * as THREE from 'three';
 import { CrowdDirector, type CrowdBody, type CrowdHost, type CrowdRoad, type SpawnReq } from './crowdDirector';
 import { FarCrowd } from './farCrowd';
+import { makeBodyFadeable } from './fade';
 import { buildStools, crowdSpots, type StallFront } from './crowdSpots';
 import { BUDGETS, crowdClock, rng, type DayKind, type Who } from './crowdPlan';
 import { dressRbAttire } from '../rbAttire';
-import { RB_POOL } from '../crowdCatalog';
+import { umbrellaWeather } from '../peopleLook';
+import { RB_POOL, headOf } from '../crowdCatalog';
 import type { Archetype, Look, LookRole, RbMakeOpts } from '../peopleLook';
 import { lowTierNow } from '../objects/switch';
 
@@ -67,8 +69,15 @@ type Body = CrowdBody & { model: THREE.Object3D; look: Look | null };
 
 function archetypeFor(who: Who, female: boolean, r: () => number): Archetype | null {
   switch (who) {
-    case 'tourist':
+    case 'tourist': {
+      // visitors are mostly from the region (M: Singapore Tourism Board arrivals 2024: mainland China, Indonesia,
+      // India, Malaysia, Australia, Japan and Korea lead; Pagoda 2025 and 2026 photos show East Asian, South Asian
+      // and Western visitors): East Asian-looking 40%, Indian 8%, Western, African and mixed the rest
+      const u = r();
+      if (u < 0.4) return female ? 'youngF' : 'youngM';
+      if (u < 0.48) return female ? 'indianF' : 'indianM';
       return female ? 'touristF' : 'tourist';
+    }
     case 'elder':
       return female ? 'auntie' : 'uncle';
     case 'office':
@@ -92,6 +101,7 @@ function archetypeFor(who: Who, female: boolean, r: () => number): Archetype | n
 
 export async function startHeroCrowd(env: HeroCrowdEnv): Promise<HeroCrowd> {
   const tier = env.tier === 'low' || env.tier === 'high' ? env.tier : 'medium';
+  umbrellaWeather.on = true;
   const budget = BUDGETS[tier];
   const stalls = ((window as unknown as { __pagodaStalls?: StallFront[] }).__pagodaStalls ?? []) as StallFront[];
   const { spots, stools } = crowdSpots(stalls, env.blocked);
@@ -105,15 +115,16 @@ export async function startHeroCrowd(env: HeroCrowdEnv): Promise<HeroCrowd> {
       let h: Human;
       if (q.mode === 'keeper') {
         // shop staff in the doorway: an everyday body in plain clothes, hands free (attire marks them as staff)
-        h = env.make(q.female, v, 'cook', undefined, { at: { x: q.x, z: q.z }, attire: {} });
+        h = env.make(q.female, v, 'cook', undefined, { avoidFaces: q.avoidFaces, at: { x: q.x, z: q.z }, attire: {} });
       } else if (q.who === 'child') {
         const pm = q.parent ? findModel(q.parent.root) : null;
         const eth = pm ? RB_POOL.find((b) => b.name === pm.userData.rocketbox)?.eth : undefined;
-        h = env.make(q.female, v, 'ped', undefined, { at: { x: q.x, z: q.z }, child: true, eth });
+        h = env.make(q.female, v, 'ped', undefined, { avoidFaces: q.avoidFaces, at: { x: q.x, z: q.z }, child: true, eth });
       } else {
         const arch = archetypeFor(q.who, q.female, r);
         const look = arch ? { ...env.pickLook(q.female, v, 'ped'), archetype: arch } : undefined;
-        h = env.make(q.female, v, 'ped', look, { at: { x: q.x, z: q.z }, keepArchetype: !!look });
+        // about half the workers on the street are food-delivery riders on foot to a shop (box on the back)
+        h = env.make(q.female, v, 'ped', look, { avoidFaces: q.avoidFaces, at: { x: q.x, z: q.z }, keepArchetype: !!look, delivery: q.who === 'worker' && !q.female && r() < 0.55 });
       }
       if (q.cap && !h.child && q.mode !== 'keeper' && q.mode !== 'sit') {
         const name = h.model.userData.rocketbox as string;
@@ -166,6 +177,9 @@ export async function startHeroCrowd(env: HeroCrowdEnv): Promise<HeroCrowd> {
         root, mixer: h.mixer, person, clips: h.clips, walkSpeed: q.mode === 'walk' ? env.walkSpeed(h) : 1.3,
         mode: q.mode, who: q.who, female, child: h.child, pose: q.mode === 'walk' ? 'walk' : 'idle',
         eth: pm ? RB_POOL.find((b) => b.name === pm.userData.rocketbox)?.eth : undefined,
+        face: pm ? headOf(pm.userData.rocketbox as string) : undefined,
+        // its own fading materials (textures stay shared): dissolves into and out of the far crowd
+        fade: makeBodyFadeable(h.model),
         model: h.model, look: h.look,
       };
       return body;
@@ -194,7 +208,8 @@ export async function startHeroCrowd(env: HeroCrowdEnv): Promise<HeroCrowd> {
   const far = new FarCrowd(env.scene, budget.farFrames, budget.far, env.floorY);
   director.far = far;
   // far crowd looks: real crowd people baked through their walk cycle
-  const lookWho: [Who, boolean][] = [['tourist', false], ['local', true], ['elder', false], ['tourist', true], ['office', false], ['local', false]];
+  // (who and sex in the order the crowd needs them most, so each tier covers the commonest kinds first)
+  const lookWho: [Who, boolean][] = [['tourist', false], ['local', true], ['elder', true], ['tourist', true], ['local', false], ['office', false], ['elder', false], ['office', true], ['tourist', false], ['local', true], ['worker', false], ['tourist', true]];
   for (let i = 0; i < budget.farLooks; i++) {
     const [who, female] = lookWho[i % lookWho.length];
     const b = host.spawn({ who, female, seed: 7001 + i * 131, mode: 'walk', x: 0, z: 0, yaw: 0 });
@@ -206,6 +221,12 @@ export async function startHeroCrowd(env: HeroCrowdEnv): Promise<HeroCrowd> {
     }
   }
 
+  // for the capture tools' visibility test (tools/crowds/capture.mjs)
+  (window as unknown as { __zbTHREE?: typeof THREE }).__zbTHREE = THREE;
+  (window as unknown as { __rbInfo?: unknown }).__rbInfo = (name: string) => {
+    const b = RB_POOL.find((p) => p.name === name);
+    return b ? { head: headOf(b), eth: b.eth, age: b.age, sex: b.sex } : null;
+  };
   const explicitClock = new URLSearchParams(location.search).has('clock');
   let night = env.night();
   const clock = crowdClock(location.search, night);

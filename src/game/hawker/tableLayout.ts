@@ -765,7 +765,7 @@ export function mxSeatHash(tx: number, tz: number, s: number): number {
  * A Maxwell table's seats and state from its position in the hall. `dinerAt(s)` says whether the
  * hall actually seated a person there (it caps the number of diners).
  */
-export function mxTableSpec(tx: number, tz: number, dinerAt?: (s: number, h: number) => boolean): TableSpec {
+export function mxTableSpec(tx: number, tz: number, dinerAt?: (s: number, h: number) => boolean, occupied = 0.3): TableSpec {
   const hh = Math.abs(Math.sin(tx * 3.1 + tz * 1.7) * 9973.1) % 1;
   const seats: SeatSpec[] = [];
   let anyone = false;
@@ -775,11 +775,11 @@ export function mxTableSpec(tx: number, tz: number, dinerAt?: (s: number, h: num
     const p = mxSeatPos(s);
     const h = used >= 4 ? 1 : mxSeatHash(tx, tz, s);
     let state: SeatState = 'empty';
-    if (h < 0.3) {
+    if (h < occupied) {
       // beyond the hall's cap on seated people the seat is free, now and then with a finished meal left on it
       state = !dinerAt || dinerAt(s, h) ? 'diner' : h < 0.02 ? 'left' : 'empty';
       anyone = anyone || state === 'diner';
-    } else if (h < 0.47) state = 'chope';
+    } else if (h < occupied + 0.17) state = 'chope';
     else if (h > 0.975 && h < 1) state = 'left';
     if (state !== 'empty') used++;
     seats.push({ x: p.x, z: p.z, state });

@@ -66,7 +66,7 @@ import type { Attire } from './maxwellHall';
 import { setMaxwellNight } from './maxwellHall';
 import type { RbHd } from './peopleHd';
 import { RB_POOL } from './crowdCatalog';
-import { pickLook, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, hongleLook, teacherLook, type Look, type LookRole, type RbMakeOpts } from './peopleLook';
+import { pickLook, PeopleLife, umbrellaWeather, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, hongleLook, teacherLook, type Look, type LookRole, type RbMakeOpts } from './peopleLook';
 import { getFittedRoads } from './kerbFit';
 import { startHeroCrowd, heroCrowdOn, type HeroCrowd } from './crowd/heroCrowd';
 import { HeroTraffic, heroTrafficOn } from './traffic/heroTraffic';
@@ -106,7 +106,7 @@ import { buildMotorcycle } from './motorcycle';
 import { COACH_HALF_LEN, COACH_HALF_WID } from './coach';
 import { playMandarinPronunciation } from '../services/geminiClient';
 import { FREE_RANGE, MX_CLOSE_RANGE, MX_PREBUILD_RANGE, MaxwellDressing } from './hawker/maxwellDressing';
-import { MAXWELL_CENTER_X as MX_CX, MAXWELL_CENTER_Z as MX_CZ, MAXWELL_ROT_Y } from './chinatownGps';
+import { MAXWELL_CENTER_X as MX_CX, MAXWELL_CENTER_Z as MX_CZ, MAXWELL_ROT_Y, maxwellLocalToWorldXZ } from './chinatownGps';
 
 const BLOCKED_WORDS = {
   walk: { hanzi: '走', pinyin: 'zǒu', english: 'walk' },
@@ -1920,7 +1920,23 @@ export class GameEngine {
             scene: this.scene,
             tier: this.quality.tier,
             night: () => this.timeOfDay === 'night',
-            roads: getFittedRoads() ?? (await (await fetch('/data/chinatown_real.json')).json()).roads,
+            roads: [
+              ...(getFittedRoads() ?? (await (await fetch('/data/chinatown_real.json')).json()).roads),
+              // Maxwell Food Centre's aisles, along the stall fronts either side of the table runs (hall-local
+              // x 4.25 and 10.75: between the stall counters at 3.5 and 11.5 and the stools)
+              ...[-10.75, -4.25, 4.25, 10.75].map((lx) => ({ k: 'hall', n: 'Maxwell Food Centre', w: 1.5, p: [-32, -16, 0, 16, 32].map((lz) => { const w = maxwellLocalToWorldXZ(lx, lz); return [w.x, w.z] as [number, number]; }) })),
+              // the Buddha Tooth Relic Temple forecourt: three lines across it, between the steps and the footpath
+              ...(() => {
+                const t = this.scene.getObjectByName('buddhaToothTemple');
+                const fc = t?.userData.forecourt as { lines: number[]; halfW: number } | undefined;
+                if (!t || !fc) return [];
+                t.updateMatrixWorld(true);
+                return fc.lines.map((lz) => {
+                  const p = [-1, -0.5, 0, 0.5, 1].map((u) => { const v = new THREE.Vector3(u * fc.halfW, 0, lz).applyMatrix4(t.matrixWorld); return [v.x, v.z] as [number, number]; });
+                  return { k: 'hall', n: 'Buddha Tooth Relic Temple', w: 3, p };
+                });
+              })(),
+            ],
             blocked: (x, z, r) => this.city.isPointBlocked(x, z, r),
             floorY: (x, z) => this.city.getWalkableFloorY(x, z),
             player: () => (this.activeVehicle ? null : { x: this.playerPos.x, z: this.playerPos.z }),
@@ -6900,6 +6916,8 @@ export class GameEngine {
   private updateAmbient(dt: number, elapsed: number) {
     this.city.waterUniforms.uTime.value = elapsed;
 
+    umbrellaWeather.rain = this.wetTest ? 1 : getLiveWeather().rainAmount;
+    umbrellaWeather.sunny = this.timeOfDay !== 'night';
     this.heroCrowd?.update(dt, this.camera, { nearDist: this.peopleHideDist, driving: !!this.activeVehicle });
     this.updatePeopleLod(dt);
 
