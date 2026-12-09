@@ -16,7 +16,9 @@ export function bake(): BakedImage[] {
   const S = gb.S;
   const isPot = inRect(gb, R.pot), isPotIn = inRect(gb, R.potIn), isSoil = inRect(gb, R.soil), isBark = inRect(gb, R.bark);
   const dust = lin('#8a8478');
-  const red = lin('#7c2a20'), pale = lin('#b57868');
+  // photo (lamp_post_2.jpg, in the stand's shade, white stand #777677 beside it): pot #391d19 / #2b0f0b,
+  // band #5a4820 / #53401f; scaled by the stand's white these are about #70352c and #a88a33
+  const red = lin('#722f25'), pale = lin('#b57868');
 
   // ---- pot: moulded red plastic ------------------------------------------------------------------
   paintedMetal(gb, L, { seed: 131, paint: red, faded: lin('#9b5546'), primer: pale, dust, gloss: 0.36, fade: 0.55, substrate: 'alu', dustAmt: 0.55, splash: 0.09, chips: 0, oldCoats: 0, area: 0.5, where: (k) => isPot(k) || isPotIn(k) });
@@ -32,7 +34,7 @@ export function bake(): BakedImage[] {
   const sx = R.pot[2] / (2 * Math.PI * kumquatWallR((K.band[0] + K.band[1]) / 2)); // px per metre round the pot
   const sy = rows / (K.band[1] - K.band[0]);
   stamp(gb, L, [R.pot[0], R.pot[1] + row0, R.pot[2], rows], (g, W, H) => {
-    g.fillStyle = '#b3923c';
+    g.fillStyle = '#a88a33';
     g.fillRect(0, 0, W, H);
     // work in horizontal pixels: the cell is squashed in height
     g.setTransform(1, 0, 0, sy / sx, 0, 0);
@@ -133,7 +135,9 @@ export function bake(): BakedImage[] {
   // ---- leaves: four cells (mature, young, half shaded, deep in the bush) --------------------------
   const half = (t: number) => 0.14 + 0.86 * Math.pow(Math.sin(Math.PI * Math.pow(Math.min(1, t * 0.96 + 0.04), 0.82)), 0.62);
   const leaf = (r: Rect, v: number) => {
-    const base: RGB[] = [lin('#1d4a1b'), lin('#4a7a26'), lin('#173c17'), lin('#0e260f')];
+    // photo: leaves #1b251d to #253125 in that shade (about #314735 as a surface colour), the darkest
+    // #0c120c; sky gloss on them up to #536356. Darker and less yellow than the first pass.
+    const base: RGB[] = [lin('#1e4424'), lin('#3c6a2a'), lin('#183a1c'), lin('#0e2612')];
     const ao = [1, 1, 0.72, 0.42][v];
     paintCell(gb, L, r, (2 * K.leafHalf) / r[2], K.leafLen / r[3], (u, vv) => {
       const t = 1 - vv, s = (u - 0.5) * 2, o = half(t), e = Math.abs(s) / o;
@@ -142,7 +146,7 @@ export function bake(): BakedImage[] {
       let h = 0, rough = 0.27 + 0.1 * fine + (v === 1 ? -0.03 : 0);
       // midrib: a pale sunk line, strongest at the stalk; side veins leave it at a slant
       const rib = sstep(0.085 * (0.5 + 0.5 * (1 - t)), 0.02, Math.abs(s));
-      c = mix3(c, [0.2, 0.3, 0.1], rib * (0.45 - 0.2 * t));
+      c = mix3(c, [0.13, 0.22, 0.08], rib * (0.4 - 0.2 * t));
       h -= 0.00022 * rib;
       const ph = t * 11 - Math.abs(s) * 1.9 / Math.max(0.3, o);
       const vein = sstep(0.1, 0.03, Math.abs(ph - Math.round(ph))) * sstep(1.0, 0.75, e) * sstep(0.03, 0.12, Math.abs(s));
@@ -150,7 +154,7 @@ export function bake(): BakedImage[] {
       h += 0.00007 * Math.cos((ph - Math.round(ph)) * Math.PI * 2) * sstep(1, 0.7, e) - 0.00008 * vein;
       // oil glands (a citrus leaf is finely dotted), a paler margin, dust and water marks
       c = mix3(c, [c[0] * 1.5, c[1] * 1.35, c[2] * 1.3], sstep(0.72, 0.8, fbm3(u * 110, vv * 290, 7, 1, 175)) * 0.3);
-      c = mix3(c, [0.24, 0.3, 0.09], sstep(0.78, 1.0, e) * 0.35);
+      c = mix3(c, [0.1, 0.17, 0.06], sstep(0.78, 1.0, e) * 0.3);
       const film = sstep(0.55, 0.75, fbm3(u * 4, vv * 7, v + 2, 3, 177)) * (v === 1 ? 0.2 : 0.5);
       c = mix3(c, [0.3, 0.3, 0.26], film * 0.3);
       rough += film * 0.3;
@@ -169,7 +173,8 @@ export function bake(): BakedImage[] {
   paintCell(gb, L, R.fruit, (2 * Math.PI * 0.018) / R.fruit[2], (Math.PI * 0.018) / R.fruit[3], (u, v) => {
     const top = 1 - v; // 1 at the stalk
     const n = fbm3(u * 8, v * 5, 1, 3, 181);
-    let c: RGB = mix3(lin('#e07a12'), lin('#f0a020'), n);
+    // photo: fruit #7f3e00 to #893a0d beside the stand's #777677: a deep orange, about #e8780a
+    let c: RGB = mix3(lin('#dc6c0a'), lin('#ee8c14'), n);
     // side that saw less sun stays a little green-yellow
     c = mix3(c, lin('#c9a818'), sstep(0.55, 0.9, fbm3(Math.cos(u * 6.283) * 1.2 + 2, Math.sin(u * 6.283) * 1.2, v * 2, 2, 183)) * 0.45);
     const pit = sstep(0.62, 0.74, vnoise3(u * 46, v * 23, 3, 185));
@@ -214,9 +219,9 @@ export function bake(): BakedImage[] {
   });
 
   // ---- far level: a picture of the bush wrapped on one canopy shape -----------------------------------
-  {
-    const W = R.blob[2], H = R.blob[3];
-    paintCell(gb, L, R.blob, (2 * Math.PI * 0.22) / W, (K.y1 - K.y0) / H, (u, v, px, py) => {
+  const canopy = (cell: Rect, gain: number, far: boolean) => {
+    const W = cell[2], H = cell[3], NX = Math.round(W / 13), FX = Math.round(W / 44);
+    paintCell(gb, L, cell, (2 * Math.PI * 0.22) / W, (K.y1 - K.y0) / H, (u, v, px, py) => {
       let c: RGB = [0.012, 0.03, 0.012];
       let rough = 0.6;
       // leaves: one per cell of a jittered grid, each a small ellipse with its own turn and tone
@@ -224,7 +229,7 @@ export function bake(): BakedImage[] {
       for (let j = -1; j <= 1; j++)
         for (let i = -1; i <= 1; i++) {
           const cx = Math.floor(px / 13) + i, cy = Math.floor(py / 9) + j;
-          const wx = ((cx % 39) + 39) % 39;
+          const wx = ((cx % NX) + NX) % NX;
           const ox = (cx + hash3(wx, cy, 1, 201)) * 13, oy = (cy + hash3(wx, cy, 2, 201)) * 9;
           const an = hash3(wx, cy, 3, 201) * Math.PI;
           const dx = px - ox, dy = py - oy;
@@ -233,7 +238,7 @@ export function bake(): BakedImage[] {
           if (d > best) {
             best = d;
             const tone = hash3(wx, cy, 4, 201);
-            c = mix3(mix3(lin('#0f2912'), lin('#1f4a1b'), tone), lin('#3f6a26'), tone > 0.88 ? 0.5 : 0);
+            c = mix3(mix3(lin('#0e2612'), lin('#1e4424'), tone), lin('#3c6a2a'), tone > 0.92 ? 0.5 : 0);
             c = mix3(c, [c[0] * 1.4, c[1] * 1.35, c[2] * 1.3], sstep(0.12, 0.0, Math.abs(ly / 4.6)) * 0.3);
             rough = 0.42;
           }
@@ -243,22 +248,25 @@ export function bake(): BakedImage[] {
       for (let j = -1; j <= 1; j++)
         for (let i = -1; i <= 1; i++) {
           const cx = Math.floor(px / 44) + i, cy = Math.floor(py / 34) + j;
-          const wx = ((cx % 12) + 12) % 12;
-          if (hash3(wx, cy, 5, 203) > 0.62) continue;
+          const wx = ((cx % FX) + FX) % FX;
+          if (!far || hash3(wx, cy, 5, 203) > 0.5) continue;
           const ox = (cx + 0.2 + 0.6 * hash3(wx, cy, 6, 203)) * 44, oy = (cy + 0.2 + 0.6 * hash3(wx, cy, 7, 203)) * 34;
           const d = Math.hypot(px - ox, (py - oy) * 1.25) / 7.2;
-          if (d < 1) { c = mix3(lin('#f0a020'), lin('#c96a10'), sstep(0.2, 1, d)); rough = 0.38; }
+          if (d < 1) { c = mix3(lin('#ee8c14'), lin('#c05e0a'), sstep(0.2, 1, d)); rough = 0.38; }
         }
       // the bows, where the near levels have them
-      for (const [by, ba] of [[0.62, 0.9], [0.84, 3.3], [0.74, 5.1], [0.8, 1.9], [0.52, 4.0]]) {
+      for (const [by, ba] of far ? [[0.62, 0.9], [0.84, 3.3], [0.74, 5.1], [0.8, 1.9], [0.52, 4.0]] : []) {
         const A = Math.atan2(Math.cos(ba), Math.sin(ba));
         const bu = (((A - Math.PI) / (2 * Math.PI)) % 1 + 1) % 1, bv = 1 - (by - K.y0) / (K.y1 - K.y0);
         let du = Math.abs(u - bu); du = Math.min(du, 1 - du);
         const dx = du * W, dy = (v - bv) * H;
         if (Math.abs(dx) < 22 && Math.abs(dy) < 7 * (0.35 + Math.abs(dx) / 22) || (Math.abs(dx) < 9 && dy > 0 && dy < 30 && Math.abs(Math.abs(dx) - dy * 0.25) < 3.5)) { c = lin('#c2161a'); rough = 0.35; }
       }
-      return { c, rough, ao: 0.55 + 0.45 * sstep(0, 0.5, best) };
+      return { c: [c[0] * gain, c[1] * gain, c[2] * gain], rough: far ? rough : 0.96, ao: (0.55 + 0.45 * sstep(0, 0.5, best)) * (far ? 1 : 0.5) };
     });
-  }
+  };
+  canopy(R.blob, 1, true);
+  // the core inside the bush at the near levels: the same leaves in deep shade
+  canopy(R.core, 0.7, false);
   return compose(gb, L, 'kumquat');
 }
