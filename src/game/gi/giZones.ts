@@ -37,14 +37,17 @@ const LABEL: Record<string, string> = {
   sbr: 'South Bridge Rd',
 };
 /** Street segment: 1 m probes from 0.5 m to 14.5 m (the five-foot ways, the facades to the third storey). */
-function street(id: string, ox: number, oz: number, ux: number, uz: number, len: number, wid: number): GiZone {
-  return { id, label: LABEL[id.replace(/\d+$/, '')] + (/\d$/.test(id) ? ` (${id.slice(-1)})` : ''), ox, oz, ux, uz, len, wid, hgt: 14, y0: 0.5, step: 1 };
+function street(id: string, ox: number, oz: number, ux: number, uz: number, len: number, wid: number, hgt = 14): GiZone {
+  return { id, label: LABEL[id.replace(/\d+$/, '')] + (/\d$/.test(id) ? ` (${id.slice(-1)})` : ''), ox, oz, ux, uz, len, wid, hgt, y0: 0.5, step: 1 };
 }
+/** Pagoda St: 0.5 m to 8.5 m only (the five-foot ways, the shopfronts and the first upper storey), so the three
+ * committed segments stay a few MB; above that the facades keep the sky estimate, faded in over the top 1.5 m. */
+const PAGODA_H = 8;
 
 export const GI_ZONES: GiZone[] = [
-  street('pagoda1', -113.1, 177.0, 0.8653, 0.5013, 94, 26),
-  street('pagoda2', -39.2, 219.9, 0.8705, 0.4921, 94, 26),
-  street('pagoda3', 36.0, 261.6, 0.8612, 0.5083, 94, 27),
+  street('pagoda1', -113.1, 177.0, 0.8653, 0.5013, 94, 26, PAGODA_H),
+  street('pagoda2', -39.2, 219.9, 0.8705, 0.4921, 94, 26, PAGODA_H),
+  street('pagoda3', 36.0, 261.6, 0.8612, 0.5083, 94, 27, PAGODA_H),
   street('smith1', -57.2, 77.0, 0.8697, 0.4935, 103, 26),
   street('smith2', 25.7, 124.4, 0.8676, 0.4972, 103, 26),
   street('trengganu1', -0.5, 261.7, 0.4958, -0.8685, 93, 27),

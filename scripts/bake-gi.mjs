@@ -30,8 +30,11 @@ fs.mkdirSync(out, { recursive: true });
 
 const t0 = Date.now();
 const summary = [];
-for (let b = 0; b < zones.length; b += batch) {
-  const list = zones.slice(b, b + batch);
+// One browser session per batch and light state: a second tracer built in the same page after the first was
+// disposed traced nothing (every night probe came out black when day and night were baked in one session).
+const jobs = [];
+for (let b = 0; b < zones.length; b += batch) for (const st of states.split(',')) jobs.push([zones.slice(b, b + batch), st]);
+for (const [list, state] of jobs) {
   const browser = await puppeteer.launch({
     executablePath: CHROME,
     headless: 'new',
@@ -45,7 +48,7 @@ for (let b = 0; b < zones.length; b += batch) {
     if (/^\[gibake\]/.test(t) || m.type() === 'error' || process.env.GI_VERBOSE) console.log(`${((Date.now() - t0) / 1000).toFixed(0).padStart(6)}s ${t.slice(0, 400)}`);
   });
   page.on('pageerror', (e) => console.log('PAGEERR ' + e.message.slice(0, 300)));
-  const q = `skipTitle&gfx=high&nogi&bakegi=${list.join(',')}&gistates=${states}&gispp=${spp}&gibounces=${bounces}&gidepth=${depth}&gitile=${tile}&giwait=${wait}`;
+  const q = `skipTitle&gfx=high&nogi&bakegi=${list.join(',')}&gistates=${state}&gispp=${spp}&gibounces=${bounces}&gidepth=${depth}&gitile=${tile}&giwait=${wait}`;
   console.log('open', url(q));
   await page.goto(url(q), { waitUntil: 'domcontentloaded', timeout: 180000 });
   await page.waitForFunction('window.__giDone === true', { timeout: 0, polling: 2000 });

@@ -14,6 +14,7 @@ import { bakeLanternGlow, bakeNightLights, bakeWorldAO, nightParams, PPL_MAX, pp
 import { GI_BOXES, giParams, loadGiVolumes, setGiDay } from './giVolume';
 import { BAKED_GI_ON, GiProbeSystem, pgParams } from './gi/giProbes';
 import { setWalkinOpeningScale, walkinLampLights } from '../interiors/walkinLight';
+import { hallLightsForBake } from './maxwellLight';
 import { sgtDate, sunPosition } from './env/sunPosition';
 import { decorLights, glowPoints, setStreetLanternsNight } from './streetLanterns';
 import { setHallShaftsDay } from './hallShafts';
@@ -2371,6 +2372,10 @@ export class GameEngine {
                 const lamps = walkinLampLights(night, c, radius);
                 if (lamps.length) target.add(...lamps);
                 n += lamps.length / 2;
+                // the Maxwell hall's tube rows, stall tubes and lightboxes (shader-only in the game)
+                const hall = hallLightsForBake(night, c, radius);
+                if (hall.length) target.add(...hall);
+                n += hall.length / 2;
                 if (!night) return n;
                 // street lamps and five-foot-way tubes, which the game draws as light pools (worldAO.ts):
                 // the pool's irradiance straight below is pi * power, so a lamp of pi * power * h^2 candela

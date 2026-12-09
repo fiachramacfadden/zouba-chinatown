@@ -236,6 +236,11 @@ export async function bakeZoneProbes(host: ProbeBakeHost, zone: GiZone, opts: Pr
   tracer.update();
   while (tracer.isCompiling) await new Promise((r) => setTimeout(r, 100));
   log(`${zone.id}: tracer compiled in ${(performance.now() - tc).toFixed(0)} ms; target ${W}x${H}, ${tx}x${ty} tiles`);
+  // probes inside walls or furniture: moved out where a short step frees them (DDGI-style relocation), before tracing
+  const off = await relocateProbes(renderer, mat.uniforms.bvh.value, posTex, posData, { W, H, tile: T, tilesX, n, step: zone.step, log: (t) => log(`${zone.id}: ${t}`) });
+  let moved = 0;
+  for (let p = 0; p < n; p++) if (off[p * 3] || off[p * 3 + 1] || off[p * 3 + 2]) moved++;
+  log(`${zone.id}: ${moved} probes relocated (up to ${(0.45 * zone.step).toFixed(2)} m)`);
   tracer.reset();
   const tt = performance.now();
   let calls = 0;
@@ -255,6 +260,11 @@ export async function bakeZoneProbes(host: ProbeBakeHost, zone: GiZone, opts: Pr
   const dspp = opts.depthSpp ?? 4;
   const DMAX = zone.step * 3;
   const dep = await traceProbeDistances(renderer, mat.uniforms.bvh.value, posTex, { W, H, tile: T, tilesX, spp: dspp, dmax: DMAX });
+  {
+    let hits = 0, backs = 0;
+    for (let i = 0; i < dep.length; i += 4) { if (dep[i] / dspp < DMAX * 0.999) hits++; backs += dep[i + 2] / dspp; }
+    log(`${zone.id}: distance pass: ${((400 * hits) / dep.length).toFixed(1)} % of rays hit within ${DMAX} m, ${((400 * backs) / dep.length).toFixed(1)} % back faces`);
+  }
 
   // 5. project
   const cells = T * T;
@@ -310,41 +320,27 @@ export async function bakeZoneProbes(host: ProbeBakeHost, zone: GiZone, opts: Pr
     if (back / cells < 0.2) {
       ok[p] = 1;
       valid++;
+      // the moments were measured from the relocated probe; the runtime measures from the grid point, which sits
+      // s = off . axis behind it along each lobe: shift the distances to first order (a surface across the lobe)
       for (let a = 0; a < 6; a++) {
-        vis[o + a] = m1[a] / ws[a];
-        vis[o + 6 + a] = m2[a] / ws[a];
+        const mu = m1[a] / ws[a], sq = m2[a] / ws[a];
+        const sft = off[p * 3] * ax[a][0] + off[p * 3 + 1] * ax[a][1] + off[p * 3 + 2] * ax[a][2];
+        const mu2 = Math.max(0.02, mu + sft);
+        vis[o + a] = mu2;
+        vis[o + 6 + a] = Math.max(mu2 * mu2, sq + 2 * sft * mu + sft * sft);
       }
     }
   }
-  // fill invalid probes from valid neighbours
-  const idx = (i: number, j: number, k: number) => (j * nz + k) * nx + i;
-  let have = ok.slice();
-  for (let sweep = 0; sweep < 12; sweep++) {
-    const next = have.slice();
-    let changed = 0;
-    for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) {
-      const p = idx(i, j, k);
-      if (have[p]) continue;
-      let c = 0;
-      const acc = new Float64Array(12);
-      for (const [di, dj, dk] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
-        const ii = i + di, jj = j + dj, kk = k + dk;
-        if (ii < 0 || jj < 0 || kk < 0 || ii >= nx || jj >= ny || kk >= nz) continue;
-        const q = idx(ii, jj, kk);
-        if (!have[q]) continue;
-        for (let t = 0; t < 12; t++) acc[t] += sh[q * 12 + t];
-        c++;
-      }
-      if (!c) continue;
-      for (let t = 0; t < 12; t++) sh[p * 12 + t] = acc[t] / c;
-      next[p] = 1;
-      changed++;
-    }
-    have = next;
-    if (!changed) break;
-  }
+  // An invalid probe gets no weight at runtime (its SH are never read; coarsen() skips it too): store zeros, which
+  // also compress to nothing in the repository and on the wire.
+  for (let p = 0; p < n; p++) if (!ok[p]) sh.fill(0, p * 12, p * 12 + 12);
   // encode
-  const toH = THREE.DataUtils.toHalfFloat;
+  // half floats rounded to 5 mantissa bits (0.8 % at most): far below the bake's noise, and a third the size zipped
+  const toH = (x: number) => {
+    const h = THREE.DataUtils.toHalfFloat(x);
+    const m = h & 0x7fff;
+    return m >= 0x7c00 ? h : (h & 0x8000) | Math.min(0x7bff, (m + 16) & 0x7fe0);
+  };
   const data = new Uint16Array(n * GI_TEXELS * 4);
   // SH order in the file: A.rgb, Bx.r, By.r, Bz.r, Bx.g, By.g, Bz.g, Bx.b, By.b, Bz.b (B stored [ch*3 + axis])
   for (let p = 0; p < n; p++) {
@@ -372,6 +368,71 @@ export async function bakeZoneProbes(host: ProbeBakeHost, zone: GiZone, opts: Pr
   const stats = { zone: zone.id, state: host.night ? 'night' : 'day', probes: n, valid, tris: res.tris, textures: res.textures, lights, bvhMs: Math.round(bvhMs), traceMs: Math.round(traceMs), totalMs: Math.round(ms), raysPerSec: Math.round((W * H * opts.spp) / (traceMs / 1000)), maxE: +maxE.toFixed(3) };
   log(`${zone.id}: done ${JSON.stringify(stats)}`);
   return { grid, stats };
+}
+
+/**
+ * Probe relocation (DDGI): a probe that sees mostly back faces sits inside something (a wall, a counter, a table
+ * top modelled as a closed box); one that nearly touches a surface sees half a hemisphere of it. Two rounds: a
+ * cheap distance pass from every probe, then an inside probe steps through its nearest back face and a probe
+ * hugging a surface steps away from it, never further than 0.45 of the grid step from its grid point (so it stays
+ * in its own cell and the runtime's trilinear weights still hold). Probes that cannot get out stay where they are
+ * and are rejected by the validity test after the final distance pass. posData / posTex are updated in place;
+ * returns the offsets (x, y, z per probe).
+ */
+export async function relocateProbes(
+  renderer: THREE.WebGLRenderer,
+  bvh: unknown,
+  posTex: THREE.DataTexture,
+  posData: Float32Array,
+  o: { W: number; H: number; tile: number; tilesX: number; n: number; step: number; log?: (s: string) => void }
+) {
+  const T = o.tile, cells = T * T, spp = 2;
+  const dirs = new Float32Array(cells * 3);
+  const tmp = [0, 0, 0];
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    octDecode((x + 0.5) / T, (y + 0.5) / T, tmp);
+    dirs.set(tmp, (y * T + x) * 3);
+  }
+  const off = new Float32Array(o.n * 3);
+  const lim = 0.45 * o.step, near = 0.12 * o.step, gap = 0.06 * o.step;
+  for (let round = 0; round < 2; round++) {
+    const dep = await traceProbeDistances(renderer, bvh, posTex, { W: o.W, H: o.H, tile: T, tilesX: o.tilesX, spp, dmax: o.step });
+    let changed = 0;
+    if (o.log) {
+      let hits = 0, backs = 0, sum = 0;
+      for (let i = 0; i < dep.length; i += 4) { if (dep[i] / spp < o.step * 0.999) hits++; backs += dep[i + 2] / spp; sum += dep[i] / spp; }
+      const px = dep.length / 4;
+      o.log(`relocation round ${round}: ${((100 * hits) / px).toFixed(1)} % of rays hit within ${o.step} m, ${((100 * backs) / px).toFixed(1)} % back faces, mean ${(sum / px).toFixed(3)} m`);
+    }
+    for (let p = 0; p < o.n; p++) {
+      const tX = p % o.tilesX, tY = Math.floor(p / o.tilesX);
+      let back = 0, rb = 1e9, cb = -1, rf = 1e9, cf = -1;
+      for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+        const c = y * T + x;
+        const pi = ((tY * T + y) * o.W + tX * T + x) * 4;
+        const r = dep[pi] / spp, bk = dep[pi + 2] / spp;
+        back += bk;
+        if (bk > 0.5) { if (r < rb) { rb = r; cb = c; } }
+        else if (r < rf) { rf = r; cf = c; }
+      }
+      let mx = 0, my = 0, mz = 0;
+      if (back / cells >= 0.2 && cb >= 0) {
+        const k = rb + gap; // through the nearest back face
+        mx = dirs[cb * 3] * k; my = dirs[cb * 3 + 1] * k; mz = dirs[cb * 3 + 2] * k;
+      } else if (back / cells < 0.2 && cf >= 0 && rf < near) {
+        const k = near - rf; // off the surface it hugs
+        mx = -dirs[cf * 3] * k; my = -dirs[cf * 3 + 1] * k; mz = -dirs[cf * 3 + 2] * k;
+      } else continue;
+      const nx = off[p * 3] + mx, ny = off[p * 3 + 1] + my, nz = off[p * 3 + 2] + mz;
+      if (Math.max(Math.abs(nx), Math.abs(ny), Math.abs(nz)) > lim) continue;
+      off[p * 3] = nx; off[p * 3 + 1] = ny; off[p * 3 + 2] = nz;
+      posData[p * 4] += mx; posData[p * 4 + 1] += my; posData[p * 4 + 2] += mz;
+      changed++;
+    }
+    posTex.needsUpdate = true;
+    if (!changed) break;
+  }
+  return off;
 }
 
 /**
@@ -434,17 +495,32 @@ export async function traceProbeDistances(
   const ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const prevRT = renderer.getRenderTarget();
   const prevAuto = renderer.autoClear;
+  // the tracer clears its accumulation targets with the renderer's clear colour: leaving alpha 0 behind made every
+  // later trace black (the night bake after the day's distance pass, the radiance pass after relocation)
+  const prevClear = renderer.getClearColor(new THREE.Color()), prevAlpha = renderer.getClearAlpha();
+  // the tracer sets GL state behind three's state cache: without a reset the additive blend of these passes was
+  // skipped once the tracer had run (every sample overwrote the last: no back faces, no probe ever invalid)
+  renderer.resetState();
   renderer.setRenderTarget(drt);
   renderer.setClearColor(0x000000, 0);
   renderer.clear();
   renderer.autoClear = false;
   for (let s = 0; s < o.spp; s++) {
+    // the game keeps drawing frames while the bake awaits: take the target and state back before every pass, or
+    // a pass lands in the game's buffers and this one reads back nothing (seen as a whole round of zero distances)
+    if (s > 0) {
+      renderer.resetState();
+      renderer.setRenderTarget(drt);
+    }
+    renderer.autoClear = false;
     dmat.uniforms.uSeed.value = s + 1;
     renderer.render(quad, ocam);
     gl.finish();
-    await nextFrame();
+    if (s < o.spp - 1) await nextFrame();
   }
   renderer.autoClear = prevAuto;
+  renderer.setClearColor(prevClear, prevAlpha);
+  renderer.resetState();
   const dep = new Float32Array(o.W * o.H * 4);
   renderer.readRenderTargetPixels(drt, 0, 0, o.W, o.H, dep);
   renderer.setRenderTarget(prevRT);

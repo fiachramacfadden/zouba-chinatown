@@ -366,3 +366,42 @@ function stallGlsl(): string {
       }
     }`;
 }
+
+/**
+ * The hall's shader-only light sources as scene lights of the same strength, for the baked-GI tracer
+ * (gi/giProbeBake.ts): without them the probes under the roof carry only the sky and the sun's bounce, and the
+ * hall's tube-lit floor, stalls and trusses never bounce. Same conventions as the shader above (IncidentLight colour
+ * = irradiance): a tube row gives E = C / r below it, which a row of point sources Δ apart matches with intensity
+ * C Δ / 2 each (∫ r dz / (r² + z²)^1.5 = 2 / r); a stall tube and a lightbox give E = C / r², a point source of
+ * intensity C. Spot lights aimed down (the rows and tubes light nothing above them), lightboxes aimed into the aisle.
+ */
+export function hallLightsForBake(night: boolean, center: THREE.Vector3, radius: number): THREE.Object3D[] {
+  if (!U.uHlInv.value.determinant()) return [];
+  const M = U.uHlInv.value.clone().invert();
+  const out: THREE.Object3D[] = [];
+  const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyMatrix4(M);
+  const add = (col: THREE.Color, k: number, p: THREE.Vector3, aim: THREE.Vector3, angle: number) => {
+    if (k <= 0 || p.distanceTo(center) > radius) return;
+    const s = new THREE.SpotLight(col.clone(), k, 0, angle, 0.6, 2);
+    s.position.copy(p);
+    s.target.position.copy(aim);
+    out.push(s, s.target);
+  };
+  const t = night ? hallLight.tubeNight : hallLight.tubeDay;
+  const STEP = 3;
+  for (const x of ROWS_X)
+    for (let z = -HALF_LEN + STEP / 2; z < HALF_LEN; z += STEP) add(TUBE, (t * STEP) / 2, at(x, ROW_Y, z), at(x, ROW_Y - 1, z), 1.45);
+  const F = MX_FLOOR;
+  for (const L of maxwellStallLayout()) {
+    const fx = L.row.frontX;
+    const outer = Math.abs(fx) > 7.5;
+    const face = outer ? -Math.sign(fx) : Math.sign(fx);
+    if (!L.closed) {
+      const tx = fx - face * 1.2;
+      add(STALL, night ? stallLight.tubeNight : stallLight.tubeDay, at(tx, F + 2.88, L.lz), at(tx, F + 1.88, L.lz), 1.45);
+    }
+    const gx = fx + face * 0.29;
+    add(SIGN, (night ? stallLight.signNight : stallLight.signDay) * (L.closed ? 0.3 : 1), at(gx, F + 3.91, L.lz), at(gx + face, F + 3.81, L.lz), 1.4);
+  }
+  return out;
+}
