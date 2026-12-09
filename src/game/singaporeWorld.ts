@@ -5,6 +5,7 @@ import { addContactShadows } from './contactShadows';
 import { addHallShafts } from './hallShafts';
 import { SUN_OFFSET } from './renderPipeline';
 import { bootMark } from './boot';
+import type { Steam } from './hawker/steam';
 import { buildMaxwellHall, buildMaxwellRailings, isBlockedInMaxwellHall } from './maxwellHall';
 import { MAXWELL_HERO_STALLS } from './maxwellStalls';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -158,7 +159,8 @@ export interface SingaporeCityResult {
   nightLights: THREE.PointLight[];
   lanternMaterial: THREE.MeshStandardMaterial;
   skyscraperMaterials: THREE.MeshStandardMaterial[];
-  steamParticles: { mesh: THREE.Mesh; origin: THREE.Vector3; phase: number; speed: number }[];
+  /** Maxwell's steam seen from afar (hidden while hawker/maxwellDressing.ts is built, which has its own) */
+  readonly hallSteam: Steam | null;
   /** Maxwell's simple stall props and table food: hidden while hawker/maxwellDressing.ts is built */
   maxwellStallLod: THREE.Group | null;
   trafficPaths: PolylineTrafficPath[];
@@ -328,8 +330,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   const riverBoats: RiverBoat[] = [];
   const nightLights: THREE.PointLight[] = [];
   const skyscraperMaterials: THREE.MeshStandardMaterial[] = [];
-  const steamParticles: { mesh: THREE.Mesh; origin: THREE.Vector3; phase: number; speed: number }[] = [];
-  const maxwellOut: { stallLod?: THREE.Group } = {};
+  const maxwellOut: { stallLod?: THREE.Group; steam?: Steam } = {};
   const trafficPaths: PolylineTrafficPath[] = [];
   const strollerPaths: PolylineStrollerPath[] = [];
   const hawkerCooks: HawkerCookSpawn[] = [];
@@ -1050,9 +1051,14 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       set stallLod(g) {
         maxwellOut.stallLod = g;
       },
+      get steam() {
+        return maxwellOut.steam;
+      },
+      set steam(st) {
+        maxwellOut.steam = st;
+      },
       ceilingFans,
       nightLights,
-      steamParticles,
       hawkerCooks,
       hawkerDiners,
       hawkerStanding,
@@ -2113,7 +2119,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     nightLights,
     lanternMaterial,
     skyscraperMaterials,
-    steamParticles,
+    get hallSteam() {
+      return maxwellOut.steam ?? null;
+    },
     get maxwellStallLod() {
       return maxwellOut.stallLod ?? null;
     },

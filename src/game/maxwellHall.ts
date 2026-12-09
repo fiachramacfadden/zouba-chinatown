@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { weatherGrass } from './roadSurface';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAXWELL_ROT_Y, maxwellLocalToWorldXZ } from './chinatownGps';
+import { Steam, type SteamSource } from './hawker/steam';
 import { addPalms, leafCardMaterial, shrubClump } from './foliage';
 import { graniteSlabTexture } from './streetscape';
 import { queueStaticCollider } from './busStop';
@@ -68,7 +69,8 @@ interface Spawn {
 export interface MaxwellHallOutputs {
   ceilingFans: THREE.Object3D[];
   nightLights: THREE.PointLight[];
-  steamParticles: { mesh: THREE.Mesh; origin: THREE.Vector3; phase: number; speed: number }[];
+  /** steam over the woks and pots, seen from afar (hidden while the close-up dressing has its own) */
+  steam?: Steam;
   hawkerCooks: Spawn[];
   hawkerDiners: Spawn[];
   hawkerStanding: (Spawn & { talk: boolean })[];
@@ -749,20 +751,13 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     alphaTest: 0.2,
   });
 
-  // ---- steam / smoke puffs (animated by the engine) ----
-  const puffGeo = new THREE.SphereGeometry(0.22, 10, 8);
-  let puffCount = 0;
-  const addPuffs = (at: (x: number, z: number) => { lx: number; lz: number }, x: number, z: number, y: number, n: number, color = '#f5f7fa', scale = 1) => {
-    for (let k = 0; k < n; k++) {
-      if (puffCount++ > 120) return;
+  // ---- steam and smoke over the woks and pots: soft camera-facing sprites (hawker/steam.ts), one draw ----
+  const puffs: SteamSource[] = [];
+  const addPuffs = (at: (x: number, z: number) => { lx: number; lz: number }, x: number, z: number, y: number, n: number, smoke = 0, size = 1) => {
+    for (let k = 0; k < n && puffs.length < 120; k++) {
       const sp = at(x + (k - (n - 1) / 2) * 0.28, z);
       const wp = maxwellLocalToWorldXZ(sp.lx, sp.lz);
-      const mesh = new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.25, depthWrite: false }));
-      mesh.scale.setScalar(scale);
-      const origin = new THREE.Vector3(wp.x, F + y, wp.z);
-      mesh.position.copy(origin);
-      mg.parent?.add(mesh);
-      out.steamParticles.push({ mesh, origin, phase: k * 0.33 + rnd(), speed: 0.8 + rnd() * 0.5 });
+      puffs.push({ x: wp.x, y: F + y, z: wp.z, n: 2, smoke, size });
     }
   };
 
@@ -1013,7 +1008,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
             PL(new THREE.BoxGeometry(0.03, 0.25, 0.22), M.wood, 0.85, CT + 0.2, -0.45, 0, 0, 0.5); // hand fan
             PL(new THREE.BoxGeometry(0.5, 0.08, 0.35), M.white, 0.9, CT + 0.04, -2.45);
             PL(new THREE.CylinderGeometry(0.22, 0.22, 0.3, 14), stainless, 0.3, BT + 0.15, -2.45);
-            addPuffs(local, -0.2, -0.45, 1.25, 4, '#b9b4ad', 1.25);
+            addPuffs(local, -0.2, -0.45, 1.25, 4, 1, 1.25);
             break;
           }
           case 'prata':
@@ -1136,7 +1131,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
             PL(new THREE.BoxGeometry(0.32, 0.01, 0.32), M.oil, -0.55, BT + 0.305, -2.45);
             PL(new THREE.BoxGeometry(0.2, 0.12, 0.15), stainless, -0.55, BT + 0.38, -2.35, -0.5);
             [M.red, M.brownSoup, M.yellowSoup].forEach((mm, k) => PL(new THREE.CylinderGeometry(0.03, 0.035, 0.2, 8), mm, 0.6 + k * 0.08, CT + 0.1, -0.62));
-            addPuffs(local, 0.35, -2.45, 1.2, 2, '#d0ccc6');
+            addPuffs(local, 0.35, -2.45, 1.2, 2, 0.5);
             break;
           }
         }
@@ -1490,6 +1485,13 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     }
   }
 
+  if (puffs.length) {
+    // world coordinates, like the people spawned here: it hangs off the hall's parent, not the rotated hall
+    const steam = new Steam(puffs);
+    steam.mesh.name = 'hallSteam';
+    mg.parent?.add(steam.mesh);
+    out.steam = steam;
+  }
   B.flush(mg);
   BL.flush(lod, false);
 }

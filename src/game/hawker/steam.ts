@@ -17,6 +17,14 @@ function puffTexture(): THREE.CanvasTexture {
     g.fillStyle = gr;
     g.fillRect(0, 0, 128, 128);
   }
+  // the blobs reach past the quad's edge: fade everything to nothing well inside it, so no puff ever
+  // shows a straight edge or a corner
+  g.globalCompositeOperation = 'destination-in';
+  const edge = g.createRadialGradient(64, 64, 20, 64, 64, 62);
+  edge.addColorStop(0, 'rgba(0,0,0,1)');
+  edge.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = edge;
+  g.fillRect(0, 0, 128, 128);
   const t = new THREE.CanvasTexture(c);
   return t;
 }
