@@ -10,6 +10,7 @@ import { N8AOPass } from 'n8ao';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import { sgtDate, sunPosition } from './env/sunPosition';
 import { TraaPass } from './traaPass';
+import './shaderCompat';
 
 /**
  * Photographic render pipeline: hazy Poly Haven sky (IBL + visible sky), screen-space AO,
