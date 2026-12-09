@@ -240,10 +240,22 @@ async function takeClass(id) {
   const items = (await ev(() => window.__class.state().items)).length;
   const props = await ev(() => window.__class.props());
   const prompts = new Set();
+  let cover = null;
   const t0 = Date.now();
   while (Date.now() - t0 < 60000) {
     const st = await ev(() => ({ ui: window.__ui.state(), ph: window.__class.state().phase }));
     if (st.ph === 'idle') break;
+    // the word card never covers the whiteboard (it docks beside it once it has settled)
+    if (st.ui.card && cover === null) {
+      await sleep(600);
+      cover = await ev(() => {
+        const el = document.getElementById('word-card')?.firstElementChild;
+        const b = window.__class.boardRect?.();
+        if (!el || !b) return null;
+        const r = el.getBoundingClientRect();
+        return Math.max(0, Math.min(r.right, b[2]) - Math.max(r.left, b[0])) * Math.max(0, Math.min(r.bottom, b[3]) - Math.max(r.top, b[1]));
+      });
+    }
     if (st.ui.choice) {
       prompts.add(/means…$/.test(st.ui.prompt) ? 'meaning' : /^Which one/.test(st.ui.prompt) ? 'which' : /^Space/.test(st.ui.prompt) ? 'listen' : st.ui.prompt);
       // pick the right one: the label whose lexicon entry matches the item being checked
@@ -262,12 +274,13 @@ async function takeClass(id) {
     await sleep(350);
   }
   await started;
-  return { items, props, prompts: [...prompts] };
+  return { items, props, prompts: [...prompts], cover };
 }
 await ev(() => localStorage.setItem('zb-classes-taken', '0'));
 const c1 = await takeClass('greetings-1');
 ok(c1.props?.desk && c1.props?.board, 'class: a school desk and a whiteboard are set up where you stand');
 ok(c1.items >= 2 && c1.items <= 3, `class: 2-3 items (${c1.items})`);
+ok(c1.cover === 0, `class: the word card leaves the whiteboard uncovered (${c1.cover} px² over it)`);
 await shot('08-class');
 const c2 = await takeClass('greetings-2');
 ok(c1.prompts.length && c2.prompts.length && c1.prompts.join() !== c2.prompts.join(), `class: the check format rotates (${c1.prompts.join()} → ${c2.prompts.join()})`);

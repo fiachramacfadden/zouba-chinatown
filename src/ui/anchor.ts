@@ -87,6 +87,45 @@ export function placeCard(
   return { left: above.left, top: Math.max(edge, Math.min(above.top, (own?.y0 ?? ay) - h - 8)), side: false };
 }
 
+/**
+ * Where a card of size w x h goes so that it never covers `clear` (a screen rect that must stay
+ * readable, such as a whiteboard): beside it on the side with room (vertically centred on it), else
+ * above or below it. Candidates that would cover a face or the player in `avoid` lose to ones that
+ * don't; if nothing fits at all, the one that covers the least of `clear` wins.
+ */
+export function placeClear(
+  clear: Box, w: number, h: number, W: number, H: number, edge: number, avoid: Box[], bottomKeep = 150, gap = 20,
+): { left: number; top: number; side: boolean } {
+  const maxTop = H - edge - h - bottomKeep;
+  const clampX = (l: number) => Math.max(edge, Math.min(W - edge - w, l));
+  const clampY = (t: number) => Math.max(edge, Math.min(maxTop, t));
+  const midX = (clear.x0 + clear.x1) / 2, midY = (clear.y0 + clear.y1) / 2;
+  const roomR = W - edge - clear.x1, roomL = clear.x0 - edge;
+  const sides = [
+    { left: clear.x1 + gap, top: clampY(midY - h / 2), side: true, room: roomR },
+    { left: clear.x0 - gap - w, top: clampY(midY - h / 2), side: true, room: roomL },
+  ].sort((a, b) => b.room - a.room);
+  const cands = [
+    ...sides,
+    { left: clampX(midX - w / 2), top: clear.y0 - gap - h, side: false, room: 0 },
+    { left: clampX(midX - w / 2), top: clear.y1 + gap, side: true, room: 0 },
+  ];
+  const inside = (c: { left: number; top: number }) => c.left >= edge && c.left + w <= W - edge && c.top >= edge && c.top <= maxTop;
+  const box = (c: { left: number; top: number }) => ({ x0: c.left, y0: c.top, x1: c.left + w, y1: c.top + h });
+  const covers = (c: { left: number; top: number }) => {
+    const b = box(c);
+    return Math.max(0, Math.min(b.x1, clear.x1) - Math.max(b.x0, clear.x0)) * Math.max(0, Math.min(b.y1, clear.y1) - Math.max(b.y0, clear.y0));
+  };
+  const fits = cands.filter((c) => inside(c) && !hits(box(c), clear, 4));
+  const free = fits.find((c) => !avoid.some((a) => hits(box(c), a)));
+  if (free) return free;
+  if (fits.length) return fits[0];
+  // nothing fits whole: pinned on screen, covering as little of the board as can be
+  const pinned = cands.map((c) => ({ ...c, left: clampX(c.left), top: clampY(c.top) }));
+  pinned.sort((a, b) => covers(a) - covers(b));
+  return pinned[0];
+}
+
 export type ScreenPt = { x: number; y: number; visible: boolean };
 
 export function project(engine: GameEngine, p: Vec3): ScreenPt {

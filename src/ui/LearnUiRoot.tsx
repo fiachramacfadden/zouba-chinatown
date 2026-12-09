@@ -4,7 +4,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import type { GameEngine } from '../game/GameEngine';
 import { zipHanPy } from '../learn/pinyin';
-import { distFromPlayer, placeCard, playerBox, project, resolveAnchor } from './anchor';
+import { distFromPlayer, placeCard, placeClear, playerBox, project, resolveAnchor } from './anchor';
 import { choice, hear, hint, learnUiStore, subtitle, wordCard, type HintState } from './learnUi';
 import { learnSettings, sawKeyHint, wantKeyHint } from './settings';
 import { T } from './tokens';
@@ -331,7 +331,12 @@ export const LearnUiRoot: React.FC<{ engine: GameEngine | null }> = ({ engine })
             }
           }
           const avoid = pb ? [...faces, pb] : faces;
-          const pl = placeCard(sp.x, sp.y, w, h, W, H, T.edge, avoid, own);
+          // something the card must leave readable (the class whiteboard): dock beside it, not above the anchor
+          const keep = c.opts.keepClear?.().map((q) => project(engine, q));
+          const clear = keep && keep.length && keep.every((q) => q.visible)
+            ? { x0: Math.min(...keep.map((q) => q.x)), y0: Math.min(...keep.map((q) => q.y)), x1: Math.max(...keep.map((q) => q.x)), y1: Math.max(...keep.map((q) => q.y)) }
+            : null;
+          const pl = clear ? placeClear(clear, w, h, W, H, T.edge, avoid) : placeCard(sp.x, sp.y, w, h, W, H, T.edge, avoid, own);
           const left = pl.left;
           const top = pl.top;
           const side = pl.side;
