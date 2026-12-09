@@ -396,6 +396,12 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   const skylightMat = new THREE.MeshStandardMaterial({ color: '#f4fbff', emissive: '#dff1ff', emissiveIntensity: 0.9, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
   const lampBodyMat = new THREE.MeshStandardMaterial({ color: '#ece4cf', roughness: 0.5 });
   const lampGlowMat = new THREE.MeshBasicMaterial({ color: '#fff6dc' });
+  // emitters drawn at display white would sit in the reflection probe at the brightness of a white wall: a lit
+  // tube is ~10 000 cd/m2 against ~150 for a wall under 500 lux, a daylit skylight a few thousand. The probe
+  // capture scales them by probeBoost (maxwellDressing.ts captureProbe), so the glossy table tops, floor and
+  // steel carry their highlights as the 2024-05-14 photographs do; on screen they stay as they are.
+  lampGlowMat.userData.probeBoost = 24;
+  skylightMat.userData.probeBoost = 10;
   const fanWhite = new THREE.MeshStandardMaterial({ color: '#f2f2f0', roughness: 0.45 });
   const blackIron = new THREE.MeshStandardMaterial({ color: '#1c1c1e', roughness: 0.5, metalness: 0.5 });
   // stall fronts: brushed stainless pilasters and fascias (was timber-brown)
@@ -446,12 +452,16 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   // each open stall's ceiling tube (the close-up dressing has the same tube at the same spot); its light is
   // evaluated in maxwellLight.ts
   const stallTubeMat = new THREE.MeshBasicMaterial({ color: '#f4fbff' });
+  stallTubeMat.userData.probeBoost = 24;
   const stallTubeGeo = new THREE.CylinderGeometry(0.013, 0.013, 1.2, 8).rotateZ(Math.PI / 2);
   const shTex = shutterTex();
   const shutterMat = new THREE.MeshStandardMaterial({ map: shTex, roughness: 0.55, metalness: 0.45 });
   // Commons photos 2024 (05) and 2025-09-12: glossy green or orange moulded table tops with the
   // same colour rim, black pedestals, and yellow stools on their own posts
-  const tableMats = MX_TABLE_COLOURS.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.3, side: THREE.DoubleSide }));
+  // moulded gel-coat tops: the photographs show the roof lamps and the truss as soft streaks in them
+  const tableMats = MX_TABLE_COLOURS.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.16, side: THREE.DoubleSide }));
+  // these reflect the hall probe (maxwellLight.ts setHallEnv)
+  for (const m of [...tableMats, glassMat, pilasterMat]) m.userData.hallEnv = true;
   const stoolYellow = new THREE.MeshStandardMaterial({ color: MX_STOOL_COLOUR, roughness: 0.35 });
   const plateMat = new THREE.MeshStandardMaterial({ color: '#fbfbfb', roughness: 0.25 });
   const provTable = new THREE.MeshStandardMaterial({ color: '#b9bcc0', roughness: 0.5, metalness: 0.4 });
@@ -477,13 +487,16 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
 
   // ---------------- Floors ----------------
   {
-    const fm = new THREE.MeshStandardMaterial({ map: beige, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const fm = new THREE.MeshStandardMaterial({ map: beige, roughness: 0.34, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    // glazed quarry tiles: a soft sheen with the tables and stall lights in it (Commons 2024-05-14)
+    fm.userData.hallEnv = true;
     const f = new THREE.Mesh(new THREE.PlaneGeometry(39.2, HALL_HALF_LEN * 2), fm);
     f.rotation.x = -Math.PI / 2;
     f.position.set(0, F + 0.006, 0);
     f.receiveShadow = true;
     mg.add(f);
-    const tm = new THREE.MeshStandardMaterial({ map: terra, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    const tm = new THREE.MeshStandardMaterial({ map: terra, roughness: 0.42, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    tm.userData.hallEnv = true;
     for (const ac of [-AISLE_CENTER, AISLE_CENTER]) {
       for (const half of [-1, 1]) {
         const t = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 31.0), tm);
@@ -832,6 +845,8 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
         body.applyMatrix4(signM);
         mg.add(body);
         const face = new THREE.Mesh(arch ? signFaceGeo : rectFaceGeo, new THREE.MeshBasicMaterial({ map: tex }));
+        // a lightbox: a few hundred cd/m2, a few times a lit wall (see probeBoost above)
+        (face.material as THREE.MeshBasicMaterial).userData.probeBoost = 4;
         face.applyMatrix4(signM.clone().multiply(mat4(0, 0, 0.005)));
         mg.add(face);
 

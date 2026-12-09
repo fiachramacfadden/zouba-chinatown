@@ -64,6 +64,12 @@ nightTexture.wrapS = nightTexture.wrapT = THREE.ClampToEdgeWrapping;
 /** x: night light strength (0 by day), y: how far up walls the pools reach (m), z: wetness 0..1 (rain), w: lantern plane height (m). */
 export { giParams };
 export const nightParams = new SharedVec4(0, 7, 0, 5.6);
+/**
+ * Screen-space reflections (renderPipeline.ts SsrPass, high tier): x = 1 while the frame that feeds the pass is
+ * drawn. Then every opaque standard material writes its mirror reflectance into the colour buffer's alpha
+ * (alpha = 1 - k, SSR_ALPHA below); transparent layers drawn over it raise the alpha back towards 1.
+ */
+export const ssrParams = new SharedVec4(0, 0, 0, 0);
 const NIGHT_SCALE = 4;
 
 /**
@@ -120,6 +126,15 @@ export const hallSize = new SharedVec4(0, 0, 0, 0);
 export const hallAmbient = new SharedVec4(0, 0, 0, 1);
 /** Stall light for people and loose props in the hall (HALL below): x = ceiling tube inside a unit, y = lightbox in front. */
 export const hallStall = new SharedVec4(0, 0, 0, 0);
+/** The hall's tube rows (rgb, as maxwellLight's uHlTube) and w = skylight gain, for people and loose props (HALL below). */
+export const hallTubes = new SharedVec4(0, 0, 0, 0);
+/**
+ * People's contact shade (PPL below): up to PPL_MAX people nearest the camera, (x, y of the root, z, radius); and
+ * pplParams x = count, y = strength. Filled every frame by the engine (GameEngine.updatePeopleShade).
+ */
+export const PPL_MAX = 16;
+export const pplSpots = Array.from({ length: PPL_MAX }, () => new SharedVec4(0, -1e4, 0, 0));
+export const pplParams = new SharedVec4(0, 0.55, 0, 0);
 const HALL = /* glsl */ `
 #if defined( STANDARD )
 if ( zbHallS.x > 0.0 ) {
@@ -158,6 +173,25 @@ if ( zbHallS.x > 0.0 ) {
         RE_Direct( zbSh, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
       }
     }
+    // The hall's key light for them: the four tube rows under the trusses (hall x = +-5.75, +-9.75, 5.52 m) and by
+    // day the two ridge skylights (x = +-7.75, 8.8 m), the same line sources and falloff as the hall's own
+    // surfaces get in maxwellLight.ts, so a face is lit from above and from the nearer row, not by a flat ambient.
+    if ( zbHallT.x + zbHallT.w > 0.0 ) {
+      float zbTx = zbHx - zbHallS.x * 0.5;
+      float zbTy = zbHy + 0.5;
+      for ( int i = 0; i < 6; i++ ) {
+        float zbLx = i == 0 ? -9.75 : i == 1 ? -5.75 : i == 2 ? 5.75 : i == 3 ? 9.75 : i == 4 ? -7.75 : 7.75;
+        float zbLy = i < 4 ? 5.52 : 8.8;
+        vec2 zbLd = vec2( zbLx - zbTx, zbLy - zbTy );
+        float zbLr = max( length( zbLd ), 0.05 );
+        vec3 zbLw = vec3( zbHallF.z * zbLd.x, zbLd.y, zbHallF.w * zbLd.x ) / zbLr;
+        IncidentLight zbTl;
+        zbTl.color = ( i < 4 ? zbHallT.rgb * smoothstep( -0.1, 0.9, zbLd.y ) : vec3( 0.86, 0.92, 1.0 ) * zbHallT.w ) * zbHin / ( zbLr + 0.8 );
+        zbTl.direction = normalize( ( viewMatrix * vec4( zbLw, 0.0 ) ).xyz );
+        zbTl.visible = true;
+        RE_Direct( zbTl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+      }
+    }
     #endif
   }
 }
@@ -181,8 +215,19 @@ if ( zbRoomS.x > 0.0 ) {
     float zbRs = mix( 1.0 - zbRin, 1.0, zbRoomOwn );
     reflectedLight.directDiffuse *= zbRs;
     reflectedLight.directSpecular *= zbRs;
-    reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * zbRk + zbRg * zbRoomA.rgb * zbRoomTint * mix( zbRoomZ.y * ( 0.38 + 0.62 * clamp( zbRn.y * 0.85 + 0.4, 0.0, 1.0 ) ), 0.62 + 0.38 * zbRn.y, zbRoomOwn ) * zbRoomOcc * material.diffuseColor * RECIPROCAL_PI;
+    reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * zbRk + zbRg * zbRoomA.rgb * zbRoomTint * mix( ( 1.0 + ( zbRoomZ.y - 1.0 ) * 0.4 ) * ( 0.38 + 0.62 * clamp( zbRn.y * 0.85 + 0.4, 0.0, 1.0 ) ), 0.62 + 0.38 * zbRn.y, zbRoomOwn ) * zbRoomOcc * material.diffuseColor * RECIPROCAL_PI;
     reflectedLight.indirectSpecular = reflectedLight.indirectSpecular * zbRk + zbRg * zbRoomA.rgb * 0.3 * zbRoomOcc * ( 1.0 - material.roughness ) * material.specularColor;
+    // People and loose things: a key light from overhead and the open front (the lamps above the tables and the
+    // daylight through the shopfront), so they are modelled like the room around them, not lit flat
+    if ( zbRoomOwn < 0.5 ) {
+      IncidentLight zbRl;
+      vec3 zbRd = normalize( vec3( zbRoomF.w * 0.7, 1.0, - zbRoomF.z * 0.7 ) );
+      // (most of the extra light people get over the room's own surfaces, roomFront.y, now comes from this side)
+      zbRl.color = zbRoomA.rgb * zbRoomTint * ( ( 0.3 + 1.2 * max( zbRoomZ.y - 1.0, 0.0 ) ) * zbRin * zbRoomOcc );
+      zbRl.direction = normalize( ( viewMatrix * vec4( zbRd, 0.0 ) ).xyz );
+      zbRl.visible = true;
+      RE_Direct( zbRl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+    }
   }
 }
 #endif
@@ -198,6 +243,10 @@ uniform sampler2D zbGlow;
 uniform vec4 zbSunBox;
 uniform vec4 zbRoomF; uniform vec4 zbRoomS; uniform vec4 zbRoomZ; uniform vec4 zbRoomA;
 uniform vec4 zbHallF; uniform vec4 zbHallS; uniform vec4 zbHallA; uniform vec4 zbHallK;
+uniform vec4 zbSsrP;
+uniform vec4 zbHallT;
+uniform vec4 zbPpl[ ${PPL_MAX} ];
+uniform vec4 zbPplP;
 float zbRoomOcc = 1.0;
 float zbPgW = 0.0; // weight of the baked probe light at this pixel (gi/giProbes.ts)
 float zbRoomOwn = 0.0;
@@ -265,10 +314,26 @@ if ( zbWaoP.x > 0.0 || zbNightP.x > 0.0 || zbGiP.x + zbGiP.y > 0.0${BAKED_GI_ON 
     }
     // Baked path-traced irradiance (giVolume.ts) where a volume covers this point; the estimate elsewhere.
     ${BAKED_GI_ON ? 'vec3 zbGiE = vec3( 0.0 ); float zbGiW = 0.0;' : GI_FRAG}
-    reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse * zbV * zbTint, zbGiE * material.diffuseColor * RECIPROCAL_PI * zbGiP.z, zbGiW );
+    vec3 zbEst = reflectedLight.indirectDiffuse * zbV * zbTint;
+    vec3 zbGiL = zbGiE * material.diffuseColor * RECIPROCAL_PI * zbGiP.z;
+    const vec3 zbLw = vec3( 0.2126, 0.7152, 0.0722 );
+    reflectedLight.indirectDiffuse = mix( zbEst, zbGiL, zbGiW );
+    // debug view (window.__giP.w = 1): red = GI weight, green = baked irradiance, blue = the sky estimate
+    if ( zbGiP.w > 0.5 ) {
+      reflectedLight.directDiffuse = vec3( 0.0 ); reflectedLight.directSpecular = vec3( 0.0 ); reflectedLight.indirectSpecular = vec3( 0.0 );
+      reflectedLight.indirectDiffuse = vec3( zbGiW, dot( zbGiE, zbLw ), dot( zbEst, zbLw ) / max( dot( material.diffuseColor, zbLw ), 0.02 ) ) * 0.5;
+    }
     // Path-traced probe zones (gi/giProbes.ts) replace both where they cover the point.
     ${BAKED_GI_ON ? PG_APPLY : ''}
+    // a local reflection probe (the hall's, the dressing's) already holds the roof and the walls: only the sky
+    // environment needs the sky visibility
+    #if defined( ZB_LOCAL_ENV ) && defined( USE_ENVMAP )
+    #elif defined( ZB_HALL_PROBE ) && defined( USE_ENVMAP )
+    // the hall probe where it applies (maxwellLight.ts useHallProbe), the sky elsewhere
+    reflectedLight.indirectSpecular *= mix( zbV * zbV, 1.0, zbHlHit );
+    #else
     reflectedLight.indirectSpecular *= zbV * zbV;
+    #endif
     // Contact shade on the ground: where the height field rises within about 0.75 m (the foot of a wall,
     // a column, a kiosk, a planter, the edge of a canopy) that side of the sky is gone. The sky estimate
     // and the metre-spaced GI probes are both too coarse to show it, and without it buildings float.
@@ -330,6 +395,64 @@ if ( zbWaoP.x > 0.0 || zbNightP.x > 0.0 || zbGiP.x + zbGiP.y > 0.0${BAKED_GI_ON 
 #endif
 `;
 
+/*
+ * The share of what this pixel shows that is a sharp mirror image (Schlick Fresnel at this view angle, only for
+ * near-mirror surfaces: puddles, car clearcoat, polished stone, glazing), for the screen-space reflection pass.
+ * Rougher surfaces keep their blurred environment and probes only (the pass has no roughness to blur with).
+ */
+const SSR_ALPHA = /* glsl */ `
+#if defined( STANDARD ) && defined( OPAQUE )
+if ( zbSsrP.x > 0.5 ) {
+  float zbSf = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 5.0 );
+  vec3 zbSF = material.specularColor + ( 1.0 - material.specularColor ) * zbSf;
+  float zbSk = smoothstep( 0.3, 0.06, material.roughness ) * dot( zbSF, vec3( 0.3333 ) );
+  #ifdef USE_CLEARCOAT
+  float zbSc = material.clearcoat * smoothstep( 0.3, 0.06, material.clearcoatRoughness ) * ( 0.04 + 0.96 * pow( 1.0 - saturate( dot( geometryClearcoatNormal, geometryViewDir ) ), 5.0 ) );
+  zbSk += zbSc * ( 1.0 - zbSk );
+  #endif
+  gl_FragColor.a = 1.0 - clamp( zbSk, 0.0, 0.95 );
+}
+#endif
+`;
+
+/*
+ * People's contact shade: a soft disc under each of the people nearest the camera on whatever faces up below their
+ * hips (floor, paving, stool tops). The sky and bounce light (and indoors, where the light comes from overhead, the
+ * lamps too) are partly blocked by the body above; the sun's part is the shadow map's. Not on skinned meshes: a
+ * person does not shade their own shoes.
+ */
+const PPL = /* glsl */ `
+#if defined( STANDARD ) && !defined( USE_SKINNING )
+if ( zbPplP.x > 0.5 ) {
+  mat3 zbPi = transpose( mat3( viewMatrix ) );
+  vec3 zbPn = normalize( zbPi * nonPerturbedNormal );
+  if ( zbPn.y > 0.5 ) {
+    vec3 zbPp = cameraPosition + zbPi * ( - vViewPosition );
+    float zbPk = 1.0;
+    for ( int i = 0; i < ${PPL_MAX}; i++ ) {
+      if ( float( i ) >= zbPplP.x ) break;
+      vec4 zbQ = zbPpl[ i ];
+      vec2 zbQd = zbPp.xz - zbQ.xz;
+      float zbQh = zbPp.y - zbQ.y;
+      float zbQr = length( zbQd );
+      if ( zbQr < zbQ.w && zbQh > -0.8 && zbQh < 1.0 ) {
+        float zbQo = 1.0 - smoothstep( 0.0, zbQ.w, zbQr );
+        zbPk *= 1.0 - zbQo * zbQo * ( 1.0 - smoothstep( 0.5, 1.0, zbQh ) );
+      }
+    }
+    float zbPs = zbPplP.y * ( 1.0 - zbPk );
+    if ( zbPs > 0.0 ) {
+      vec2 zbPu = ( zbPp.xz - vec2( ${BOX_X0.toFixed(1)}, ${BOX_Z0.toFixed(1)} ) ) / ${BOX_SIZE.toFixed(1)};
+      float zbPc = smoothstep( 0.4, 1.0, texture2D( zbWao, zbPu ).r * ${HMAX.toFixed(1)} - zbPp.y );
+      reflectedLight.indirectDiffuse *= 1.0 - zbPs;
+      reflectedLight.indirectSpecular *= 1.0 - zbPs;
+      reflectedLight.directDiffuse *= 1.0 - zbPs * zbPc * 0.75;
+    }
+  }
+}
+#endif
+`;
+
 let patched = false;
 /** Hooks the field into every MeshStandard/Physical material compiled from now on. Call before the city compiles. */
 export function installWorldAO() {
@@ -337,8 +460,9 @@ export function installWorldAO() {
   patched = true;
   THREE.ShaderChunk.aomap_pars_fragment =
     THREE.ShaderChunk.aomap_pars_fragment + PARS + (BAKED_GI_ON ? '#if defined( STANDARD )\nuniform vec4 zbGiP;\n#endif\n' + PG_PARS : GI_PARS);
-  THREE.ShaderChunk.aomap_fragment = THREE.ShaderChunk.aomap_fragment + FRAG + FAR_SUN + ROOM + HALL;
+  THREE.ShaderChunk.aomap_fragment = THREE.ShaderChunk.aomap_fragment + FRAG + FAR_SUN + ROOM + HALL + PPL;
   THREE.ShaderChunk.roughnessmap_fragment = THREE.ShaderChunk.roughnessmap_fragment + WET;
+  THREE.ShaderChunk.opaque_fragment = THREE.ShaderChunk.opaque_fragment + SSR_ALPHA;
   for (const id of ['standard', 'physical'] as const) {
     const u = THREE.ShaderLib[id].uniforms as Record<string, THREE.IUniform>;
     u.zbWao = { value: waoTexture };
@@ -355,6 +479,10 @@ export function installWorldAO() {
     u.zbHallS = { value: hallSize };
     u.zbHallA = { value: hallAmbient };
     u.zbHallK = { value: hallStall };
+    u.zbSsrP = { value: ssrParams };
+    u.zbHallT = { value: hallTubes };
+    u.zbPpl = { value: pplSpots };
+    u.zbPplP = { value: pplParams };
     giUniforms(u);
     if (BAKED_GI_ON) pgUniforms(u);
   }

@@ -53,7 +53,7 @@ function placeholder() {
   return t;
 }
 export const giTextures = GI_BOXES.map(() => [placeholder(), placeholder()] as [Shared3D, Shared3D]);
-/** x: strength per box A (maxwell), y: box B (core); 0 until loaded and by night. z: overall mix, w: unused. */
+/** x: strength per box A (maxwell), y: box B (core); 0 until loaded and by night. z: overall mix, w: 1 = debug view (worldAO.ts). */
 export const giParams = new SharedVec4(0, 0, 1, 0);
 const giLoaded = GI_BOXES.map(() => false);
 /** Day: the volumes light what they cover; night: they are day bakes, so the estimate takes over. */
@@ -86,20 +86,31 @@ if ( zbGiP.x + zbGiP.y > 0.0 ) {
   vec3 zbT = ${uvw(GI_BOXES[0])};
   vec3 zbD = min( zbT, 1.0 - zbT ) * vec3( ${GI_BOXES[0].nx}.0, ${GI_BOXES[0].nz}.0, ${GI_BOXES[0].ny}.0 );
   vec4 zbG0, zbG1;
-  if ( zbGiP.x > 0.0 && min( zbD.x, min( zbD.y, zbD.z ) ) > 0.0 ) {
+  // the volumes stand on the ground: below their lowest layer the texture clamps to it, so only the sides
+  // and the top fade out (the floor used to fade too, leaving paving and anything below 1.5 m half on the estimate)
+  if ( zbGiP.x > 0.0 && min( zbD.x, zbD.y ) > 0.0 && zbT.z < 1.0 ) {
     zbG0 = texture( zbGiA0, zbT ); zbG1 = texture( zbGiA1, zbT );
-    zbGiW = zbGiP.x * clamp( min( zbD.x, zbD.y ) / 2.0, 0.0, 1.0 ) * clamp( zbD.z / 1.5, 0.0, 1.0 );
+    zbGiW = zbGiP.x * clamp( min( zbD.x, zbD.y ) / 2.0, 0.0, 1.0 ) * clamp( ( 1.0 - zbT.z ) * ${GI_BOXES[0].ny}.0 / 1.5, 0.0, 1.0 );
   } else {
     zbT = ${uvw(GI_BOXES[1])};
     zbD = min( zbT, 1.0 - zbT ) * vec3( ${GI_BOXES[1].nx}.0, ${GI_BOXES[1].nz}.0, ${GI_BOXES[1].ny}.0 );
-    if ( zbGiP.y > 0.0 && min( zbD.x, min( zbD.y, zbD.z ) ) > 0.0 ) {
+    if ( zbGiP.y > 0.0 && min( zbD.x, zbD.y ) > 0.0 && zbT.z < 1.0 ) {
       zbG0 = texture( zbGiB0, zbT ); zbG1 = texture( zbGiB1, zbT );
-      zbGiW = zbGiP.y * clamp( min( zbD.x, zbD.y ) / 2.0, 0.0, 1.0 ) * clamp( zbD.z / 1.5, 0.0, 1.0 );
+      zbGiW = zbGiP.y * clamp( min( zbD.x, zbD.y ) / 2.0, 0.0, 1.0 ) * clamp( ( 1.0 - zbT.z ) * ${GI_BOXES[1].ny}.0 / 1.5, 0.0, 1.0 );
     }
   }
   if ( zbGiW > 0.0 ) {
     vec3 zbR = ( zbG1.rgb - 0.5 ) * 4.0;
-    zbGiE = zbG0.rgb * zbG0.rgb * ${f(GI_E_MAX)} * max( 0.0, 1.0 + dot( zbR, zbN ) );
+    // Non-negative L1 reconstruction (Geomerics, as in Enlighten / Frostbite): the linear 1 + R.n goes to zero on
+    // every face turned away from the brighter side once |R| >= 1, so the back of anything in a five-foot way
+    // (lit by bounce off the plaster behind it) came out black. This keeps the mean (L0) and nearly the same
+    // L1 moment, and only a truly one-sided field (|R| = 2) leaves the back face dark.
+    float zbR1 = clamp( length( zbR ) * 0.5, 0.0, 0.999 );
+    // clamped: a dot product a hair under -1 made pow() undefined (NaN, drawn black)
+    float zbRq = clamp( 0.5 * ( 1.0 + dot( zbR / max( length( zbR ), 1e-4 ), zbN ) ), 0.0, 1.0 );
+    float zbRp = 1.0 + 2.0 * zbR1;
+    float zbRa = ( 1.0 - zbR1 ) / ( 1.0 + zbR1 );
+    zbGiE = zbG0.rgb * zbG0.rgb * ${f(GI_E_MAX)} * ( zbRa + ( 1.0 - zbRa ) * ( zbRp + 1.0 ) * pow( zbRq, zbRp ) );
   }
 }
 `;
