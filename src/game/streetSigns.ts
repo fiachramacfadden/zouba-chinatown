@@ -565,7 +565,7 @@ export function buildStreetSigns(o: StreetSignOpts) {
       const top = wallOut(bl.y + bl.h / 2 - 0.15);
       const topHit = cast.hitName();
       const bot = wallOut(bl.y - bl.h / 2 + 0.15);
-      fit.log[bl.cell] = { at: [+s0.x.toFixed(2), +s0.z.toFixed(2)], top, bot, hit: topHit + ' | ' + cast.hitName() };
+      fit.log[bl.cell] = { at: [+s0.x.toFixed(2), +s0.z.toFixed(2), +s0.nx.toFixed(3), +s0.nz.toFixed(3), +bl.y.toFixed(2)], top, bot, hit: topHit + ' | ' + cast.hitName() };
       const wall = top === null ? bot : bot === null ? top : Math.max(top, bot);
       if (wall !== null) fit.fitted++;
       bl.off = wall === null && last;
