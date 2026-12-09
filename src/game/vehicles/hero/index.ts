@@ -160,10 +160,10 @@ export function* heroLevelSteps(o: HeroOpts = {}): Generator<string, HeroPart[]>
   if (lod <= 2) parts.push(...buildDecals(shell.fine));
   for (const front of [true, false]) for (const left of [true, false]) {
     const c: [number, number, number] = [(left ? 1 : -1) * ((front ? SPEC.trackFront : SPEC.trackRear) / 2), WHEEL_Y, front ? AXLE_F : AXLE_R];
-    const wheel = buildWheel({ front, left, lod, cover: true, rash: front && left }, c);
+    const wheel = buildWheel({ front, left, lod, cover: true, rash: front && left });
     if (lod === 0 && (o.tyres ?? (studio ? 'full' : 'near')) === 'near') {
       const isTyre = (p: HeroPart) => typeof p.mat !== 'string' && p.mat.name === 'hero_tyreRubber';
-      const plain = buildWheel({ front, left, lod: 1, cover: true }, c).find(isTyre), i = wheel.findIndex(isTyre);
+      const plain = buildWheel({ front, left, lod: 1, cover: true }).find(isTyre), i = wheel.findIndex(isTyre);
       if (plain && i >= 0) wheel[i] = { ...plain, maxLod: 0 };
     }
     parts.push(...wheel);

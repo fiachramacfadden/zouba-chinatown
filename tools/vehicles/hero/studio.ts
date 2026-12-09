@@ -51,7 +51,7 @@ export function studioEnvironment(renderer: THREE.WebGLRenderer, scene: THREE.Sc
 }
 
 /** Soft contact shadow: the car's depth seen from below, blurred, laid on the floor. */
-export function contactShadow(renderer: THREE.WebGLRenderer, scene: THREE.Scene, car: THREE.Object3D) {
+export function contactShadow(renderer: THREE.WebGLRenderer, scene: THREE.Scene, car: THREE.Object3D): THREE.Object3D {
   const size = 1024, ext = 3.2;
   const rt = new THREE.WebGLRenderTarget(size, size), rt2 = new THREE.WebGLRenderTarget(size, size);
   const cam = new THREE.OrthographicCamera(-ext, ext, ext, -ext, 0, 0.42);
@@ -100,6 +100,35 @@ export function contactShadow(renderer: THREE.WebGLRenderer, scene: THREE.Scene,
   }));
   plane.position.y = 0.002;
   plane.renderOrder = 2;
+  // under the outdoor sky (the background is the HDR, not a colour) the car would hang in the air: lay a
+  // patch of worn asphalt under it, speckled from the position and faded out into the panorama
+  if (bg && !(bg as THREE.Color).isColor) {
+    const road = new THREE.MeshStandardMaterial({ color: '#77787a', roughness: 0.93, metalness: 0, transparent: true });
+    road.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRoadP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoadP = (modelMatrix * vec4(position, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vRoadP;
+        float roadH(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+        float roadN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(roadH(i), roadH(i + vec2(1, 0)), f.x), mix(roadH(i + vec2(0, 1)), roadH(i + vec2(1, 1)), f.x), f.y); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          vec2 p = vRoadP.xz;
+          float w = length(fwidth(p * 260.0));
+          float stone = mix(0.5, roadH(floor(p * 260.0)), clamp(1.0 - w * 0.7, 0.0, 1.0));
+          float patchy = roadN(p * 1.7) * 0.6 + roadN(p * 9.0) * 0.4;
+          diffuseColor.rgb *= (0.72 + 0.5 * stone) * (0.82 + 0.3 * patchy);
+          // the darker band the tyres and the oil leave down the middle of a lane
+          diffuseColor.rgb *= 1.0 - 0.1 * smoothstep(1.3, 0.2, abs(p.x)) * roadN(p * vec2(3.0, 0.4));
+          diffuseColor.a = smoothstep(26.0, 9.0, length(p));
+        }`);
+    };
+    const g = new THREE.Mesh(new THREE.CircleGeometry(26, 96).rotateX(-Math.PI / 2), road);
+    g.position.y = -0.001;
+    g.renderOrder = 1;
+    const both = new THREE.Group();
+    both.add(g, plane);
+    return both;
+  }
   return plane;
 }
 function isUnder(o: THREE.Object3D, root: THREE.Object3D) {

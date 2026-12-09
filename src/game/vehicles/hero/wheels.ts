@@ -587,7 +587,7 @@ function tyreMaterial(centre?: V3): THREE.Material {
     sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `
       {
         float tDeep = smoothstep(0.0, 0.3, vColor.r);
-        vec3 tCol = mix(mix(vec3(0.034, 0.033, 0.032), vec3(0.017), vColor.g), vec3(0.0025), tDeep);
+        vec3 tCol = mix(mix(vec3(0.05, 0.047, 0.043), vec3(0.026, 0.026, 0.027), vColor.g), vec3(0.0025), tDeep);
         diffuseColor.rgb = tCol;
       }`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = mix(mix(0.92, 0.66, vColor.g), 1.0, smoothstep(0.0, 0.3, vColor.r));`)
@@ -604,8 +604,8 @@ function ownMat(key: string, make: () => THREE.Material): THREE.Material {
   return m;
 }
 /** Champagne-silver painted alloy; vertex colours carry the shading of recesses and brake dust. */
-const alloyMat = () => ownMat('wheelAlloy', () => new THREE.MeshPhysicalMaterial({ color: '#c3c0b8', roughness: 0.36, metalness: 0.82, clearcoat: 0.45, clearcoatRoughness: 0.16, vertexColors: true }));
-const coverMat = () => ownMat('wheelCover', () => new THREE.MeshPhysicalMaterial({ color: '#c4c6c9', roughness: 0.34, metalness: 0.6, clearcoat: 0.5, clearcoatRoughness: 0.14, vertexColors: true }));
+const alloyMat = () => ownMat('wheelAlloy', () => new THREE.MeshPhysicalMaterial({ color: '#c2bdad', roughness: 0.36, metalness: 0.85, clearcoat: 0.45, clearcoatRoughness: 0.16, vertexColors: true }));
+const coverMat = () => ownMat('wheelCover', () => new THREE.MeshPhysicalMaterial({ color: '#d2d4d6', roughness: 0.38, metalness: 0.3, clearcoat: 0.5, clearcoatRoughness: 0.14, vertexColors: true }));
 const coverDarkMat = () => ownMat('wheelCoverDark', () => new THREE.MeshPhysicalMaterial({ color: '#34373b', roughness: 0.5, metalness: 0.45, clearcoat: 0.2, clearcoatRoughness: 0.3, vertexColors: true }));
 const rashMat = () => ownMat('wheelRash', () => new THREE.MeshStandardMaterial({ color: '#a9aaab', roughness: 0.68, metalness: 0.85 }));
 const discMat = () => ownMat('brakeFace', () => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.36, metalness: 1, vertexColors: true }));
@@ -952,8 +952,9 @@ const LIP: P2[] = [[0.0923, 0.1845], [0.0928, 0.193], [0.0936, 0.199], [0.0936, 
 
 function alloyOpenings(fine: boolean): Opening[] {
   const per = TAU / 5;
-  const gapHalf = (r: number) => lerp(0.0026, 0.0125, sstep(0.085, 0.171, r));
-  const spokeW = (r: number) => lerp(0.0215, 0.0135, clamp((r - 0.075) / 0.1));
+  // the photograph's bare alloy: ten slim spokes paired at the hub and splayed to nearly even spacing at the rim
+  const gapHalf = (r: number) => lerp(0.0034, 0.0225, sstep(0.085, 0.171, r));
+  const spokeW = (r: number) => lerp(0.0175, 0.0112, clamp((r - 0.075) / 0.1));
   return [
     slot(0, 0.0755, 0.1735, (r) => r * (per / 2) - gapHalf(r) - spokeW(r), 0.017, 0.009, fine ? 4 : 2),
     slot(per / 2, 0.089, 0.171, gapHalf, 0.004, 0.0055, fine ? 3 : 1),

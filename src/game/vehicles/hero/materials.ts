@@ -5,8 +5,8 @@ import type { MatKey } from './types';
 const cache = new Map<string, THREE.Material>();
 type Def = THREE.MeshPhysicalMaterialParameters;
 const DEFS: Record<MatKey, Def> = {
-  paint: { color: '#1f6ee8', roughness: 0.6, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03 },
-  paintJamb: { color: '#1c62d0', roughness: 0.42, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.2 },
+  paint: { color: '#0452da', roughness: 0.55, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03 },
+  paintJamb: { color: '#0a47c4', roughness: 0.42, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.2 },
   primerBlack: { color: '#0b0c0d', roughness: 0.75 },
   glass: { color: '#dfe9e6', roughness: 0.02, metalness: 0, transmission: 0, transparent: true, opacity: 0.22, ior: 1.52, specularIntensity: 1, envMapIntensity: 1.2, depthWrite: false },
   glassScreen: { color: '#dfe9e6', roughness: 0.02, metalness: 0, transparent: true, opacity: 0.16, ior: 1.52, envMapIntensity: 1.2, depthWrite: false },
@@ -173,5 +173,14 @@ export function heroMaterial(key: MatKey): THREE.Material {
     cache.set(key, m);
   }
   return m;
+}
+/** Lamps: 0 is daytime (emitters barely glow), 1 is night with the side, head, fog and tail lamps on. Sets
+ *  the shared emitter materials, so every lamp of the car follows at once. */
+const LAMP_GLOW: Partial<Record<MatKey, [number, number]>> = { emitWhite: [0.6, 28], emitWarm: [0.6, 14], emitRed: [0.25, 9], emitAmber: [0.1, 0.1] };
+export function setHeroLamps(level: number) {
+  for (const k of Object.keys(LAMP_GLOW) as MatKey[]) {
+    const [day, night] = LAMP_GLOW[k]!;
+    (heroMaterial(k) as THREE.MeshPhysicalMaterial).emissiveIntensity = day + (night - day) * Math.min(1, Math.max(0, level));
+  }
 }
 export const isTransparent = (key: MatKey) => Boolean(DEFS[key].transparent);
