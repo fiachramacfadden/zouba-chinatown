@@ -215,7 +215,7 @@ vec3 leafAux;`,
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-  roughnessFactor = gl_FrontFacing ? mix(0.62, 0.3, uGloss * leafAux.b) : 0.72;`,
+  roughnessFactor = gl_FrontFacing ? mix(0.64, 0.4, uGloss * leafAux.b) : 0.74;`,
       )
       .replace(
         '#include <lights_physical_pars_fragment>',

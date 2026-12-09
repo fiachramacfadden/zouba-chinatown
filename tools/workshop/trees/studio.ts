@@ -126,15 +126,19 @@ async function main() {
   if (shot.leafAt) {
     // the lowest leaf on the outer crown, seen from outside at the shot's distance
     let best: THREE.Vector3 | null = null;
+    let bestScore = -1e9;
     const m = new THREE.Matrix4(), p = new THREE.Vector3();
     tree.group.traverse((o) => {
       const im = o as THREE.InstancedMesh;
       if (!im.isInstancedMesh || im.name !== 'heroLeaves') return;
-      for (let i = 0; i < im.count; i += 3) {
+      const ao = im.geometry.attributes.leafAO as THREE.InstancedBufferAttribute;
+      for (let i = 0; i < im.count; i += 2) {
         im.getMatrixAt(i, m);
         p.setFromMatrixPosition(m);
-        if (p.y < 2.6 || Math.hypot(p.x, p.z) < tree.crownR * 0.55) continue;
-        if (!best || p.y < best.y) best = p.clone();
+        if (p.y < 3.2 || p.y > 6.5 || Math.hypot(p.x, p.z) < tree.crownR * 0.7) continue;
+        // sunlit, open, on the rim, low enough to reach
+        const score = ao.getX(i) * 3 - p.y * 0.2 + Math.hypot(p.x, p.z) / tree.crownR;
+        if (score > bestScore) { bestScore = score; best = p.clone(); }
       }
     });
     leafSpot = best ?? new THREE.Vector3(tree.crownR * 0.8, 4, 0);

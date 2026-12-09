@@ -464,6 +464,17 @@ export function growSkeleton(sp: HeroSpecies, seed: number, o: GrowOpts = {}): S
     }
   }
 
+  // ---- kinks: where a branch turns more than ~45 degrees in one node, pull the node onto the chord
+  for (let pass = 0; pass < 3; pass++)
+    for (let i = 1; i < n; i++) {
+      if (kind[i] !== NodeKind.Branch || children[i].length !== 1) continue;
+      const p = parent[i], c = children[i][0];
+      const ax = pos[i * 3] - pos[p * 3], ay = pos[i * 3 + 1] - pos[p * 3 + 1], az = pos[i * 3 + 2] - pos[p * 3 + 2];
+      const bx = pos[c * 3] - pos[i * 3], by = pos[c * 3 + 1] - pos[i * 3 + 1], bz = pos[c * 3 + 2] - pos[i * 3 + 2];
+      const cos = (ax * bx + ay * by + az * bz) / (Math.hypot(ax, ay, az) * Math.hypot(bx, by, bz) + 1e-9);
+      if (cos > 0.7) continue;
+      for (let k = 0; k < 3; k++) pos[i * 3 + k] = (pos[p * 3 + k] + pos[c * 3 + k]) * 0.5;
+    }
   // ---- smoothing (not the bole): removes the space-colonisation zig-zag
   for (let pass = 0; pass < 4; pass++) {
     const np = pos.slice();

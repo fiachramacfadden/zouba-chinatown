@@ -109,7 +109,10 @@ export function buildLeafProto(sp: HeroSpecies, seed: number, o: LeafProtoOpts):
         const y = arch * len * Math.sin(Math.PI * t * 0.9) - arch * len * 0.6 * t * t + Math.abs(x) * fold * wid * 0.5;
         const p = b0.clone().addScaledVector(ax, t * len).addScaledVector(bx, x * wid * 0.5).addScaledVector(nrm, y);
         pos.push(p.x, p.y, p.z);
-        nor.push(nrm.x, nrm.y, nrm.z);
+        // shading normals curve across the blade (and along it toward the tip) so a flat
+        // leaflet takes a highlight that falls off, not one sheet of glare
+        const sn = nrm.clone().addScaledVector(bx, -x * 0.45).addScaledVector(ax, (t - 0.4) * 0.3).normalize();
+        nor.push(sn.x, sn.y, sn.z);
         const [u, v] = cellUv(cell, t, x);
         uv.push(u, v);
         wb.push(r.next() * 6.28, dist + t * len * 0.8, 0, 0);
@@ -127,12 +130,6 @@ export function buildLeafProto(sp: HeroSpecies, seed: number, o: LeafProtoOpts):
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('windB', new THREE.Float32BufferAttribute(wb, 4));
   g.setIndex(idx);
-  g.computeVertexNormals();
-  // keep the blade normals facing the leaf's upper side (computeVertexNormals follows winding)
-  const n = g.attributes.normal;
-  let sy = 0;
-  for (let i = 0; i < n.count; i++) sy += n.getY(i);
-  if (sy < 0) for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
   g.computeBoundingSphere();
   g.userData.leaflets = nLeaflets;
   g.userData.area = leafletList.length * 0.6 * ((L.leafletLength[0] + L.leafletLength[1]) / 2) ** 2 * 0.45;

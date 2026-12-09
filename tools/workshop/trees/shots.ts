@@ -43,6 +43,11 @@ export const SHOTS: Record<string, TreeShot> = {
   spray: { pos: [0, 0, 0], target: [0, 0, 0], fov: 45, near: 0.02, leafAt: { dist: 1.5, sun: 'front' } },
   // side-on, square to the tree, for silhouettes and the bare structure (sun overhead)
   side: { pos: (h) => [0, h * 0.45, h * 2.6], target: (h) => [0, h * 0.45, 0], fov: 40, sunTime: [12, 30] },
+  // in the street: from the far footpath across the road, eye height, game noon
+  street: { pos: () => [-16, 1.6, 15.5], target: () => [2, 6.5, 0], fov: 55, street: true, shadowHalf: 30, shadowAt: () => [0, 0, 0] },
+  streetDusk: { pos: () => [-16, 1.6, 15.5], target: () => [2, 6.5, 0], fov: 55, street: true, light: 'dusk', shadowHalf: 30 },
+  // on the footpath under the crown, looking along it: dappled shade on the slabs
+  pavement: { pos: () => [-9, 1.6, -2.2], target: () => [2, 1.2, -1.2], fov: 60, street: true, shadowHalf: 22, shadowAt: () => [0, 0, 0] },
   // the crown from 25 m at eye height, game noon
   crown: { pos: (h) => [h * 0.9, 1.7, h * 1.0], target: (h) => [0, h * 0.5, 0], fov: 50 },
 };
