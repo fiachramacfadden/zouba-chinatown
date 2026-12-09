@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { roomAmbient, roomFrame, roomSize, roomFront } from '../game/worldAO';
+import { ROOM_LAMPS, roomAmbient, roomFrame, roomLampC, roomLampP, roomSize, roomFront } from '../game/worldAO';
 import type { InteriorFrame } from './registry';
 
 /**
@@ -98,13 +98,35 @@ function setState(l: Live, night: boolean) {
 }
 
 /** The room the player is in or nearest to lends its ambient to everything inside it (people included). */
+let lampNear: { x: number; z: number } | null = null;
+/** Where the viewer is (the room's lamps nearest it light the people: ROOM_LAMPS at most). */
+export function setWalkinViewer(x: number, z: number) {
+  lampNear = { x, z };
+}
 export function useWalkinAmbient(frame: InteriorFrame | null) {
   const l = frame ? live.find((x) => x.frame === frame) : null;
   if (!l) {
     roomSize.set(0, 0, 0, 0);
+    roomLampC.forEach((v) => v.set(0, 0, 0, 0));
     return;
   }
   const night = lastTod === 'night';
+  // its lamps for the people inside (worldAO ROOM): the ROOM_LAMPS nearest the viewer, in world space
+  const m = new THREE.Matrix4().copy(l.U.uWlInv.value as THREE.Matrix4).invert();
+  const k = night ? 1 : l.spec.lampsDay;
+  const v = lampNear;
+  const lamps = l.spec.lamps
+    .map((lamp) => ({ lamp, w: new THREE.Vector3(lamp.x, lamp.y, lamp.z).applyMatrix4(m) }))
+    .map((e) => ({ ...e, d: v ? Math.hypot(e.w.x - v.x, e.w.z - v.z) : -e.lamp.power }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, ROOM_LAMPS);
+  for (let i = 0; i < ROOM_LAMPS; i++) {
+    const e = lamps[i];
+    if (!e) { roomLampC[i].set(0, 0, 0, 0); continue; }
+    const { lamp, w: p } = e;
+    roomLampP[i].set(p.x, p.y, p.z, lamp.beam);
+    roomLampC[i].set(lamp.color[0] * lamp.power * k, lamp.color[1] * lamp.power * k, lamp.color[2] * lamp.power * k, 0);
+  }
   const a = night ? l.spec.ambientNight : l.spec.ambientDay;
   roomFrame.set(frame!.ox, frame!.oz, frame!.ax, frame!.az);
   roomSize.set(l.spec.width, l.spec.depth, frame!.floorY, l.spec.height);

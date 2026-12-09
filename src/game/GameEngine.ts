@@ -1401,12 +1401,12 @@ export class GameEngine {
    */
   private updatePeopleShade() {
     const c = this.camera.position;
-    const cap = this.quality.tier === 'low' ? 8 : PPL_MAX;
+    const cap = this.quality.tier === 'low' ? 12 : PPL_MAX;
     const D = this._pplD;
     let n = 0;
     const put = (x: number, y: number, z: number, r: number) => {
       const d = (x - c.x) * (x - c.x) + (z - c.z) * (z - c.z);
-      if (d > 900) return;
+      if (d > 2500) return; // 50 m: a street-scale frame shows them
       let i = n;
       if (n === cap) {
         if (d >= D[cap - 1]) return;
@@ -1424,10 +1424,11 @@ export class GameEngine {
     for (const p of this.people) {
       const o = p.obj;
       if (!o.visible || o.parent === null) continue;
-      put(o.position.x, o.position.y, o.position.z, p.kind === 'diner' ? 0.62 : 0.5);
+      put(o.position.x, o.position.y, o.position.z, p.kind === 'diner' ? 0.85 : 0.75);
     }
-    if (!this.activeVehicle && this.playerRoot.visible) put(this.playerRoot.position.x, this.playerRoot.position.y, this.playerRoot.position.z, 0.5);
+    if (!this.activeVehicle && this.playerRoot.visible) put(this.playerRoot.position.x, this.playerRoot.position.y, this.playerRoot.position.z, 0.75);
     pplParams.x = n;
+    (window as any).__pplP = pplParams; // console: __pplP.y = 0 turns the contact shade off
   }
 
   private updateSunShadowFollow() {
