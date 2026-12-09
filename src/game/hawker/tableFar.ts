@@ -1,0 +1,108 @@
+// The far level of a hawker table and its setting: a few dozen triangles per item, plain colours,
+// the dish as its photo on a disc. The hall merges these into one mesh per material per zone, so a
+// whole hall of tables costs a handful of draw calls. Same layout as the close-up levels
+// (tableLayout.ts): what is seen across the hall is what is on the table close up.
+//
+// Triangles: table and four stools 248; a served seat 30 to 70.
+import * as THREE from 'three';
+import {
+  MX_STOOL_SEAT_R, MX_STOOL_TOP, MX_TABLE_R, mxSeatPos, type Placed, type TableSpec,
+} from './tableLayout';
+
+export const TABLE_TOP_H = 0.7625;
+export const TABLE_THICK = 0.042;
+
+/** Material slots of the far level; the owner maps each to a plain material. */
+export type FarMat =
+  | 'top0' | 'top1' | 'black' | 'footing' | 'stool0' | 'stool1' | 'stool2' | 'white' | 'cream' | 'food'
+  | 'tray0' | 'tray1' | 'tray2' | 'tray3' | 'tray4'
+  | 'kopi' | 'teh' | 'sugarcane' | 'bandung' | 'lime' | 'barley' | 'can0' | 'can1' | 'can2' | 'can3'
+  | 'tissue0' | 'tissue1' | 'tissue2' | 'cloth' | 'wood';
+export type FarAdd = (mat: FarMat, geo: THREE.BufferGeometry, m: THREE.Matrix4) => void;
+
+const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1);
+function at(base: THREE.Matrix4, x: number, y: number, z: number, ry = 0, rx = 0): THREE.Matrix4 {
+  _q.setFromEuler(_e.set(rx, ry, 0, 'YXZ'));
+  return new THREE.Matrix4().compose(_p.set(x, y, z), _q, _s).premultiply(base);
+}
+/** open-bottomed can: side wall and top cap */
+function tin(rTop: number, rBot: number, h: number, seg: number): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(rTop, rBot, h, seg, 1, false);
+  // drop the bottom cap (the last `seg` triangles)
+  g.setIndex(Array.from(g.index!.array).slice(0, seg * 6 + seg * 3));
+  return g;
+}
+const DRINK_MAT: Record<string, FarMat> = { kopi: 'kopi', teh_tarik: 'teh', sugarcane: 'sugarcane', bandung: 'bandung', lime_juice: 'lime', barley: 'barley' };
+
+/** Table top, pedestal, footing and the four stools. `base` puts the table's floor centre in place. */
+export function farFurniture(add: FarAdd, base: THREE.Matrix4, colour: number, stoolColour = 0) {
+  const top: FarMat = colour ? 'top1' : 'top0';
+  add(top, tin(MX_TABLE_R, MX_TABLE_R - 0.012, TABLE_THICK, 28), at(base, 0, TABLE_TOP_H - TABLE_THICK / 2, 0));
+  add('black', new THREE.CylinderGeometry(0.036, 0.036, TABLE_TOP_H - TABLE_THICK - 0.05, 4, 1, true), at(base, 0, (TABLE_TOP_H - TABLE_THICK + 0.05) / 2, 0, Math.PI / 4));
+  add('footing', tin(0.05, 0.27, 0.07, 4), at(base, 0, 0.035, 0, Math.PI / 4));
+  for (let s = 0; s < 4; s++) {
+    const p = mxSeatPos(s);
+    add((['stool0', 'stool1', 'stool2'] as FarMat[])[stoolColour], tin(MX_STOOL_SEAT_R, MX_STOOL_SEAT_R - 0.012, 0.04, 10), at(base, p.x, MX_STOOL_TOP - 0.02, p.z));
+    add('black', new THREE.CylinderGeometry(0.03, 0.03, MX_STOOL_TOP - 0.1, 5, 1, true), at(base, p.x, (MX_STOOL_TOP - 0.04 + 0.06) / 2, p.z));
+    add('footing', new THREE.CylinderGeometry(0.04, 0.095, 0.07, 6, 1, true), at(base, p.x, 0.035, p.z));
+  }
+}
+
+/**
+ * What is on the table. `base` puts the table's floor centre in place; `foodDisc` returns a disc
+ * of radius r carrying the dish's picture (the hall's small photo atlas).
+ */
+export function farSetting(add: FarAdd, base: THREE.Matrix4, spec: TableSpec, items: Placed[], foodDisc: (kind: string, r: number) => THREE.BufferGeometry) {
+  const T = TABLE_TOP_H;
+  for (const it of items) {
+    const y = it.on === 'stool' ? MX_STOOL_TOP : T + it.y;
+    const fp = it.fp;
+    switch (it.kind) {
+      case 'tray': {
+        if (fp.kind !== 'rect') break;
+        const g = new THREE.BoxGeometry(fp.hw * 2, 0.016, fp.hd * 2);
+        g.setIndex(Array.from(g.index!.array).filter((_, i) => Math.floor(i / 6) !== 3)); // no underside
+        add((['tray0', 'tray1', 'tray2', 'tray3', 'tray4'] as FarMat[])[it.v % 8 % 5], g, at(base, it.x, y + 0.008, it.z, it.yaw));
+        break;
+      }
+      case 'bowl':
+      case 'stack': {
+        const n = it.kind === 'stack' ? it.v : 1;
+        const h = 0.066 + (n - 1) * 0.02;
+        add(it.v % 2 ? 'cream' : 'white', new THREE.CylinderGeometry(0.085, 0.045, h, 8, 1, true), at(base, it.x, y + h / 2, it.z));
+        if (it.kind === 'bowl' && it.dish) add('food', foodDisc(it.dish, 0.078), at(base, it.x, y + 0.03 + 0.026 * it.fill, it.z, it.yaw));
+        break;
+      }
+      case 'plate': {
+        add(it.v % 2 ? 'cream' : 'white', new THREE.CylinderGeometry(0.113, 0.07, 0.018, 10, 1, true), at(base, it.x, y + 0.009, it.z));
+        if (it.dish) add('food', foodDisc(it.dish, 0.108), at(base, it.x, y + 0.019, it.z, it.yaw));
+        break;
+      }
+      case 'glass':
+        add(DRINK_MAT[it.dish ?? ''] ?? 'barley', tin(0.035, 0.028, 0.02 + 0.105 * it.fill, 6), at(base, it.x, y + (0.02 + 0.105 * it.fill) / 2, it.z));
+        break;
+      case 'ppcup':
+        add('kopi', tin(0.043, 0.03, 0.11, 6), at(base, it.x, y + 0.055, it.z));
+        break;
+      case 'can':
+        add((['can0', 'can1', 'can2', 'can3'] as FarMat[])[it.v % 4], tin(0.033, 0.033, 0.122, 6), at(base, it.x, y + 0.061, it.z));
+        break;
+      case 'kopi':
+        add('white', tin(0.041, 0.03, 0.062, 6), at(base, it.x, y + 0.04, it.z));
+        add('white', new THREE.CircleGeometry(0.068, 8).rotateX(-Math.PI / 2), at(base, it.x, y + 0.008, it.z));
+        break;
+      case 'tissue':
+        add((['tissue0', 'tissue1', 'tissue2'] as FarMat[])[it.v % 3], new THREE.BoxGeometry(0.105, 0.026, 0.072), at(base, it.x, y + 0.013, it.z, it.yaw));
+        break;
+      case 'cloth':
+        add('cloth', new THREE.BoxGeometry(0.17, 0.012, 0.12), at(base, it.x, y + 0.006, it.z, it.yaw));
+        break;
+      case 'chopsticks':
+        if (fp.kind === 'rect') add('wood', new THREE.PlaneGeometry(fp.hw * 2, 0.012).rotateX(-Math.PI / 2), at(base, it.x, y + (it.rests >= 0 ? (items[it.rests].kind === 'bowl' ? 0.07 : 0.024) : 0.004), it.z, it.yaw));
+        break;
+      default:
+        break; // saucers, spoons, buzzers and used tissues are too small to see from across the hall
+    }
+  }
+  void spec;
+}

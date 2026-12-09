@@ -1,0 +1,114 @@
+{
+ "title": "11. Hawker-centre table with a full setting (Maxwell Food Centre)",
+ "baseRef": "origin/am-props",
+ "baseNote": "am-props",
+ "shots": {
+  "plan": {
+   "pos": [
+    0,
+    4.2,
+    0.001
+   ],
+   "target": [
+    0,
+    0.76,
+    0
+   ],
+   "fov": 31
+  },
+  "threeq": {
+   "pos": [
+    1.5,
+    1.6,
+    0.55
+   ],
+   "target": [
+    0.05,
+    0.72,
+    0.02
+   ],
+   "fov": 36
+  },
+  "eye": {
+   "pos": [
+    0.5,
+    1.16,
+    0.5
+   ],
+   "target": [
+    0.2,
+    0.76,
+    0.2
+   ],
+   "fov": 60
+  },
+  "context": {
+   "pos": [
+    3.3,
+    1.6,
+    2.6
+   ],
+   "target": [
+    0,
+    0.55,
+    0
+   ],
+   "fov": 24
+  },
+  "tray": {
+   "pos": [
+    0.52,
+    1.12,
+    0.2
+   ],
+   "target": [
+    0.24,
+    0.78,
+    0.2
+   ],
+   "fov": 40
+  },
+  "bowl": {
+   "pos": [
+    0.36,
+    0.98,
+    0.36
+   ],
+   "target": [
+    0.22,
+    0.8,
+    0.19
+   ],
+   "fov": 42
+  },
+  "drink": {
+   "pos": [
+    0.46,
+    0.9,
+    0.5
+   ],
+   "target": [
+    0.12,
+    0.83,
+    0.33
+   ],
+   "fov": 34
+  },
+  "edge": {
+   "pos": [
+    0.95,
+    0.92,
+    -0.25
+   ],
+   "target": [
+    0.45,
+    0.74,
+    -0.05
+   ],
+   "fov": 36
+  }
+ },
+ "refs": [],
+ "numbers": [],
+ "fallsShort": []
+}
