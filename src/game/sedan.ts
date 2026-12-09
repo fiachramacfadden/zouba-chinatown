@@ -203,7 +203,7 @@ export function buildSedan(opts: SedanOptions): SedanParts {
   // Detailed body (glass cut out, cabin behind it, painted parts and the roof sign base merged in)
   // near; the coarse body far away. The coarse body is also the shadow caster at every distance.
   add(taxi ? taxiBody(o.style) : st.near, bodyMat, false, near);
-  const glass = add(st.glass, glassMaterial(), false, near);
+  const glass = add(st.glass, st.glassMat ?? glassMaterial(), false, near);
   glass.renderOrder = 1;
   add(st.trim, paletteMaterial(), false, near);
   const farBody = lodShadowBody(st.far, bodyMat);
@@ -218,9 +218,11 @@ export function buildSedan(opts: SedanOptions): SedanParts {
 
   const wheels: THREE.Object3D[] = [];
   const wg = wheelGeometry(spec.wheelR, STYLE_CFG[o.style].wheel, true, STYLE_CFG[o.style].rim);
+  // right-side wheels are the same wheel mirrored: they get a copy whose sidewall lettering is mirrored back
+  const wgR = wheelGeometry(spec.wheelR, STYLE_CFG[o.style].wheel, true, STYLE_CFG[o.style].rim, true);
   for (const z of spec.axles) {
     for (const sx of [-1, 1]) {
-      const w = new THREE.Mesh(wg, paletteMaterial());
+      const w = new THREE.Mesh(sx < 0 ? wgR : wg, paletteMaterial());
       w.castShadow = false; // the body's shadow and the contact blob cover the wheels
       w.position.set(sx * (spec.hwMax[1][1] - 0.12), spec.wheelR, z);
       w.scale.x = sx; // outer face outward on both sides
@@ -239,7 +241,7 @@ export function buildSedan(opts: SedanOptions): SedanParts {
   const apply = (l: number) => {
     if (l === level) return;
     level = l;
-    for (const w of wheels) (w as THREE.Mesh).geometry = l === 0 ? wg : l === 1 ? wMid : wFar;
+    for (const w of wheels) (w as THREE.Mesh).geometry = l === 0 ? (w.scale.x < 0 ? wgR : wg) : l === 1 ? wMid : wFar;
     farBody.geometry = l === 2 ? st.far2 : st.far;
   };
   const wp = new THREE.Vector3();

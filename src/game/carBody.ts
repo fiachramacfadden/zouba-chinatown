@@ -86,7 +86,24 @@ export interface BodySpec {
   archR: number;
   /** Fore-aft offset of a surface point at height y (raked noses, leaning tails). */
   deform?: (z: number, y: number) => number;
+  /**
+   * Surfacing on top of the loft: creases, flares, scallops. On the body side (`top` false) the value moves the
+   * point outward (x) at height y; on the top segment (`top` true) it lifts the point (y) at half-width x.
+   * Must fade to nothing at the beltline so the two segments still meet.
+   */
+  relief?: (z: number, y: number, x: number, top: boolean) => number;
+  /**
+   * Measure the belt chart and the texture's u by true arc length round the beltline, finely sampled where the
+   * nose and tail close in. Artwork on the end faces then comes out to scale and the texture keeps its density
+   * across them. (Without it both are sampled evenly in z, which squeezes a blunt end's whole face into the
+   * last few millimetres of z.)
+   */
+  fineBelt?: boolean;
 }
+
+/** Fraction along the body (0 nose .. 1 tail) to the sampling parameter and back: even in z, or bunched at the ends. */
+const toS = (fine: boolean, q: number) => (fine ? Math.acos(1 - 2 * Math.min(1, Math.max(0, q))) / Math.PI : q);
+const fromS = (fine: boolean, s: number) => (fine ? (1 - Math.cos(Math.PI * s)) / 2 : s);
 
 export const TA = 0.46;
 
@@ -98,6 +115,19 @@ export function linearT(n: number, t: number) {
   return t >= TA ? t : TA * Math.pow(t / TA, topPow(n));
 }
 export const TB = 0.9;
+/** Texture row (t) every underside vertex uses; rows past SWATCH_T hold flat material swatches for inlaid parts. */
+export const UNDER_T = TB + 0.012;
+export const SWATCH_T = TB + 0.03;
+/** Flat material swatches along the last texture rows: an inlaid part puts every vertex on one of them. */
+export const N_SWATCH = 16;
+export const SW = { gloss: 1, satin: 2, rubber: 3, chrome: 4, reflector: 5, led: 6, tub: 7, red: 8, amber: 9, projector: 10, silver: 11, gapFloor: 12, redLed: 13, white: 14, mesh: 15 } as const;
+export function swatchUV(k: number): [number, number] {
+  return [(k + 0.5) / N_SWATCH, ((SWATCH_T + 1) / 2) * 0.5];
+}
+/** Which swatch a texel of the swatch rows belongs to (-1 = not a swatch row). */
+export function swatchAt(spec: BodySpec, z: number, t: number) {
+  return t > SWATCH_T ? Math.min(N_SWATCH - 1, Math.floor(uOfZ(spec, z) * N_SWATCH)) : -1;
+}
 
 export interface Section {
   z: number;
@@ -171,14 +201,17 @@ export function makeShape(spec: BodySpec): BodyShape {
       const e = 2 / s.nT;
       out.x = s.hB * Math.pow(Math.sin(th), e);
       out.y = s.yB + (s.yT - s.yB) * Math.pow(Math.max(0, Math.cos(th)), e);
+      if (spec.relief) out.y += spec.relief(s.z, out.y, out.x, true);
     } else if (t <= TB) {
       const b = (t - TA) / (TB - TA);
       const y = s.yB + (s.yEnd - s.yB) * b;
       out.x = sideX(s, y);
+      if (spec.relief) out.x += spec.relief(s.z, y, out.x, false) * Math.min(1, s.hM / 0.3);
       out.y = y;
     } else {
       const c = (t - TB) / (1 - TB);
-      const x0 = sideX(s, s.yEnd);
+      let x0 = sideX(s, s.yEnd);
+      if (spec.relief) x0 += spec.relief(s.z, s.yEnd, x0, false) * Math.min(1, s.hM / 0.3);
       // Under-tuck: a short inward lip, then flat underbody (or the wheel-well roof over a wheel).
       out.x = x0 * (1 - c) - 0.0 * c;
       out.y = s.yEnd + (c < 0.25 ? 0 : 0.0);
@@ -189,8 +222,9 @@ export function makeShape(spec: BodySpec): BodyShape {
   const bz: number[] = [], bs: number[] = [];
   let acc = 0;
   let prev: [number, number, number] | null = null;
+  const fine = Boolean(spec.fineBelt);
   for (let i = 0; i <= N; i++) {
-    const z = spec.zMax - ((spec.zMax - spec.zMin) * i) / N;
+    const z = spec.zMax - (spec.zMax - spec.zMin) * fromS(fine, i / N);
     const s = section(z);
     const p: [number, number, number] = [s.hB, s.yB, z];
     if (prev) acc += Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]);
@@ -199,7 +233,7 @@ export function makeShape(spec: BodySpec): BodyShape {
     prev = p;
   }
   const beltS = (z: number) => {
-    const f = ((spec.zMax - z) / (spec.zMax - spec.zMin)) * N;
+    const f = toS(fine, (spec.zMax - z) / (spec.zMax - spec.zMin)) * N;
     const i = Math.max(0, Math.min(N - 1, Math.floor(f)));
     const r = Math.min(1, Math.max(0, f - i));
     return bs[i] + (bs[i + 1] - bs[i]) * r;
@@ -217,13 +251,21 @@ function uTable(spec: BodySpec) {
   if (m) return m;
   const N = 4096, w = 0.075, K = 3;
   const u = new Float32Array(N + 1);
-  let acc = 0;
-  for (let i = 0; i <= N; i++) {
-    const s = i / N;
-    u[i] = acc;
-    acc += (1 + K * (Math.exp(-((s / w) ** 2)) + Math.exp(-(((1 - s) / w) ** 2)))) / N;
+  if (spec.fineBelt) {
+    // u = arc length round the belt
+    const sh = makeShape(spec);
+    for (let i = 0; i <= N; i++) u[i] = sh.beltS(spec.zMax - (spec.zMax - spec.zMin) * fromS(true, i / N)) / sh.beltLen;
+    u[0] = 0;
+    u[N] = 1;
+  } else {
+    let acc = 0;
+    for (let i = 0; i <= N; i++) {
+      const s = i / N;
+      u[i] = acc;
+      acc += (1 + K * (Math.exp(-((s / w) ** 2)) + Math.exp(-(((1 - s) / w) ** 2)))) / N;
+    }
+    for (let i = 0; i <= N; i++) u[i] /= u[N] + 0;
   }
-  for (let i = 0; i <= N; i++) u[i] /= u[N] + 0;
   m = { u, N };
   uMaps.set(spec, m);
   return m;
@@ -231,7 +273,7 @@ function uTable(spec: BodySpec) {
 /** Texture u (0 at the nose, 1 at the tail) of body station z. */
 export function uOfZ(spec: BodySpec, z: number) {
   const { u, N } = uTable(spec);
-  const f = Math.min(N, Math.max(0, ((spec.zMax - z) / (spec.zMax - spec.zMin)) * N));
+  const f = Math.min(N, Math.max(0, toS(Boolean(spec.fineBelt), (spec.zMax - z) / (spec.zMax - spec.zMin)) * N));
   const i = Math.min(N - 1, Math.floor(f));
   return u[i] + (u[i + 1] - u[i]) * (f - i);
 }
@@ -245,7 +287,7 @@ export function zOfU(spec: BodySpec, uu: number) {
     else hi = mid;
   }
   const f = lo + (uu - u[lo]) / Math.max(1e-9, u[hi] - u[lo]);
-  return spec.zMax - ((spec.zMax - spec.zMin) * Math.min(N, Math.max(0, f))) / N;
+  return spec.zMax - (spec.zMax - spec.zMin) * fromS(Boolean(spec.fineBelt), Math.min(N, Math.max(0, f)) / N);
 }
 
 /** Station z values, denser at the nose, tail and wheel arches. */
@@ -289,7 +331,9 @@ export function loftGeometry(shape: BodyShape, nz: number, rows: [number, number
       for (const t of ts) {
         shape.point(s, t, pt);
         pos.push(side * pt.x, pt.y, z + (spec.deform ? spec.deform(z, pt.y) : 0));
-        uv.push(uOfZ(spec, z), side > 0 ? t * 0.5 : 0.5 + t * 0.5);
+        // the underside is one flat colour: hold its texture row just past the sill (the rows beyond carry swatches)
+        const tv = Math.min(t, UNDER_T);
+        uv.push(uOfZ(spec, z), side > 0 ? tv * 0.5 : 0.5 + tv * 0.5);
       }
     }
   }
@@ -453,6 +497,7 @@ export function bake(inp: BakeInput): BakedTextures {
   return t;
 }
 
+const NO_LAYERS: Layer[] = [];
 /** The bake itself: plain arrays, no DOM or WebGL, so it can run in a worker (carBakeWorker.ts). */
 export function bakeArrays(inp: BakeInput): BakedArrays {
   const { shape, width: W, height: H } = inp;
@@ -508,7 +553,7 @@ export function bakeArrays(inp: BakeInput): BakedArrays {
         let r = base.rgb[0], g = base.rgb[1], b = base.rgb[2], a = base.a;
         let oc = base.orm[0], or = base.orm[1], om = base.orm[2];
         let er = base.e?.[0] ?? 0, eg = base.e?.[1] ?? 0, eb = base.e?.[2] ?? 0;
-        for (const L of inp.layers) {
+        for (const L of t > SWATCH_T ? NO_LAYERS : inp.layers) {
           let la: number, lb: number;
           if (L.kind === 'side') {
             if (L.side !== side || nx < 0.25) continue;
@@ -635,13 +680,28 @@ export function bodyMaterial(
       #endif`,
     );
     if (fleet) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '');
+    // orange peel: the lacquer's surface is never quite flat, so its reflections wobble finely (no texture: a
+    // value noise over the map's own coordinates, a few millimetres a cell)
+    sh.fragmentShader = sh.fragmentShader
+      .replace('void main() {', `float zbHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
+      float zbNoise( vec2 p ) {
+        vec2 i = floor( p ), f = fract( p );
+        f = f * f * ( 3.0 - 2.0 * f );
+        return mix( mix( zbHash( i ), zbHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( zbHash( i + vec2( 0.0, 1.0 ) ), zbHash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y );
+      }
+      void main() {`)
+      .replace('#include <clearcoat_normal_fragment_begin>', `#include <clearcoat_normal_fragment_begin>
+      #if defined( USE_CLEARCOAT ) && defined( USE_MAP )
+        vec2 zbQ = vMapUv * vec2( 1500.0, 620.0 );
+        clearcoatNormal = normalize( clearcoatNormal + 0.013 * vec3( zbNoise( zbQ ) + 0.5 * zbNoise( zbQ * 2.3 ) - 0.75, zbNoise( zbQ + 37.0 ) + 0.5 * zbNoise( zbQ * 2.3 + 11.0 ) - 0.75, 0.0 ) );
+      #endif`);
     if (fleet?.hideAttr) {
       sh.vertexShader = sh.vertexShader
         .replace('void main() {', 'attribute float zbHide;\nvoid main() {')
         .replace('#include <project_vertex>', '#include <project_vertex>\n if ( zbHide > 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );');
     }
   };
-  const key = fleet ? (fleet.hideAttr ? 'zbCarBodyFleetH' : 'zbCarBodyFleet') : 'zbCarBodyPm';
+  const key = fleet ? (fleet.hideAttr ? 'zbCarBodyFleetH2' : 'zbCarBodyFleet2') : 'zbCarBodyPm2';
   m.customProgramCacheKey = () => key;
   return m;
 }

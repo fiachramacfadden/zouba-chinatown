@@ -328,7 +328,7 @@ export function buildParkedFleet(scene: THREE.Scene, spots: ParkedSpot[], o: { n
     pg.setAttribute('zbRow', b.row);
     b.near = [
       addIm(st.near, getFleetBodyMaterial(b.style, false), n, 'parkedFleetNear', false),
-      addIm(st.glass, glassMaterial(), n, 'parkedFleetNear', false),
+      addIm(st.glass, st.glassMat ?? glassMaterial(), n, 'parkedFleetNear', false),
       addIm(trimWheelGeometry(b.style), paletteMaterial(), n, 'parkedFleetNear', false),
       addIm(pg, plateAtlasMaterial(), n, 'parkedFleetNear', false),
     ];
