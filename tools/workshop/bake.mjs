@@ -45,6 +45,7 @@ for (const set of sets) {
     const buf = Buffer.from(data.split(',')[1], 'base64');
     // *.preview.png are for looking at only (out/workshop/bake), everything else ships
     const dest = file.includes('.preview.') ? path.join(OUT, 'bake', file) : path.join(dir, file);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, buf);
     console.log(`${set}: ${path.relative(REPO, dest)} ${(buf.length / 1024).toFixed(0)} kB`);
   }
