@@ -56,7 +56,7 @@ import { ChaosSystem, type ChaosPerson } from './chaos';
 import { releaseFollower, startFollower, updateFollower, type FollowState } from '../missions/follow';
 import { Crowd, ShovePose } from './body/crowd';
 import type { CarBox, RagdollWorld } from './body/ragdoll';
-import { buildSedan, fleetEntry, setCarLamps, sgPlate } from './sedan';
+import { buildSedan, fleetEntry, heroTaxiReady, setCarLamps, sgPlate } from './sedan';
 import { driverDoorSpan as modelDoorSpan, driverSeatOrigin, getBodyMaterial, glassMaterial } from './carModels';
 import { LORRY_CAB_Z } from './lorry';
 import { buildSgBus, stopsAlongLane, CHINATOWN_ROUTES, type BusType } from './transit';
@@ -1904,6 +1904,7 @@ export class GameEngine {
     try {
       await this.city.readyPromise.catch(() => {});
       const [carGltf, carLodGltf] = await Promise.all([carPromise, carLodPromise]);
+      await heroTaxiReady(); // opt-in hero taxi (?heroTaxi=1): resolves at once when the switch is off
       bootMark('car models parsed');
       // Far LOD: the simplified car merged into one body mesh, one vertex-coloured mesh for everything
       // else and one per wheel (so wheels still spin): ~6 draw calls instead of ~45 per distant car.

@@ -177,7 +177,22 @@ export function plateTexture(text: string, style: 'black' | 'wy') {
     }
   });
 }
+// ---- Opt-in hero taxi: `?heroTaxi=1` (docs/vehicles/README.md, "Hero taxi (opt-in)") ------------------------
+// Off by default, and then nothing here runs: the module is never fetched and buildSedan is as it was. On, the
+// engine waits for heroTaxiReady() before it makes the fleet, and the blue Prius taxi is built by
+// vehicles/hero/game.ts instead (same group layout: road wheels, driving position, door description).
+let heroSedan: ((o: { plate: string; sign?: TaxiSign }) => SedanParts) | null = null;
+let heroPending: Promise<void> | null = null;
+export function heroTaxiReady(): Promise<void> {
+  if (typeof location === 'undefined' || !/[?&]heroTaxi=1\b/.test(location.search)) return Promise.resolve();
+  return (heroPending ??= import('./vehicles/hero/game')
+    .then((m) => m.prepareHeroTaxi())
+    .then((build) => { heroSedan = build; })
+    .catch((err) => console.warn('hero taxi unavailable, keeping the standard taxi', err)));
+}
+
 export function buildSedan(opts: SedanOptions): SedanParts {
+  if (heroSedan && opts.style === 'prius' && opts.livery === 'cdg') return heroSedan({ plate: opts.plate, sign: opts.sign });
   if (opts.style === 'lorry') {
     const l = buildLorry({ color: opts.color, body: opts.lorryBody, cargo: opts.cargo, plate: opts.plate });
     l.group.userData.vehicleKind = 'lorry';

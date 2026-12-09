@@ -437,6 +437,119 @@ Changed:
 
 Not merged with the driving branch in this pass: it was read for the hooks above, not built against.
 
+## Hero taxi (opt-in)
+
+The code-built Prius of `src/game/vehicles/hero/` (see `HERO_METHOD.md`) can stand in for the game's blue
+taxi. It is **off by default**. Sheet: `shots/hero/hero_lods.jpg`.
+
+**The switch.** Add `?heroTaxi=1` to the game's address. The hook is three places, all commented:
+
+- `src/game/sedan.ts`: `heroTaxiReady()` fetches `vehicles/hero/game.ts` (a separate chunk of about 240 kB)
+  only when the parameter is present, and the first line of `buildSedan()` hands the blue Prius taxi
+  (`style: 'prius'`, `livery: 'cdg'`) to it once it is ready. Without the parameter the promise resolves at
+  once, the module is never fetched and `buildSedan()` is as it was.
+- `src/game/GameEngine.ts`: one line, `await heroTaxiReady()`, before the fleet is made.
+- `src/game/vehicles/hero/game.ts`: the adapter. It returns what the lofted taxi returns: a group whose four
+  road wheels are direct children (`userData.front`, steer about y, roll about x, right-hand ones mirrored),
+  `userData.zbCockpit` (the shared driving position; the hero steering wheel turns about its own z on a
+  holder named `zbSteeringColumn`), `userData.zbDoorInfo`, and the two front doors as ready-made door rigs on
+  their real hinges (`userData.zbDoorRig` the driver's, `zbDoorRigL` the other), so the entry sequence
+  opens the hero door instead of cutting one out of the body.
+
+**Levels of detail** (`lod.ts`; `buildHeroTaxi({ lod })`). One set of surfaces serves all four: the skin is
+tessellated at the level's tolerance (normals come from the surface, so reflections do not move), parts are
+dropped by `maxLod` (set by the builders, or by name in `lod.ts` where they do not), fixed-density parts are
+thinned by vertex clustering (`simplify.ts`), and the survivors are merged by node and material. Below
+level 0 plain materials are folded into one vertex-coloured material.
+
+| Level | For | Skin tolerance / longest edge | Triangles | Draw calls | Geometry | Textures |
+|---|---|---|---|---|---|---|
+| 0 hero | the one hero taxi nearest the camera within 9 m (the car the player is in or beside) | 1.5 mm / 100 mm | 599,155 | 265 | 26.8 MB | 40.4 MB (34) |
+| 1 near | to 28 m | 5 mm / 200 mm | 72,214 | 58 | 2.8 MB | 25.5 MB (19) |
+| 2 mid | to 75 m | 16 mm / 400 mm | 14,538 | 16 | 0.61 MB | 14.0 MB (4) |
+| 3 far | beyond | as mid, then clustered on a 12 cm grid | 1,934 | 4 | 0.08 MB | 1.0 MB (1) |
+
+Counted by `npx tsx tools/vehicles/hero/lodstats.ts` as the game builds them (merged, no shadow casters).
+Geometry is vertices x attribute bytes plus indices; textures are width x height x 4 x 4/3. Built once and
+shared by every hero taxi: all four together are 30.3 MB of geometry and 42.7 MB of textures (levels share
+textures; the livery atlas, 2048 x 1024, is 10.7 MB of it, and each car adds its own plate, 0.3 MB).
+The numbers move a little whenever a builder changes; run the script.
+
+- Level 0 carries the near level's tyre (grooved, no tread blocks or sidewall lettering) to stay inside
+  600,000. `tyres: 'full'` gives 726,440. The workshop's studio build (no `lod`: skin at 0.15 mm, full
+  tyres, unmerged) is 1,188,891 triangles in 432 meshes and is for stills.
+- What each level drops: 1 the rolled hems, gap floors, jambs, door seals, glass thickness, brake parts,
+  intake slats, button legends; 2 the cabin down to seats and dashboard, lamp optics, wipers, glass seals,
+  emblems, plate frames, every metal's shine; 3 the cabin, livery, plates, see-through glass and turning
+  wheels (they are baked into the body).
+- **Texture units.** No hero material uses more than 2 textures of its own (colour and normal map, colour and
+  emissive map, or the plate's colour and bump map); the limit is 5, since the engine's lights, shadows and
+  environment take about 10 of the 16 units. Level 0 has 89 materials, 31 of them textured; the paint, glass
+  and tyre shaders use none. `lodstats.ts` lists every texture of every material.
+
+**Costs.** Levels 3, 2 and 1 are built before the fleet (about 10 s of main-thread work in headless
+Chromium, in steps); level 0 follows in the background (7 to 8 s, the longest single step about 3 s) and until
+it is there the nearest taxi stays at level 1. The hero taxi casts its shadow from the lofted Prius's coarse
+body, so none of its own triangles enter the shadow pass.
+
+**Checked in the running game** (`tools/vehicles/hero/gamecheck.mjs`, headless Chrome with software
+rendering): the three blue taxis are swapped; with the player beside the parked taxi it shows level 0 and no
+other car does; F opens the hero driver's door on its hinge and seats the player; the four wheels roll, the
+front pair steer, the steering wheel and the brake hubs turn with them; F gets out; with the flag off there is
+no hero taxi and the module is not loaded.
+
+**Limits.**
+
+- Only the blue taxi. The yellow one stays lofted (the hero paint and livery are blue), as does every other car.
+- Not measured on a real GPU: frame rate, the pause when level 0 first shows (its shaders compile then), the
+  time added to loading. Popping between levels was not watched in motion; the switch is instant, with 12 %
+  of slack so a car on a boundary does not flicker.
+- The driver's body in the hero cabin was not seen (the glass mirrors the sky from the chase camera); only the
+  numbers were checked (wheel hub, hip and feet are the game's own driving position).
+- No crash dents or broken glass on the hero taxi (its geometry is shared and is marked `zbNoDent`). Its
+  lamps do not follow the game's night switch; the roof sign is always lit.
+- Rear doors, bonnet and tailgate are hinged at level 0 but nothing in the game opens them.
+- Level 0 goes to the taxi nearest the camera, not to a "player is inside" flag.
+- The by-name rules in `lod.ts` (`MAXLOD_RULES`) must follow the builders' part names.
+
+### Judging the hero taxi beside photographs (2026-12-09)
+
+Sheets: `shots/hero/hero_studio.jpg` (the assembled car through the two solved photograph cameras, beside
+the photographs) and `shots/hero/hero_interior.jpg` (the cabin beside the dated cabin photographs of
+`refs-lookonly` set9/prius_interior). Each states a score out of 10 and the gap to 10.
+
+- **Roadside set** (`tools/vehicles/hero/street.ts`, `env=street` in the hero viewer; workshop only, not in
+  the game). Asphalt with worn lane lines and double yellow lines, a granite kerb, a paved footpath behind a
+  green pedestrian railing, a verge with trees, slab blocks beyond, and a sun (`sun=azimuth,elevation,power`).
+  The car's reflections are a cube map photographed from the car's own place in that set. Sun to sky is set
+  near 5:1 on the road (sun 9, sky 0.45). The set is a backdrop: its trees and blocks are crude and are named
+  as such on the sheet.
+- **Panes that were opaque.** The black printed band round the windscreen and the rear glass was asked to be
+  50 and 40 mm wide, but a chart outline only knows its distance out to 30 mm (the size of its hash cells), so
+  the band covered the whole pane and both looked like dark sheets. The bands are now 28 and 26 mm and the
+  cabin is seen through both. Anything else cut with `inset(<chart outline>, d)` must keep `d` under 30 mm.
+- **Glass.** How much a pane hides of what is behind it is now its Fresnel reflectance (4 % face on, rising
+  toward grazing), not the brightness of whatever it reflects; the side and rear tint is lighter (0.34).
+- **Shut lines in the shadow.** In a still the sun drew every 3 mm gap as a bright thread across the car's
+  shadow. The studio build (no `lod`) now carries `shadow_hull`: the skin less its glazing, 6 mm behind the
+  panels, drawn to nothing and casting the shadow (about 28,000 triangles; not in any game level, where the
+  hero taxi's shadow comes from the lofted body as before). It does not follow an opened door.
+- **Cabin rebuilt against photographs** (`dash.ts`, `doorCards.ts`, `cabinLight.ts`, `seats.ts`, `interior.ts`):
+  tiered dash with the long centre instrument hood, floating tapered stack, pale shift panel with the blue
+  knob, three-spoke wheel with the pale lower spoke, moulded door cards on the door nodes (armrest, pull,
+  release, switch pack, speaker grille, pocket). Proportions are ratios read off the photographs (about
+  +-10 %; no cabin camera was solved). Level 0 draw calls rose from 219 to 265, largely the occluded twins
+  of the shared materials; folding the occlusion hook into `heroMaterial` would win about 25 back.
+- **Cabin light** (`cabinLight.ts`). The cabin and the opaque body are voxelised at 3 cm and each cabin vertex
+  gets its share of sky over 98 directions, written into the vertex colour the car already carries, so
+  footwells and the under-dash go dark with no texture and the value survives merging and clustering.
+  Baked with the doors shut (1.0 to 1.5 s at level 0); `?cabinAo=0` in the viewer turns it off. Interior
+  stills now need exposure about 4. Wear (dash dust, screen prints, sill scuffs, polished bolster, mat heel
+  patch) is procedural from the vehicle-space position.
+- **Paint noise names.** The paint and glass shaders use their own `heroH` / `heroN` / `heroG`; they do not
+  share a name with the world's occlusion shader or with the `zbCarHash` / `zbCarNoise` pair of the lofted
+  cars, so the clash fixed on `am-vehicles` cannot occur here.
+
 ## Still short of the bar
 
 - Reference: nothing was compared with a photograph.
