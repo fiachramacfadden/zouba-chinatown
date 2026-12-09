@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PLATE, glazeMaterial, plateGeometry } from './ceramics';
 import { attachContact } from './contact';
-import { buildEggs, halfShellGeometry, shellMaterial } from './eggs';
+import { buildEggs, buildShells } from './eggs';
 import { buildKopiGlass } from './glass';
 import { patch } from './heroMaterial';
 import { buildCrumbs, buildKayaToast } from './kayaToast';
@@ -93,7 +93,7 @@ function farSet(o: KayaSetOpts): KayaSet {
     add(new THREE.BoxGeometry(94 * MM, 3 * MM, 76 * MM), [176, 112, 52], x, 18 + h + 13.5, z, L.toast[2] + ry);
     add(new THREE.BoxGeometry(95 * MM, 24 * MM, 77 * MM), [238, 222, 186], x, 18 + h, z, L.toast[2] + ry);
   }
-  add(new THREE.CylinderGeometry(60 * MM, 26 * MM, 32 * MM, 18), [214, 52, 30], L.eggs[0], 16, L.eggs[1]);
+  add(new THREE.CylinderGeometry(60 * MM, 26 * MM, 30 * MM, 18), [214, 52, 30], L.eggs[0], 15, L.eggs[1]);
   add(new THREE.SphereGeometry(18 * MM, 10, 6), [246, 240, 228], L.eggs[0] - 15, 22, L.eggs[1] - 12);
   add(new THREE.SphereGeometry(18 * MM, 10, 6), [200, 140, 80], L.eggs[0] + 15, 22, L.eggs[1] - 8);
   if (o.drink === 'glass' || o.drink === 'iced') add(new THREE.CylinderGeometry(38 * MM, 31 * MM, 100 * MM, 16), [104, 58, 30], L.drink[0], 50, L.drink[1]);
@@ -135,7 +135,7 @@ export function buildHeroKayaSet(o: KayaSetOpts = {}): KayaSet {
 
   // ---- eggs
   if (P.eggs) {
-    const eggs = buildEggs({ lod, seed: seed + 6 });
+    const eggs = buildEggs({ lod, seed: seed + 6, rimDrip: mid });
     put(eggs.group, L.eggs);
     tris += eggs.tris;
   }
@@ -161,16 +161,10 @@ export function buildHeroKayaSet(o: KayaSetOpts = {}): KayaSet {
   const X = o.extras === false ? { shells: false, receipt: false, tissue: false, sugar: false } : { shells: P.eggs, receipt: true, tissue: true, sugar: P.drink, ...(typeof o.extras === 'object' ? o.extras : {}) };
   {
     const sh = new THREE.Group();
-    if (X.shells)
-    for (const [x, z, ry, rx, which] of [[0, 0, 0.4, 0.1, 0], [26, 22, 2.1, -0.45, 1], [-12, 34, 4.0, 0.25, 0], [30, -16, 1.0, -0.6, 1]] as const) {
-      const g = halfShellGeometry(3 + which + x, which);
-      const m = new THREE.Mesh(g, shellMaterial());
-      m.rotation.set(rx, ry, 0.2);
-      m.scale.setScalar(0.86);
-      m.position.set(x * 0.86 * MM, 2 * MM, z * 0.86 * MM);
-      m.userData.noReceive = true;
-      sh.add(m);
-      tris += triCount(g);
+    if (X.shells) {
+      const shells = buildShells({ seed: seed + 3, lod });
+      sh.add(shells.group);
+      tris += shells.tris;
     }
     put(sh, L.shells);
     const around: THREE.Object3D[] = [sh];

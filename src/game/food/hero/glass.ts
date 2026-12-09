@@ -412,6 +412,7 @@ function mugMaterial(kind: KopiKind, iced: boolean, level: number, lod: number, 
   const uniforms = { uCrumb: { value: tex }, ...insideUniforms(inside) };
   const out = patch(m, {
     key: `mug:${kind}:${iced}:${level}:${lod}`,
+    selfLit: true,
     uniforms,
     extraSamplers: [tex],
     shared: 'varying vec3 vObj; varying vec3 vObjN; varying vec3 vObjCam;',
@@ -505,6 +506,7 @@ function handleMaterial(kind: KopiKind, iced: boolean, level: number, lod: numbe
   const uniforms = { uCrumb: { value: tex }, ...insideUniforms(inside) };
   const out = patch(m, {
     key: `mughandle:${kind}:${iced}:${level}:${lod}`,
+    selfLit: true,
     uniforms,
     extraSamplers: [tex],
     shared: 'varying vec3 vObj; varying vec3 vObjN; varying vec3 vObjCam; varying vec4 vRod; varying vec3 vTan;',
@@ -598,6 +600,7 @@ function causticMaterial(): THREE.MeshPhysicalMaterial {
   const m = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 1, metalness: 0, specularIntensity: 0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   return (_caustic = patch(m, {
     key: 'mugcaustic',
+    selfLit: true,
     uniforms: { uCrumb: { value: tex } },
     extraSamplers: [tex],
     shared: 'varying vec3 vObj;',
@@ -625,6 +628,7 @@ function waterMaterial(): THREE.MeshPhysicalMaterial {
   m.userData.mirror = true;
   return (_water = patch(m, {
     key: 'mugwater',
+    selfLit: true,
     shared: 'varying float vEdge;',
     vertexPars: 'attribute float aEdge;',
     vertex: 'vEdge = aEdge;',

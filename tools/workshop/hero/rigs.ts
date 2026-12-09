@@ -102,6 +102,7 @@ const windowDeep: Rig = {
   white: k2rgb(6300),
 };
 
+/**
  * The kopitiam with a compact camera's flash fired from just beside the lens, as in the 2008
  * photograph of the eggs: flat frontal light, a small hard highlight on every wet bulge. The flash
  * sits where the camera of the eggs' `bowl` shot is (17 cm from the bowl, 47 degrees up).

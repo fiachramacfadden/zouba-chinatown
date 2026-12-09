@@ -30,6 +30,11 @@ export interface Hooks {
   wrap?: { amount: string; tint: string; /** more statements run for every light (directLight, geometryNormal are in scope) */ extra?: string };
   /** before the output is written: outgoingLight, diffuseColor.a */
   final?: string;
+  /**
+   * A surface that works out its own picture (the traced glass): the contact shade and the table's
+   * bounce are not laid over it.
+   */
+  selfLit?: boolean;
   uniforms?: Record<string, THREE.IUniform>;
   /** samplers this material adds beyond its three.js map slots (for the per-material count) */
   extraSamplers?: THREE.Texture[];
@@ -151,7 +156,7 @@ export function patch<T extends THREE.Material>(mat: T, h: Hooks, height: Height
          clearcoatSpecularDirect *= uDirectSpec;
        #endif
        ${h.lit ?? ''}
-       {
+${h.selfLit ? '' : `       {
          // contact: what stands near by cuts off the sky and the lamp; the table sends light back up
          vec3 hfN = inverseTransformDirection(geometryNormal, viewMatrix);
          vec2 hfS = vec2(1.0);
@@ -161,7 +166,7 @@ export function patch<T extends THREE.Material>(mat: T, h: Hooks, height: Height
          reflectedLight.indirectDiffuse *= hfS.x;
          reflectedLight.indirectSpecular *= 0.3 + 0.7 * hfS.x;
          reflectedLight.indirectDiffuse += uTableBounce * (0.5 - 0.5 * hfN.y) * (0.3 + 0.7 * hfS.x) * BRDF_Lambert(material.diffuseColor);
-       }`,
+       }`}`,
     );
     if (h.wrap)
       f = rep(

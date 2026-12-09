@@ -78,7 +78,7 @@ export const ITEMS: Record<string, HeroItem> = {
       root.add(set.group, floor());
       root.updateMatrixWorld(true);
       const frame = new THREE.Box3();
-      set.group.traverse((c) => { let p: THREE.Object3D | null = c, scatter = false; while (p) { if (p.userData.scatter) scatter = true; p = p.parent; } if ((c as THREE.Mesh).isMesh && !scatter && !c.userData.ground && !c.userData.steam && !(c as THREE.InstancedMesh).isInstancedMesh) frame.expandByObject(c, true); });
+      set.group.traverse((c) => { let p: THREE.Object3D | null = c, scatter = false; while (p) { if (p.userData.scatter || p.userData.tableMark) scatter = true; p = p.parent; } if ((c as THREE.Mesh).isMesh && !scatter && !c.userData.ground && !c.userData.steam && !(c as THREE.InstancedMesh).isInstancedMesh) frame.expandByObject(c, true); });
       root.userData.stats = { setTris: set.tris, lod: set.lod };
       return { root, shots: S.setting, frame, bounce: [0.66, 0.65, 0.62] };
     },
