@@ -394,13 +394,15 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
     };
     const K3000: [number, number, number] = [1.0, 0.56, 0.26];
     const porchY = P + 4.1 + 0.35;
+    // the wash reads amber, not 3000 K white, on the photographs: the cream bands glow orange-cream, the lacquer deep red
+    const WASH_AMBER: [number, number, number] = [1.0, 0.66, 0.38];
     applyFloodlights(
       group,
       [-3, 3].map((x) => ({ p: w(x, porchY, pz), aim: w(x, 0, pz + 0.4), color: K3000, intensity: 2.4, inner: 40, outer: 75, reach: 4 })),
       'buddhaTooth',
       // night photographs (Commons, 2023-01-02 20:58 and 2024-01-21 20:00): every eave soffit and bracket set
       // glows orange from lamps on the ledge below it, the red walls are washed warm, the ground hall too
-      { center: [cx, cz], radius: Math.max(D, W) / 2 + 4, heights: [0.5, 5.6, 10.2, 15.2, 18.3, 23], color: K3000, intensity: 4, rise: 3, wall: 0.8, under: 3.5, underRise: 5 }
+      { center: [cx, cz], radius: Math.max(D, W) / 2 + 4, heights: [0.5, 5.6, 10.2, 15.2, 18.3, 23], color: WASH_AMBER, intensity: 4, rise: 3, wall: 0.8, under: 3.5, underRise: 5, pool: 2.4, paleCut: 0.4 }
     );
   }
   return group;
