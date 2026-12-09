@@ -61,6 +61,8 @@ import type { RbHd } from './peopleHd';
 import { RB_POOL } from './crowdCatalog';
 import { pickLook, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, hongleLook, teacherLook, type Look, type LookRole, type RbMakeOpts } from './peopleLook';
 import { getFittedRoads } from './kerbFit';
+import { HeroTraffic, heroTrafficOn } from './traffic/heroTraffic';
+import type { Obstacle } from './traffic/trafficSim';
 import { carBakesSettled } from './carBakePool';
 import { DriveController } from './drive/driveController';
 import { OTHER_MASS, type CarPhysics, type Impact, type SolidKind } from './drive/carPhysics';
@@ -523,6 +525,11 @@ export class GameEngine {
   private playerShakeUntil = 0;
   private trafficVehicles: AmbientTrafficVehicle[] = [];
   private transitBuses: TransitBus[] = [];
+  /** District traffic on the lane graph (opt-in ?heroTraffic=1): replaces the South Bridge Rd spine cars. */
+  private heroTraffic: HeroTraffic | null = null;
+  private readonly heroTrafficWanted = heroTrafficOn();
+  private heroObstacles: Obstacle[] = [];
+  private heroDriverCars = new WeakMap<THREE.Object3D, AmbientTrafficVehicle>();
   private busStopDists: { dist: number; code: string }[] | null = null;
   private carLods: { group: THREE.Object3D; detail: THREE.Object3D[]; small: THREE.Object3D[]; near: THREE.Object3D[]; far: THREE.Mesh[]; level: number }[] = [];
   /** The Rocketbox avatars police officers wear have loaded (see loadHumanAndVehicleAssets). */
@@ -1978,8 +1985,9 @@ export class GameEngine {
         };
       }
 
-      // Realistic Singapore mix: fleet taxis and muted saloons / SUVs, the odd exotic.
-      this.city.trafficPaths.forEach((tp, idx) => {
+      // Realistic Singapore mix: fleet taxis and muted saloons / SUVs, the odd exotic. (With hero
+      // traffic on, the district simulation drives every road instead.)
+      if (!this.heroTrafficWanted) this.city.trafficPaths.forEach((tp, idx) => {
         const fe = fleetEntry(idx);
         const built = fe.opts
           ? buildFleetCar(fe.opts)
@@ -2009,6 +2017,7 @@ export class GameEngine {
     bootMark('cars placed');
     await carBakesSettled();
     this.markLoaded('cars');
+    if (this.heroTrafficWanted) await this.initHeroTraffic();
   }
 
   // ------------------------------------------------------------ loading / readiness
@@ -3003,6 +3012,53 @@ export class GameEngine {
     };
   }
 
+  // ---------------------------------------------------------------- hero traffic (opt-in)
+
+  private async initHeroTraffic() {
+    try {
+      const tier = (this.quality?.tier ?? 'medium') as 'low' | 'medium' | 'high';
+      this.heroTraffic = await HeroTraffic.create(this.scene, tier, this.timeOfDay === 'night', this.camera.position);
+      // riders and drivers for the level-0 vehicles, on top of the spine's pool
+      const extra = Math.min(12, this.heroTraffic.cfg.motoRiders + Math.round(this.heroTraffic.cfg.pool / 2));
+      if (this.makeHumanFn) for (let i = 0; i < extra; i++) this.driverPool.push(this.makeDriver());
+    } catch (e) {
+      console.error('[heroTraffic] failed', e);
+      this.heroTraffic = null;
+    }
+  }
+
+  private updateHeroTraffic() {
+    const ht = this.heroTraffic;
+    if (!ht) return;
+    // what the simulated drivers must not hit: the player (on foot or driving) and the engine's buses
+    const obs = this.heroObstacles;
+    obs.length = 0;
+    const m = this.vehicleMotion();
+    if (m) obs.push({ x: m.x, z: m.z, yaw: m.heading, v: Math.max(0, m.speed), hl: m.halfL, hw: m.halfW });
+    else obs.push({ x: this.playerPos.x, z: this.playerPos.z, yaw: 0, v: 0, hl: 0.5, hw: 0.5 });
+    for (const b of this.transitBuses) obs.push({ x: b.group.position.x, z: b.group.position.z, yaw: b.group.rotation.y, v: b.v, hl: b.halfLen, hw: b.halfWid });
+    for (const inst of this.spots) {
+      const vs = inst.vehicleState;
+      if (!vs || inst === this.activeVehicle || !vs.group.visible) continue;
+      obs.push({ x: vs.group.position.x, z: vs.group.position.z, yaw: vs.group.rotation.y, v: 0, hl: 2.3, hw: 0.95 });
+    }
+    ht.setNight(this.timeOfDay === 'night');
+    ht.update(this.camera, obs, (x, z, yaw, hl, hw) => {
+      const d = this.crowd.pedAhead(x, z, yaw, hl, hw, 13, this._pedOut);
+      return d === Infinity ? Infinity : Math.sqrt(2 * 5 * Math.max(0, d - 1.6));
+    });
+  }
+
+  /** Level-0 hero vehicles as driver seats (the pooled drivers and riders sit in them). */
+  private heroDriverSeats(): AmbientTrafficVehicle[] {
+    if (!this.heroTraffic) return [];
+    return this.heroTraffic.nearGroups().map((g) => {
+      let tv = this.heroDriverCars.get(g);
+      if (!tv) this.heroDriverCars.set(g, (tv = { group: g, wheels: [], path: null as unknown as PolylineTrafficPath, dist: 0 }));
+      return tv;
+    });
+  }
+
   // ---------------------------------------------------------------- SG Bus public transport
 
   /**
@@ -3142,7 +3198,14 @@ export class GameEngine {
         break;
       }
       // Queue behind traffic, stop at red lights and for the player.
-      const gap = this.laneGap(b.path.points, total, b.dist, b.halfLen, b);
+      let gap = this.laneGap(b.path.points, total, b.dist, b.halfLen, b);
+      if (this.heroTraffic) {
+        const h = this.heroTraffic.sim.gapAhead(b.group.position.x, b.group.position.z, b.group.rotation.y, b.halfLen, b.halfWid);
+        if (h.gap < gap) {
+          gap = h.gap;
+          this.leadV = h.lv;
+        }
+      }
       const fol = followCap(gap + QUEUE_GAP - 2.5, this.leadV);
       const sig = this.signalCap(b.path, b.dist, b.v, b.halfLen, b, nowMs);
       target = Math.min(target, fol, sig);
@@ -3555,7 +3618,7 @@ export class GameEngine {
     if (nowMs - this.lastDriverAssign > 300 && this.driverPool.length) {
       this.lastDriverAssign = nowMs;
       const cp = this.camera.position;
-      const near = this.trafficVehicles
+      const near = [...this.trafficVehicles, ...this.heroDriverSeats()]
         .filter((tv) => !tv.driver?.dedicated && !tv.driverOut && Math.hypot(tv.group.position.x - cp.x, tv.group.position.z - cp.z) < DRIVER_DIST)
         .sort((a, b) => Math.hypot(a.group.position.x - cp.x, a.group.position.z - cp.z) - Math.hypot(b.group.position.x - cp.x, b.group.position.z - cp.z))
         .slice(0, this.driverPool.length);
@@ -3828,6 +3891,7 @@ export class GameEngine {
     return m;
   }
 
+  private _heroNear: import('./traffic/trafficSim').Vehicle[] = [];
   /** Vehicles within reach of a body (player's car moving, traffic moving, parked and buses), for ragdoll collisions. */
   private carBoxesNear(x: number, z: number, out: CarBox[]) {
     let n = 0;
@@ -3843,6 +3907,9 @@ export class GameEngine {
       n = this.pushCarBox(out, n, x, z, vs.group.position.x, vs.group.position.z, vs.group.rotation.y, 0, 0.95, 2.3, 0);
     }
     for (const b of this.transitBuses) n = this.pushCarBox(out, n, x, z, b.group.position.x, b.group.position.z, b.group.rotation.y, b.v, b.halfWid, b.halfLen, 3.1);
+    if (this.heroTraffic)
+      for (const v of this.heroTraffic.sim.near(x, z, 12, this._heroNear))
+        n = this.pushCarBox(out, n, x, z, v.x, v.z, v.yaw, v.mode === 'drive' ? v.v : 0, v.wid / 2 + 0.05, v.len / 2, v.kind === 'lorry' ? 2.6 : 0);
     return n;
   }
 
@@ -4682,6 +4749,7 @@ export class GameEngine {
     };
     for (const inst of this.spots) if (inst.vehicleState && inst !== this.activeVehicle && hit(inst.vehicleState.group)) return true;
     for (const tv of this.trafficVehicles) if (hit(tv.group)) return true;
+    if (this.heroTraffic?.hitAt(x, z, pad)) return true;
     return this.busAt(x, z, pad);
   }
 
@@ -4704,6 +4772,7 @@ export class GameEngine {
       if (inst.vehicleState && inst !== this.activeVehicle && hitCar(inst.vehicleState.group)) return true;
     }
     for (const tv of this.trafficVehicles) if (hitCar(tv.group)) return true;
+    if (this.heroTraffic?.hitAt(x, z, pad)) return true;
     if (this.busAt(x, z, pad)) return true;
     if (this.chaos) for (const g of this.chaos.copGroups()) if (hitCar(g)) return true;
     // People are solid for the player (pad < 1). Cars use their own pedestrian check.
@@ -6001,6 +6070,7 @@ export class GameEngine {
       take(inst.vehicleState.group, near);
     }
     for (const tv of this.trafficVehicles) take(tv.group, near);
+    this.heroTraffic?.proxiesNear(x, z, r, near);
     if (this.chaos) for (const g of this.chaos.copGroups()) take(g, cops);
   }
 
@@ -6373,6 +6443,7 @@ export class GameEngine {
     }
 
     this.updateBuses(dt, nowMs);
+    this.updateHeroTraffic();
     this.updateDrivers(dt, nowMs);
 
     for (const fan of this.city.ceilingFans) fan.rotation.y += dt * 6;

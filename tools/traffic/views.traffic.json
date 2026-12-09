@@ -1,0 +1,8 @@
+[
+  {"n":"hero_traffic_sbr","x":-9.5,"z":4.5,"hdg":223,"pitch":0},
+  {"n":"hero_traffic_temple","x":41,"z":208.5,"h":1.6,"hdg":298,"pitch":1,"fov":50},
+  {"n":"hero_traffic_nbr","x":150,"z":300,"hdg":40,"pitch":1},
+  {"n":"hero_traffic_aerial","x":-60,"z":-40,"h":95,"look":[60,0,170],"fov":55},
+  {"n":"hero_traffic_night","x":-9.5,"z":4.5,"hdg":0,"pitch":5,"night":true},
+  {"n":"hero_traffic_ets_night","x":252,"z":228,"h":12,"hdg":34,"pitch":-14,"fov":55,"night":true}
+]
