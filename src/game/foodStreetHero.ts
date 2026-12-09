@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { queueStaticCollider } from './busStop';
 import { drawPhoto, KAI_FONT, CN_FONT, type DishKind } from './hawkerArt';
+import { releaseAfterUpload } from './gpuMemory';
 import * as PG from './hawker/propGeo';
 import { addInstancedLods } from './objects/lod';
 import { lathe, Mesher, ObjectLod, rbox, RT, T, type DetailObject, type Rect } from './objects/kit';
@@ -663,6 +664,7 @@ export function buildFoodStreetHero(scene: THREE.Scene, pts: [number, number][],
 
   // ---- per-stall faces: signboard, lit menu strip, lower photo panel (one merged mesh, one atlas)
   const atlas = paintStallAtlas(low ? 0.5 : 1);
+  releaseAfterUpload(atlas); // drawn once: no page copy of what is on the GPU
   const fp: number[] = [], fu: number[] = [];
   for (const c of cartM) {
     const x0 = (c.stall % COLS) * 512, y0 = Math.floor(c.stall / COLS) * CELL_H;
@@ -760,6 +762,7 @@ export function buildFoodStreetHero(scene: THREE.Scene, pts: [number, number][],
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.anisotropy = 8;
+    releaseAfterUpload(tex);
     const v: number[] = [], uv: number[] = [];
     const yl: number[] = [];
     const W0 = -(hw - 0.25), W1 = hw - 0.25, rep = 3.0, lineN = CART_N - FS.cartD / 2 - 0.35;

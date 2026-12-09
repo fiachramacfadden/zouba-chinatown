@@ -7,7 +7,7 @@ cfg.json: {"title": str, "score": str, "rows": [[label, [[image, caption], ...]]
            "numbers": [str, ...], "differs": [str, ...]}
 An image is "render:<path under FS_RENDERS>" or "ref:<path under FS_REFS>[@x0,y0,x1,y1]" (crop box
 in fractions of the photo). Reference photos are look-only: they appear inside the sheet as crops and
-are never committed on their own. Output: JPEG under 2000 px wide, quality chosen to stay < 600 kB.
+are never committed on their own. Output: JPEG with its longest side under 2000 px, quality chosen to stay < 600 kB.
 """
 import json
 import os
@@ -89,7 +89,11 @@ def main():
         d.text((PAD, y + 34 + 22 * i), l, fill=DIM, font=f_c)
     for i, l in enumerate(dif_lines):
         d.text((2 * PAD + half, y + 34 + 22 * i), l, fill=DIM, font=f_c)
-    q = 88
+    # longest side under 2000 px
+    if max(sheet.size) > 1990:
+        k = 1990 / max(sheet.size)
+        sheet = sheet.resize((int(sheet.width * k), int(sheet.height * k)), Image.LANCZOS)
+    q = 90
     while True:
         sheet.save(out, "JPEG", quality=q, optimize=True)
         if os.path.getsize(out) < 600_000 or q <= 50:

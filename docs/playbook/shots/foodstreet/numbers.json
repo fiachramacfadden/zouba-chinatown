@@ -1,0 +1,238 @@
+{
+ "streetLength": 137.8,
+ "carts": 24,
+ "cartsShutByDay": 9,
+ "longTables": 64,
+ "roundTables": 49,
+ "chairs": 396,
+ "seats": 396,
+ "fans": 8,
+ "fixtures": 32,
+ "tris": {
+  "fsChairArm": "1836/204/120",
+  "fsChairSide": "1512/168/96",
+  "fsTableLong": "1944/216/84",
+  "fsTableRound": "1704/264/96",
+  "fsCartAwning": "17200/4952/404",
+  "fsCartTile": "17672/5220/378",
+  "fsTarp": "384/32/8",
+  "fsFan": "1520/1220/680"
+ },
+ "calls": {
+  "high": "+21 to +35",
+  "medium": "+32 to +35",
+  "low": "+26 to +28"
+ },
+ "frame": {
+  "high": "615 to 1300",
+  "medium": "578 to 912",
+  "low": "531 to 533"
+ },
+ "streetTris": "high/medium 0.36 to 0.39 M, low 0.26 M",
+ "texMB": "41.8 high/medium, 24.1 low",
+ "geoMB": 3.7,
+ "instMB": 0.11,
+ "mem": "not measured: tools/perf/memprof.mjs stops here at its opening-card step (page navigates) with the switch on AND off, so it is a tool problem in this cloud, not this element; element's own share ~46 MB medium/high (budget share 100/160 MB), ~28 MB low (40 MB); page copies of the canvas textures released after upload",
+ "method": "draw calls and triangles: renderer.render(scene, camera) with the food street root shown and hidden, same frame, same camera; texture MB = width x height x 4 x 1.33 per unique texture; captures headless Chromium on SwiftShader",
+ "raw": {
+  "high": {
+   "_": {
+    "stats": {
+     "fsChairArm.tris": "1836/204/120",
+     "fsChairSide.tris": "1512/168/96",
+     "fsTableLong.tris": "1944/216/84",
+     "fsTableRound.tris": "1704/264/96",
+     "fsCartAwning.tris": "17200/4952/404",
+     "fsCartTile.tris": "17672/5220/378",
+     "fsTarp.tris": "384/32/8",
+     "fsFan.tris": "1520/1220/680",
+     "streetLength": 137.8,
+     "carts": 24,
+     "cartsShutByDay": 9,
+     "longTables": 64,
+     "roundTables": 49,
+     "chairs": 396,
+     "seats": 396,
+     "fans": 8,
+     "fixtures": 32,
+     "facesTris": 124,
+     "signAtlas": "2048x2048",
+     "signAtlasMB": 22.2,
+     "meshes": 104
+    },
+    "visibleMeshes": 15,
+    "meshes": 108,
+    "materials": 17,
+    "geometryMB": 3.7,
+    "instanceMB": 0.11,
+    "textureMB": 41.8,
+    "textures": [
+     "1024x1024",
+     "1024x1024",
+     "1024x1024",
+     "256x256",
+     "256x256",
+     "256x256",
+     "256x256",
+     "2048x2048",
+     "512x512"
+    ],
+    "seats": 396,
+    "cartN": 3.95
+   },
+   "fs_ref03": {
+    "sceneCallsWith": 619,
+    "sceneCallsWithout": 587,
+    "streetCalls": 32,
+    "streetTris": 376028,
+    "totalTris": 3828882
+   },
+   "fs_ref01": {
+    "sceneCallsWith": 969,
+    "sceneCallsWithout": 934,
+    "streetCalls": 35,
+    "streetTris": 359572,
+    "totalTris": 5322975
+   },
+   "fs_ref03_night": {
+    "sceneCallsWith": 615,
+    "sceneCallsWithout": 584,
+    "streetCalls": 31,
+    "streetTris": 375904,
+    "totalTris": 3832032
+   },
+   "fs_cart": {
+    "sceneCallsWith": 1300,
+    "sceneCallsWithout": 1279,
+    "streetCalls": 21,
+    "streetTris": 392824,
+    "totalTris": 5273753
+   }
+  },
+  "medium": {
+   "_": {
+    "stats": {
+     "fsChairArm.tris": "1836/204/120",
+     "fsChairSide.tris": "1512/168/96",
+     "fsTableLong.tris": "1944/216/84",
+     "fsTableRound.tris": "1704/264/96",
+     "fsCartAwning.tris": "17200/4952/404",
+     "fsCartTile.tris": "17672/5220/378",
+     "fsTarp.tris": "384/32/8",
+     "fsFan.tris": "1520/1220/680",
+     "streetLength": 137.8,
+     "carts": 24,
+     "cartsShutByDay": 9,
+     "longTables": 64,
+     "roundTables": 49,
+     "chairs": 396,
+     "seats": 396,
+     "fans": 8,
+     "fixtures": 32,
+     "facesTris": 124,
+     "signAtlas": "2048x2048",
+     "signAtlasMB": 22.2,
+     "meshes": 104
+    },
+    "visibleMeshes": 15,
+    "meshes": 108,
+    "materials": 17,
+    "geometryMB": 3.7,
+    "instanceMB": 0.11,
+    "textureMB": 41.8,
+    "textures": [
+     "1024x1024",
+     "1024x1024",
+     "1024x1024",
+     "256x256",
+     "256x256",
+     "256x256",
+     "256x256",
+     "2048x2048",
+     "512x512"
+    ],
+    "seats": 396,
+    "cartN": 3.95
+   },
+   "fs_ref03": {
+    "sceneCallsWith": 578,
+    "sceneCallsWithout": 546,
+    "streetCalls": 32,
+    "streetTris": 376028,
+    "totalTris": 3746628
+   },
+   "fs_ref01": {
+    "sceneCallsWith": 912,
+    "sceneCallsWithout": 877,
+    "streetCalls": 35,
+    "streetTris": 359572,
+    "totalTris": 5215893
+   }
+  },
+  "low": {
+   "_": {
+    "stats": {
+     "fsChairArm.tris": "1836/204/120",
+     "fsChairSide.tris": "1512/168/96",
+     "fsTableLong.tris": "1944/216/84",
+     "fsTableRound.tris": "1704/264/96",
+     "fsCartAwning.tris": "17200/4952/404",
+     "fsCartTile.tris": "17672/5220/378",
+     "fsTarp.tris": "384/32/8",
+     "fsFan.tris": "1520/1220/680",
+     "streetLength": 137.8,
+     "carts": 24,
+     "cartsShutByDay": 9,
+     "longTables": 64,
+     "roundTables": 49,
+     "chairs": 396,
+     "seats": 396,
+     "fans": 8,
+     "fixtures": 32,
+     "facesTris": 124,
+     "signAtlas": "1024x1024",
+     "signAtlasMB": 5.6,
+     "meshes": 104
+    },
+    "visibleMeshes": 15,
+    "meshes": 108,
+    "materials": 17,
+    "geometryMB": 3.7,
+    "instanceMB": 0.11,
+    "textureMB": 24.1,
+    "textures": [
+     "1024x1024",
+     "1024x1024",
+     "1024x1024",
+     "256x256",
+     "256x256",
+     "256x256",
+     "256x256",
+     "1024x1024",
+     "256x256"
+    ],
+    "seats": 396,
+    "cartN": 3.95
+   },
+   "fs_ref03": {
+    "sceneCallsWith": 533,
+    "sceneCallsWithout": 505,
+    "streetCalls": 28,
+    "streetTris": 257184,
+    "totalTris": 3286246
+   },
+   "fs_ref03_night": {
+    "sceneCallsWith": 531,
+    "sceneCallsWithout": 505,
+    "streetCalls": 26,
+    "streetTris": 257500,
+    "totalTris": 3286976
+   }
+  }
+ },
+ "budgetShare": {
+  "low": "~28 MB of 40",
+  "medium": "~46 MB of 100",
+  "high": "~46 MB of 160"
+ }
+}
