@@ -64,6 +64,8 @@ export interface RoofSpec {
   cap?: number;
   /** near level: lay the cover-tile rows as strips (off for the mid level) */
   strips?: boolean;
+  /** building side of each slope (a roof built turned names its slopes in its own frame) */
+  sideName?: Record<Side, Side>;
   /** 'lite' tiles for high roofs seen only from the street: cover tiles of fewer facets, no pan tiles (the dark deck shows in the channels) */
   tiles?: 'full' | 'lite';
 }
@@ -87,7 +89,7 @@ export class Roof {
   constructor(spec: RoofSpec) {
     this.s = {
       sideRun: 0, pitch0: 0.42, pitch1: 0.78, lift: 0.35, sweep: 0.35, span: 0.35, omit: [], ridge: spec.tile, ridgeH: 0.8, ends: 'none',
-      rafters: 2, overhang: 2.2, soffit: '#7a2418', rafter: '#8e2a1c', tileScale: 1, cap: Infinity, tiles: 'full', ...spec,
+      rafters: 2, overhang: 2.2, soffit: '#6e3238', rafter: '#80383f', tileScale: 1, cap: Infinity, tiles: 'full', ...spec,
     } as Roof['s'];
     const s = this.s;
     const H = s.yR - s.yE;
@@ -202,12 +204,26 @@ export class Roof {
 }
 
 /** Builds a roof into the batch (tiles instanced, ridges, eave timbers, soffit, deck). */
+const GILT = new THREE.Color('#e8b458');
+/** the near level's end disc: an 8-sided plate at the end of each eave row (end disc and tile body in one) */
+function nearDisc(scale: number) {
+  const { r } = TILE(1);
+  const g = new THREE.CylinderGeometry(r * 1.08 * scale, r * 1.08 * scale, 0.03 * scale, 8, 1);
+  g.rotateX(Math.PI / 2);
+  g.translate(0, 0.032 * scale, 0.003);
+  return g;
+}
 export function buildRoof(B: Batch, spec: RoofSpec, level: 0 | 1 | 2 = 0): Roof {
+  const g = buildRoofSteps(B, spec, level);
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+/** buildRoof as a generator that yields after the deck, each slope's tiles, the ridges and the eave timbers */
+export function* buildRoofSteps(B: Batch, spec: RoofSpec, level: 0 | 1 | 2 = 0): Generator<void, Roof> {
   // a roof deeper than wide has its ridge front to back: build it turned and turn it back
   if (spec.ez > spec.ex && spec.type !== 'pyramid') {
     const T = new Batch();
     const omitMap: Record<Side, Side> = { front: 'left', left: 'back', back: 'right', right: 'front' };
-    const r = buildRoof(T, { ...spec, x: 0, z: 0, ex: spec.ez, ez: spec.ex, omit: (spec.omit ?? []).map((o) => omitMap[o]) }, level);
+    const r = yield* buildRoofSteps(T, { ...spec, x: 0, z: 0, ex: spec.ez, ez: spec.ex, omit: (spec.omit ?? []).map((o) => omitMap[o]), sideName: { left: 'front', back: 'left', right: 'back', front: 'right' } }, level);
     // local (x, z) of the turned roof -> building: x' = -z, z' = x  (its front becomes our right)
     const m = new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(spec.x, 0, spec.z);
     B.absorb(T, m);
@@ -220,11 +236,28 @@ export function buildRoof(B: Batch, spec: RoofSpec, level: 0 | 1 | 2 = 0): Roof 
   const tileCol = new THREE.Color(s.tile);
   const W = (lx: number, y: number, lz: number) => new THREE.Vector3(ox + lx, y, oz + lz);
   const lite = s.tiles === 'lite';
-  const placeCover = lite ? B.proto('coverLite' + s.tileScale, 'glaze', coverTile(s.tileScale, 4), false) : B.proto('cover' + s.tileScale, 'glaze', coverTile(s.tileScale), false);
-  // tiles do not cast into the sun's shadow map: the deck under them casts the roof's shadow (halves the shadow pass)
-  const placeCoverEnd = B.proto('coverEnd' + s.tileScale, 'glaze', coverTileEnd(s.tileScale), false);
-  const placePan = B.proto('pan' + s.tileScale, 'glaze', panTile(s.tileScale), false);
-  const placeDrip = B.proto('drip' + s.tileScale, 'glaze', dripTile(s.tileScale), false);
+  // tile pieces are instanced per building side (front, back, left, right): with each slope's plane
+  // recorded (Batch.cullPlane), the level hides a side's tiles when the camera is below every one of its
+  // slopes' planes (the back slopes from the street in front, the far hip ends), which no camera can see
+  const placers = new Map<string, (m: THREE.Matrix4, c?: THREE.Color) => void>();
+  const geos: Record<string, () => THREE.BufferGeometry> = {
+    coverLite: () => coverTile(s.tileScale, 4), cover: () => coverTile(s.tileScale), coverEnd: () => coverTileEnd(s.tileScale, 'body'),
+    endDisc: () => coverTileEnd(s.tileScale, 'disc'), endDiscLo: () => nearDisc(s.tileScale), pan: () => panTile(s.tileScale), drip: () => dripTile(s.tileScale),
+  };
+  const mats: Record<string, string> = { endDisc: 'giltBronze', endDiscLo: 'giltBronze', pan: 'glazePan' };
+  let side: Side = 'front';
+  const P = (kind: string) => {
+    const key = kind + s.tileScale + ':' + side;
+    let f = placers.get(key);
+    if (!f) placers.set(key, (f = B.proto(key, mats[kind] ?? 'glaze', geos[kind](), false)));
+    return f;
+  };
+  const placeCover = (m: THREE.Matrix4, c: THREE.Color) => P(lite ? 'coverLite' : 'cover')(m, c);
+  // eave cover tiles end in gilt discs (photographs 2017-05-03, 2025-03-02: a line of gold discs along every eave)
+  const putNearDisc = (m: THREE.Matrix4, c: THREE.Color) => P('endDiscLo')(m, c);
+  const placeCoverEnd = (m: THREE.Matrix4, c: THREE.Color) => { P('coverEnd')(m, c); P('endDisc')(m, GILT.clone().multiplyScalar(0.9 + 0.1 * rnd())); };
+  const placePan = (m: THREE.Matrix4, c: THREE.Color) => P('pan')(m, c);
+  const placeDrip = (m: THREE.Matrix4, c: THREE.Color) => P('drip')(m, c);
   const placeRidge = B.proto('ridgeSeg', 'glaze', ridgeSegment());
   const rnd = mulberry(Math.round(ox * 31 + oz * 17 + s.yE * 7));
   // per-tile glaze variation: lightness +-6 %, a slight warm/cool drift, the odd replaced tile
@@ -266,9 +299,15 @@ export function buildRoof(B: Batch, spec: RoofSpec, level: 0 | 1 | 2 = 0): Roof 
   const pitch = T.pitch, step = T.step;
   const sides: Side[] = ['front', 'back', 'right', 'left'];
   // near level: each cover-tile row is one low-poly strip (the courses' ridges and shadow lines from afar)
-  const strips: THREE.BufferGeometry[] = [];
+  const strips = new Map<Side, THREE.BufferGeometry[]>(); // per building side, culled like the tile pieces
+  yield;
   for (const sl of level === 0 || (level === 1 && s.strips !== false) ? R.slopes : []) {
+    yield;
     if (s.omit.includes(sl.side)) continue;
+    side = s.sideName ? s.sideName[sl.side] : sl.side;
+    // the slope's plane at its steepest (top) tile: the most a camera can see of it
+    let topY = -Infinity;
+    const topP = new THREE.Vector3(), topN = new THREE.Vector3();
     const along = sl.side === 'front' || sl.side === 'back' ? s.ex : s.ez;
     const n = Math.floor((2 * along * 1.12) / pitch);
     for (let i = -n / 2; i <= n / 2; i++) {
@@ -303,8 +342,14 @@ export function buildRoof(B: Batch, spec: RoofSpec, level: 0 | 1 | 2 = 0): Roof 
           const X = new THREE.Vector3().crossVectors(N, down).normalize();
           const Y = new THREE.Vector3().crossVectors(down, X).normalize();
           const o = W(p.x, y, p.y);
-          if (level === 1) { if (k % 3 === 0) rowPts.push([o, Y.clone()]); continue; }
           const m = new THREE.Matrix4().makeBasis(X, Y, down).setPosition(o);
+          if (y > topY) { topY = y; topP.copy(o); topN.copy(Y); }
+          if (level === 1) {
+            if (k % 3 === 0) rowPts.push([o, Y.clone()]);
+            // the gilt end discs stay at the near level: the gold dotted line along each eave reads from across the road
+            if (k === 0 && kind === 'cover') putNearDisc(m, GILT);
+            continue;
+          }
           if (kind === 'pan') { if (k === 0) placeDrip(m, vary()); else if (!lite) placePan(m, vary()); }
           else (k === 0 ? placeCoverEnd : placeCover)(m, vary());
         }
@@ -313,13 +358,20 @@ export function buildRoof(B: Batch, spec: RoofSpec, level: 0 | 1 | 2 = 0): Roof 
           const prof: [number, number][] = [[-r, 0], [-r * 0.7, r * 0.75], [0, r * 1.05], [r * 0.7, r * 0.75], [r, 0]];
           const path = rowPts.map(([o]) => o.clone());
           const ups = rowPts.map(([, y]) => y);
-          strips.push(sweep(prof, path, { up: (q) => ups[q] }));
+          if (!strips.has(side)) strips.set(side, []);
+          strips.get(side)!.push(sweep(prof, path, { up: (q) => ups[q] }));
         }
       }
     }
+    // planes a little below the tiles' top, so a camera grazing the slope still sees it
+    if (topY > -Infinity) {
+      for (const kind of Object.keys(geos)) B.cullPlane(kind + s.tileScale + ':' + side, topP.clone().addScaledVector(topN, -0.3), topN);
+      B.cullPlane('strips:' + side, topP.clone().addScaledVector(topN, -0.3), topN);
+    }
   }
-  if (strips.length) B.add('roofDeck', mergeIndexed(strips), tileCol.clone().multiplyScalar(0.9), 1, 'metric');
+  for (const [sd, list] of strips) if (list.length) B.add('roofDeck|strips:' + sd, mergeIndexed(list), tileCol.clone().multiplyScalar(0.9), 1, 'metric');
 
+  yield;
   // ---- ridges: rigid ridge segments along the main ridge, the hips and the gable edges
   const ridgeCol = new THREE.Color(s.ridge);
   const segLen = 0.42;
@@ -404,6 +456,7 @@ export function buildRoof(B: Batch, spec: RoofSpec, level: 0 | 1 | 2 = 0): Roof 
   }
 
   // ---- eave timbers: fascia, flying rafters and eave rafters with gilded caps, soffit boards
+  yield;
   eaveTimbers(B, R, ox, oz, level);
   return R;
 }
@@ -444,12 +497,12 @@ function gable(B: Batch, R: Roof, sx: number, ox: number, oz: number, s: Roof['s
   ped.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   ped.setIndex(idx);
   ped.computeVertexNormals();
-  B.add('lacquerShade', ped, '#8a2a1e', 0.75);
+  B.add('lacquerShade', ped, '#7c3a40', 0.75);
   // bargeboards (bofeng): a plank following each slope just under the gable-edge tiles
   for (const sz of [-1, 1]) {
     const path: THREE.Vector3[] = [];
     for (const [lz, y] of pts) if (Math.sign(lz) === sz || Math.abs(lz) < 1e-6) path.push(new THREE.Vector3(ox + sx * (gx + 0.05), y - 0.16, oz + lz));
-    if (path.length > 1) B.add('lacquer', sweep([[-0.04, -0.34], [0.04, -0.34], [0.04, 0.02], [-0.04, 0.02]], sz > 0 ? path : path.reverse(), { closed: true }), '#9a2c1e', 0.9, 'metric');
+    if (path.length > 1) B.add('lacquer', sweep([[-0.04, -0.34], [0.04, -0.34], [0.04, 0.02], [-0.04, 0.02]], sz > 0 ? path : path.reverse(), { closed: true }), '#8a3e46', 0.9, 'metric');
   }
   // hanging fish (xuanyu) at the apex
   const apex = pts.reduce((a, b) => (b[1] > a[1] ? b : a));
@@ -600,7 +653,7 @@ function eaveTimbers(B: Batch, R: Roof, ox: number, oz: number, level: 0 | 1) {
       const back = e.clone().addScaledVector(sl.dir, 0.06);
       path.push(new THREE.Vector3(ox + back.x, R.y(sl, e.x, e.y) - 0.07, oz + back.y));
     }
-    B.add('lacquerShade', sweep([[-0.0, 0], [0.06, 0], [0.06, -0.16], [0.0, -0.16]], path.map((p) => p), { closed: true }), '#7f2a1c', 0.85, 'metric');
+    B.add('lacquerShade', sweep([[-0.0, 0], [0.06, 0], [0.06, -0.16], [0.0, -0.16]], path.map((p) => p), { closed: true }), '#76363d', 0.85, 'metric');
     // rafters perpendicular to the eave, fanning near the corners (hero level only)
     const n = level > 0 || s.rafters <= 0 ? -1 : Math.floor((2 * along) / spacing);
     for (let i = 0; i <= n; i++) {

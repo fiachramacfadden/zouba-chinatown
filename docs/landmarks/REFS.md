@@ -21,6 +21,25 @@ buddhistchannel.tv were refused by the session network policy. So:
 
 ## 1. Photographs
 
+### 1.0 The set5 photographs (origin/refs-lookonly, set5/temple): opened and used, 2026-12-09
+
+These 30 files were opened (look only, never committed). Dates, licences and links are in
+`set5/SOURCES.txt` on that branch. The ones used for this round, newest first:
+
+| File (set5/temple) | Date | Licence | Used for |
+|---|---|---|---|
+| BTRTM_as_seen_from_Maxwell_MRT_entrance_(2025)_-_img_01 .. 08 | 2025-03-02 10:12 | CC BY 4.0 | **Primary day reference.** Matched camera (`p2025` shot): 32.6 m from the porch front columns, 1.2 m left of the axis, pitched up 17.6 deg, vertical fov 53.1 deg. Facts: open porch with the five-colour curtain, two stone guardian figures at the outer porch columns, no lions or urn in front of the steps, no lanterns, gilt tile end discs along every eave, roof pavilions with deep eaves (about 10 m across) and tall pyramid roofs, crimson-maroon lacquer (red-pixel median 123, 65, 67), near-white panels and fascias |
+| Buddha_Tooth_Relic_Temple_(2025,_Eastern_Entrance), (Western_Entrance) | 2025-02-18 | CC BY 4.0 | porch, curtain, name board (dark teal ground) |
+| Buddha_Tooth_Relic_Temple_14-05-2024(3) | 2024-05-14 19:29 | CC BY-SA 4.0 | **Primary night reference** (`p2024night`, approximate camera). Lit white panels read peach (237, 178, 135), red frames orange-red (152, 66, 42), windows warm yellow behind dark bars (198, 163, 90), soffits and bracket sets brightest, the white balcony fascias dim |
+| Buddha_Tooth_Relic_Temple_14-05-2024(1), (2) | 2024-05-14 18:34 | CC BY-SA 4.0 | dusk, wet ground |
+| A_corner_of_Buddha's_tooth_temple | 2023-07-08 | CC BY-SA 4.0 | eave corner |
+| Buddha_Tooth_Relic_Temple_1 | 2023-08-16 | CC BY-SA 4.0 | balcony fascia and eave underside, red median |
+| BTRTCU | 2020-07-20 | CC BY-SA 4.0 | bracket sets all red (no cream blocks, no painted outlines seen), gilt end discs, rafters |
+| 002_Temple,_Close_up | 2017-05-03 | CC BY 2.0 | overcast colour medians (red 117, 54, 70), bracket sets under the balconies all red, window bars |
+| 2016_..._(05), (06), (07) | 2016-02-09 | CC BY-SA 4.0 | the curtain already in place in 2016 |
+
+The 2017-05-03 front photographs show Vesak decorations (pink lotus lanterns and lantern rows): seasonal, not built.
+
 ### 1.1 Wikimedia Commons
 
 Category roots:

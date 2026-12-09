@@ -3,7 +3,7 @@ import { Batch, box } from './batch';
 import { registerHeroGlow } from './heroMaterials';
 
 /**
- * The gilded name board: carved gilt characters on a blue ground inside a gilt frame of carved
+ * The gilded name board: carved gilt characters on a dark teal ground inside a gilt frame of carved
  * clouds, on the porch's front beam. The board is the temple's own: 佛牙寺, read right to left as
  * written on the building (docs/realism/LANDMARK_REFS.md, 2025-02-18). The upper board carries the
  * temple's second name, 龍華院.
@@ -54,8 +54,9 @@ export function boardTextures(text: string, W = 1024, H = 384, vertical = false)
       const m = mask[k * 4] / 255;
       const gild = THREE.MathUtils.smoothstep(m, 0.25, 0.6);
       const grain = 0.94 + 0.06 * rnd();
-      // blue ground (mineral blue, slightly chalky), gold leaf on the characters
-      const br = 36, bg = 70, bb = 126;
+      // dark teal ground (2025-02-18 eastern-entrance photograph, set5: median 71, 117, 121 in daylight; the
+      // albedo a little deeper), gold leaf on the characters
+      const br = 44, bg = 84, bb = 88;
       col[k * 4] = (br + (232 - br) * gild) * grain;
       col[k * 4 + 1] = (bg + (184 - bg) * gild) * grain;
       col[k * 4 + 2] = (bb + (92 - bb) * gild) * grain;
@@ -88,8 +89,12 @@ export function boardTextures(text: string, W = 1024, H = 384, vertical = false)
  * A board w x h (m) centred at (x, y, z) facing +z: the lettered face and a deep gilt frame of
  * carved cloud scrolls (the frame is merged gold geometry in the batch).
  */
+const boardCache = new Map<string, ReturnType<typeof boardTextures>>();
 export function nameBoard(B: Batch, group: THREE.Group, text: string, x: number, y: number, z: number, w: number, h: number, vertical = false) {
-  const t = boardTextures(text, vertical ? 384 : 1024, vertical ? 1024 : 384, vertical);
+  // the hero and near levels letter the same board: one set of canvases for both
+  const key = text + (vertical ? ':v' : '');
+  let t = boardCache.get(key);
+  if (!t) boardCache.set(key, (t = boardTextures(text, vertical ? 384 : 1024, vertical ? 1024 : 384, vertical)));
   const mat = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normal, roughnessMap: t.orm, metalnessMap: t.orm, roughness: 1, metalness: 1 });
   mat.name = 'hero:nameBoard';
   // by night the board is lit from the porch fittings: the gilt catches it (emissive through the albedo)

@@ -646,7 +646,7 @@ export class GameEngine {
     const out: THREE.Mesh[] = [];
     const sphere = new THREE.Sphere();
     const walk = (o: THREE.Object3D) => {
-      if (excluded.has(o)) return;
+      if (excluded.has(o) || o.userData.noBatch) return;
       const m = o as THREE.Mesh;
       if (m.isMesh && m.castShadow && !(m as any).isSkinnedMesh) {
         const g = m.geometry;
@@ -3419,7 +3419,8 @@ export class GameEngine {
         });
         if (dynamic) continue;
         const walk = (o: THREE.Object3D) => {
-          if (excluded.has(o) || !o.visible) return;
+          // userData.noBatch: objects that switch their own parts (the hero landmarks' levels of detail)
+          if (excluded.has(o) || !o.visible || o.userData.noBatch) return;
           const m = o as THREE.Mesh;
           if (m.isMesh && !(m as any).isInstancedMesh && !Array.isArray(m.material) && m.frustumCulled && m.renderOrder === 0 && !m.morphTargetInfluences) {
             const mat = m.material as THREE.Material;

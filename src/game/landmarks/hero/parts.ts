@@ -8,10 +8,15 @@ import { mergeIndexed } from './roof';
  */
 
 export const C = {
-  red: '#9b2d1f', // column and frame lacquer (photo medians, sunlit #b54529 / shade #7c474c, set between)
-  redDk: '#7e261a',
-  cream: '#efe5cc', // wall panels
-  white: '#f2eee4', // balcony fascias
+  // column and frame lacquer: a crimson-maroon, not an orange red. Red-pixel medians of the set5 photographs
+  // (refs-lookonly): 2017-05-03 overcast close-up (117, 54, 70), 2025-03-02 front (123, 65, 67), 2017 side
+  // view (101, 53, 69): green/red 0.46-0.53, blue/red 0.54-0.68. A first pass at #8a3040 rendered as a
+  // saturated orange-red beside the 2025 photograph under the game's tone curve; this keeps the photographs'
+  // ratios (green/red 0.45, blue/red 0.51)
+  red: '#8e4049',
+  redDk: '#70333b',
+  cream: '#ebe7dc', // wall panels: near white in every set5 photograph (medians 233-246 grey, barely warm)
+  white: '#f0eee8', // balcony fascias
   green: '#2f6b48', // window bars
   greenDk: '#1d3f2c',
   granite: '#d6d3cc',
@@ -23,7 +28,7 @@ export const C = {
 // ------------------------------------------------------------------ columns
 
 /** Tang column: entasis in the top third (suozhu), rounded top; base with an inverted-lotus moulding on a square plinth. */
-export function column(B: Batch, x: number, y0: number, z: number, h: number, d: number, o: { base?: boolean; mat?: string; tint?: string; seg?: number } = {}) {
+export function column(B: Batch, x: number, y0: number, z: number, h: number, d: number, o: { base?: boolean; baseLite?: boolean; mat?: string; tint?: string; seg?: number } = {}) {
   const r = d / 2;
   const prof: [number, number][] = [];
   for (const t of [0, 0.66, 0.76, 0.85, 0.93, 1]) {
@@ -34,13 +39,13 @@ export function column(B: Batch, x: number, y0: number, z: number, h: number, d:
   }
   prof.push([r * 0.8, h + 0.01], [0.001, h + 0.012]);
   B.add(o.mat ?? 'lacquer', lathe(o.seg && o.seg < 12 ? [prof[0], prof[1], prof[5]] : prof, o.seg ?? 20, x, y0, z), o.tint ?? C.red, (p) => 0.72 + 0.28 * THREE.MathUtils.smoothstep(p.y - y0, 0, 0.8) * (1 - 0.35 * THREE.MathUtils.smoothstep(p.y - y0, h - 1.2, h)), 'keep');
-  if (o.base !== false) columnBase(B, x, y0, z, d);
+  if (o.base !== false) columnBase(B, x, y0, z, d, o.baseLite);
 }
 
 const baseCache = new Map<string, THREE.BufferGeometry>();
 /** stone base: square plinth, an inverted lotus basin (16 petals) and a thin collar; one proto per size */
-export function columnBase(B: Batch, x: number, y0: number, z: number, d: number) {
-  const k = d.toFixed(2);
+export function columnBase(B: Batch, x: number, y0: number, z: number, d: number, lite = false) {
+  const k = d.toFixed(2) + (lite ? 'l' : '');
   let g = baseCache.get(k);
   if (!g) {
     const R = d * 0.5;
@@ -48,7 +53,8 @@ export function columnBase(B: Batch, x: number, y0: number, z: number, d: number
     plinth.translate(0, d * 0.11, 0);
     // basin: a lathe whose radius swells into 16 petals
     const prof: [number, number][] = [[R * 1.62, d * 0.22], [R * 1.62, d * 0.25], [R * 1.55, d * 0.3], [R * 1.42, d * 0.36], [R * 1.25, d * 0.4], [R * 1.1, d * 0.43], [R * 1.08, d * 0.47], [R * 1.04, d * 0.5]];
-    const lg = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 32);
+    // lite (upper storeys, near level): the same outline on 16 sides, petals still on (every other vertex)
+    const lg = new THREE.LatheGeometry((lite ? [prof[0], prof[2], prof[4], prof[6], prof[7]] : prof).map(([r, y]) => new THREE.Vector2(r, y)), lite ? 16 : 32);
     const P = lg.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < P.count; i++) {
       const px = P.getX(i), pz = P.getZ(i), py = P.getY(i);
@@ -81,7 +87,13 @@ export function bayWall(B: Batch, a: THREE.Vector2, b: THREE.Vector2, y0: number
   if (fill === 'open') return;
   const sill = o.sill ?? 0.9;
   // wall panel set back 6 cm from the frame face (a door bay has the dark hall behind it instead)
-  if (fill === 'door') B.add('lacquerShade', T(box(inner, h, 0.1, 0, y0, -0.5)), '#2a1a12', 0.5);
+  // a door bay opens into the hall: a dark interior (floor, side reveals, back wall in shadow, warm lamps far inside)
+  if (fill === 'door') {
+    B.add('interior', T(box(inner, h, 0.1, 0, y0, -4.5)), '#2a1c14', 0.35);
+    B.add('lacquerShade', T(box(inner, 0.05, 4.4, 0, y0, -2.3)), '#3a3430', 0.4);
+    for (const sx of [-1, 1]) B.add('lacquerShade', T(box(0.1, h, 4.4, sx * inner / 2, y0, -2.3)), '#3a1a16', 0.35);
+    B.add('lacquerShade', T(box(inner, 0.1, 4.4, 0, y0 + h - 0.1, -2.3)), '#24140f', 0.3);
+  }
   else B.add('matte', T(box(inner, h, 0.2, 0, y0, -0.16)), C.cream, aoWall);
   // frame: ground rail (dichu), sill rail, head rail, the two posts (lizheng) against the columns
   B.add('lacquer', T(box(inner, 0.3, 0.18, 0, y0, -0.02)), C.redDk, 0.85);
@@ -105,7 +117,7 @@ export function window_(B: Batch, yaw: number, x: number, y: number, z: number, 
   for (const s of [-1, 1]) B.add('lacquer', T(box(0.14, h, 0.14, s * (w / 2 + 0.07), y, 0.02)), C.red, 0.8);
   // dark glazing behind, then the bars (instanced): 9 cm pitch, as in Tang barred windows
   B.add('windowGlow', T(box(w, h, 0.02, 0, y, -0.08)), '#2a2420', 0.6); // paper / glass behind the bars, lit from inside at night
-  const putBar = B.proto('winBar', 'lacquer', winBar(), false);
+  const putBar = B.proto('winBar', 'bars', winBar(), false);
   const n = Math.max(5, Math.round(w / 0.09));
   const m0 = new THREE.Matrix4().makeRotationY(yaw);
   const col = new THREE.Color(C.green);
@@ -129,7 +141,7 @@ function winBar() {
 }
 
 /** Plank double door: red leaves, nine rows of gilt bronze studs, lion-mask knockers with rings */
-export function door(B: Batch, yaw: number, x: number, y: number, z: number, w: number, h: number) {
+export function door(B: Batch, yaw: number, x: number, y: number, z: number, w: number, h: number, open = true) {
   const T = (g: THREE.BufferGeometry) => g.applyMatrix4(new THREE.Matrix4().makeRotationY(yaw).setPosition(x, 0, z));
   // frame: posts, lintel with two door-hairpins (menzan), threshold
   for (const s of [-1, 1]) B.add('lacquer', T(box(0.2, h + 0.3, 0.26, s * (w / 2 + 0.1), y, 0.02)), C.red, 0.8);
@@ -141,16 +153,22 @@ export function door(B: Batch, yaw: number, x: number, y: number, z: number, w: 
     hp.translate(s * w * 0.22, y + h + 0.16, 0.2);
     B.add('gold', T(hp), '#ffffff', 1, 'metric');
   }
-  // leaves: slightly ajar (2 cm gap), planks with faint joints
+  // leaves: open by day and into the evening (2025-03-02 and 2024-05-14 photographs: the three openings
+  // show the dark hall), swung in 80 degrees on their hinges at the posts; planks with faint joints
   const leaf = w / 2 - 0.01;
+  const ang = open ? (80 * Math.PI) / 180 : 0;
   for (const s of [-1, 1]) {
+    // hinge at the post, the leaf swung into the hall
+    const hx = s * (w / 2), hz = -0.065;
+    const H = new THREE.Matrix4().makeTranslation(hx, 0, hz).multiply(new THREE.Matrix4().makeRotationY(-s * ang)).multiply(new THREE.Matrix4().makeTranslation(-hx, 0, -hz));
+    const T = (g: THREE.BufferGeometry) => g.applyMatrix4(H).applyMatrix4(new THREE.Matrix4().makeRotationY(yaw).setPosition(x, 0, z));
     B.add('lacquer', T(box(leaf, h - 0.2, 0.09, s * (leaf / 2 + 0.01), y + 0.2, -0.02)), C.red, (p) => 0.6 + 0.4 * THREE.MathUtils.smoothstep(p.y - y, 0, 1.2));
     // studs: 9 rows x 5, hemispheres on short necks
     const putStud = B.proto('doorStud', 'gold', stud(), false);
     for (let r = 0; r < 9; r++)
       for (let c = 0; c < 5; c++) {
         const lx = s * (0.01 + leaf * (0.14 + (0.72 * c) / 4)), ly = y + 0.2 + (h - 0.2) * (0.1 + (0.8 * r) / 8);
-        const m = new THREE.Matrix4().makeTranslation(lx, ly, 0.025).premultiply(new THREE.Matrix4().makeRotationY(yaw)).premultiply(new THREE.Matrix4().makeTranslation(x, 0, z));
+        const m = new THREE.Matrix4().makeTranslation(lx, ly, 0.025).premultiply(H).premultiply(new THREE.Matrix4().makeRotationY(yaw)).premultiply(new THREE.Matrix4().makeTranslation(x, 0, z));
         putStud(m, new THREE.Color('#fff4dc'));
       }
     // lion-mask knocker (pushou) with its ring

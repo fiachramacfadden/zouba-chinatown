@@ -3,10 +3,14 @@
 
     python3 tools/landmarks/heroSheet.py <sheet>            # one sheet from tools/landmarks/heroSheets.json
     python3 tools/landmarks/heroSheet.py all
+    ZB_REFS=<dir holding origin/refs-lookonly> python3 tools/landmarks/heroSheet.py --photos <sheet>
 
 Each sheet in heroSheets.json: title, images [[path under out/workshop/, caption], ...], columns,
-numbers [lines] (may quote stats.json as {after-lod0.tris}), differs [worst first]. Reference
-photographs are never pasted in (look-only); "refs" lists their links on the sheet.
+numbers [lines] (may quote stats.json as {after-lod0.tris}), differs [worst first], score.
+An image path "ref:set5/temple/<file>" is a dated reference photograph (origin/refs-lookonly). Photographs are
+look-only and never committed: without --photos those cells show the photograph's name and date only and the
+sheet goes to docs/landmarks/shots/hero/; with --photos (ZB_REFS set) the photograph is pasted beside the
+render and the sheet goes to out/landmarks/<name>_with_photos.jpg, which git ignores. Both stay under 2000 px.
 """
 import json, os, re, sys
 from PIL import Image, ImageDraw, ImageFont
@@ -15,6 +19,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
 OUT = os.path.join(REPO, 'out', 'workshop')
 DEST = os.path.join(REPO, 'docs', 'landmarks', 'shots', 'hero')
+PHOTOS = '--photos' in sys.argv
+REFS = os.environ.get('ZB_REFS', '')
+if PHOTOS:
+    DEST = os.path.join(REPO, 'out', 'landmarks')
 
 
 def font(sz, bold=False):
@@ -55,11 +63,26 @@ def wrap(draw, text, f, width):
 
 
 def build(name, spec):
-    W = 2000
+    W = 1960
     cols = spec.get('columns', 2)
     cw = (W - 30 * (cols + 1)) // cols
     imgs = []
     for path, cap in spec['images']:
+        if path.startswith('ref:'):
+            rp = os.path.join(REFS, path[4:])
+            if PHOTOS and os.path.exists(rp):
+                im = Image.open(rp).convert('RGB')
+            else:
+                # look-only: the committed sheet names the photograph instead of showing it
+                im = Image.new('RGB', (1280, 960), (44, 44, 48))
+                dd = ImageDraw.Draw(im)
+                y0 = 380
+                for ln in wrap(dd, 'Reference photograph (look only, not committed): ' + os.path.basename(path[4:]), font(34), 1180):
+                    dd.text((50, y0), ln, font=font(34), fill=(200, 200, 200))
+                    y0 += 44
+            ch = int(im.height * cw / im.width)
+            imgs.append((im.resize((cw, ch), Image.LANCZOS), cap))
+            continue
         p = os.path.join(OUT, path)
         if not os.path.exists(p):
             print('  missing', p)
@@ -74,6 +97,8 @@ def build(name, spec):
     # text blocks
     nums = [fill(t, stats) for t in spec.get('numbers', [])]
     diffs = spec.get('differs', [])
+    if 'score' in spec:
+        nums = [f"Score {spec['score']} / 10, gap to 10: {round(10 - spec['score'], 1)}. 10 = a stranger cannot tell the frame from the photograph."] + nums
     refs = spec.get('refs', [])
     colw = (W - 90) // 2
     nl = sum(len(wrap(d0, t, fB, colw - 20)) for t in nums)
@@ -120,8 +145,11 @@ def build(name, spec):
                 d.text((30, y), ln, font=fS, fill=(190, 190, 190))
                 y += 25
     S = S.crop((0, 0, W, min(H, y + 30)))
+    if max(S.size) > 1990:
+        k = 1990 / max(S.size)
+        S = S.resize((int(S.width * k), int(S.height * k)), Image.LANCZOS)
     os.makedirs(DEST, exist_ok=True)
-    out = os.path.join(DEST, name + '.jpg')
+    out = os.path.join(DEST, name + ('_with_photos' if PHOTOS else '') + '.jpg')
     for q in (88, 82, 76, 70, 64, 58, 50):
         S.save(out, quality=q, optimize=True, progressive=True)
         if os.path.getsize(out) < 600 * 1024:
@@ -134,6 +162,7 @@ def build(name, spec):
 
 if __name__ == '__main__':
     sheets = json.load(open(os.path.join(HERE, 'heroSheets.json')))
-    names = list(sheets) if sys.argv[1:] == ['all'] else sys.argv[1:]
+    args = [a for a in sys.argv[1:] if a != '--photos']
+    names = list(sheets) if args == ['all'] else args
     for n in names:
         build(n, sheets[n])
