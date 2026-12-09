@@ -92,9 +92,13 @@ Masjid Jamae (48).
 
 ```sh
 npm run build && ZB_OUT=out tools/gates/serve.sh start
-ZB_SOFTWARE_GL=1 ZB_CHROME=<chromium> node tools/audit/capture.mjs out/audit/a tools/audit/views.audit.json
-ZB_QUERY="wet=1&season=cny&fair=1" node tools/audit/capture.mjs out/audit/c tools/audit/views.audit3.json
-AUDIT_RENDERS=out/audit AUDIT_REFS=<refs worktree> python3 tools/audit/sheet.py <spec> <group> <out.jpg>
+export ZB_SOFTWARE_GL=1 ZB_CHROME=<chromium>
+node tools/audit/capture.mjs out/audit/a/a tools/audit/views.audit.json
+node tools/audit/capture.mjs out/audit/b/b tools/audit/views.audit2.json
+ZB_QUERY="wet=1&season=cny&fair=1" node tools/audit/capture.mjs out/audit/c/c tools/audit/views.audit3.json
+for g in sky_light ground facades signs_decor landmarks green furniture vehicles people food_interiors distance_ui seasonal; do
+  AUDIT_RENDERS=out/audit AUDIT_REFS=/tmp/refs python3 tools/audit/sheet.py docs/playbook/shots/audit/audit.json $g docs/playbook/shots/audit/$g.jpg
+done
 python3 tools/audit/ledger.py
 ```
 

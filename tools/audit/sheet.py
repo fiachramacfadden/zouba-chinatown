@@ -1,12 +1,13 @@
 """Audit sheet: one row per element class, game render | reference photo | score and gaps.
-   python3 tools/audit/sheet.py <spec.json> <group> <out.jpg>
-spec: {group: {"title": str, "rows": [{"cls", "render", "ref", "score", "gaps": [..], "note"}]}}
+   python3 tools/audit/sheet.py docs/playbook/shots/audit/audit.json <group> <out.jpg>
+Groups are the keys of "groups" in audit.json (rows = classes in that group) plus "seasonal".
 Paths: render relative to $AUDIT_RENDERS, ref relative to $AUDIT_REFS (look-only, never committed).
 The JPEG is re-encoded until it is under 600 KB."""
 import io, json, os, sys, textwrap
 from PIL import Image, ImageDraw, ImageFont
 spec, group, out = sys.argv[1], sys.argv[2], sys.argv[3]
-G = json.load(open(spec))[group]
+J = json.load(open(spec))
+G = J[group] if group in J and 'rows' in J[group] else {'title': J['groups'][group], 'rows': [c for c in J['classes'] if c['group'] == group]}
 R, F = os.environ.get('AUDIT_RENDERS', '.'), os.environ.get('AUDIT_REFS', '.')
 def font(sz, bold=False):
     for p in ['/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc' if bold else '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',

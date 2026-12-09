@@ -8,6 +8,7 @@ import { CHROME, ANGLE, url } from '../lib/env.mjs';
 import puppeteer from 'puppeteer-core';
 import fs from 'fs';
 const [, , prefix, viewsFile, only] = process.argv;
+fs.mkdirSync(prefix.replace(/[^/]*$/, '') || '.', { recursive: true });
 const views = JSON.parse(fs.readFileSync(viewsFile, 'utf8')).filter((v) => !only || only.split(',').includes(v.n));
 const W = Number(process.env.ZB_W || 1280), H = Number(process.env.ZB_H || 800);
 const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', protocolTimeout: 600000,

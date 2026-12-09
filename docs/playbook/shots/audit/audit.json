@@ -81,7 +81,7 @@
     "With ?wet=1 the road, kerb and paving look identical to dry in our captures: no darkening, no gloss, no puddles",
     "No falling rain, no splashes, no drips from five-foot-way eaves, no run-off along the kerb channel",
     "Sky and light do not change with rain (photo: overcast, soft shadowless light, grey-white sky)",
-    "No wet facades, no umbrellas, no people changing behaviour; no reflections of lamps and signs at night"
+    "Wet night (Pagoda St, SBR): no reflections of lamps, signs or lanterns in the ground at all; the photo at night is a mirror of light trails. No umbrellas or people reacting"
    ],
    "missing": "rain at street level in Chinatown (day and night), puddles on herringbone paving, drain run-off"
   },
@@ -297,7 +297,7 @@
     "Baseline garlands are a hair-thin wire with sparse dots; photos show dense strings of large lanterns and LED motifs filling the sky",
     "Spans do not sag under weight and do not sway",
     "At night they add almost no light to the street",
-    "CNY and Mid-Autumn sets not checked in this audit (out of season in game date)"
+    "CNY (?season=cny&fair=1): SBR spans are a few small medallions and sparse lanterns, far from the dense lantern canopies of the 2014-2023 photos; the fair is empty striped tent frames with no stalls, goods or people"
    ],
    "missing": "December baseline decor on Pagoda St (2025), Mid-Autumn street set"
   },
@@ -853,5 +853,54 @@
   "rain": "rain.md",
   "twowheel": "two_wheelers.md",
   "foodstreet": "food_street.md"
+ },
+ "seasonal": {
+  "title": "Seasonal and weather: CNY fair and decor (?season=cny&fair=1), wet day and night (?wet=1)",
+  "rows": [
+   {
+    "cls": "CNY decor over South Bridge Rd (day)",
+    "score": 2,
+    "render": "c/c_cnyDaySBR.png",
+    "ref": "set7/street/Lanterns_in_Chinatown,_Singapore.jpg",
+    "gaps": [
+     "A few small medallions and lanterns per span; photos show continuous strings of large lanterns",
+     "No sag, no sway, no wire hardware",
+     "Lanterns read as flat discs at 20 m"
+    ]
+   },
+   {
+    "cls": "CNY fair on Pagoda St (day)",
+    "score": 1,
+    "render": "c/c_cnyPagoda.png",
+    "ref": "set7/street/Chinatown,_Singapore,_at_night_-_20140214.jpg",
+    "gaps": [
+     "Fair is empty striped tent frames; the real fair is packed stalls of goods, banners and crowds",
+     "No goods, prices, lights or stall-holders",
+     "Tents have no fabric sag or seams"
+    ]
+   },
+   {
+    "cls": "CNY decor over South Bridge Rd (night)",
+    "score": 2,
+    "render": "c/c_cnyNightSBR.png",
+    "ref": "set7/street/Lanterns_near_the_Chinatown_Visitor_Centre,_Singapore_-_20120926.jpg",
+    "gaps": [
+     "Lanterns barely glow; the photos are saturated red and gold light",
+     "No light cast on the road or facades",
+     "Street dark and empty"
+    ]
+   },
+   {
+    "cls": "Wet night, Pagoda St",
+    "score": 1,
+    "render": "c/c_wetNightPagoda.png",
+    "ref": "set7/street/Light_trails_at_night_-_Chinatown_-_Singapore.jpg",
+    "gaps": [
+     "No reflections of any light in the ground",
+     "No visible wetness at all compared with the dry night frame",
+     "No rain, no umbrellas"
+    ]
+   }
+  ]
  }
 }
