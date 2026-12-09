@@ -35,7 +35,9 @@ export function heroTrafficOn() {
   try {
     const q = new URLSearchParams(location.search).get('heroTraffic');
     if (q !== null) return q !== '0';
-    return localStorage.getItem('zb.heroTraffic') !== '0'; // on by default (its own tier table)
+    // opt-in: the district simulation's cars cannot yet be taken, hit, ridden in or hailed (carjacking,
+    // crashes, the radio and taxi fares all work on the engine's own traffic), so it stays off by default
+    return localStorage.getItem('zb.heroTraffic') === '1';
   } catch {
     return false;
   }
