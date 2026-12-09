@@ -327,7 +327,7 @@ export class SignLayer {
     S.nearSigns += old ? 0 : 1;
     S.nearBytes += tex.bytes;
     S.nearBytesPeak = Math.max(S.nearBytesPeak, S.nearBytes);
-    S.nearTris += tris(g.face) + tris(g.hw) + tris(g.lamp) + tris(g.neon ?? null) + tris(g.glow ?? null);
+    S.nearTris += meshes.reduce((n, m) => n + tris(m.geometry), 0);
   }
 
   private release(n: NonNullable<Item['near']>) {

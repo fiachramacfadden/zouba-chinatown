@@ -199,8 +199,8 @@ small 1,719 (hours 767, payment card 427, closed 356, price 169).
 | Near signs (around the player) | none | hardware normal and ORM 10.6 MB once any sign is near; face textures of the signs within 22 m: 6 to 14 MB at the Mosque St cameras (peak 14.2 MB) | 10.6 MB; face textures of the signs within 14 m: 3.5 MB at the same camera (no close-up level) |
 | Total sign texture memory | 143.0 MB | about 43 to 52 MB | about 30 MB |
 | Triangles, far level, whole district | 1,776 | 8,750 (faces 1,720, boxes and edges 7,030); beyond 91 m of a cell only the faces are drawn: 1,720 | the same (range scaled by the tier's detail scale) |
-| Triangles if every sign were at its level 1 / level 0 | n/a | 420,465 / 1,787,791 (never the case: only signs within 22 m and 7 m are) | level 1 only |
-| Triangles of the near signs at the Mosque St cameras | n/a | 4,268 for 27 signs | 3,662 for 23 signs |
+| Triangles if every sign were at its level 1 / level 0 | n/a | 501,745 / 2,232,727 (never the case: only signs within 22 m and 7 m are) | level 1 only |
+| Triangles of the near signs at the Mosque St cameras | n/a | 7,906 for 27 signs | 3,662 for 23 signs (measured before the cable and wall-light geometry was added) |
 | Draw calls | 3 | 2 per occupied 64 m cell (90 cells) + 2 to 3 per near sign | the same |
 | Font files | 0 (system fonts) | 954,948 bytes, 19 WOFF2 files | the same |
 
@@ -216,8 +216,9 @@ A close-up face (300 px/m in the game, 420 in the workshop) is 0.2 to 4 MB for i
   signs were written by a calligrapher or a signwriter for that board. No clerical-script boards.
 - Depth on carved boards, sheet joints, screws and paint is a normal map; only frames, boxes,
   brackets, hooks, raised letters, cloth and cards are geometry.
-- Lit signs glow but do not light the wall, the five-foot way or the street; lamp battens wash
-  their boards through a painted emission.
+- Lit signs glow and throw an additive card of light on the wall behind them, but they are not
+  lights: nothing they shine on is shaded or shadowed, and the five-foot way and street stay as
+  they were. Lamp battens wash their boards through a painted emission.
 - A face comes in over a few frames when the player approaches (it shows the far atlas until then),
   and every sign of a type shares its construction: no bent brackets, missing letters or
   replaced panels.
