@@ -4497,6 +4497,8 @@ export class GameEngine {
     this.camRig.addTrauma(Math.min(0.7, 0.2 + v * 0.025));
     this.chaos.vandalism(3);
     this.panicNear(px, pz);
+    // people in and round the shop back away, flinch and shout (the animation layer's call, once it is merged in)
+    (this as unknown as { reactToImpact?: (x: number, z: number, r?: number) => void }).reactToImpact?.(px, pz, 8);
   }
 
   /** After the drive step: scraping sparks and sound, the wreck's state for the player. */
