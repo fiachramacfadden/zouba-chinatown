@@ -52,11 +52,13 @@ export default async function build(o: BuildOpts): Promise<THREE.Object3D> {
   pad.rotation.x = -Math.PI / 2;
   pad.position.set(0, 0.002, -0.9);
   pad.userData.noShadow = true;
+  pad.userData.scenery = true;
   g.add(pad);
   const road = new THREE.Mesh(new THREE.PlaneGeometry(14.4, 5), new THREE.MeshStandardMaterial({ color: '#3d3e40', roughness: 0.93 }));
   road.rotation.x = -Math.PI / 2;
   road.position.set(0, 0.001, 4.6);
   road.userData.noShadow = true;
+  road.userData.scenery = true;
   g.add(road);
   return g;
 }

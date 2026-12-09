@@ -144,10 +144,37 @@ export default async function build(o: BuildOpts): Promise<THREE.Object3D> {
   sign.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh && m.geometry.type === 'CylinderGeometry' && (m.geometry as THREE.CylinderGeometry).parameters.height > 1) m.visible = false; }); // the lamp post carries the plates
   await sub('litterBin', -8.6, -0.75, 0);
   await sub('kiosk', -5.5, -3.25, 0);
-  await sub('shopSigns', -2.4, -1.9, 0);
+  // A-frame by the kiosk; the light-box sign on the wall above the doorway's left; two kumquats
+  // flanking the door; a string of five lanterns hung from a bracket beside it
+  const SS = await import('../../../src/game/objects/shopSigns');
+  const af = SS.buildAFrame().lods[lod].toGroup();
+  af.position.set(-2.5, H, -1.7);
+  af.rotation.y = 0.35;
+  g.add(af);
+  const hs = SS.buildHangSign();
+  hs.setNight(o.night);
+  const hsg = hs.lods[lod].toGroup();
+  // the sign's own frame hangs it off a wall face on its -x side: turn that to the street wall
+  hsg.rotation.y = -Math.PI / 2;
+  hsg.position.set(-2.2, H + 3.5, -STREET.foot + 0.15);
+  g.add(hsg);
   await sub('pottedKumquat', -1.3, -4.55, 0.4);
   await sub('pottedKumquat', 0.7, -4.55, 2.2);
-  await sub('redLantern', 0.2, -4.2, 0, H + 1.3);
+  const RL = await import('../../../src/game/objects/redLantern');
+  const lantern = RL.buildRedLantern(), tassel = RL.buildLanternTassel();
+  lantern.setNight(o.night);
+  const ly = H + 1.55, lx = 1.6, lz = -STREET.foot + 0.55;
+  for (let i = 0; i < 5; i++) {
+    const l = lantern.lods[lod].toGroup();
+    l.position.set(lx, ly + i * RL.RLANTERN.pitch + (i >= 2 ? RL.RLANTERN.tasselGap : 0), lz);
+    l.rotation.y = i * 1.3;
+    g.add(l);
+  }
+  if (lod < 2) { const t = tassel.lods[lod].toGroup(); t.position.set(lx, ly + 2 * RL.RLANTERN.pitch + RL.RLANTERN.tasselGap - 0.128, lz); g.add(t); }
+  if (o.night) { const p = new THREE.PointLight('#ff5a2a', 2.2, 7, 2); p.position.set(lx, ly + 2.2, lz + 0.3); g.add(p); }
+  const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.6), new THREE.MeshStandardMaterial({ color: '#2a2a2a', roughness: 0.6, metalness: 0.4 }));
+  bracket.position.set(lx, ly + 5 * RL.RLANTERN.pitch + RL.RLANTERN.tasselGap - 0.1, -STREET.foot + 0.3);
+  g.add(bracket);
   await sub('busStop', 7.0, -1.75, 0);
   await sub('stdLamp', 13.8, -0.55, -Math.PI / 2);
   return g;
