@@ -366,9 +366,13 @@ export class BusSystem {
       if (info) {
         // the cabin (seats, poles, linings: ~130k vertices) only near the camera
         if (info.inner === undefined) info.inner = b.group.getObjectByName('busInterior') ?? null;
-        if (info.inner) {
+        {
+          // level of detail: the cabin and every fitting near, the large shapes to 120 m, a coarse hull beyond
           const cam = this.host.camera.position;
-          info.inner.visible = this.ride?.bus === b || Math.hypot(b.group.position.x - cam.x, b.group.position.z - cam.z) < 45;
+          const d = Math.hypot(b.group.position.x - cam.x, b.group.position.z - cam.z);
+          const setLod = (info as { setLod?: (l: 0 | 1 | 2) => void }).setLod;
+          if (setLod) setLod(this.ride?.bus === b || d < 45 ? 0 : d < 120 ? 1 : 2);
+          else if (info.inner) info.inner.visible = this.ride?.bus === b || d < 45;
         }
         info.doors.set(0, k);
         info.doors.set(1, k);

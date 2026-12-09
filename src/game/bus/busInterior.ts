@@ -43,12 +43,12 @@ function prepI(g: G, color: string, keepUv = false) {
 }
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string) => prep(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
 const rbox = (w: number, h: number, d: number, r: number, x: number, y: number, z: number, color: string, seg = 1) => prep(new RoundedBoxGeometry(w, h, d, seg, r).translate(x, y, z), color);
-const cyl = (r: number, h: number, x: number, y: number, z: number, color: string, seg = 12) => prep(new THREE.CylinderGeometry(r, r, h, seg).translate(x, y, z), color);
+const cyl = (r: number, h: number, x: number, y: number, z: number, color: string, seg = 8) => prep(new THREE.CylinderGeometry(r, r, h, seg).translate(x, y, z), color);
 /** Tubes along z / x (rails). */
-const railZ = (r: number, len: number, x: number, y: number, z: number, color: string) => prep(new THREE.CylinderGeometry(r, r, len, 12).rotateX(Math.PI / 2).translate(x, y, z), color);
-const railX = (r: number, len: number, x: number, y: number, z: number, color: string) => prep(new THREE.CylinderGeometry(r, r, len, 12).rotateZ(Math.PI / 2).translate(x, y, z), color);
+const railZ = (r: number, len: number, x: number, y: number, z: number, color: string) => prep(new THREE.CylinderGeometry(r, r, len, 8).rotateX(Math.PI / 2).translate(x, y, z), color);
+const railX = (r: number, len: number, x: number, y: number, z: number, color: string) => prep(new THREE.CylinderGeometry(r, r, len, 8).rotateZ(Math.PI / 2).translate(x, y, z), color);
 const tube = (pts: [number, number, number][], r: number, color: string, seg = 16) =>
-  prep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'centripetal'), seg, r, 8), color);
+  prep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'centripetal'), Math.max(4, Math.round(seg * 0.6)), r, 6), color);
 
 /** Per-type look, read off photographs (see the header). */
 interface Scheme {
@@ -653,7 +653,7 @@ let padGeo: G | null = null;
 function seatPadGeometry() {
   if (padGeo) return padGeo;
   const sw = 0.4;
-  const back = new RoundedBoxGeometry(sw - 0.02, 0.5, 0.07, 2, 0.03);
+  const back = new RoundedBoxGeometry(sw - 0.02, 0.5, 0.07, 1, 0.03);
   bendBack(back, 0.5);
   padGeo = mergeGeometries([
     prepI(new RoundedBoxGeometry(sw, 0.1, 0.42, 1, 0.04).rotateX(0.07).translate(0, 0.425, 0.03), '#ffffff', true),
@@ -666,10 +666,10 @@ let shellGeo: G | null = null;
 function seatShellGeometry() {
   if (shellGeo) return shellGeo;
   const sw = 0.4;
-  const shell = new RoundedBoxGeometry(sw + 0.01, 0.62, 0.05, 2, 0.022);
+  const shell = new RoundedBoxGeometry(sw + 0.01, 0.62, 0.05, 1, 0.022);
   bendBack(shell, 0.62);
   const yT = 1.04, zT = -0.31, hw = sw / 2 - 0.025;
-  const hoop = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(([[-hw, yT - 0.02, zT + 0.01], [-hw + 0.01, yT + 0.08, zT], [-hw + 0.06, yT + 0.11, zT - 0.005], [hw - 0.06, yT + 0.11, zT - 0.005], [hw - 0.01, yT + 0.08, zT], [hw, yT - 0.02, zT + 0.01]] as [number, number, number][]).map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'centripetal'), 18, 0.0125, 7);
+  const hoop = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(([[-hw, yT - 0.02, zT + 0.01], [-hw + 0.01, yT + 0.08, zT], [-hw + 0.06, yT + 0.11, zT - 0.005], [hw - 0.06, yT + 0.11, zT - 0.005], [hw - 0.01, yT + 0.08, zT], [hw, yT - 0.02, zT + 0.01]] as [number, number, number][]).map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'centripetal'), 10, 0.0125, 5);
   shellGeo = mergeGeometries([
     prepI(shell.translate(0, 0.73, -0.245), SHELL),
     prepI(new RoundedBoxGeometry(sw, 0.06, 0.4, 1, 0.02).translate(0, 0.355, 0.02), SHELL),
@@ -906,16 +906,29 @@ function cabinGeometry(type: BusType): CabinGeos {
     const fx0 = -iw / 2, fx1 = iw / 2;
     const zA2 = -L / 2 + 0.2, zB2 = zf - 0.2;
     const { z: rz, run } = plan.rear;
+    // the lower floor stops at the wheel housings (only the gangway runs between them)
+    const lowFloor = (x0: number, x1: number, z0: number, z1: number, y: number) => {
+      const cuts = [...new Set(plan.arches.map((a) => `${a.z0},${a.z1}`))].map((k) => k.split(',').map(Number)).sort((p, q) => p[0] - q[0]);
+      let at = z0;
+      for (const [a0, a1] of cuts) {
+        const c0 = Math.max(z0, a0), c1 = Math.min(z1, a1);
+        if (c1 <= c0) continue;
+        if (c0 > at) floorQuad(flo, x0, x1, at, c0, y);
+        floorQuad(flo, -0.37, 0.37, c0, c1, y);
+        at = c1;
+      }
+      if (z1 > at) floorQuad(flo, x0, x1, at, z1, y);
+    };
     if (RISE > 0) {
-      floorQuad(flo, fx0, fx1, rz, zB2, FLOOR + 0.004);
-      floorQuad(flo, fx0, fx1, rz - run, rz, FLOOR + RISE / 2 + 0.004);
-      floorQuad(flo, fx0, fx1, zA2, rz - run, FLOOR + RISE + 0.004);
+      lowFloor(fx0, fx1, rz, zB2, FLOOR + 0.004);
+      lowFloor(fx0, fx1, rz - run, rz, FLOOR + RISE / 2 + 0.004);
+      lowFloor(fx0, fx1, zA2, rz - run, FLOOR + RISE + 0.004);
       riser(flo, fx0, fx1, rz, FLOOR, FLOOR + RISE / 2 + 0.004, '#8a8b88');
       riser(flo, fx0, fx1, rz - run, FLOOR + RISE / 2, FLOOR + RISE + 0.004, '#8a8b88');
       edgeX(fx0 + 0.01, fx1 - 0.01, FLOOR + RISE / 2, rz);
       edgeX(fx0 + 0.01, fx1 - 0.01, FLOOR + RISE, rz - run);
       dec.push(decal('nostand', 0.34, 0.057, 0, FLOOR + RISE * 0.75, rz - run + 0.004, 0, 1));
-    } else floorQuad(flo, fx0, fx1, zA2, zB2, FLOOR + 0.004);
+    } else lowFloor(fx0, fx1, zA2, zB2, FLOOR + 0.004);
     if (st) {
       const y = lay.decks[1].floor + 0.004;
       const hx0 = st.x0 - 0.04, hx1 = st.x1 + 0.04, hz0 = st.zTop - 0.05, hz1 = st.zBottom + 0.05;
@@ -928,7 +941,14 @@ function cabinGeometry(type: BusType): CabinGeos {
   // wheel-arch casings: dark grey, the seats on top; their gangway edges trimmed
   for (const a of plan.arches) {
     const h = a.y1 - a.y0;
-    lin.push(rbox(a.x1 - a.x0, h, a.z1 - a.z0, 0.03, (a.x0 + a.x1) / 2, a.y0 + h / 2, (a.z0 + a.z1) / 2, '#5d6064'));
+    {
+      // open toward the wheel: from outside, the arch shows the tyre in its dark tub (bus/busExterior.ts), not a lid
+      const bg = new THREE.BoxGeometry(a.x1 - a.x0, h, a.z1 - a.z0);
+      const idx = Array.from(bg.index!.array as ArrayLike<number>);
+      idx.splice(a.x0 < 0 ? 6 : 0, 6); // BoxGeometry faces: +x, -x, +y, -y, +z, -z
+      bg.setIndex(idx);
+      lin.push(prep(bg.translate((a.x0 + a.x1) / 2, a.y0 + h / 2, (a.z0 + a.z1) / 2), '#5d6064'));
+    }
     const ex = a.x0 < 0 ? a.x1 : a.x0, nx = a.x0 < 0 ? 1 : -1;
     lin.push(box(0.04, 0.012, a.z1 - a.z0 - 0.02, ex + nx * 0.02, a.y1 + 0.006, (a.z0 + a.z1) / 2, S.sawtooth ? ALU : NOSING));
     if (S.sawtooth) dec.push(...tape(a.z1 - a.z0 - 0.04, 0.045, ex + nx * 0.004, a.y1 - 0.03, (a.z0 + a.z1) / 2, nx, 0));

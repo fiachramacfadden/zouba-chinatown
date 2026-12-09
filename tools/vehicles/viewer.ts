@@ -130,7 +130,7 @@ const fw = built.wheels.find((w) => w.userData.front && w.position.x < 0) ?? bui
 const camera = new THREE.PerspectiveCamera(32, W / H, 0.05, 300);
 const tgt = new THREE.Vector3(0, ht * 0.45, 0);
 const fit = (w: number, h: number) => Math.max(w / (2 * Math.tan(THREE.MathUtils.degToRad(16)) * (W / H)), h / (2 * Math.tan(THREE.MathUtils.degToRad(16)))) * 1.12;
-const dist = fit(hl * 2 * 0.6 + hw * 2 * 0.82, ht * 1.1);
+const dist = fit(hl * 2 * 0.6 + hw * 2 * 0.82, ht * 1.1) + hl * 0.75;
 const CAMS: Record<string, () => void> = {
   front34: () => { camera.position.set(-dist * 0.55, ht * 0.62, dist * 0.78); },
   rear34: () => { camera.position.set(dist * 0.55, ht * 0.62, -dist * 0.78); },
@@ -140,7 +140,7 @@ const CAMS: Record<string, () => void> = {
   wheel: () => { camera.fov = 28; camera.position.set(fw.position.x - 1.9, fw.position.y + 0.35, fw.position.z + 1.0); tgt.copy(fw.position); },
   interior: () => {
     camera.fov = 62;
-    if (isBus) { camera.position.set(0.35, seat.y + 0.95, seat.z - 1.6); tgt.set(seat.x * 0.6, seat.y + 0.35, seat.z + 1.2); }
+    if (isBus) { camera.position.set(0.62, seat.y + 0.8, seat.z - 0.25); tgt.set(seat.x, seat.y + 0.28, seat.z + 0.42); }
     else { camera.position.set(0.3, head.y + 0.02, head.z - 0.55); tgt.set(seat.x * 0.7, head.y - 0.32, head.z + 0.9); }
   },
 };
@@ -209,6 +209,21 @@ async function env() {
     meshes++;
     for (const mat of Array.isArray(m.material) ? m.material : [m.material]) for (const v of Object.values(mat)) if (v && (v as THREE.Texture).isTexture) tex.add(v as THREE.Texture);
   });
+  if (q.get('dump')) {
+    const rows: Record<string, number> = {};
+    group.traverse((o) => {
+      const m = o as THREE.Mesh & { isInstancedMesh?: boolean; count?: number };
+      if (!m.isMesh || !m.geometry) return;
+      let vis = true;
+      for (let p: THREE.Object3D | null = m; p; p = p.parent) if (!p.visible) vis = false;
+      if (!vis) return;
+      const g = m.geometry;
+      const n = ((g.index ? g.index.count : g.getAttribute('position').count) / 3) * (m.isInstancedMesh ? m.count ?? 1 : 1);
+      const k = m.name || (m.userData.front !== undefined ? 'wheel' : 'mesh');
+      rows[k] = (rows[k] ?? 0) + Math.round(n);
+    });
+    (window as unknown as Record<string, unknown>).__dump = rows;
+  }
   let texBytes = 0;
   for (const t of tex) { const im = t.image as { width?: number; height?: number } | undefined; if (im?.width && im.height) texBytes += im.width * im.height * 4 * (t.generateMipmaps ? 1.33 : 1); }
   (window as unknown as Record<string, unknown>).__stats = { v: V, lod: LOD, tris: Math.round(tris), draws: meshes, calls: renderer.info.render.calls, textures: tex.size, texMB: +(texBytes / 1048576).toFixed(1), size: [size.x, size.y, size.z].map((n) => +n.toFixed(2)), errs };
