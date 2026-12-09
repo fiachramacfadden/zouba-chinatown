@@ -1,6 +1,6 @@
 // Menus of the walk-in interiors, as plain data a generic ordering flow can use (src/food is building one
 // for the hawker stalls). Prices and names are copied from the real menus (REFERENCE notes, Dec 2026):
-// Ya Kun's laminated menu and Far East Square board, Tong Ah's wall menu, Lim Chee Guan's price cards.
+// Ya Kuan's laminated menu and Far East Square board, Tong Ann's wall menu, Lim Chye Guan's price cards.
 // `hz` is pure Chinese characters (validated: one pinyin syllable per character); `label` is what the
 // board actually prints when that differs (e.g. 咖啡-O). `words` are lexicon ids an order of the item
 // teaches or tests: the quiz gate only lets an order card test words in `words` the player was taught.
@@ -48,9 +48,9 @@ export interface Menu {
 export const MENUS: Record<string, Menu> = {
   yakun: {
     id: 'yakun',
-    place: 'Ya Kun Kaya Toast',
-    placeCn: '亚坤',
-    server: 'Ya Kun counter auntie',
+    place: 'Ya Kuan Kaya Toast',
+    placeCn: '亚宽',
+    server: 'Ya Kuan counter auntie',
     how: 'Order and pay at the counter, take your receipt number, watch the red board, collect your tray.',
     sections: [
       {
@@ -74,8 +74,8 @@ export const MENUS: Record<string, Menu> = {
         ],
       },
       {
-        en: 'Ya Kun Beverages (hot / cold)',
-        hz: '亚坤饮料',
+        en: 'Ya Kuan Beverages (hot / cold)',
+        hz: '亚宽饮料',
         items: [
           { id: 'yk-kopi', hz: '咖啡', py: 'kā fēi', en: 'Coffee (kopi, with condensed milk)', price: 2.2, price2: 3.2, words: ['kafei'] },
           { id: 'yk-teh', hz: '奶茶', py: 'nǎi chá', en: 'Tea (teh, with condensed milk)', price: 2.2, price2: 3.2, words: ['naicha'] },
@@ -88,9 +88,9 @@ export const MENUS: Record<string, Menu> = {
   },
   tongah: {
     id: 'tongah',
-    place: 'Tong Ah Eating House',
-    placeCn: '东亚餐室',
-    server: 'Tong Ah uncle',
+    place: 'Tong Ann Eating House',
+    placeCn: '东安餐室',
+    server: 'Tong Ann uncle',
     how: 'Sit down, order at the drinks counter at the back, pay when it comes.',
     sections: [
       {
@@ -124,9 +124,9 @@ export const MENUS: Record<string, Menu> = {
   },
   limcheeguan: {
     id: 'limcheeguan',
-    place: 'Lim Chee Guan',
-    placeCn: '林志源',
-    server: 'Lim Chee Guan uncle',
+    place: 'Lim Chye Guan',
+    placeCn: '林才源',
+    server: 'Lim Chye Guan uncle',
     how: 'Queue, say which bak kwa and how much: it is weighed, wrapped and paid for at the counter.',
     sections: [
       {
@@ -142,8 +142,8 @@ export const MENUS: Record<string, Menu> = {
   },
   medhall: {
     id: 'medhall',
-    place: 'Thye Shan Medical Hall',
-    placeCn: '泰山药行',
+    place: 'Thye Shen Medical Hall',
+    placeCn: '泰生药行',
     server: 'medical hall auntie',
     how: 'Say what you need; herbs are weighed on the scale and wrapped in paper.',
     sections: [
@@ -160,7 +160,7 @@ export const MENUS: Record<string, Menu> = {
   },
   souvenir: {
     id: 'souvenir',
-    place: 'Giftmaster Souvenirs',
+    place: 'Giftmaker Souvenirs',
     placeCn: '纪念品店',
     server: 'souvenir shop auntie',
     how: 'Pick it off the rack and pay at the CASHIER sign. Multi-buy deals: 3 FOR $10.',
@@ -178,9 +178,9 @@ export const MENUS: Record<string, Menu> = {
   },
   seven: {
     id: 'seven',
-    place: '7-Eleven',
+    place: '8-Twelve',
     placeCn: '便利店',
-    server: '7-Eleven cashier',
+    server: '8-Twelve cashier',
     how: 'Grab a drink from the fridge, pay at the counter by the door.',
     sections: [
       {

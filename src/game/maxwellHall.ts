@@ -1163,8 +1163,8 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
           const aw = maxwellLocalToWorldXZ(as.lx, as.lz);
           out.hawkerStanding.push({ x: aw.x, y: F, z: aw.z, heading: MAXWELL_ROT_Y + theta, female: !hero.femaleCook, outfit: 40 + out.hawkerStanding.length, talk: true, cuisine: def.cuisine, attire: attireFor(def, !hero.femaleCook, rnd) });
           addPuffs(local, 0.1, -2.4, 1.2, 2);
-          // the queue (Tian Tian's is famously long)
-          const isTianTian = hero.cnTitle.includes('天天');
+          // the queue (the chicken rice stall's is the long one)
+          const isTianTian = hero.cnTitle.includes('天鲜');
           const qLen = isTianTian ? 8 : 2 + Math.floor(rnd() * 2);
           const qDir = lz >= 0 ? 1 : -1;
           for (let q = 0; q < qLen; q++) {

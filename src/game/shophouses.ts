@@ -774,7 +774,7 @@ export async function buildShophouseLayer(
     if (b.s !== 'shophouse' && Math.hypot(cx + 31.7, cz + 2.2) < 3) continue;
     const ring = cleanRing(b.p);
     if (ring.length < 3) continue;
-    // Ya Kun Kaya Toast (Erskine Rd) is a plain gable-ended block, built in cornerFeatures: claim the outline so nothing else builds there
+    // Ya Kuan Kaya Toast (Erskine Rd) is a plain gable-ended block, built in cornerFeatures: claim the outline so nothing else builds there
     if (Math.hypot(cx + 52.4, cz - 34.8) < 1.5) { replaced.push(ring); replacedSrc.push(b.p); colliders.push(ring); continue; }
     const area = Math.abs(ringArea(ring));
     if (area < 12) continue;

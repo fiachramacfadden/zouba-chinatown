@@ -53,7 +53,7 @@ function leadFor(s: InspectSubject) {
     case 'sign':
       return s.phraseIds[0]?.startsWith('st-') ? 'This street is' : 'This sign means';
     case 'stall': {
-      // "Tian Tian Hainanese Chicken Rice · signature dish"
+      // "Tian Xian Hainanese Chicken Rice · signature dish"
       const name = s.kicker.split(' · ').slice(1).join(' · ');
       return name ? `${name} · signature dish` : 'This stall sells';
     }

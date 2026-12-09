@@ -372,7 +372,7 @@ export default function App() {
     { id: 'nihao', hanzi: '你好', key: 'E', who: 'a local', where: () => nearestNpc()?.name ?? 'a friendly local', at: () => nearestNpc()?.p ?? null },
     { id: 'pao', hanzi: '跑', key: 'Shift', who: '', where: 'anywhere (hold Shift while walking)', at: () => null },
     { id: 'woshou', hanzi: '握手', key: 'H', who: 'anyone on the street', where: 'anyone on the street (press H)', at: () => null },
-    { id: 'jifan', hanzi: '鸡饭', key: 'E', spotId: 'stall-tiantian', who: 'Tian Tian', where: 'Maxwell Food Centre', at: () => engineRef.current?.spotXZ('stall-tiantian') ?? null },
+    { id: 'jifan', hanzi: '鸡饭', key: 'E', spotId: 'stall-tiantian', who: 'Tian Xian', where: 'Maxwell Food Centre', at: () => engineRef.current?.spotXZ('stall-tiantian') ?? null },
     { id: 'haochi', hanzi: '好吃', key: 'C', spotId: 'seat-maxwell', who: 'the hawker auntie', where: 'a Maxwell hawker table', at: () => engineRef.current?.spotXZ('seat-maxwell') ?? null },
     { id: 'xiexie', hanzi: '谢谢', key: 'E', spotId: 'npc-master-wu', needs: 'nihao', who: 'Master Wu', where: 'Buddha Tooth Relic Temple', at: () => engineRef.current?.spotXZ('npc-master-wu') ?? null },
     { id: 'duoshaoqian', hanzi: '多少钱', key: 'E', spotId: 'npc-bakkwa', needs: 'nihao', who: 'Uncle Lim', where: 'the bak kwa shop', at: () => engineRef.current?.spotXZ('npc-bakkwa') ?? null },
@@ -1161,7 +1161,7 @@ export default function App() {
         return phrasebook.missionCount(key);
       },
       served: (s, dish) => {
-        // Ordering Tian Tian's chicken rice counts as learning 鸡饭 (the old teaching card's badge).
+        // Ordering Tian Xian's chicken rice counts as learning 鸡饭 (the old teaching card's badge).
         if (s.id === 'tiantian' && (dish === 'hainanjifan' || dish === 'jifan') && progression.awardBadge('jifan')) {
           markWord('jifan', 'practiced');
           learnedRef.current('jifan');
@@ -2348,7 +2348,7 @@ export default function App() {
       // Landmarks ("Look at") are big and generic: they only prompt when nothing closer does (below).
       const generic = spot && (spot.kind === 'landmark' || spot.kind === 'prop');
       // A food counter right in front of you (any Maxwell stall, any kopitiam). A story stall spot
-      // (Tian Tian, Fu Shun, the kopi stall) is wide: the counter you actually stand at wins.
+      // (Tian Xian, Fu Sheng, the kopi stall) is wide: the counter you actually stand at wins.
       const food = nearestFood();
       const spotFood = n?.kind === 'stall' ? SPOT_FOOD[n.id] : undefined;
       if (!ctx && food && !missions.active && food.s.id !== spotFood && closer(food.d)) {
@@ -2380,7 +2380,7 @@ export default function App() {
           b.lines.push({ key: 'F', verb: has('che') ? 'Get in' : 'Learn', hanzi: '车', rest: who, onClick: open });
         } else if (n.kind === 'stall') {
           b.title = who;
-          // A word to learn here first (鸡饭 at Tian Tian) keeps its teaching card; then E orders anything on the board.
+          // A word to learn here first (鸡饭 at Tian Xian) keeps its teaching card; then E orders anything on the board.
           const fs = act ? undefined : foodById(n.id);
           if (fs) {
             b.lines.push(orderLine(fs, () => void openFoodRef.current(fs)));

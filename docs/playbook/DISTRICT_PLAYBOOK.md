@@ -169,7 +169,7 @@ Do the steps in this order: each one depends on the geometry and data of those b
 - **Sources:** NEA eating-establishment licences by address (open, dated; a unit on a building with a food
   licence is an eatery); OSM POIs (ODbL); dated photos for the street's mix and sign text; reviews, listings
   and press for facts only (opening, closing, moving dates). Sign text is a fact, not an asset.
-- **Built by:** `public/data/shopfronts.json` (1,354 units, 679 of them unnamed fillers),
+- **Built by:** `tools/shopfronts/shopfronts.json` (1,354 units, 679 of them unnamed fillers),
   `shopfrontData.ts`, `shopfrontArt.ts`; street-aware filler mixes (branch `am-world`). Each changed record
   logs its evidence and date in an `r<n>` field.
 - **Verify:** per street, the mix of front kinds against a dated photo of that street by day and after dark;

@@ -391,7 +391,7 @@ map was for a different city (tourist); "in Singapore we believe in signals" (po
 
 **Code:** `src/story/` (`missions.ts` the six chapters, `words.ts` the 62 story words merged into the lexicon, `places.ts` every story point, `rooms.ts` the two fictional rooms, `world.ts` the props, `state.ts` the refusal score). The chapters are ordinary side missions on `src/missions/runner.ts`, so the intro card teaches first, every ask goes through the quiz gate, wrong answers get an in-character reply, a hint and the answer after three tries, and speaking is optional. `scripts/test-quiz-gate.ts` §8 proves the story's rules; `tests/story_check.mjs` plays all six chapters headless.
 
-**Unlock:** chapter 1 needs 你好, 再见 and the chicken-rice order (点菜, the side mission at Tian Tian); each chapter needs the one before. Debug: `window.__prog.story(n)` or `?story=n` jumps into chapter n with the earlier ones granted.
+**Unlock:** chapter 1 needs 你好, 再见 and the chicken-rice order (点菜, the side mission at Tian Xian); each chapter needs the one before. Debug: `window.__prog.story(n)` or `?story=n` jumps into chapter n with the earlier ones granted.
 
 **How each chapter plays**
 1. **幸会** at Amoy Street Food Centre (north entrance): the fiction notice (full screen, read aloud, Enter after a few seconds), then formal greetings, the two-handed card (hold both Shift keys; one hand just gets 一只手？), your surname, your cover story, a register check with the kopi uncle, state secret #1 (kaya toast), 合作愉快.

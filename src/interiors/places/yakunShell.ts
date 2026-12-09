@@ -1,4 +1,4 @@
-// Openings the Ya Kun interior needs in the gable building's shell (cornerFeatures.ts). Constants only, so
+// Openings the Ya Kuan interior needs in the gable building's shell (cornerFeatures.ts). Constants only, so
 // cornerFeatures can import it without pulling in the interior builder.
 
 /** five-foot way depth behind the South Bridge Rd property line */

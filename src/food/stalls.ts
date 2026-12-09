@@ -34,7 +34,7 @@ export interface FoodStall {
   menu: MenuItem[];
   /** the hawker you talk to */
   owner: { female: boolean; call: string; py: string; en: string };
-  /** a hero stall with a real name (Tian Tian, Zhen Zhen...) */
+  /** a hero stall with its own invented name (Tian Xian, Zhen Zheng...) */
   real: boolean;
   /** board labels that are not dishes you can order (should be none; checked by the gate test) */
   unmapped: string[];
@@ -48,14 +48,14 @@ export const parseCents = (p: string) => {
 };
 
 const HERO_ID: Record<string, string> = {
-  天天海南鸡饭: 'tiantian',
+  天鲜海南鸡饭: 'tiantian',
   南洋传统老咖啡: 'kopi',
-  真真广东粥品: 'porridge',
-  麦士威福州蛎饼: 'oyster',
-  福顺广式烧腊面: 'roast',
-  '滨海炒福建虾面·叻沙': 'hokkien',
+  真正广东粥品: 'porridge',
+  阿威福州蛎饼: 'oyster',
+  福盛广式烧腊面: 'roast',
+  '海滨炒福建虾面·叻沙': 'hokkien',
   '兴兴鲜榨甘蔗·泰国椰子': 'sugarcane',
-  中国街传统五香虾饼: 'fritters',
+  珍珠街传统五香虾饼: 'fritters',
 };
 
 function menuOf(def: StallDef): { menu: MenuItem[]; unmapped: string[] } {

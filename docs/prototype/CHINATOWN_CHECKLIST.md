@@ -18,7 +18,7 @@ Status key:
 | L2 | Streets look European or American, not Singapore (South Bridge Rd screenshot, 7 Dec) | live | lamps, awnings and cars fixed; five-foot way on the row opposite the temple still to do; street furniture, lamps, awnings, road markings, five-foot ways, signage; checked against real photos |
 | L3 | Real hills and dips (Ann Siang Hill etc.), "super super accurate" | merged | open elevation data (am-terrain); needs Ann Siang screenshots |
 | L4 | Buildings like Pinnacle@Duxton load slowly or look grey and melted | building | tile streaming (TILES), loading speed (SLOWLINK) |
-| L5 | Shop interiors look real (merchandise, packaging, layout) | live | Lim Chee Guan still has too much bare wall |
+| L5 | Shop interiors look real (merchandise, packaging, layout) | live | Lim Chye Guan still has too much bare wall |
 | L6 | Lego-block or gimmicky props anywhere | todo | full sweep after L2 |
 
 ## Moving around
@@ -40,7 +40,7 @@ Status key:
 | # | Feedback | Status | Notes |
 |---|---|---|---|
 | P1 | Order from ANY stall, not just chicken rice | live | 70 stalls, 291 dishes |
-| P2 | Go inside places like Ya Kun Kaya Toast, and lots of buildings | live | 6 interiors; more to come |
+| P2 | Go inside places like Ya Kuan Kaya Toast, and lots of buildings | live | 6 interiors; more to come |
 
 ## Learning
 | # | Feedback | Status | Notes |

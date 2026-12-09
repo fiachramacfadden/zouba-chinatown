@@ -135,7 +135,7 @@ await session('A', async ({ ev, ok, st, has, say, answer, key, tp, shot, teachAn
 await session('B', async ({ ev, ok, has, key, tp, shot, teachAndQuiz }) => {
   await tp('stall-tiantian', 2.5);
   await key('KeyE');
-  ok((await ev(`window.__prog.say('jifan')`)).startsWith('ok'), 'Tian Tian card opens on E');
+  ok((await ev(`window.__prog.say('jifan')`)).startsWith('ok'), 'Tian Xian card opens on E');
   await W(1200);
   ok(await has('jifan'), '鸡饭 learned at the stall');
   await tp('seat-maxwell', 1);
@@ -287,7 +287,7 @@ await session('D', async ({ p, ev, ok, st, has, say, answer, key, tp, evs, shot 
   await throughLessons(true);
   ok(!!(await ev(`window.__prog.quiz()`)), 'haggle quiz'); await answer(true); await W(700);
   ok(await has('jiangjia'), '讲价 badge');
-  // Menu reading at Tian Tian.
+  // Menu reading at Tian Xian.
   await tp('stall-tiantian', 2.5); await W(300);
   b = await ev(`window.__prog.bubble()`);
   ok(b && b.lines.some((l) => l.includes('菜单')), `stall bubble offers the menu: ${JSON.stringify(b)}`);

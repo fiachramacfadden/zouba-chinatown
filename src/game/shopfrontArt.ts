@@ -170,12 +170,12 @@ const SMITH_FNB: { kind: string; cn: string; en: string; bg: string; fg: string;
   { kind: 'eatery', cn: '顺发面家', en: 'SOON FATT NOODLE HOUSE', bg: '#f2c230', fg: '#7a1712', lit: true },
   { kind: 'restaurant', cn: '宝华点心', en: 'PO WAH DIM SUM', bg: '#1b1b1b', fg: '#e0b34c', cnFont: 'kai', font: 'serif', lit: true },
   { kind: 'eatery', cn: '鸿运烧腊', en: 'HUNG WAN ROAST MEAT', bg: '#b3201b', fg: '#ffffff', lit: true },
-  { kind: 'eating house', cn: '老街肉骨茶', en: 'OLD STREET BAK KUT TEH', bg: '#2d2a26', fg: '#f1e3c2', cnFont: 'kai', lit: true },
+  { kind: 'eating house', cn: '老巷肉骨茶', en: 'OLD LANE BAK KUT TEH', bg: '#2d2a26', fg: '#f1e3c2', cnFont: 'kai', lit: true },
   { kind: 'eatery', cn: '新月糖水', en: 'SUN YUET DESSERTS', bg: '#fbe9ee', fg: '#9c2747', lit: true },
   { kind: 'restaurant', cn: '海港小厨', en: 'HOI KONG ZI CHAR', bg: '#123e6b', fg: '#ffffff', lit: true },
   { kind: 'eatery', cn: '来来火锅', en: 'LOI LOI STEAMBOAT', bg: '#d71920', fg: '#ffe680', lit: true },
   { kind: 'restaurant', cn: '粤味轩', en: 'YUET MEI HIN CANTONESE', bg: '#241b12', fg: '#d9b25a', cnFont: 'kai', font: 'serif', lit: true },
-  { kind: 'eatery', cn: '亚坤沙爹', en: 'AH KUN SATAY', bg: '#f4efe4', fg: '#2a6e2a', lit: true },
+  { kind: 'eatery', cn: '亚成沙爹', en: 'AH SENG SATAY', bg: '#f4efe4', fg: '#2a6e2a', lit: true },
   { kind: 'cafe', cn: '南洋茶室', en: 'NANYANG TEA ROOM', bg: '#e9e1cf', fg: '#3b3a36', font: 'serif', lit: false },
   { kind: 'association', cn: '新声曲艺社', en: '', bg: '#121110', fg: '#d4af37', cnFont: 'kai' },
 ];
@@ -414,18 +414,18 @@ function paintSign(ctx: CanvasRenderingContext2D, x: number, y: number, W: numbe
     ctx.fillText(text, tx, ty);
   };
   if (e.layout === 'mart') {
-    // generic convenience store: white lightbox, green/orange/red stripes, no real logo
+    // generic convenience store: white lightbox with two plain blue rules, no chain's stripes or logo
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(x, y, W, H);
-    const stripes = ['#f28c28', '#14823c', '#d9262c'];
+    const stripes = ['#1b5e9e', '#1b5e9e'];
     stripes.forEach((c, i) => {
       ctx.fillStyle = c;
-      ctx.fillRect(x, y + H - 34 + i * 11, W, 9);
+      ctx.fillRect(x, y + H - 28 + i * 14, W, 8);
     });
-    ctx.fillStyle = '#14823c';
+    ctx.fillStyle = '#1b5e9e';
     fit(ctx, '24hr', 200, 74, EN_ROUND, '900');
     ctx.fillText('24hr', x + 170, cy - 14);
-    ctx.fillStyle = '#f28c28';
+    ctx.fillStyle = '#2b2b2b';
     fit(ctx, 'MART', 300, 70, EN_ROUND, '900');
     ctx.fillText('MART', x + 420, cy - 14);
     ctx.fillStyle = '#333';

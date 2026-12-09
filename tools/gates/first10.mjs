@@ -125,7 +125,7 @@ await step('maxwell', async () => {
   ok(bub && /鸡饭|Order/.test(bub.lines[0]), `stall prompt: ${bub?.lines?.[0]}`);
   await shot('04-stall');
   await p.keyboard.press('KeyE'); await W(900);
-  ok((await ev(`window.__prog.say('jifan')`)).startsWith('ok'), 'E at Tian Tian opens the order card');
+  ok((await ev(`window.__prog.say('jifan')`)).startsWith('ok'), 'E at Tian Xian opens the order card');
   await W(1500);
   const t = await ev(`window.__learn.target()`);
   if (t) { await p.keyboard.press('KeyQ'); await W(700); ok(!!(await ev(`window.__learn.card()`)), `Q opens the inspect card (${t.hz})`); await shot('05-inspect'); await p.keyboard.press('KeyQ'); await W(300); }
