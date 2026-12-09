@@ -36,6 +36,25 @@ looked at, and nothing on the sheets claims a comparison with them.
 - "The Light Between Us" portraits of older residents (Roots): https://www.roots.gov.sg/han/neighborhoods/clementi/han-resources-folder/the-light-between-us-clementi
 - Singapore's changing wet markets, with photographs (BiblioAsia, 2022): https://biblioasia.nlb.gov.sg/vol-18/issue-1/apr-to-jun-2022/singapore-changing-wet-markets
 
+## Third pass (2026-12-09): what was measured, and the portrait that is still missing
+
+The build machine still cannot open Wikimedia Commons, upload.wikimedia.org, Flickr, Openverse or any other
+image host (the network policy refuses them), so **no close, dated portrait of an older Singaporean or
+Southeast Asian Chinese woman was found or viewed in this pass**, and none is logged as used. The closest
+people that could be opened are in the look-only checkout:
+
+| Used for | File in `refs-lookonly` | Commons file | Taken | Licence | Author |
+|---|---|---|---|---|---|
+| Faces at 5 to 8 m under the midday sun: where the light falls (hair, forehead, nose, cheek tops), how dark and what colour the shade under brow and jaw is; measured tones (sunlit paving 168, 167, 162; shaded paving 168, 161, 157; shaded face skin 97, 63, 60 and 93, 60, 52; sky 234, 249, 252) | `set7/street/Pagoda_Street,_Singapore,_2025_(02).jpg` | https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(02).jpg | 2025-02-24 11:46 | CC BY-SA 4.0 | Bah |
+| Older women at a hawker centre, hair mass and grey at 4 to 10 m | `set3/hawker_maxwell/*` | see `set3/REFS.md` | 2024 | CC BY-SA 4.0 | Bahnfrend |
+
+A crop of the first is shown on the in-scene sheet beside the render, with its credit. It is not a portrait:
+faces in it are about 60 px high.
+
+**To close this**: someone with a browser should search Commons for a portrait of an older Singaporean or Southeast
+Asian Chinese woman (CC BY or CC BY-SA, dated, face at least 800 px; no category was checked from here), add it to `refs-lookonly`
+with its page, date, licence and author, and the face sheet should be re-shot beside it at the same framing.
+
 ## What is missing
 
 No close portrait (face at 40 cm) of a Singaporean woman of this age could be viewed. The skin, eye and hair

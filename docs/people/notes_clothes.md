@@ -94,4 +94,9 @@ shorts are the slacks cut at the knee; a skirt can start from the `helper-skirt`
 
 ## Known shortfalls
 
-See the sheet's list. The main one: the drape is solved once and skinned, so folds do not re-form in motion.
+See the sheet's list. The drape is still solved once and skinned. At run time (third pass) the free ends swing
+on springs and the slacks crease at knee and hip by pose (`clothMotion` in `heroClothes.ts`), and the hands are
+kept out of the trouser cloth (`handsClear`); the body of the blouse does not re-drape, sleeves do not crease at
+the shoulder, and cloth does not collide with the bag. The trouser hem strip had about 280 vertices placed by a
+wrong pattern lookup at the inseam (teeth at the ankle when the foot flexed): they are now brought back onto
+the cloth at build time, and the strip takes its weights from the cloth.

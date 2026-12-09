@@ -392,3 +392,5 @@ Used only for the English lettering of the street-name signs. The choice and the
 | Eyes, skin, hair, clothes, accessories, all textures | Own code | Owned by the game | none |
 
 No scan and no photograph of a person is used. Reference photographs (links only): `docs/people/REFS.md`.
+
+Third pass, 2026-12-09: MPFB2 re-fetched at the same commit (3dd4b202ab5c2f1ac47e391d89302e0258ca3803). Looked at, look-only, for light and tone on skin and hair (nothing copied, traced or turned into a texture): "Pagoda Street, Singapore, 2025 (02)", https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(02).jpg, taken 2025-02-24, CC BY-SA 4.0, author Bah; a crop appears on the review sheet `docs/people/shots/hero/hero_inscene.jpg` with this credit. A close portrait reference was asked for and could NOT be fetched (image hosts are blocked on the build machine); none is used.

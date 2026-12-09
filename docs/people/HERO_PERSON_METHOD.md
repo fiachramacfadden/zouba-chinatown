@@ -60,7 +60,18 @@ means clothes, props and the body bake again.
   strength in the character file (`SCULPT`), 0 to 1, so a younger or older person is the same code.
 * **Landmarks** (`landmarks.py`). Canthi, lid margins, lip line, nose tip and wings, nasion, glabella, chin,
   brows, ears, hairline are read off the mesh by topology and geometry. The sculpt, the skin bake, the hair and
-  the glasses all place themselves from these, so they follow any face.
+  the glasses all place themselves from these, so they follow any face. **Print them and check them against
+  the face before trusting anything built on them**: the nose wing was once taken as the widest vertex in a
+  search box and landed 12 mm out on the cheek, so every fold that starts at the wing was placed too wide and
+  the face read as a mask for two passes. It is now found where the surface falls away fastest from the wing.
+* **Forms a face has that sliders do not give** (third pass, all in `sculpt.py`, each with a strength): the
+  alar crease and the wing swelling inside it; the philtrum's two columns and gutter; the upper lip's rolled
+  edge and bow, its tubercle, the lower lip's two lobes, the hollow over the chin; the chin's pad; and five
+  definite skews (the nose leans, one mouth corner and one brow sit lower, the jaw is fuller on one side, one
+  cheek has dropped further), chosen by the seed, on top of the slow millimetre drift. Narrow forms are laid on
+  the surface before they are measured (`_curve(..., snap=True)`).
+* **Resting face.** A held smile shape reads as a smirk. The resting face is the neutral mouth, lips just
+  closed, lids a little relaxed; warmth comes from the eyes and the life code.
 * **Levels.** The hero head is the base subdivided twice (131,200 triangles), the body once; the near level is one
   subdivision lower. The head's edge is put exactly on the body's coarser edge, takes the body's bone weights
   there, and no expression reaches it: the neck is watertight in every pose.
@@ -83,6 +94,15 @@ of position.
   nose and ears, thread veins, the blue of thin skin under the eye, lips, a darker scalp peppered with follicles
   under the hair. The body adds sun on the outer arms and backs of the hands, pale palms and soles, veins on the
   hands and feet, knuckles, nails. The body bake is matched to the head's colour at the neck.
+* **Pigment swings are compressed** about the tone (power 0.55 in linear light). Uncompressed, cheeks and
+  patches came out a saturated orange. The check is a number: in the dated Pagoda St photograph (2025-02-24)
+  shaded skin keeps about 0.4 of its red in blue; the first bakes kept 0.1.
+* **Moles are placed by rule and painted as pigment**, not as more of the skin's melanin (which is orange):
+  outer cheek, beside the chin, the jaw in front of the ear, one pale flat mark at the temple; never mirrored,
+  never on a fold line. `SKIN['moles']` in the character file overrides the draw.
+* **Lines branch and vary.** A third of the fine lines fork at 30 to 60 degrees; depth varies along a line and
+  from line to line by a factor of several; forehead rows tilt, sag and step. Cheek pores are stretched down
+  and outward with age; the chin is pebbled.
 * **Relief** goes into the normal map: named creases as curves on the surface (nasolabial, marionette, crow's
   feet, lid creases, forehead rows, glabella, neck rings); fine lines grown as thousands of short strokes along
   each region's own direction (across the forehead, round the eye, radially from the mouth, round the limbs,
@@ -92,7 +112,9 @@ of position.
   G roughness and A specular level are per zone (oilier T-zone, drier neck, wet lips, cavities dulled).
 * **Shader** (`heroSkin.ts`, a patched MeshPhysicalMaterial, one pass, four textures of its own):
   diffuse light taken with softened normals, red softest; wrap past the terminator with the wrapped part tinted;
-  red shadow edges; light through thin parts from behind; two specular lobes; the micro-relief (furrows a third
+  red shadow edges; light through thin parts from behind; two specular lobes; the wrap width follows how
+  tightly the surface turns (screen-space curvature: wide on a nose or ear, narrow on a cheek), and is shut
+  off where the form as a whole faces away from the light; sky and bounce light come back a little redder; the micro-relief (furrows a third
   of a millimetre apart) as a tiling normal map laid over the body in its rest pose by three projections, so it
   has true scale everywhere; roughness raised where relief is finer than the pixel; sheen for the vellus rim.
 
@@ -112,21 +134,36 @@ of position.
 
 ## 4. Hair
 
-* `build_hair.py` scatters roots over the scalp (thinner at the hairline, which wavers), and grows each lock as
-  a ribbon that leaves the head along the scalp, lifts, and winds round a guide that creeps along the combing
-  direction away from the crown: a perm, where the curl takes up most of the length. Curl radius, pitch, length,
-  lift, lock width, fringe and grey share are knobs (`HAIR` in the character file); straight, wavy and long hair
-  are the same code with a large pitch and no winding.
-* A close cap (the scalp's own triangles pushed out a few millimetres) carries the same hair solid, fading to
-  nothing at the hairline, so the scalp shows only faintly between locks.
-* The atlas has four lock variants of about forty hairs each. The shader takes the fibre direction from the
-  atlas itself (so it follows curls and skinning), gives two shifted highlights, shades the mass as a volume,
-  darkens roots and inner layers, turns a share of the strands grey (more at the temples and roots), and uses
-  hashed alpha so nothing needs sorting.
+Short permed hair fails in a particular way: identical coils standing off the head read as a scouring pad.
+What a head of set curls has instead, and what `build_hair.py` now grows:
+
+| Layer | Count (hero / near) | What it is for |
+| --- | --- | --- |
+| locks | 2,400 / 720, two crossed ribbons each at the hero level | The mass. Curl radius, pitch, handedness and flatness vary by lock and by region (rollers differ; the back has been slept on); a third are waves lying on the head; the curl opens toward the tip; the fringe is swept to one side |
+| flyaways | 240 / 72 single hairs | Hairs that leave an outer lock and arc away |
+| frizz | 1,100 / 330 short kinked hairs | The halo against a light |
+| baby hairs | 950 / 285 | The whole hairline (forehead, temples, in front of the ear, nape) as hairs, so the edge is not the edge of a shape |
+| cap | the scalp's triangles pushed out | Solid hair under the locks, fading raggedly to nothing at the hairline |
+| brows | about 300 hairs a side | Real hairs on the brow, riding the face's expression shapes (in the body file) |
+| fuzz | 9,000, hero level only | Pale fine hairs on cheeks, lip and jaw: seen only against a light, blended (never written to depth) |
+
+* **Exposure.** Every card vertex stores how exposed it is (within a patch of the head, the share of hair
+  lying further out). The shader darkens buried hair: that is the shadow of hair on hair, with no shadow map.
+* **Grey reads when it is laid by lock**: streaks of whole locks at the temples and front hairline, a sprinkle
+  elsewhere, and a regrowth band next to the scalp. Grey strand by strand is invisible at 2 m.
+* **Atlas**: 2048 x 1024, eight strips (three lock variants, a wispy lock, the cap, one hair, a few hairs).
+  Single hairs twist along their length so they never present only their edge.
+* **Shader**: fibre direction from the atlas, two shifted highlights (kept dull: set hair is not glossy),
+  volume shading, exposure, light from behind coming through the outer hairs, hashed alpha.
+* Straight, wavy and long hair are the same code with a large pitch and no winding.
 
 ## 5. Clothes and things
 
-See `notes_clothes.md` and `notes_props.md`. In short: garments are cut from the base mesh's body-suit helper
+See `notes_clothes.md` and `notes_props.md`. Cloth moves at run time in two cheap ways (`heroClothes.ts`):
+free ends (blouse hem, sleeve ends, trouser hems) hang from five damped springs, each vertex weighted by how
+free it is; and the slacks crease behind a bending knee and across a lifting hip by a displacement laid over
+the bind pose, scaled by the joint's angle. Hands are kept out of the trouser cloth by turning the upper arm
+outward by just enough. No extra draws or textures. In short, for the build: garments are cut from the base mesh's body-suit helper
 (which follows every body), given a loose rest shape, draped over the body by a position-based solver in C, and
 skinned to the same bones; hems, plackets, collars and buttons are strips sewn onto the draped surface; prints
 and weaves are painted by code. The same code cuts a shirt, a dress, shorts or a uniform from different cut lines.
@@ -144,19 +181,24 @@ planted foot wanders 65 mm per stance; with the foot lock it is 2 mm, at 1.00 m/
 Same body, same clothes, same bag at every level: only detail changes. Numbers are for the auntie with everything
 on; texture megabytes are uncompressed on the GPU with mip maps (the files on disk are WebP and far smaller).
 
-| Level | For | Triangles | Draws | Own textures | GPU textures | Files to fetch |
+| Level | For | Triangles | Draws | Own textures | GPU textures | Geometry on the GPU |
 | --- | --- | --- | --- | --- | --- | --- |
-| 0 hero | conversation, photo mode | 613,720 | 40 | 22 | 300 MB | 49 MB |
-| 1 near | within about 6 m | 148,251 | 40 | 22 | 100 MB | about 12 MB |
-| 2 crowd | to about 25 m | 46,027 | 35 | 18 | 66 MB | none of its own (made from the near level at load) |
-| 3 far | beyond | 2 | 1 | 1 | 5 MB | 0.4 MB |
+| 0 hero | conversation, photo mode | 767,432 | 34 | 22 | 305 MB | 107 MB |
+| 1 near | within about 6 m | 176,818 | 33 | 22 | 106 MB | 21 MB |
+| 2 crowd | to about 25 m | 57,810 | 28 | 18 | 71 MB | 3 MB (made from the near level at load) |
+| 3 far | beyond | 2 | 1 | 1 | 5 MB | 0 |
+
+Measured in the workshop on 2026-12-09 after the third pass (`out/hero/lods/stats.json`). The third pass made
+the hero level heavier: hair went from 127,716 to 203,128 triangles (crossed ribbons and single hairs), and
+brows and fuzz added 60,840. These are a named character's numbers, far over what a crowd body may cost: the
+budgets a crowd can afford are in "Adopting this for the crowd bodies" below.
 
 * The hero level loads only when asked for (`loadHero({ lod: 0 })`): a conversation or photo mode. It is not
   part of any streaming set. On the game's budgets (low 1.2 GB, medium 2.5 GB, high 4 GB) one hero-level person
   fits the high tier with room; the medium tier should cap named people at the near level and the low tier at
   the crowd level. Two hero-level people at once (a two-shot) is the practical ceiling on high.
 * No material has more than 4 textures of its own (the limit given is 5).
-* What is not done: the crowd level is welded at load time, not authored, and at about 46,027 triangles in 35 draws is
+* What is not done: the crowd level is welded at load time, not authored, and at about 57,810 triangles in 28 draws is
   several times a crowd body; it has no expression shapes (the resting face is baked in). The far card is lit
   once, by a neutral top light, and tinted by the game for time of day; it does not walk.
 
@@ -221,11 +263,69 @@ numbers. The plan:
 5. **Variety checks**: a contact sheet of all sixty at 3 m and at 15 m beside the street photographs, looked at
    for repeats, for anything that reads as a caricature, and for whether the mix looks like the street.
 
+## Putting a person in the real street
+
+`window.__zbHero.place({ name, x, z, heading, lod, clip })` (`heroDev.ts`) stands a hero in the live game; nothing
+loads until it is called. `tools/people/ingame.mjs` photographs her there with the game's own sun, shadow box,
+sky-visibility field, light volumes, occlusion and grade. Lessons from the first frames:
+
+* A material that replaces three.js lighting chunks must take them from `THREE.ShaderChunk` at compile time:
+  the game appends its world occlusion and light volumes to those chunks, and she then receives them free.
+* The game's shadow map is too coarse to shade a face from its own head, so anything that lets light creep
+  round a form must be shut off by the form's own facing, not by the shadow map.
+* Hashed-alpha hairs write depth; the occlusion pass rings each in black. Sparse fine hair is blended instead.
+* Judge tone by numbers against a dated photograph of the same street: sunlit paving, shaded paving, shaded
+  skin (R, G, B and the blue-to-red ratio).
+
+## Adopting this for the crowd bodies (branch `am-crowds`)
+
+The crowd draws 40 / 120 / 250 full bodies by tier (low / medium / high) out to 45 / 65 / 110 m, so a crowd
+body must cost what a Rocketbox body costs. Two levels are specified here. **Status: specification with
+measured parts; neither level has been built for a second person or run in the crowd.**
+
+### Near level (inside about 6 m; at most 6 on low, 12 on medium and high)
+
+| | Budget | What carries over from the hero |
+| --- | --- | --- |
+| Triangles | 60,000 (the hero's near level is about 150,000: cloth must drop to 20,000, hair to 15,000) | Face forms in geometry at one subdivision; brow hairs (2,500 triangles); lashes |
+| Draws | 12 | head, body, eyes x2, mouth, hair, brows, 3 cloth, shoes, one carried thing |
+| Textures | 30 MB on the GPU: head 1024 x 2048 albedo + normal, 512 x 1024 packed; body and cloth at 1024 | Skin shader as it is (one pass, 4 textures of its own) |
+| Per frame | 5 springs, 4 joint angles, hands-clear, blink and gaze | `clothMotion`, `handsClear`, `HeroLife` |
+
+### Crowd level (6 m to the tier's people distance)
+
+| | Budget | How |
+| --- | --- | --- |
+| Triangles | 12,000 | Authored by decimating the near level offline to targets per part (head 2,500, body 3,500, cloth 4,000, hair 2,000), not welded at load |
+| Draws | 3 (skin, cloth, hair) | One 1024 albedo and one 512 normal per draw, baked from the near level in the workshop (render to texture); about 7 MB a person |
+| Face | resting face baked in, no shapes | Blink by a lid texture swap is enough beyond 6 m |
+| Skin | standard material plus two terms | Wrap by a per-vertex curvature baked at build time (no screen derivatives), and the redder return of sky light |
+| Hair | cap plus 150 wide ribbons plus 60 outer single hairs | Keep the exposure attribute and grey by lock: the silhouette and the streaks are what read at 10 m |
+| Cloth | the five springs, no folds | Free weights baked per vertex |
+
+### What the existing Rocketbox crowd bodies can take without being rebuilt
+
+1. **Tone by measurement**: compress the swings of their skin textures about the mean and check shaded skin
+   against the Pagoda St numbers (one script over their atlases).
+2. **Hair**: run `build_hair.grow` over their scalp (it needs a head mesh, a hairline and a crown), and draw
+   their existing hair shell as the cap. Flyaways, frizz and hairline hairs alone remove the helmet outline.
+3. **Cloth sway**: `clothMotion` needs only bind positions, skin weights and the garment's cut lines (hem
+   height, sleeve axis and length). Their clothes are part of the body mesh, so the free weight comes from
+   height above each hem and the springs work unchanged.
+4. **Hands clear of the leg**: `handsClear` works on any body with these bone names.
+5. **Brows as hairs** where a face is seen inside 3 m.
+
+Order of work: one Rocketbox body through steps 1 to 4 with a sheet beside the dated street photograph, then
+the batch script, then the memory and frame gates with 12 near and the tier's cap of crowd bodies.
+
 ## Honest state
 
-The bar is a photograph that cannot be told from the render. She is not there. The sheets list what differs, worst
-first; the short version: the face is a believable older woman at 1.5 m and falls apart as a photograph at 40 cm
-(shape still too smooth and regular, lips and nose simplified, brows and lashes too tidy, no fine facial hair,
-skin lit without true subsurface scattering); the hair reads as curls but each lock is visibly a ribbon; cloth
-does not move; and no close portrait of a real woman of her age could be opened on the build machine to judge
-against, so the judgement is against street photographs and general knowledge of skin.
+The bar is a photograph that cannot be told from the render. She is not there; the sheets give a score out of
+10 for each part and list what differs, worst first. After the third pass: the face is an older woman with a
+real nose, mouth and folds, real brow hairs and believable tone, and still reads as a render at 40 cm (skin
+too even and too clean, lids and lips simplified, no true subsurface scattering, eyes a little glassy); the
+hair reads as set, greying hair with a soft edge, and close up the ribbons still show; cloth moves at its
+edges but does not re-drape; she has stood in the real Pagoda St under the game's light, where the street
+around her is far cruder than she is. **No close portrait of a real woman of her age could be opened on the
+build machine** (image hosts are blocked there), so the face has still not been judged side by side with one;
+the judgement is against dated street photographs at 5 to 8 m and against measured tones.

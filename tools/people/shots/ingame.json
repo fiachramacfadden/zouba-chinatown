@@ -11,20 +11,20 @@
  },
  "pagoda_full": {
   "cam": {
-   "x": 30,
-   "z": 272.4,
+   "x": -10,
+   "z": 249.3,
    "h": 1.5,
-   "hdg": 120,
+   "hdg": -60,
    "pitch": -2,
    "fov": 42
   },
   "hero": {
-   "ahead": 4.2,
-   "side": 0.3,
-   "face": -25,
+   "ahead": 4.6,
+   "side": 0.4,
+   "face": 25,
    "clip": "walk",
    "t": 0.3,
-   "lod": 0
+   "lod": 1
   }
  },
  "pagoda_talk": {
@@ -45,41 +45,6 @@
    "look": "camera"
   }
  },
- "pagoda_face": {
-  "cam": {
-   "x": 30,
-   "z": 272.4,
-   "h": 1.46,
-   "hdg": 120,
-   "pitch": 0,
-   "fov": 24
-  },
-  "hero": {
-   "ahead": 0.62,
-   "side": 0.0,
-   "face": 18,
-   "clip": "idle",
-   "lod": 0,
-   "look": "camera"
-  }
- },
- "pagoda_shade": {
-  "cam": {
-   "x": -10,
-   "z": 249.3,
-   "h": 1.47,
-   "hdg": -60,
-   "pitch": -1,
-   "fov": 30
-  },
-  "hero": {
-   "ahead": 1.6,
-   "side": 0.0,
-   "face": -150,
-   "clip": "idle",
-   "lod": 0
-  }
- },
  "maxwell_full": {
   "cam": {
    "x": -35.4,
@@ -94,7 +59,7 @@
    "side": -0.2,
    "face": 20,
    "clip": "idle",
-   "lod": 0
+   "lod": 1
   }
  },
  "maxwell_talk": {
@@ -110,6 +75,24 @@
    "ahead": 1.6,
    "side": 0.0,
    "face": 10,
+   "clip": "idle",
+   "lod": 1,
+   "look": "camera"
+  }
+ },
+ "pagoda_sun": {
+  "cam": {
+   "x": -10,
+   "z": 249.3,
+   "h": 1.47,
+   "hdg": -60,
+   "pitch": -1,
+   "fov": 30
+  },
+  "hero": {
+   "ahead": 1.6,
+   "side": 0.0,
+   "face": 12,
    "clip": "idle",
    "lod": 0,
    "look": "camera"
