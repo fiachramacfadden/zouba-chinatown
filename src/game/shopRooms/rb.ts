@@ -5,6 +5,7 @@
 //   flat    one vertex-coloured mesh of the main layer            (the simplified room past the detail range)
 // Vertex colours carry a tint and a baked ambient occlusion for the room box (corners, floor edges, depth).
 import * as THREE from 'three';
+import { discardGeometry } from '../gpuMemory';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { aoAt, material, type AOField, type AtlasRegion, type MatSpec, type RoomAtlas } from '../../interiors/kit';
 import { lathe as smoothLathe } from '../hawker/propGeo';
@@ -61,6 +62,36 @@ function flatMaterial() {
     flatMat.name = 'shoproom:flat';
   }
   return flatMat;
+}
+
+/**
+ * A merged room mesh in smaller vertex formats: normals as normalised 16-bit integers (6 bytes for 12)
+ * and vertex colours as normalised 16-bit (6 for 12). Positions and UVs stay floats. A third less
+ * memory for the same picture: 1/32767 on a normal and 1/65535 on a colour are far below what a
+ * display can show. Colours above 1 (none today) would keep their floats.
+ */
+/** `?roomsplain=1`: float formats and every layer kept, as before (for before/after comparisons). */
+export const ROOMS_PLAIN = typeof location !== 'undefined' && /[?&]roomsplain=1\b/.test(location.search);
+function packRoomGeometry(g: THREE.BufferGeometry) {
+  if (ROOMS_PLAIN) return g;
+  const nor = g.getAttribute('normal') as THREE.BufferAttribute | undefined;
+  if (nor && nor.array instanceof Float32Array) {
+    const a = nor.array, out = new Int16Array(a.length);
+    for (let i = 0; i < a.length; i++) out[i] = Math.round(Math.max(-1, Math.min(1, a[i])) * 32767);
+    g.setAttribute('normal', new THREE.BufferAttribute(out, 3, true));
+  }
+  const col = g.getAttribute('color') as THREE.BufferAttribute | undefined;
+  if (col && col.array instanceof Float32Array) {
+    const a = col.array;
+    let ok = true;
+    for (let i = 0; i < a.length; i++) if (!(a[i] >= 0 && a[i] <= 1)) { ok = false; break; }
+    if (ok) {
+      const out = new Uint16Array(a.length);
+      for (let i = 0; i < a.length; i++) out[i] = Math.round(a[i] * 65535);
+      g.setAttribute('color', new THREE.BufferAttribute(out, col.itemSize, true));
+    }
+  }
+  return g;
 }
 
 export class RoomBuilder {
@@ -271,6 +302,7 @@ export class RoomBuilder {
       const merged = mergeGeometries(geos, false);
       if (!merged) continue;
       merged.computeBoundingSphere();
+      packRoomGeometry(merged);
       const std = mat as THREE.MeshStandardMaterial;
       const mesh = new THREE.Mesh(merged, mat);
       const lit = std.emissiveIntensity > 0 && std.emissive && std.emissive.getHex() !== 0;
@@ -326,6 +358,7 @@ export class RoomBuilder {
       const merged = mergeGeometries(this.flatGeos, false);
       if (merged) {
         merged.computeBoundingSphere();
+        packRoomGeometry(merged);
         const mesh = new THREE.Mesh(merged, flatMaterial());
         mesh.castShadow = false;
         mesh.receiveShadow = false;
@@ -374,6 +407,6 @@ export function disposeRoomMeshes(r: RoomMeshes) {
   for (const g of [r.main, r.detail, r.flat])
     g.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (m.isMesh) m.geometry.dispose();
+      if (m.isMesh) discardGeometry(m.geometry);
     });
 }
