@@ -15,6 +15,8 @@ import { buildWallPrint, buildWalls, paintWear } from './yakunWalls';
 import { paintPrint } from './yakunPrint';
 import { paintSet } from './yakunSet';
 import { buildFurniture, RAIL } from './yakunFurniture';
+import { buildStation, KOPI, paintKopi } from './yakunStation';
+import { buildTables } from './yakunTables';
 import type { InteriorFrame, InteriorLayout, Rect } from '../registry';
 import type { InteriorDef, InteriorPerson } from '../types';
 import { ageSurface, CN_FONT, EN_FONT, fitText, type AtlasRegion, type Builder, type MatSpec, type RoomAtlas } from '../kit';
@@ -365,9 +367,11 @@ function archWall(b: Builder, mat: MatSpec, x: number, z0: number, z1: number, t
 
 function build(b: Builder, atlas: RoomAtlas, root: THREE.Group, lod: number) {
   // the room's fabric and everything rebuilt to the room standard (docs/interiors/ROOM_STANDARD.md)
-  const res = openRoom(lod, b.ao, { wear: paintWear, set: paintSet, print: paintPrint });
+  const res = openRoom(lod, b.ao, { wear: paintWear, set: (bk) => { paintSet(bk); paintKopi(bk, KOPI); }, print: paintPrint });
   buildWalls(res.kit, res.wear);
   buildFurniture(res.kit);
+  buildStation(res.kit);
+  buildTables(res.kit);
   buildWallPrint(res.kit);
   root.userData.roomStats = res.finish(root);
 
@@ -477,26 +481,6 @@ function build(b: Builder, atlas: RoomAtlas, root: THREE.Group, lod: number) {
     b.box(pillarWhite, wx, 7.5, facT(wx, 0.08), 1.5, 0.12, 0.16, FAC_RY);
   }
 
-  // ---- kitchen: back counter with toasters, kopi urns, cups; partition; the order counter and its signs
-  b.slab(kitchenWhite, 4.05, 0, IN0 + 0.15, W - WT, 0.88, 7.3);
-  b.slab(steelTop, 4.02, 0.88, IN0 + 0.12, W - WT, 0.92, 7.33);
-  for (const zz of [3.0, 4.1]) {
-    // conveyor toaster
-    b.box({ color: '#1d1d1f', roughness: 0.4, metalness: 0.5 }, 4.4, 0.92, zz, 0.45, 0.38, 0.55);
-    b.box({ color: '#ff6a1c', emissive: '#ff5a10', emissiveIntensity: 1.2, noAO: true }, 4.17, 1.05, zz, 0.01, 0.12, 0.4);
-  }
-  for (const zz of [5.3, 6.1]) {
-    b.cyl(M.steel, 4.4, 0.92, zz, 0.2, 0.2, 0.62, 18);
-    b.cyl(M.steel, 4.4, 1.54, zz, 0.12, 0.2, 0.08, 18);
-    b.box(M.black, 4.17, 1.05, zz, 0.08, 0.05, 0.05);
-  }
-  b.box(M.steel, 4.4, 0.92, 6.9, 0.45, 0.25, 0.4); // egg cooker
-  b.slab(kitchenWhite, 4.25, 1.55, IN0 + 0.15, W - WT, 1.6, 7.3); // shelf
-  for (let k = 0; k < 9; k++) b.cyl({ color: '#c97d1e', roughness: 0.3 }, 4.45, 1.6, IN0 + 0.4 + k * 0.5, 0.06, 0.06, 0.13, 12); // kaya jars
-  b.slab(kitchenWhite, 4.25, 2.0, IN0 + 0.15, W - WT, 2.6, 7.3);
-  // prep table along the window
-  b.slab(steelTop, 2.1, 0, IN0 + 0.05, 3.9, 0.9, IN0 + 0.75);
-  for (let k = 0; k < 10; k++) b.cyl({ color: '#e8e2d8', roughness: 0.15 }, 2.2 + k * 0.17, 0.9, IN0 + 0.25, 0.035, 0.035, 0.22, 10); // bottled drinks row (window)
   // menu lightbox on a bulkhead over the counter
   b.slab(kitchenWhite, 1.9, 3.15, 7.55, W, H, 8.2);
   b.panel(ATLAS_LIT, (1.95 + W - 0.15) / 2, 3.56, 8.205, W - 2.12, 0.74, 0, R.menu);
@@ -511,35 +495,11 @@ function build(b: Builder, atlas: RoomAtlas, root: THREE.Group, lod: number) {
   b.panel(ATLAS, 4.3, 2.47, 8.362, 0.56, 0.22, 0, R.pickup);
   for (const dx of [-0.25, 0.25]) b.cyl(M.black, 4.3 + dx, 2.59, 8.35, 0.003, 0.003, 0.56, 4);
 
-  // ---- tray return and tall cabinets along the party wall
-  b.slab(kitchenWhite, 4.1, 0, 8.3, W - WT, 2.5, 10.4);
-  for (const y of [0.3, 0.75, 1.2]) {
-    b.slab({ color: '#2a2622', roughness: 0.6 }, 4.12, y, 8.4, W - WT - 0.02, y + 0.36, 10.3);
-    tray(b, 4.35, y + 0.012, 9.0, Math.PI / 2);
-  }
-  b.slab(kitchenWhite, 4.1, 1.6, 8.3, W - WT, 1.65, 10.4);
+  // tray return signs
   b.panel(ATLAS, 4.095, 1.95, 10.1, 0.18, 0.26, -Math.PI / 2, R.trayCard);
   b.box(M.whitePaint, 3.9, 2.55, 9.35, 0.02, 0.24, 0.58);
   b.panel(ATLAS, 3.888, 2.67, 9.35, 0.56, 0.22, -Math.PI / 2, R.trayRet);
   b.panel(ATLAS, 3.912, 2.67, 9.35, 0.56, 0.22, Math.PI / 2, R.trayRet);
-  b.slab(kitchenWhite, 4.1, 0, 10.4, W - WT, 3.0, 11.85);
-  for (const zz of [10.88, 11.36]) b.slab({ color: '#dddcd6', roughness: 0.5 }, 4.095, 0.05, zz, 4.1, 2.95, zz + 0.006);
-
-  // ---- seating
-  TABLE_T.forEach((t) => {
-    // condiments: dark soy and white pepper
-    for (const x of [LEFT_TABLE_X - 0.18, RIGHT_TABLE_X + 0.18]) {
-      b.cyl({ color: '#2a1408', roughness: 0.15 }, x, 0.75, t - 0.45, 0.025, 0.025, 0.14, 10);
-      b.cyl({ color: '#f2f0ea', roughness: 0.3 }, x, 0.75, t - 0.36, 0.02, 0.02, 0.08, 10);
-    }
-  });
-  // a few tables mid-meal (where people sit, see people())
-  for (const [x, t] of [[LEFT_TABLE_X + 0.1, TABLE_T[0] - 0.3], [LEFT_TABLE_X + 0.1, TABLE_T[2] + 0.3], [RIGHT_TABLE_X - 0.1, TABLE_T[1] - 0.3], [RIGHT_TABLE_X - 0.1, TABLE_T[3] + 0.3]]) {
-    tray(b, x, 0.755, t, Math.PI / 2);
-    toastPlate(b, x, 0.768, t - 0.06);
-    eggBowl(b, x - 0.08, 0.768, t + 0.08);
-    cupSaucer(b, x + 0.08, 0.768, t + 0.09, null);
-  }
 
 }
 

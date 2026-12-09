@@ -152,11 +152,41 @@
    "fov": 62,
    "sunScale": 0,
    "envScale": 1
+  },
+  "station": {
+   "pos": [
+    3.05,
+    1.45,
+    6.2
+   ],
+   "target": [
+    4.45,
+    1.0,
+    6.1
+   ],
+   "fov": 58,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "grill": {
+   "pos": [
+    3.3,
+    1.4,
+    4.3
+   ],
+   "target": [
+    4.4,
+    0.95,
+    4.5
+   ],
+   "fov": 50,
+   "sunScale": 0,
+   "envScale": 1
   }
  },
  "refs": [],
  "fallsShort": [
-  "Items 3 to 6 of the brief are not rebuilt yet: the kopi station, table settings, menu boards and small objects in the AFTER frames are still the old ones."
+  "Items 5 and 6 of the brief are not rebuilt yet: the menu boards, signs and small objects in the AFTER frames are still the old ones."
  ],
  "sheetPrefix": "yakun",
  "roomShots": [
@@ -202,9 +232,21 @@
  "lodShot": "door",
  "done": [
   "1. Walls and floor: baked plaster, wall tiles, floor planks and quarry tiles (albedo, normal, roughness) under a wear map of this room; tiled dado with skirting and capping; doors, hatch, beams, duct, cable tray, sprinkler main; plates, conduit, trunking, distribution board, air-conditioner with pipe run, extinguisher, exit signs, clock, fans, cameras, frames, mat, thresholds; cracks, scuffs, stool arcs.",
-  "2. Furniture: instanced pedestal tables (laminate top on board with edge band and worn surface, steel plate, column, cast cross foot, levelling glides, a shim under one) and timber stools (eased seat worn at the edges, splayed legs, aprons, stretchers, rubber feet); counter with laminate bays, kick plate, inlaid band and stainless top; till with screen, drawer and printer, card reader, QR stand, napkin and straw dispensers, tray stacks, queue rail."
+  "2. Furniture: instanced pedestal tables (laminate top on board with edge band and worn surface, steel plate, column, cast cross foot, levelling glides, a shim under one) and timber stools (eased seat worn at the edges, splayed legs, aprons, stretchers, rubber feet); counter with laminate bays, kick plate, inlaid band and stainless top; till with screen, drawer and printer, card reader, QR stand, napkin and straw dispensers, tray stacks, queue rail.",
+  "3. The kopi station: steel benches, sink and tap, toast grill with bread on it, loaves, kaya tub and butter on ice, a two-ring burner with kettles, long-spout pots with cloth socks, tins of condensed and evaporated milk with invented labels, sugar tub, cups and saucers (instanced) on a wire rack, egg boiler and trays of eggs, chiller, cloths, a bin, wall shelf and cupboards, a glass display of kaya jars, the tray return as a real cabinet with returned trays.",
+  "4. Table settings: the kaya-toast set on its tray (toast halves with kaya and a butter slab on a square plate, two soft-boiled eggs in a saucer with soy and pepper, kopi on a saucer with a spoon), iced drinks, tissue packets, soy and pepper on every table; settings differ per seat (fresh, half eaten, left behind, a seat kept with tissues, empty). Cups, saucers, spoons, glasses, ice, straws, tissue packets and trays are the hawker-table shapes; the old cup builder is now round (32 sides, rolled rim) for the other rooms."
  ],
  "detailsFallShort": [
-  "Items 3 to 6 of the brief are not rebuilt yet: the kopi station, table settings, menu boards and small objects in the AFTER frames are still the old ones."
+  "Items 5 and 6 of the brief are not rebuilt yet: the menu boards, signs and small objects in the AFTER frames are still the old ones."
+ ],
+ "detailBig": [
+  [
+   "station",
+   "the kopi station: pots and socks, tins, cups, the egg boiler"
+  ],
+  [
+   "grill",
+   "the toast grill, bread, kaya and butter"
+  ]
  ]
 }
