@@ -832,7 +832,7 @@ export class CrowdDirector {
     }
     // the full choice of who has a body runs five times a second, or while bodies are still due
     if (this.time - this.lastPick < 0.2 && !this.stats.pending) {
-      for (const a of this.agents) if (a.body && a.dist > near + 4) this.unbind(a);
+      for (const a of this.agents) if (a.body && a.dist > near + 0.5) this.unbind(a);
       return;
     }
     this.lastPick = this.time;
