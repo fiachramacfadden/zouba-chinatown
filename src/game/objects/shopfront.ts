@@ -46,7 +46,8 @@ export const ROOM_MAX = 3.2;
 /** metres the curtain rect of the atlas stands for */
 export const CURT = { W: 5.0, H: 3.0, pitch: 0.075 };
 /** shutter housing: height and depth; the curtain's plane in front of the shopfront line */
-export const SHUT = { boxH: 0.36, boxD: 0.38, boxZ: 0.05, zc: 0.09, guideW: 0.07, guideD: 0.05, barH: 0.06 };
+// (guides 75 x 37 mm and a 19 mm deep lath: manufacturers' data for 75 mm steel shutters, MEASUREMENTS.md)
+export const SHUT = { boxH: 0.36, boxD: 0.38, boxZ: 0.05, zc: 0.09, guideW: 0.075, guideD: 0.037, barH: 0.06 };
 /** room floor above the five-foot way (one low step), ceiling above the opening's head */
 export const STEP = 0.04, CEIL_UP = 0.45;
 
@@ -156,7 +157,7 @@ export const texW = (sp: ShopfrontSpec) => Math.max(CURT.W, sp.w + sp.padL + sp.
 export const curtainBottom = (sp: ShopfrontSpec) => (sp.state === 'closed' ? 0.008 : sp.state === 'half' ? 1.0 : sp.h - SHUT.boxH - 0.09);
 
 /** One lath of the curtain in section: z offset (m, towards the street) at v = 0..1 up the lath. */
-const lath = (v: number) => (v < 0.13 ? -0.0045 + 0.002 * (v / 0.13) : 0.0105 * Math.pow(Math.sin((Math.PI * (v - 0.13)) / 0.87), 0.62) - 0.001);
+const lath = (v: number) => (v < 0.13 ? -0.0045 + 0.002 * (v / 0.13) : 0.0145 * Math.pow(Math.sin((Math.PI * (v - 0.13)) / 0.87), 0.62) - 0.001);
 
 /** The roller shutter: guides, curtain, bottom rail with bolts and padlocks, housing or coil. */
 export function shutter(ms: Meshers, sp: ShopfrontSpec, q: Q) {

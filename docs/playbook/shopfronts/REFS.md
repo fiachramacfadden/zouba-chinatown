@@ -30,3 +30,19 @@ Penang; `five_foot_way_01`, `_02` and `_04` are Singapore but from 2006 to 2014.
    shops here are built from general knowledge of such shops in Singapore and are unverified.
 4. Any shop front after dark at the framing of a day photograph (for the light on the paving in front).
 5. A five-foot way on these streets in 2025 with the goods standing in it.
+
+## Online research, 2026-12-09 (owner: "you can find that yourself online")
+
+Tried from the cloud session. **No photograph could be opened:** the session's network policy refuses every
+image host tried once each (commons.wikimedia.org, upload.wikimedia.org, en.wikipedia.org, flickr.com,
+mapillary.com, unsplash.com, roots.gov.sg), both from the shell and from the page-fetch tool. Only text search
+results came back. So the five gaps above stand, and nothing was modelled from a photograph that was not seen.
+To close them, either add `commons.wikimedia.org` and `upload.wikimedia.org` to the environment's allowed
+domains, or add a set to `refs-lookonly` as before.
+
+Facts taken from text (level B in the playbook's source table: facts and dimensions, nothing copied):
+
+| Source | Read | Fact used |
+|---|---|---|
+| URA, "Understanding the Shophouse" (ura.gov.sg, conservation guidelines; search summary only, page not opened) | 2026-12-09 | A first storey is a residential front or an open shopfront; traditional shopfronts have **demountable timber shutter boards, timber or metal sliding and folding doors, or glass display cases**; the five-foot way is to be kept clear for people on foot. **Open question raised by this:** a steel roller shutter may be the wrong closure for many conserved fronts. Folding metal gates and timber boards are not built yet |
+| Manufacturers' data sheets for 75 mm steel roller shutters (search summaries: a 75 mm steel shutter brochure, Steel-Line Q75, Roche S76/V76, NBS Source entries) | 2026-12-09 | Curved lath 19 x 75 mm (76 mm face); standard side guides 75 x 37 mm; box 305 to 360 mm for 2.7 to 4 m heights. The model's lath depth and guides were changed to these |

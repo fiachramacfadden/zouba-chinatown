@@ -16,8 +16,10 @@ M = estimated from one, L = not in any photograph of the set (generic; to verify
 | Room tone against sunlit paving (day) | lit term 0.5: a white wall in the room reads at about half the paving | Mean luma, 2025 (01): room 55, sunlit paving 129; 2025 (02): 80 against 162 (ratio 0.43 to 0.49) | M |
 | Opening width | 2.9 to 6.3 m (23 Pagoda St units; mean 4.8 m) | The game's unit records (URA conserved-building outlines less the piers) | H for the plot, M for the piers |
 | Opening height | 2.99 m to the head; 2.63 m clear under the housing | The game's ground storey (`shophouses.ts`); no straight-on photograph | L |
-| Shutter laths | 75 mm pitch, curved, 10.5 mm deep | Common steel roller shutter; **no photograph in the set** | L |
-| Housing, guides, bottom rail | 0.36 x 0.38 m box or an open coil 0.17 to 0.31 m across; 70 x 50 mm channels; 60 mm rail with two slide bolts | as above | L |
+| Shutter laths | 75 mm pitch, curved, 19 mm deep overall (4.5 mm joint recess + 14.5 mm crown) | Manufacturers' published data for 75 mm steel shutters (curved lath 19 x 75 mm; 76 mm face), read 2026-12-09, see REFS.md. Not a photograph of these streets | M for the type's size, L for whether this type is what stands on Pagoda St |
+| Guides | 75 x 37 mm channels | Same published data (standard side guides 75 x 37 mm) | M / L as above |
+| Housing | 0.36 x 0.38 m box, or an open coil 0.17 to 0.31 m across | Published box sizes 305 to 360 mm for shutters 2.7 to 4 m high | M / L as above |
+| Bottom rail | 60 mm rail with two slide bolts and padlocks | generic; no source | L |
 | Step into the shop | 40 mm, a terrazzo nosing 0.12 m deep | no photograph | L |
 | Room built | the first 3.2 m behind the opening | the brief (3 m) | n/a |
 | Floor tiles | 300 mm, grouted | no photograph | L |

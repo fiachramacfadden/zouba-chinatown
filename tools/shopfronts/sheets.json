@@ -140,14 +140,14 @@
    ]
   ],
   "numbers": [
-   "Laths: 75 mm pitch, 10.5 mm deep section, about 6 x 21 quads a lath at level 0; about 35 laths on a shut opening.",
+   "Laths: 75 mm pitch, 19 mm deep section and 75 x 37 mm guides (manufacturers' published data; the in-game frames on the other sheets were taken before this change, with a 15 mm lath and 70 x 50 mm guides), about 6 x 21 quads a lath at level 0; about 35 laths on a shut opening.",
    "Textures: sfront 2048 albedo with 1024 normal and ORM (33 MB decoded with mips); sgoods the same (33 MB); a souvenir unit also uses the kiosk sets kfit, kgoods, ksoft (about 33 MB). At most 4 samplers of its own per material.",
    "72 invented package labels, 20 can and bottle wraps, 4 carton prints, 2 rice sacks, 4 menus, 3 posters, 6 door stickers; no real brand, logo or payment mark."
   ],
   "differs": [
    "At 0.9 m the cards and labels are soft (about 1.6 mm a texel) and plainly drawn; the photograph is sharp to the print dots and the cellophane catches the light.",
    "The pegboard is too regular: real hooks are overloaded, crooked, with cards slipping; ours vary only a little.",
-   "The shutter has no reference: a real one on these streets may be perforated, grille-type, timber-boarded or painted with a number; ours is one generic type in eight paints.",
+   "The shutter has no photograph behind it (image hosts are blocked from this session; sizes are from manufacturers' data). URA describes traditional shopfronts as timber shutter boards, folding or sliding metal doors, or glass cases: a roller shutter may be the wrong closure for many of these fronts, and folding gates and boards are not built.",
    "Rust and dirt on the shutter are plausible but invented; no hand-painted notices, no graffiti, no real stickers.",
    "The plaster stub, floor slab and sky around the unit are workshop scenery, not the game."
   ],
