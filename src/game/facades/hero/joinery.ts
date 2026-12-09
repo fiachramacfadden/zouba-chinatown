@@ -39,11 +39,27 @@ export function shutterLeaf(b: Buf, w: number, h: number, s: LeafSpec, frame: RG
       for (const sgn of [1, -1]) {
         const Z = (z: number) => z * sgn;
         const q = (A: [number, number, number], B: [number, number, number], C: [number, number, number], D: [number, number, number]) => (sgn > 0 ? b.quad(A, B, C, D) : b.quad(B, A, D, C));
-        q([x0 + m, y + m, Z(zf)], [x1 - m, y + m, Z(zf)], [x1 - m, y + ph - m, Z(zf)], [x0 + m, y + ph - m, Z(zf)]);
-        q([x0, y, Z(zb)], [x1, y, Z(zb)], [x1 - m, y + m, Z(zf)], [x0 + m, y + m, Z(zf)]);
-        q([x0 + m, y + ph - m, Z(zf)], [x1 - m, y + ph - m, Z(zf)], [x1, y + ph, Z(zb)], [x0, y + ph, Z(zb)]);
-        q([x0, y, Z(zb)], [x0 + m, y + m, Z(zf)], [x0 + m, y + ph - m, Z(zf)], [x0, y + ph, Z(zb)]);
-        q([x1 - m, y + m, Z(zf)], [x1, y, Z(zb)], [x1, y + ph, Z(zb)], [x1 - m, y + ph - m, Z(zf)]);
+        // gloss paint lies thick over the arris between field and bevel: the shading rolls round it, so
+        // the edge of every field carries a highlight (as in the photograph)
+        const sl = (zf - zb) / m, k = 1 / Math.hypot(1, sl), F: [number, number, number] = [0, 0, sgn];
+        const bn = (dx: number, dy: number): [number, number, number] => [dx * sl * k, dy * sl * k, sgn * k];
+        const mix = (a: [number, number, number], c: [number, number, number], t: number): [number, number, number] => {
+          const v: [number, number, number] = [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t, a[2] + (c[2] - a[2]) * t], l = Math.hypot(v[0], v[1], v[2]);
+          return [v[0] / l, v[1] / l, v[2] / l];
+        };
+        const qn = (A: [number, number, number], B2: [number, number, number], C: [number, number, number], D: [number, number, number], nA: [number, number, number], nB: [number, number, number], nC: [number, number, number], nD: [number, number, number]) =>
+          sgn > 0 ? b.quadN(A, B2, C, D, nA, nB, nC, nD) : b.quadN(B2, A, D, C, nB, nA, nD, nC);
+        const round = lod <= 1 ? 0.45 : 0;
+        const cn = (dx: number, dy: number) => mix(F, mix(bn(dx, 0), bn(0, dy), 0.5), round * 0.7);
+        qn([x0 + m, y + m, Z(zf)], [x1 - m, y + m, Z(zf)], [x1 - m, y + ph - m, Z(zf)], [x0 + m, y + ph - m, Z(zf)], cn(-1, -1), cn(1, -1), cn(1, 1), cn(-1, 1));
+        const bev = (O1: [number, number, number], O2: [number, number, number], I2: [number, number, number], I1: [number, number, number], dx: number, dy: number) => {
+          const n = bn(dx, dy), ni = mix(n, F, round);
+          qn(O1, O2, I2, I1, n, n, ni, ni);
+        };
+        bev([x0, y, Z(zb)], [x1, y, Z(zb)], [x1 - m, y + m, Z(zf)], [x0 + m, y + m, Z(zf)], 0, -1);
+        bev([x1, y + ph, Z(zb)], [x0, y + ph, Z(zb)], [x0 + m, y + ph - m, Z(zf)], [x1 - m, y + ph - m, Z(zf)], 0, 1);
+        bev([x0, y + ph, Z(zb)], [x0, y, Z(zb)], [x0 + m, y + m, Z(zf)], [x0 + m, y + ph - m, Z(zf)], -1, 0);
+        bev([x1, y, Z(zb)], [x1, y + ph, Z(zb)], [x1 - m, y + ph - m, Z(zf)], [x1 - m, y + m, Z(zf)], 1, 0);
       }
     } else if (lod <= 1) {
       // blades: 8 mm boards set at about 38 degrees, shedding rain outwards (+z is the weather face)

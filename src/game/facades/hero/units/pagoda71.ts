@@ -82,6 +82,7 @@ export const PAGODA_71: HeroUnit = {
     { kind: 'bicycle', at: [1.35, 0.15, -0.5], a: 0.12 },
     { kind: 'altar', at: [-1.55, 0.15, -1.8] },
   ],
-  age: 0.55,
+  // the 2019 photograph shows a coat about a year old: clean wall, light runs under the string course only
+  age: 0.3,
   seed: 71,
 };

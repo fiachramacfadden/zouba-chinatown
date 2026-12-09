@@ -145,7 +145,7 @@ function apply(all: Buf[], r: WeatherResult) {
   });
 }
 
-/** weathers the bufs in place, here and now (tools and tests; the game uses weatherBufsAsync) */
+/** weathers the bufs in place (the game calls it from its unit-building workers, place.ts) */
 export function weatherBufs(targets: Buf[], occluders: Buf[], o: WeatherOpts, aoOnly: Buf[] = []): { ms: number; unique: number } {
   const { all, t, occ } = pack(targets, occluders, aoOnly);
   const r = weatherCore(t, occ, o);
@@ -153,55 +153,3 @@ export function weatherBufs(targets: Buf[], occluders: Buf[], o: WeatherOpts, ao
   return { ms: r.ms, unique: r.unique };
 }
 
-// One worker for the game: the pass casts tens of thousands of rays per unit and level, seconds of work
-// that must never sit on the main thread while the street is being played.
-let worker: Worker | null = null;
-let workerBroken = false;
-let nextId = 1;
-const waiting = new Map<number, { res: (r: WeatherResult) => void; rej: (e: unknown) => void }>();
-function getWorker(): Worker | null {
-  if (workerBroken || typeof Worker === 'undefined') return null;
-  if (worker) return worker;
-  try {
-    worker = new Worker(new URL('./weatherWorker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (e: MessageEvent<{ id: number; r?: WeatherResult; err?: string }>) => {
-      const w = waiting.get(e.data.id);
-      if (!w) return;
-      waiting.delete(e.data.id);
-      if (e.data.r) w.res(e.data.r);
-      else w.rej(new Error(e.data.err ?? 'weather worker failed'));
-    };
-    worker.onerror = (e) => {
-      // a worker that cannot start fails every job: from now on the pass runs here
-      workerBroken = true;
-      worker = null;
-      for (const w of waiting.values()) w.rej(e);
-      waiting.clear();
-    };
-  } catch {
-    workerBroken = true;
-    worker = null;
-  }
-  return worker;
-}
-
-/** the same pass in the worker; falls back to running here if workers are not available */
-export async function weatherBufsAsync(targets: Buf[], occluders: Buf[], o: WeatherOpts, aoOnly: Buf[] = []): Promise<{ ms: number; unique: number }> {
-  const { all, t, occ } = pack(targets, occluders, aoOnly);
-  const w = getWorker();
-  let r: WeatherResult | null = null;
-  if (w) {
-    const id = nextId++;
-    r = await new Promise<WeatherResult>((res, rej) => {
-      waiting.set(id, { res, rej });
-      w.postMessage({ id, t, occ, o }, [occ.buffer, ...t.flatMap((x) => [x.pos.buffer, x.nor.buffer])]);
-    }).catch(() => null);
-    if (!r) {
-      // the arrays went to the worker: pack again for the fallback
-      const again = pack(targets, occluders, aoOnly);
-      r = weatherCore(again.t, again.occ, o);
-    }
-  } else r = weatherCore(t, occ, o);
-  apply(all, r);
-  return { ms: r.ms, unique: r.unique };
-}

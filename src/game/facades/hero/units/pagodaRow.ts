@@ -28,7 +28,7 @@ export const PAGODA_73: HeroUnit = {
     { kind: 'conduit', at: [-1.95, 2.9, -1.96], to: [1.9, 2.9, -1.96] },
     { kind: 'ac-condenser', at: [-1.2, 2.62, -1.72], a: 0 },
   ],
-  age: 0.6,
+  age: 0.3,
   seed: 73,
 };
 
@@ -51,7 +51,7 @@ export const PAGODA_69: HeroUnit = {
     { kind: 'cable', at: [1.9, 9.9, 0.16], to: [1.93, 3.4, 0.17], text: '#2f62c8', a: 0.006 },
     { kind: 'db-box', at: [1.5, 1.75, -1.93] },
   ],
-  age: 0.7,
+  age: 0.38,
   seed: 69,
 };
 
@@ -75,7 +75,7 @@ export const PAGODA_75: HeroUnit = {
     { kind: 'floodlight', at: [-0.2, 3.2, 0.2], a: 0.95 },
     { kind: 'tube-light', at: [0, 3.02, -1.0], a: 1.2 },
   ],
-  age: 0.35,
+  age: 0.25,
   seed: 75,
 };
 

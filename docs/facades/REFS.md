@@ -46,6 +46,38 @@ Fifty dated photographs of Chinatown streets (sources, dates and licences per fi
 | `Singapore_(SG),_China_Town,_Smith_Street_--_2019_--_4521.jpg` | 2019-11-04 | CC BY-SA 4.0 | Services on a real front from below: bundles of pale cables clipped along the first-floor beam with floodlights and junction boxes on it, a hopper head and grey downpipe (the `cable-bundle` fixture) |
 | `Five_foot_way_in_Chinatown,_Singapore_-_20121017.jpg` | 2012-10-17 | CC BY 2.0 | A walkway: pier capitals and bases, black joists between white beams, surface conduit and spotlights, hand-height scuffs and grey grime on white piers (the grime bias on piers and walkway walls), granite edging |
 
+## Pagoda Street, plot by plot
+
+The whole street is built by the hero method (`src/game/facades/hero/units/pagodaStreet.ts`, switch
+`?hero=street`). `along` is metres along the street from the South Bridge Road end (about 80) to the New
+Bridge Road end (about 270). Confidence: **H** measured; **M** design and paints read by eye from the dated
+photograph named (not pixel-sampled: the photographs are in sun and oblique); **L** inferred, no photograph
+of those fronts in hand. Which plot inside a row carries which paint is L throughout: the photographs are
+taken along the street and show no house numbers.
+
+| Side | along (m) | Row | Read from | Conf. | Levels used: first floor, second floor, eave (m) |
+|---|---|---|---|---|---|
+| north (even) | 76 to 113 | wide plots at the South Bridge Road end | no photograph in the set | L | 3.3, 6.7, 9.9 (typical) |
+| north | 113 to 136 | white fronts towards Trengganu Street | `Pagoda_Street,_Singapore,_2025_(03).jpg` (2025-02-24), far left | L | 3.3, 6.6, 9.7 (estimate) |
+| north | 136 to 181 | painted row by the heritage centre: turquoise with white shutters; white with magenta shutters and blue brackets (2025); white with green, ochre with teal, blue with yellow, teal with white, cream with red (2019) | `Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4507.jpg` (2019-11-04); `..._2025_(03).jpg` (2025-02-24) | M | 3.3, 6.6, 9.7 (estimate) |
+| north | 181 to 208 | pale fronts east of the cream row | `..._2025_(01).jpg` (2025-02-24), beyond the cream row | L | 3.2, 6.4, 9.4 (estimate) |
+| north | 208 to 262 | cream row by the station: arched openings on both upper storeys, white louvred shutters, all shut | `..._2025_(01).jpg` (2025-02-24); `..._2019_--_4504.jpg` (2019-11-04) | M | 3.5, 7.1, 10.5 (estimate) |
+| north | 262 to 274 | pale green corner with dark green shutters | `..._2025_(01).jpg`, left edge | M | 3.5, 7.1, 10.5 (estimate) |
+| south (odd) | 76 to 116 | east end beside the temple | no photograph in the set | L | 3.3, 6.7, 9.9 (typical) |
+| south | 116 to 146 | pink fronts at Trengganu Street, dark green louvred shutters | `..._2025_(03).jpg`, right | M | 3.6, 7.3, 9.6 (estimate; the photograph suggests two storeys, built as three) |
+| south | 146 to 170 | cream fronts with orange pilasters and pale yellow shutters | `Pagoda_Street_Chinatown_Singapore.jpg` (2026-01-10), right | M | 3.3, 6.5, 9.3 (estimate; the real fronts have a parapet, built with an eave) |
+| south | 170 to 196 | cream Late row | `..._2025_(02).jpg` (2025-02-24), right | M | 3.4, 6.9, 10.2 (estimate) |
+| south | 196 to 208 | orange front with white trim; red front with white casements | `..._2025_(02).jpg`, right | M | 3.3, 6.8, 10.0 (estimate; the red building is plain and modern in the photograph) |
+| south | 208 to 229 | nos. 69, 71, 73, 75 | `..._2019_--_4505.jpg` (2019-11-04): measured | H | 3.26, 6.80, 10.0 (measured; to re-check: the photograph is from 2019 and the 2025 views suggest repainting) |
+| south | 229 to 274 | grey and pink fronts towards New Bridge Road | `..._2019_--_4504.jpg`, `..._2025_(01).jpg`, right | L | 3.3, 6.6, 9.8 (estimate) |
+
+Storey levels: only the measured row's are real. The others are judged from proportions in oblique
+photographs against the measured row and could be 0.4 m out; none is the old kit's 4.2 m and 3.6 m.
+A square-on photograph of each row (or the owner's own) would replace them.
+
+`Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4515.jpg` is South Bridge Road, not Pagoda Street:
+not used.
+
 ## Web references
 
 Searched 2026-12-09. The session could reach search results but not the pages themselves (the hosts were
@@ -68,7 +100,7 @@ search engine's summary; the page was not opened**. Numbers quoted from them are
 | https://www.ura.gov.sg/conservation/find-a-building/conservation-portal/ktay-00125/ | URA portal, 74 Pagoda Street | residential fronts: "timber casement windows flanking a double-leafed timber door" |
 | https://www.ura.gov.sg/Corporate/Guidelines/Conservation/-/media/6DD009BB28BD45D6A1E12DDD814323F9.ashx | URA list of restored conserved buildings, Kreta Ayer | lists 71 Pagoda Street |
 | https://commons.wikimedia.org/wiki/File:Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4504.jpg | Commons, the frame before 4505 | same photographer and day; may show the ground floor near no. 71 |
-| https://commons.wikimedia.org/wiki/File:Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4515.jpg | Commons, same series | subject not known |
+| https://commons.wikimedia.org/wiki/File:Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4515.jpg | Commons, same series | shows South Bridge Road, not this street |
 | https://commons.wikimedia.org/wiki/Category:Pagoda_Street,_Singapore | Commons category, 37 files | the place to look for more views of no. 71 |
 | https://commons.wikimedia.org/wiki/Category:Chinatown_Heritage_Centre,_Singapore | Commons category, 48 Pagoda Street | the even side |
 | https://www.wikidata.org/wiki/Q7124398 | Wikidata, Pagoda Street | coordinates |

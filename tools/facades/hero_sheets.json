@@ -86,9 +86,9 @@
    "Paints from the photograph: wall #f4e7e6 (its pinkish light pixels run 1.00, 0.95, 0.95 against the neutral ones), mouldings #f3f2ee, joinery #75362c, panels #e6e5d2."
   ],
   "differs": [
-   "Acanthus leaves are smooth dished blades with scalloped edges, not carved leaves: at under 1 m they read as stiff and too few; the real capitals have undercut, overlapping leaves and a flower on the abacus.",
-   "Modillions are scroll blocks with one leaf; the real ones are fully carved acanthus consoles, and the frieze between them has no rosettes or coffering here.",
-   "Arrises of plaster mouldings are knife sharp; real lime plaster has rounded, slightly wavy edges and paint build-up in the quirks.",
+   "Acanthus leaves are smooth dished blades with scalloped edges, not carved leaves: three overlapping ranks now hide the bell as in the photograph, but at under a metre they are plainly modelled sheets.",
+   "Modillions are scroll blocks with a leaf and a scroll cut into each cheek; the real ones are fully carved acanthus consoles.",
+   "Arrises of plaster mouldings are rounded in the shading only (as if under paint); their outlines are still straight and true, where real lime plaster wanders.",
    "The archivolt is concentric; the photograph suggests it is stilted by about 0.08 m.",
    "Shutter hardware is three plain butt hinges a leaf; no cabin hooks, bolts, stays or the wear around them.",
    "Glazing: one sheet of wavy glass per pane with no putty line, no dirt in the corners, and the room behind is a lit box.",
@@ -225,7 +225,7 @@
   ],
   "differs": [
    "At 40 cm none of these would pass for a photograph. The surfaces are procedural noise: plaster lacks trowel planes, lime bloom and layered paint edges; flaking is a thresholded blob with no lifted, curling edge.",
-   "Timber has no real grain, knots, brush drags that follow each member, or cracked putty; end grain is the same as the face.",
+   "Timber is gloss paint with rolled edges on the fielded panels, but has no real grain, knots, brush drags that follow each member, or cracked putty; end grain is not shown.",
    "Water stains are streaks of one noise pattern scaled by a vertex weight; real runs start at a point defect, fork, and leave a clean washed track beside a dirty one.",
    "Algae is a darkening, not a growth: no green fringe, no lifted crust.",
    "Rust bleed and efflorescence are flat decals with soft edges.",
@@ -419,15 +419,16 @@
   "numbers": [
    "One reference angle exists for this house. The model is rendered from the solved camera of that photograph under a weak sun and a strong sky, to stand in for the overcast day it was taken (the game has no overcast state).",
    "The committed sheet carries the model only. The version with the photograph beside each crop is written to out/facades/hero_beside_photo_with_photo.jpg by ZB_REFS=<refs checkout> python3 tools/facades/herosheets.py and is not committed.",
-   "Alignment: median {overlay.median} px, 90 % under {overlay.p90} px over {overlay.points} points on a {overlay.width} px frame."
+   "Alignment: median {overlay.median} px, 90 % under {overlay.p90} px over {overlay.points} points on a {overlay.width} px frame.",
+   "Score at this framing: 4 / 10 on the ledger scale (the measured row alone, from the photograph's own camera; the old facades scored 3). Gap to 10: 6."
   ],
   "differs": [
-   "Side by side the model is obviously a model. The largest reason is surface: the photograph has soft, uneven, slightly dirty white plaster with paint filling every moulding; the model has clean planes and crisp edges.",
-   "Capitals and modillions: the real ones are dense, deeply cut foliage; the model's are sparse leaves on a plain bell.",
-   "Light: the photograph is overcast with soft shadow under every moulding; the model's stand-in for it (a weak sun, a strong sky) is flatter, and its shadows under the cornice are harder.",
-   "Weathering: the 2019 coat in the photograph is nearly new and its wall is clean; the model carries rain streaks under the string course, soot and touched-up patches on purpose (the older street photographs), so its wall is busier than the photograph's.",
+   "Side by side the model is still a model. Capitals and modillions are the largest reason: three ranks of leaves, a flower and cheek scrolls now crowd them as in the photograph, but they are smooth dished blades and scroll blocks, not carved foliage with undercut and drilled eyes.",
+   "Light: the photograph is overcast with soft shadow under every moulding; the model's stand-in for it (a weak sun, a strong sky) is flatter, and its shadows under the cornice are harder. The game has no overcast state.",
+   "Plaster: every arris now shades round, as under many coats of paint, and the wall face swims a little under raking light; but the outlines are still ruled lines. Real mouldings sag, wander and carry lumps of old paint; nothing here is out of true.",
    "The neighbours are built from records of their own, but more simply than the photograph shows them: no. 73's pilasters are striped and its modillions picked out in green and red, no. 75's shafts are striped red; here each has one accent colour.",
-   "Shutter panels in the photograph are slightly glossy with highlights along their fielded edges; the model's are matt.",
+   "Shutter panels now carry gloss with a highlight rolling round each fielded edge; what they reflect is a generic sky, not the fronts across the street, and louvre blades are flat slabs with no paint runs or sag.",
+   "Weathering is set from this photograph (a clean coat about a year old: light runs under the string course, little else); the particular marks of the real wall (which stain sits where) are not reproduced.",
    "The blade sign's lettering differs: the real name is replaced by a generic one, in a different face.",
    "Wires, the antenna pole, bird spikes and the bracket details are simplified or missing."
   ]
@@ -473,20 +474,20 @@
    ]
   ],
   "numbers": [
-   "Hero: {after-lod0.hero.tris} triangles, {after-lod0.hero.draws} draws, built in {after-lod0.hero.buildMs} ms of which occlusion {after-lod0.hero.weatherMs} ms.",
+   "Hero: {after-lod0.hero.tris} triangles, {after-lod0.hero.draws} draws as a unit on its own, built in {after-lod0.hero.buildMs} ms of which occlusion {after-lod0.hero.weatherMs} ms (in a worker in the game: the page does not wait).",
    "Near: {after-lod1.hero.tris} triangles, built in {after-lod1.hero.buildMs} ms. Mid: {after-lod2.hero.tris} triangles, {after-lod2.hero.buildMs} ms, no mask texture. Far: {after-lod3.hero.tris} triangles, vertex paint only, no textures.",
-   "Geometry memory, measured (unindexed buffers): hero {after-lod0.hero.bufferMB} MB, near {after-lod1.hero.bufferMB} MB, mid {after-lod2.hero.bufferMB} MB, far {after-lod3.hero.bufferMB} MB. Only units within 15 m hold a hero model: two or three at a time.",
-   "Textures: {after-lod0.hero.textureMB} MB shared by every unit and level; signs add their own face textures (sign system).",
-   "A street of 200 units: 3 hero (50 MB) + 12 near (109 MB) + 60 mid (155 MB) + 125 far (4 MB) + shared textures 45 MB = about 360 MB before instancing of repeated variants; within the 1.2 GB low budget."
+   "Buffers, measured (packed: 32-bit positions, 8-bit normals and weights, 16-bit colour, about 34 bytes a vertex, 64 before): hero {after-lod0.hero.bufferMB} MB, near {after-lod1.hero.bufferMB} MB, mid {after-lod2.hero.bufferMB} MB, far {after-lod3.hero.bufferMB} MB.",
+   "In the street far, mid and near levels of every unit share one batched mesh per material (nine draw calls for the coarse levels of all 63 units on Pagoda Street, nine more for the near ones); only hero-level units are drawn on their own. Distances by tier, hero / near / mid: low never / 12 / 60 m, medium 8 / 18 / 90 m, high 12 / 30 / 130 m.",
+   "Textures: {after-lod0.hero.textureMB} MB shared by every unit and level; signs add their own face textures (sign system), freed with the unit.",
+   "A district of 200 units: far and mid for all about 290 MB of buffers in nine draw calls, plus the few near and hero units round the player and 45 MB of shared textures. Not measured on a GPU."
   ],
   "differs": [
-   "The levels are swapped whole, with no cross-fade: the change from near to mid (slats to slabs, capitals to blocks) will pop at 40 m.",
-   "Mid is still {after-lod2.hero.tris} triangles: too many for a level that 60 units will use; the wall tessellation and the shop shell should thin further.",
-   "Far is painted in the wall colour alone: beside the other levels the pink and white front turns cream and its shutters become flat coloured slabs, so the swap at 110 m shifts the colour of the whole row.",
+   "The levels are swapped whole, with no cross-fade: the change from near to mid (slats to slabs, capitals to blocks) pops.",
+   "Mid is still {after-lod2.hero.tris} triangles: too many for the level most of a street is drawn with; the wall tessellation and the shop shell should thin to about 5,000.",
+   "Far is painted in the wall colour alone: beside the other levels the pink and white front turns cream and its shutters become flat coloured slabs, so the swap shifts the colour of the whole row.",
    "Far has no roof tiles relief, no fixtures and painted-on openings; open shutters are not shown.",
-   "Building the hero level takes seconds on the main thread (the occlusion rays); it must move to a worker or be baked per variant before more than a few units use it.",
-   "Geometry is not yet shared between units: two units with the same leaf or capital each carry their own copy.",
-   "Shadows: every level casts; the far level should not."
+   "A unit shows a coarser level until the finer one has been built in the background: the hero level takes about 8 s of one core, so a player who runs sees near-level fronts first. Baking the rays per record would remove the wait.",
+   "Geometry is not yet shared between units: two units with the same leaf or capital each carry their own copy."
   ]
  }
 }

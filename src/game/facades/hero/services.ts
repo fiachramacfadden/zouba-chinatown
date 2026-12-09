@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Bufs, HeroLight } from './build';
+import type { Bufs, HeroExtra, HeroLight } from './build';
 import { Buf, M, type V3, hash, mulc, paint } from './geo';
 import { type DecalName, decalUV } from './materials';
 import type { Fixture, HeroLod, HeroUnit } from './types';
@@ -410,7 +410,7 @@ function cableBundle(B: Bufs, f: Fixture, lod: HeroLod, seed: number) {
   for (let k = 0; k < clips; k += 2) decal(B, 'runShort', a[0] + dx * L * ((k + 0.5) / clips), a[1] - n * 0.0085, a[2] + 0.001, 0.3, 0.16 + hash(seed + k) * 0.14, 0, 0.35);
 }
 
-export function buildServices(B: Bufs, u: HeroUnit, lod: HeroLod, lights: HeroLight[], extra: THREE.Object3D[]) {
+export function buildServices(B: Bufs, u: HeroUnit, lod: HeroLod, lights: HeroLight[], extra: HeroExtra[]) {
   if (lod >= 3) return;
   for (const f of u.fixtures) {
     if (lod === 2 && !['floodlight', 'ac-condenser', 'junction-box', 'bicycle', 'altar', 'tube-light'].includes(f.kind)) continue;

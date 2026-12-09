@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Review sheets of the hero shophouse, one JPEG under 600 kB each, into docs/facades/shots/hero/.
+"""Review sheets of the hero shophouse, one JPEG under 600 kB and 2000 px a side each, into docs/facades/shots/hero/.
 
   node tools/workshop/capture.mjs heroShophouse ...   (the shots listed in hero_sheets.json)
   python3 tools/facades/herosheets.py [sheet ...]
@@ -147,6 +147,10 @@ def build(name, refs=False):
         os.makedirs(DST, exist_ok=True)
         dst = os.path.join(DST, name + '.jpg'); limit = 595_000
     img, q = sh, 88
+    # no side over 2000 px
+    if max(img.size) > 1990:
+        k = 1990 / max(img.size)
+        img = img.resize((round(img.width * k), round(img.height * k)), Image.LANCZOS)
     while True:
         buf = io.BytesIO(); img.save(buf, 'JPEG', quality=q, optimize=True)
         if buf.tell() <= limit: break
