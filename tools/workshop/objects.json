@@ -190,6 +190,235 @@
         "head",
         "lantern"
       ]
+    },
+    "signalPole": {
+      "title": "2a. Traffic-signal pole: vehicle head, pedestrian head, push button",
+      "shots": {
+        "context": {
+          "pos": [
+            3.4,
+            1.65,
+            3.6
+          ],
+          "target": [
+            0.1,
+            2.2,
+            0
+          ],
+          "fov": 50
+        },
+        "threeq": {
+          "pos": [
+            1.3,
+            2.5,
+            1.75
+          ],
+          "target": [
+            0.1,
+            2.75,
+            0.1
+          ],
+          "fov": 46
+        },
+        "close": {
+          "pos": [
+            0.62,
+            2.42,
+            0.36
+          ],
+          "target": [
+            0.2,
+            2.36,
+            0
+          ],
+          "fov": 46
+        },
+        "rake": {
+          "pos": [
+            0.45,
+            3.1,
+            0.95
+          ],
+          "target": [
+            0,
+            3.2,
+            0.28
+          ],
+          "fov": 46,
+          "sun": {
+            "az": 1.2,
+            "el": 0.35
+          },
+          "envScale": 0.5,
+          "sunScale": 1.3
+        },
+        "button": {
+          "pos": [
+            0.5,
+            1.2,
+            0.22
+          ],
+          "target": [
+            0.1,
+            1.1,
+            0
+          ],
+          "fov": 40
+        },
+        "side": {
+          "pos": [
+            1.6,
+            3.1,
+            0.25
+          ],
+          "target": [
+            0,
+            3.15,
+            0.2
+          ],
+          "fov": 36
+        }
+      },
+      "refs": [
+        {
+          "page": "https://commons.wikimedia.org/wiki/File:Singapore_Traffic-signs_Warning-sign-03.jpg",
+          "date": "2015-02-20",
+          "licence": "CC BY-SA 3.0 (CEphoto, Uwe Aranas)",
+          "note": "Maxwell Rd: pedestrian head from the front, vehicle heads from the side, brackets, posts, street-name sign, warning sign"
+        }
+      ],
+      "refCrops": [
+        {
+          "file": "traffic_light/traffic_light_1.jpg",
+          "box": [
+            0,
+            650,
+            560,
+            2250
+          ],
+          "credit": "Singapore Traffic-signs Warning-sign-03, CEphoto / Uwe Aranas, CC BY-SA 3.0"
+        },
+        {
+          "file": "traffic_light/traffic_light_1.jpg",
+          "box": [
+            1050,
+            1200,
+            1800,
+            2350
+          ],
+          "credit": "same photograph: vehicle heads, side"
+        }
+      ],
+      "refBeside": [
+        "close",
+        "side"
+      ],
+      "baseNote": "origin/am-integrate2",
+      "sheetExtra": [
+        "button",
+        "side"
+      ],
+      "numbers": [
+        "whole assembly as shown (post, one vehicle head, one pedestrian head, one push button); per part: see docs/objects/REFS.md",
+        "textures: one shared 1024 set, signal (albedo, normal, ORM), detail_plastic 256 shared; at most 4 samplers per material"
+      ],
+      "fallsShort": [
+        "Push button unit: no photograph. Box, blue plate, wording and button are generic and unverified against the real Singapore unit.",
+        "Vehicle head is known from one side view only (two modules visible, the top one hidden by a sign): the door face, hinges and latch are a plausible fit. The real cowls look a little longer and slimmer.",
+        "The photographed pedestrian head hangs from a box bracket with the street-name sign above it; the sign is object 3 and is not on this pole.",
+        "Unlit lenses are plain dark discs here; in the game the lit aspects are the existing lens mesh (LED dot pattern of the man, countdown digits are not modelled).",
+        "Housings are evenly black: the photo shows greyer, chalkier plastic with a visible moulding texture and a maker logo; the label text here is generic.",
+        "The post in the game is still the plain scaled cylinder; the detailed post is workshop-only.",
+        "Not yet seen in the running game on a GPU."
+      ]
+    },
+    "stdLamp": {
+      "title": "2b. Standard galvanised street-lighting column",
+      "shots": {
+        "context": {
+          "pos": [
+            6.5,
+            1.65,
+            7.5
+          ],
+          "target": [
+            0,
+            4.6,
+            0.5
+          ],
+          "fov": 62
+        },
+        "threeq": {
+          "pos": [
+            1.45,
+            1.25,
+            -1.55
+          ],
+          "target": [
+            0,
+            0.7,
+            0
+          ],
+          "fov": 46
+        },
+        "close": {
+          "pos": [
+            0.45,
+            0.3,
+            -0.5
+          ],
+          "target": [
+            0.05,
+            0.08,
+            -0.05
+          ],
+          "fov": 46
+        },
+        "rake": {
+          "pos": [
+            0.5,
+            1.05,
+            -0.62
+          ],
+          "target": [
+            0,
+            0.85,
+            0
+          ],
+          "fov": 46,
+          "sun": {
+            "az": -1.9,
+            "el": 0.2
+          },
+          "envScale": 0.45,
+          "sunScale": 1.3
+        },
+        "head": {
+          "pos": [
+            2.2,
+            7.6,
+            3.2
+          ],
+          "target": [
+            0,
+            9.6,
+            0.9
+          ],
+          "fov": 36
+        }
+      },
+      "refs": [],
+      "baseNote": "origin/am-integrate2",
+      "sheetExtra": [
+        "head"
+      ],
+      "numbers": [
+        "textures: slamp (albedo, normal, ORM at 1024), detail_galv 256 shared"
+      ],
+      "fallsShort": [
+        "NO reference photograph: none in the look-only set shows a standard column close up, and the build machine cannot reach any image site. Envelope kept from the earlier model; only generic construction was added. Shaft section (round here; many LTA columns are octagonal), lantern model, door position and any stickers or number labels are unverified.",
+        "Not judged beside a photograph; do not treat as finished."
+      ]
     }
   }
 }

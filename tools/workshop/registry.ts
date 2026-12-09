@@ -50,6 +50,50 @@ const BUILD: Builders = {
     grp.add(buildLampDigit(8).lods[o.lod].toGroup());
     return grp;
   },
+  async stdLamp(o) {
+    if (o.variant === 'before') {
+      const m = await base('src/game/ltaFurniture.ts');
+      const { body, lens } = m.__ws_stdLampGeometry(false);
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(body, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.55 })));
+      g.add(new THREE.Mesh(lens, new THREE.MeshStandardMaterial({ color: '#dfe3e6', roughness: 0.25 })));
+      return g;
+    }
+    const { buildStdLamp } = await import('../../src/game/objects/stdLamp');
+    return buildStdLamp({ twin: false }).lods[o.lod].toGroup();
+  },
+  async signalPole(o) {
+    const g = new THREE.Group();
+    if (o.variant === 'before') {
+      const m = await base('src/game/ltaFurniture.ts');
+      const dark = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 });
+      const pole = new THREE.Mesh(m.__ws_unitPole(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.55 }));
+      pole.scale.set(0.057, 3.75, 0.057);
+      const veh = new THREE.Mesh(m.__ws_vehicleHeadGeometry(), dark);
+      veh.position.set(0, 3.2, 0.267);
+      const ped = new THREE.Mesh(m.__ws_pedHeadGeometry(), dark);
+      ped.position.set(0.247, 2.3, 0);
+      ped.rotation.y = Math.PI / 2;
+      g.add(pole, veh, ped);
+      return g;
+    }
+    const k = await import('../../src/game/objects/signalKit');
+    const add = (obj: { lods: { toGroup(): THREE.Group }[] }, x: number, y: number, z: number, yaw: number) => {
+      const p = obj.lods[o.lod].toGroup();
+      p.position.set(x, y, z);
+      p.rotation.y = yaw;
+      g.add(p);
+    };
+    add(k.buildSignalPost(), 0, 0, 0, 0);
+    add(k.buildVehicleHead(), 0, 3.2, k.SIGNAL.vehOff, 0);
+    add(k.buildPedHead(), k.SIGNAL.pedOff, 2.3, 0, Math.PI / 2);
+    add(k.buildPushButton(), k.SIGNAL.rPole + 0.036, 1.1, 0, Math.PI / 2);
+    // unlit lenses stand in for the game's lit lens mesh
+    const lens = new THREE.MeshStandardMaterial({ color: '#0c0d0e', roughness: 0.18 });
+    for (const y of [0.3, 0, -0.3]) { const d = new THREE.Mesh(new THREE.CircleGeometry(0.1, 32), lens); d.position.set(0, 3.2 + y, k.SIGNAL.vehOff + 0.103); g.add(d); }
+    for (const y of [0.15, -0.15]) { const d = new THREE.Mesh(new THREE.CircleGeometry(0.135, 32), lens); d.position.set(k.SIGNAL.pedOff + 0.092, 2.3 + y, 0); d.rotation.y = Math.PI / 2; g.add(d); }
+    return g;
+  },
 };
 
 export const REGISTRY: Record<string, Entry> = Object.fromEntries(

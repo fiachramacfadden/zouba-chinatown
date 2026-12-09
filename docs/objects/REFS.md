@@ -60,8 +60,47 @@ gains the part `'bulb'`. New: `buildLampDigit()`, `HLAMP_TIPS`, `HLAMP_NUMBER`. 
 the lamp entry in `props/propCatalog.ts`. `hlamp_glass_e.webp` is gone (the panes no longer glow;
 the lamp inside does).
 
-## 2 to 10
+## 2a. Traffic-signal pole: vehicle head, pedestrian head, push button
 
-Not started: standard lamp column and traffic-signal pole; street-name sign; litter bin; bollards,
-tactile paving, kerbs and gratings; Pagoda St kiosk and goods; A-frame board and hanging sign; bus
-stop; planter; red lantern.
+Code: `src/game/objects/signalKit.ts`; surfaces: `tools/workshop/bake/recipes/signal.ts`; sheet:
+`shots/signalPole.jpg`.
+
+| Page | Date | Licence | Shows |
+| --- | --- | --- | --- |
+| https://commons.wikimedia.org/wiki/File:Singapore_Traffic-signs_Warning-sign-03.jpg | 2015-02-20 | CC BY-SA 3.0 (CEphoto, Uwe Aranas) | Maxwell Rd: pedestrian head from the front with its box bracket, vehicle heads from the side with their cowls and brackets, two posts, a street-name sign, a warning sign |
+
+From the photograph: square black modules about 0.3 m, one per aspect; the pedestrian door is nearly
+all aperture in a thin rim, with a small maker's label at the bottom left; the vehicle cowl is a
+long tube cut away underneath; brackets, bands and bolts are galvanised; one post is dark grey paint
+chipped to zinc, the other bare galvanised with a conical reducer. Not in any photograph: the push
+button unit (generic here) and the front of a vehicle head.
+
+Numbers: vehicle head LOD 0 9,514 triangles, LOD 1 1,494, LOD 2 12 (box); pedestrian head 4,076 /
+676 / 12; push button 2,008 / 400 / 12; workshop post 1,824 / 144 / 12 (the sheet totals the
+assembly: 17,422 / 2,714 / 496 with the stand-in lens discs). One shared 1024 set `signal` (three
+textures) plus the shared 256 plastic detail tile; at most 4 samplers per material.
+
+In the game: `ltaSignalHeads` and `ltaPedHeads` are now placed with three levels of detail (the
+street level keeps those mesh names; `L0` and `L2` forms are new), the lit lenses are untouched,
+and each pedestrian direction gets a push button at 1.1 m (`ltaPushButtons`, new). The private
+`vehicleHeadGeometry()` and `pedHeadGeometry()` in `ltaFurniture.ts` are no longer called.
+
+## 2b. Standard galvanised street-lighting column
+
+Code: `src/game/objects/stdLamp.ts`; surfaces: `tools/workshop/bake/recipes/stdLamp.ts`; sheet:
+`shots/stdLamp.jpg`.
+
+**No photograph.** Nothing in the look-only set shows one close up. The envelope of the earlier
+model is kept (so the lit diffuser mesh still fits) and only generic construction is added: flange
+plate, four holding-down bolts with washers, nuts and stud ends, a fillet weld, flush door with
+lock, arm spigot with set screws, lantern shell with cooling ribs and a flat glass. Surfaces:
+spangled zinc, white bloom, dirt and scuffs in the bottom metre, rust starting on the nuts.
+Unverified: shaft section, lantern model, door, labels.
+
+Numbers (single arm): LOD 0 4,614 triangles, LOD 1 710, LOD 2 80; one 1024 set `slamp` plus the
+shared galvanised tile. In the game `ltaLampStd` and `ltaLampTwin` keep their names at the street
+level (`L0`, `L2` forms new); the lens meshes are unchanged.
+
+## 3 to 10
+
+See the sections below as they are added; anything not listed is not started.

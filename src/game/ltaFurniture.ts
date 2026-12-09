@@ -3,6 +3,8 @@ import { addSignalHead, PED_FLASH_END, PED_WALK_END, resetSignalHeads, signalClo
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PAVE_Y, type RoadLike } from './streetscape';
 import { islandSpot, type KerbIsland } from './kerbIslands';
+import { buildStdLamp } from './objects/stdLamp';
+import { buildPedHead, buildPushButton, buildVehicleHead } from './objects/signalKit';
 import { buildHeritageLamp, buildLampDigit, HERITAGE_LAMP, HLAMP_NUMBER, lampNumberRadius } from './objects/heritageLamp';
 import { addInstancedLods, resetObjectLods } from './objects/lod';
 import { buildSignAtlas, faceForSign, plateName, STREET_CN, streetNameFace, type AtlasCell, type FaceSpec } from './ltaSignFaces';
@@ -852,9 +854,14 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       if (s.moved > 0.05) S(L).nudged++;
     }
     const lensMat = new THREE.MeshStandardMaterial({ color: '#dfe3e6', emissive: '#fff3d6', emissiveIntensity: 0, roughness: 0.25 });
+    resetObjectLods();
     const s1 = stdLampGeometry(false), s2 = stdLampGeometry(true);
-    addInst('ltaLampStd', s1.body, paint, std);
-    addInst('ltaLampTwin', s2.body, paint, dbl);
+    // columns at three levels of detail (objects/stdLamp.ts); the street level keeps the old mesh names
+    s1.body.dispose();
+    s2.body.dispose();
+    const stdName = (base: string) => (_p: string, lod: number) => base + (lod === 1 ? '' : 'L' + lod);
+    meshes.push(...addInstancedLods({ scene, obj: buildStdLamp({ twin: false }), matrices: std, name: stdName('ltaLampStd') }));
+    meshes.push(...addInstancedLods({ scene, obj: buildStdLamp({ twin: true }), matrices: dbl, name: stdName('ltaLampTwin') }));
     const lensA = addInst('ltaLampLens', s1.lens, lensMat, std, false);
     addInst('ltaLampLensTwin', s2.lens, lensMat, dbl, false);
     // Heritage posts: three levels of detail (objects/heritageLamp.ts). The mid level keeps the old mesh
@@ -865,7 +872,6 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       lensMat.emissiveIntensity = n ? 3.2 : 0;
       hl.setNight(n);
     };
-    resetObjectLods();
     const LEGACY: Record<string, string> = { hlampTop: 'ltaLampHeritage', hlampBase: 'ltaLampHeritageBase', hlampGlass: 'ltaLampGlass', hlampBulb: 'ltaLampBulb' };
     const lodName = (twin: boolean) => (part: string, lod: number) => LEGACY[part] + (twin ? 'Twin' : '') + (lod === 1 ? '' : 'L' + lod);
     meshes.push(...addInstancedLods({ scene, obj: hl, matrices: her, name: lodName(false), onBeforeRender: nightHook }));
@@ -914,6 +920,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
   const poleCt: THREE.Matrix4[] = [], poleBlk: THREE.Matrix4[] = [];
   {
     const L = 'traffic_signals';
+    const btnM: THREE.Matrix4[] = [];
     const vehM: THREE.Matrix4[] = [], pedM: THREE.Matrix4[] = [], beaconM: THREE.Matrix4[] = [], globeM: THREE.Matrix4[] = [];
     // lens instances: matrix + (aspect, phase group, cycle offset, atlas cell)
     const lensM: THREE.Matrix4[] = [];
@@ -950,7 +957,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       const ped = p.heads.filter((h) => h.kind === 'ped');
       const over = p.heads.filter((h) => h.kind === 'over');
       const both = veh.length > 0 && ped.length > 0;
-      const placeHead = (h: { b: number; type: string }, kind: 'veh' | 'ped', hx: number, hy: number, hz: number, side = 0) => {
+            const placeHead = (h: { b: number; type: string }, kind: 'veh' | 'ped', hx: number, hy: number, hz: number, side = 0) => {
         const yaw = yawOfBearing(h.b);
         const fx = Math.sin(yaw), fz = Math.cos(yaw);
         const off = R_POLE + (kind === 'veh' ? 0.21 : 0.19);
@@ -987,6 +994,11 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
         const sameDir = ped.slice(0, i).filter((g) => Math.abs(((g.b - h.b + 540) % 360) - 180) < 25).length;
         const y = PAVE_Y + 2.3 + sameDir * 0.7;
         placeHead(h, 'ped', s.x, y, s.z);
+        if (!sameDir) {
+          // push button under the first pedestrian head of each direction, facing the waiting pedestrian
+          const yaw = yawOfBearing(h.b);
+          btnM.push(mat(s.x + Math.sin(yaw) * (R_POLE + 0.036), PAVE_Y + 1.1, s.z + Math.cos(yaw) * (R_POLE + 0.036), yaw));
+        }
         top = Math.max(top, y + 0.35);
       });
       if (over.length) {
@@ -1045,8 +1057,11 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
         addSignalHead({ x: h.x, z: h.z, fx: Math.sin(yaw), fz: Math.cos(yaw), ped: h.ped, grp, off, junction: r });
       });
     }
-    addInst('ltaSignalHeads', vehicleHeadGeometry(), darkHousing, vehM);
-    addInst('ltaPedHeads', pedHeadGeometry(), darkHousing, pedM);
+    // housings at three levels of detail (objects/signalKit.ts); the street level keeps the old mesh names
+    const sigName = (base: string) => (_p: string, lod: number) => base + (lod === 1 ? '' : 'L' + lod);
+    meshes.push(...addInstancedLods({ scene, obj: buildVehicleHead(), matrices: vehM, name: sigName('ltaSignalHeads') }));
+    meshes.push(...addInstancedLods({ scene, obj: buildPedHead(), matrices: pedM, name: sigName('ltaPedHeads') }));
+    meshes.push(...addInstancedLods({ scene, obj: buildPushButton(), matrices: btnM, name: sigName('ltaPushButtons') }));
     addInst('ltaBeaconPoles', beaconPoleGeometry(), paintMatte, beaconM);
     if (globeM.length) {
       const globeMat = new THREE.MeshStandardMaterial({ color: '#f5a524', emissive: '#ff9a1a', emissiveIntensity: 1.6, roughness: 0.3 });

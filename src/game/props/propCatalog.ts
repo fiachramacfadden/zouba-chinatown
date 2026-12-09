@@ -54,7 +54,7 @@ export const PROP_KINDS: Record<string, PropKind> = {
 
 /** Instanced meshes (by name) that make up each prop kind; the first list holds its bodies. */
 export const INSTANCED_KINDS: { kind: string; bodies: string[]; companions?: string[]; colliderSrc: string[] }[] = [
-  { kind: 'lamp', bodies: ['ltaLampStd', 'ltaLampTwin', 'ltaLampHeritage'], companions: ['ltaLampLens', 'ltaLampLensTwin', 'ltaLampGlass', 'ltaLampHeritageBase', 'ltaLampHeritageL0', 'ltaLampHeritageBaseL0', 'ltaLampGlassL0', 'ltaLampHeritageL2', 'ltaLampHeritageBaseL2', 'ltaLampGlassL2', 'ltaLampBulb', 'ltaLampBulbL0', 'ltaLampBulbL2', ...Array.from({ length: 10 }, (_, d) => ['ltaLampNo' + d, 'ltaLampNo' + d + 'L0']).flat()], colliderSrc: ['lta:lamp'] },
+  { kind: 'lamp', bodies: ['ltaLampStd', 'ltaLampTwin', 'ltaLampHeritage'], companions: ['ltaLampStdL0', 'ltaLampStdL2', 'ltaLampTwinL0', 'ltaLampTwinL2', 'ltaLampLens', 'ltaLampLensTwin', 'ltaLampGlass', 'ltaLampHeritageBase', 'ltaLampHeritageL0', 'ltaLampHeritageBaseL0', 'ltaLampGlassL0', 'ltaLampHeritageL2', 'ltaLampHeritageBaseL2', 'ltaLampGlassL2', 'ltaLampBulb', 'ltaLampBulbL0', 'ltaLampBulbL2', ...Array.from({ length: 10 }, (_, d) => ['ltaLampNo' + d, 'ltaLampNo' + d + 'L0']).flat()], colliderSrc: ['lta:lamp'] },
   { kind: 'bollard', bodies: ['ltaBollards'], colliderSrc: ['lta:bollard'] },
   { kind: 'islandPost', bodies: ['ltaIslandPosts'], colliderSrc: ['lta:islandSign'] },
   { kind: 'mirror', bodies: ['ltaMirrors'], companions: ['ltaMirrorGlass'], colliderSrc: ['lta:mirror'] },
@@ -64,7 +64,7 @@ export const INSTANCED_KINDS: { kind: string; bodies: string[]; companions?: str
 ];
 
 /** Parts hung on a pole that fall with it: sign plates, pedestrian signal heads and their lenses. */
-export const POLE_ATTACHMENTS = ['ltaSignFaces', 'ltaSignBacks', 'ltaPedHeads', 'ltaSignalLenses', 'ltaBeaconGlobes'];
+export const POLE_ATTACHMENTS = ['ltaSignFaces', 'ltaSignBacks', 'ltaPedHeads', 'ltaPedHeadsL0', 'ltaPedHeadsL2', 'ltaPushButtons', 'ltaPushButtonsL0', 'ltaPushButtonsL2', 'ltaSignalLenses', 'ltaBeaconGlobes'];
 /** Contact shadows under small furniture: hidden with the prop. */
 export const BASE_SHADOWS = ['furnitureContactShadows'];
 

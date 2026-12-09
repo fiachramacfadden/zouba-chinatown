@@ -5,6 +5,8 @@ import type { BakedImage } from './core';
 const RECIPES: Record<string, () => Promise<{ bake(): Promise<BakedImage[]> | BakedImage[] }>> = {
   detail: () => import('./recipes/detail'),
   heritageLamp: () => import('./recipes/heritageLamp'),
+  signal: () => import('./recipes/signal'),
+  stdLamp: () => import('./recipes/stdLamp'),
 };
 
 const log = document.getElementById('log')!;
