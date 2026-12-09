@@ -128,6 +128,10 @@ class Batch {
       b.receiveShadow = true;
       b.renderOrder = this.order;
       b.sortObjects = false;
+      // Units are culled one by one inside the batch. The batch as a whole must not be: three works out its
+      // bounding sphere once, from whatever it held at its first frame, and would then drop every unit
+      // added later whenever those first ones leave the view.
+      b.frustumCulled = false;
       b.userData.heroBatch = true;
       if (!this.shadow) b.userData.noShadow = true;
       this.mesh = b;
