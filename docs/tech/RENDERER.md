@@ -131,3 +131,26 @@ Sheets: `docs/playbook/shots/renderer/`. Measurements: `docs/playbook/shots/rend
   is metered (same meter as WebGL, read back asynchronously).
 - Photo mode on three 0.187 was not re-verified (three-gpu-pathtracer 0.0.23).
 - Speed blur is a WebGL-only effect for now (the uniform exists on WebGPU and is not used).
+
+## Gates (2026-12-09, this machine: no GPU, SwiftShader, about 0.2 frames a second)
+
+Run on this branch's build and, for comparison, on `origin/am-integrate4` built and served from its own checkout,
+both with `ZB_SOFTWARE_GL=1 ZB_GATE_LIMIT=2400`:
+
+| gate | this branch | am-integrate4 (before) |
+|---|---|---|
+| `npx tsc --noEmit`, `validate:lexicon`, `test:quiz-gate`, `build` | pass | pass |
+| texunits | **pass** (failed on 17 samplers before the DFG fix in `shaderCompat.ts`) | did not finish here |
+| boot | pass | not run |
+| openA / openB / openC / openD | fail 8 / 9 / 11 / 30 | fail 8 / 9 / 12 / 31 |
+| jack_all | script error in setup (`reading 'group'`) | the same |
+| learn | fail 13 | fail 14 |
+| order | protocol timeout | the same |
+| first10 | fail 23 | fail 23 |
+| bus_ride | script error (`reading 'v'`) | the same |
+| lessons, radio, story | no WebGL context (these test scripts launch Chrome without the software-GL flags) | lessons, radio: the same; story: not finished here |
+
+Every gameplay gate fails the same way on the base build: the checks are timed for a real GPU ("walk 0.1 m in
+1.2 s", "in the car within 2.5 s") and this machine draws a frame every 4 to 5 seconds. No gate reported a shader
+compile error or a page error on this branch. **The gameplay gates have not been seen to pass on this branch: they
+must be run on a machine with a GPU before merging.**
