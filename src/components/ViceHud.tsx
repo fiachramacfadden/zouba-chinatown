@@ -140,13 +140,13 @@ const Objective: React.FC = () => {
     <div id="hud-objective" className="fixed left-1/2 -translate-x-1/2 bottom-[26px] z-30 flex flex-col items-center gap-2 pointer-events-none select-none text-center" style={{ maxWidth: 'min(760px, 80vw)', minWidth: 280, fontFamily: T.ui, textShadow: T.textShadow }}>
       {taunt && (
         <div key={tKey} className="vh-anim text-center" style={{ animation: 'vh-in 180ms cubic-bezier(.2,.8,.2,1) both', marginBottom: 54 }}>
-          <div style={{ font: `600 13px ${T.ui}`, color: T.g1 }}>{taunt.speaker}</div>
-          <div className="font-cn text-white" style={{ fontSize: 24, fontWeight: 500 }}>{taunt.text}</div>
-          <div style={{ font: `500 14px ${T.ui}`, color: T.g1 }}>{taunt.english}</div>
+          <div style={{ font: `600 var(--zb-t-13) ${T.ui}`, color: T.g1 }}>{taunt.speaker}</div>
+          <div className="font-cn text-white" style={{ fontSize: 'var(--zb-t-22)', fontWeight: 500 }}>{taunt.text}</div>
+          <div style={{ font: `500 var(--zb-t-13) ${T.ui}`, color: T.g1 }}>{taunt.english}</div>
         </div>
       )}
       {line && (
-        <div key={o?.text.replace(/\(\d+.m\)/, '')} className="vh-anim text-white" style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.35, opacity: faded ? 0 : 1, transition: 'opacity 400ms ease', animation: 'vh-in 180ms cubic-bezier(.2,.8,.2,1) both' }}>
+        <div key={o?.text.replace(/\(\d+.m\)/, '')} className="vh-anim text-white" style={{ fontSize: 'var(--zb-t-15)', fontWeight: 600, lineHeight: 1.35, opacity: faded ? 0 : 1, transition: 'opacity 400ms ease', animation: 'vh-in 180ms cubic-bezier(.2,.8,.2,1) both' }}>
           {line}
         </div>
       )}
