@@ -1707,9 +1707,12 @@ export async function buildShophouseLayer(
       }
       // bare tube light just inside the opening
       const [lx, lz] = P((a + b) / 2, D + 0.4);
-      tubeB.setColor('#ffffff');
-      tubeB.box(lx, yT - 0.06, lz, Math.min(1.2, OW * 0.6), 0.05, 0.05, e.rx, e.rz);
-      ffwLights.push({ x: lx, z: lz, h: yT, power: 0.9 });
+      // (a real room has its own tubes and spills its own light: the stand-in tube and its night pool are left out)
+      if (room < 0) {
+        tubeB.setColor('#ffffff');
+        tubeB.box(lx, yT - 0.06, lz, Math.min(1.2, OW * 0.6), 0.05, 0.05, e.rx, e.rz);
+        ffwLights.push({ x: lx, z: lz, h: yT, power: 0.9 });
+      }
     } else {
       // glazed shopfront: kick plate, glass, mullions, door rails
       const alu = hash(useed * 5.5) < 0.55;

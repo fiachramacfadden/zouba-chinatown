@@ -25,6 +25,7 @@ import { shelfShopRoom } from './shelfShop';
 import { diningRoom } from './diningRoom';
 import { counterShopRoom } from './counterShop';
 import { kioskRoom } from './kiosk';
+import { wedgeRoom } from './wedgeRoom';
 import type { PersonSlot, RoomContent, RoomDims, RoomKind, RoomPeopleApi, RoomPersonHandle, SlotAct } from './types';
 
 export type RoomTier = 'low' | 'medium' | 'high';
@@ -55,20 +56,20 @@ const HYST = 2;
 /** Rooms shallower than this (m) are built as wall shops. */
 const KIOSK_DEPTH = 1.75;
 /** Light of a room that has not been built yet (the field is painted before any room is). */
-const DEFAULT_LIGHT = { color: '#ffecc8', power: 0.9 };
+const DEFAULT_LIGHT = { color: '#f1f5ff', power: 0.9 }; // cool-white fluorescent, against the warm street lamps
 /**
  * Strength of the room light field (irradiance at power 1). The sun puts about 4.4 on open paving
  * (DAY_SUN 4.0 plus sky); a tube-lit shop seen from the street reads at roughly half of that.
  */
-const LIGHT_GAIN = 3.2;
+const LIGHT_GAIN = 0.8;
 /** Night: the room light as a share of its day strength (see applyLightLevels), and the lit panels and tubes. */
-const NIGHT_ROOM = 0.9;
+const NIGHT_ROOM = 1.7;
 const NIGHT_LIT = 0.6;
 /** The spill outside an opening by day, as a share of the room's strength, and how far it reaches (m). */
 const SPILL_DAY = 0.3;
 const SPILL_REACH = 4.2;
 
-const KINDS: RoomKind[] = [kopitiamRoom, shelfShopRoom, diningRoom, counterShopRoom];
+const KINDS: RoomKind[] = [kopitiamRoom, shelfShopRoom, diningRoom, counterShopRoom, wedgeRoom];
 const kindOf = new Map<string, RoomKind>();
 for (const k of KINDS) for (const f of k.fronts) kindOf.set(f, k);
 // ?roomas=restaurant:kopitiam builds one front kind with another kind's generator (tests: a generator that the
@@ -222,7 +223,7 @@ if (srSt.r < 0.002) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`,
   float ey = min(abs(h.y - y0), abs(h.y - y1));
   float corner = 0.72 + 0.28 * smoothstep(0.0, 0.6, min(ex, min(ey, abs(h.z - D) + 0.3)));
   float depthF = 1.0 - 0.18 * clamp(h.z / max(D, 6.0), 0.0, 1.0);
-  vec3 lightC = vec3(1.0, 0.953, 0.875);
+  vec3 lightC = vec3(0.95, 0.97, 1.0);
   totalEmissiveRadiance = col * lightC * (corner * depthF * up * ${(LIGHT_GAIN * 0.9 * 0.3183).toFixed(3)} * 0.52 * (1.0 - ${(1 - NIGHT_ROOM).toFixed(2)} * srNight));
   if (vSrSt.y > 0.004) {
     // The room's own picture, taken from ${BAKE_DIST} m out in front of the opening (bakeRoom): the point the eye's ray
@@ -440,7 +441,8 @@ class ShopRoomSystem {
       let kind = kindOf.get(o.front);
       if (!kind) continue;
       // a plot too shallow or an opening too narrow for the trade's own room: a wall shop
-      if (o.depth - 0.18 < KIOSK_DEPTH || Math.hypot(o.p1[0] - o.p0[0], o.p1[1] - o.p0[1]) + o.padL + o.padR < 1.9) kind = kioskRoom;
+      if (o.shape) kind = wedgeRoom;
+      else if (o.depth - 0.18 < KIOSK_DEPTH || Math.hypot(o.p1[0] - o.p0[0], o.p1[1] - o.p0[1]) + o.padL + o.padR < 1.9) kind = kioskRoom;
       const w = Math.hypot(o.p1[0] - o.p0[0], o.p1[1] - o.p0[1]);
       const ax = (o.p1[0] - o.p0[0]) / w, az = (o.p1[1] - o.p0[1]) / w;
       const openH = o.topY - o.floorY;
@@ -480,13 +482,14 @@ class ShopRoomSystem {
       const power = r.content?.light.power ?? DEFAULT_LIGHT.power;
       const o = r.o;
       patches.push({
-        pts: [this.toWorld(r, 0, -0.15), this.toWorld(r, W, -0.15), this.toWorld(r, W, D + 0.15), this.toWorld(r, 0, D + 0.15)],
+        pts: o.shape ?? [this.toWorld(r, 0, -0.15), this.toWorld(r, W, -0.15), this.toWorld(r, W, D + 0.15), this.toWorld(r, 0, D + 0.15)],
         color: r.content?.light.color ?? DEFAULT_LIGHT.color,
         power,
         spill: { a: [o.p0[0], o.p0[1]], b: [o.p1[0], o.p1[1]], n: [o.nx, o.nz], reach: SPILL_REACH, power: power * (o.kind === 'glass' ? 0.5 : 0.62) },
       });
     }
-    paintRoomLight(patches, ROOM_LOD[this.tier].lightPx);
+    paintRoomLight(patches, ROOM_LOD[this.tier].lightPx, this.lightBox ?? undefined);
+    this.lightBox = null;
     this.applyLightLevels();
   }
 
@@ -758,7 +761,13 @@ class ShopRoomSystem {
     p.r.buildWorst = p.worst;
     p.r.buildSlices = p.slices;
     this.worstSlice = Math.max(this.worstSlice, p.worst);
-    if (lightChanged) this.lightDirty = true;
+    if (lightChanged) {
+      // only the part of the field round this room needs painting again
+      const r = p.r, m = SPILL_REACH * 1.5 + Math.max(r.dims.width, r.dims.depth);
+      const bx: [number, number, number, number] = [r.mx - m, r.mz - m, r.mx + m, r.mz + m];
+      this.lightBox = this.lightBox ? [Math.min(this.lightBox[0], bx[0]), Math.min(this.lightBox[1], bx[1]), Math.max(this.lightBox[2], bx[2]), Math.max(this.lightBox[3], bx[3])] : bx;
+      this.lightDirty = true;
+    }
     return true;
   }
   /** the longest single slice of room building so far (ms): the hitch a player could feel */
@@ -961,6 +970,7 @@ class ShopRoomSystem {
         else if (d < lim(lod.main, cur === 'full' || cur === 'main')) want = 'main';
         else if (d < lim(lod.flat, cur !== 'far')) want = 'flat';
       }
+      if (r.o.pinned && want === 'far' && d < 260) want = 'flat';
       if (want !== 'far' && !r.group) {
         if (!r.failed && (!toBuild || d < toBuild.d)) toBuild = r;
         want = 'far';
@@ -1034,6 +1044,7 @@ class ShopRoomSystem {
     }
   }
   private lightDirty = false;
+  private lightBox: [number, number, number, number] | null = null;
   /** The light field is painted and day or night has settled (a picture taken mid-change would be wrong for both). */
   private lightSettled() {
     return !this.lightDirty && (FACADE_NIGHT.value === 0 || FACADE_NIGHT.value === 1);

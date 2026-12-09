@@ -362,7 +362,7 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
   return {
     people,
     fans,
-    light: { color: '#ffecc8', power: 0.9 },
+    light: { color: '#f1f5ff', power: 0.9 },
     far: farOf(pal, floorKind),
   };
 }

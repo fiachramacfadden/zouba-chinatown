@@ -40,6 +40,11 @@ export interface ShopOpening {
   /** the plot's measured depth behind the opening: shallowest of five samples, and their median */
   plotMin: number;
   plotMed: number;
+  /** a room that is not a rectangle: its floor outline (world XZ); ring edges from index shapeWall round to the start are solid walls */
+  shape?: [number, number][];
+  shapeWall?: number;
+  /** always drawn as a real room (seen from more than one street: a card in one opening would not do) */
+  pinned?: boolean;
 }
 
 const openings: ShopOpening[] = [];
@@ -130,6 +135,8 @@ export interface OpeningReport extends Omit<ShopOpening, 'id' | 'depth' | 'padL'
   u1: [number, number];
   /** outline of the building the unit belongs to */
   ring: [number, number][];
+  /** take this depth as given (a shaped room brings its own outline) */
+  fixedDepth?: number;
 }
 
 /**
@@ -165,9 +172,9 @@ export function reportShopOpening(r: OpeningReport): number {
   const uL = Math.hypot(r.p0[0] - r.u0[0], r.p0[1] - r.u0[1]), uR = Math.hypot(r.u1[0] - r.p1[0], r.u1[1] - r.p1[1]);
   const padL = Math.max(0, Math.min(uL, toL - w / 2 - 0.12));
   const padR = Math.max(0, Math.min(uR, toR - w / 2 - 0.12));
-  const { u0: _u0, u1: _u1, ring: _ring, ...rest } = r;
-  void _u0; void _u1; void _ring;
-  const o: ShopOpening = { ...rest, id: openings.length, padL, padR, depth, plotMin: ds[0], plotMed: ds[2] };
+  const { u0: _u0, u1: _u1, ring: _ring, fixedDepth: _fd, ...rest } = r;
+  void _u0; void _u1; void _ring; void _fd;
+  const o: ShopOpening = r.fixedDepth ? { ...rest, id: openings.length, padL: 0, padR: 0, depth: r.fixedDepth, plotMin: ds[0], plotMed: ds[2] } : { ...rest, id: openings.length, padL, padR, depth, plotMin: ds[0], plotMed: ds[2] };
   openings.push(o);
   rec.room = o.id;
   for (const f of listeners) f(o);

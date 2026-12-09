@@ -19,7 +19,7 @@ const BOX_SIZE = 1200;
 /** Only points below this height are lit (the ground floor: shop rooms are one storey). */
 const MAX_Y = 3.9;
 
-class SharedCanvasTexture extends THREE.CanvasTexture {
+class SharedDataTexture extends THREE.DataTexture {
   clone(): this {
     return this;
   }
@@ -30,34 +30,35 @@ class SharedVec4 extends THREE.Vector4 {
   }
 }
 
-let canvas: HTMLCanvasElement | null = null;
-let uploadedSize = 0;
-function makeCanvas(size: number) {
+function makeCanvas(w: number, h: number) {
   const c = document.createElement('canvas');
-  c.width = c.height = size;
-  return c; // clear: no room anywhere until the field is painted
+  c.width = w;
+  c.height = h;
+  return c;
 }
 
-const placeholder = typeof document !== 'undefined' ? makeCanvas(4) : (null as unknown as HTMLCanvasElement);
-export const roomLightTexture = new SharedCanvasTexture(placeholder);
+/** The field's bytes are written here directly (rgb light, alpha 255 inside a room and 128 outside): nothing is left to how a canvas's alpha travels to the GPU. */
+let pixels: Uint8Array = new Uint8Array(4 * 4 * 4);
+let fieldSize = 4;
+export const roomLightTexture = new SharedDataTexture(pixels, 4, 4, THREE.RGBAFormat, THREE.UnsignedByteType);
 roomLightTexture.colorSpace = THREE.NoColorSpace;
 roomLightTexture.generateMipmaps = false;
 roomLightTexture.minFilter = roomLightTexture.magFilter = THREE.LinearFilter;
 roomLightTexture.wrapS = roomLightTexture.wrapT = THREE.ClampToEdgeWrapping;
 roomLightTexture.flipY = false;
-roomLightTexture.premultiplyAlpha = false;
+roomLightTexture.needsUpdate = true;
 /** x: strength inside rooms (0 = off), y: height limit, z: specular share, w: strength of the spill outside the openings */
 export const roomLightParams = new SharedVec4(0, MAX_Y, 0.25, 0);
 
 const PARS = /* glsl */ `
-#if defined( STANDARD )
+#if defined( STANDARD ) && ! defined( ZB_NO_ROOMLIGHT )
 uniform sampler2D zbRoom;
 uniform vec4 zbRoomP;
 #endif
 `;
 
 const FRAG = /* glsl */ `
-#if defined( STANDARD )
+#if defined( STANDARD ) && ! defined( ZB_NO_ROOMLIGHT )
 if ( zbRoomP.x > 0.0 ) {
   mat3 zbRi = transpose( mat3( viewMatrix ) );
   vec3 zbRp = cameraPosition + zbRi * ( - vViewPosition );
@@ -68,10 +69,24 @@ if ( zbRoomP.x > 0.0 ) {
     vec3 zbRl = zbRt.rgb;
     if ( zbRl.r + zbRl.g + zbRl.b > 0.004 ) {
       // tubes overhead: upward faces take the most, undersides only the bounce off the floor and walls
-      float zbRs = 0.8 + 0.2 * zbRn.y;
+      // (tops full, walls about two thirds, undersides a third: with one even value a room has no shading at all)
+      float zbRs = zbRn.y > 0.0 ? mix( 0.64, 1.0, zbRn.y ) : mix( 0.64, 0.3, - zbRn.y );
+      // tubes hang at the ceiling: a little less reaches the floor and the foot of the walls than the table tops
+      zbRs *= 0.86 + 0.14 * clamp( ( zbRp.y - 0.1 ) / 2.2, 0.0, 1.0 );
       // inside the room (alpha 1) the strength follows the room; the spill outside it (alpha about 0.5) is weak by
       // day, when the sky outshines it, and its full self at night
-      float zbRk = mix( zbRoomP.w, zbRoomP.x, smoothstep( 0.62, 0.9, zbRt.a ) );
+      float zbRin = smoothstep( 0.62, 0.9, zbRt.a );
+      float zbRk = mix( zbRoomP.w, zbRoomP.x, zbRin );
+      if ( zbRin < 0.5 && abs( zbRn.y ) < 0.7 ) {
+        // Outside the room the light comes from one side, the opening: the field brightens toward it, so its slope
+        // is the way to the light. A column is lit on its shop side and left dark on its street side.
+        vec2 zbRu = ( zbRp.xz - vec2( ${BOX_X0.toFixed(1)}, ${BOX_Z0.toFixed(1)} ) ) / ${BOX_SIZE.toFixed(1)};
+        float zbRd = 0.9 / ${BOX_SIZE.toFixed(1)};
+        vec3 zbRw = vec3( 0.34, 0.33, 0.33 );
+        vec2 zbRgr = vec2( dot( texture2D( zbRoom, zbRu + vec2( zbRd, 0.0 ) ).rgb - texture2D( zbRoom, zbRu - vec2( zbRd, 0.0 ) ).rgb, zbRw ), dot( texture2D( zbRoom, zbRu + vec2( 0.0, zbRd ) ).rgb - texture2D( zbRoom, zbRu - vec2( 0.0, zbRd ) ).rgb, zbRw ) );
+        float zbRgl = length( zbRgr );
+        if ( zbRgl > 0.002 ) zbRk *= clamp( 0.08 + 1.15 * dot( normalize( zbRn.xz ), zbRgr / zbRgl ), 0.04, 1.0 );
+      }
       vec3 zbRe = zbRl * ( zbRk * zbRs );
       reflectedLight.indirectDiffuse += zbRe * material.diffuseColor * RECIPROCAL_PI;
       // a soft sheen of the tubes on glazed tiles, marble, steel and glass
@@ -90,10 +105,12 @@ if ( zbRoomP.x > 0.0 ) {
  * haze through the bloom. Inside a room footprint the room's own field is the only practical light.
  */
 const NIGHT_MASK = /* glsl */ `
+      #ifndef ZB_NO_ROOMLIGHT
       if ( zbRoomP.x > 0.0 && zbP.y < zbRoomP.y ) {
         float zbRin = texture2D( zbRoom, ( zbP.xz + zbN.xz * 0.2 - vec2( ${BOX_X0.toFixed(1)}, ${BOX_Z0.toFixed(1)} ) ) / ${BOX_SIZE.toFixed(1)} ).a;
         zbL *= 1.0 - smoothstep( 0.62, 0.9, zbRin );
       }
+      #endif
 `;
 const NIGHT_ANCHOR = 'reflectedLight.indirectDiffuse += zbL * zbNightP.x * material.diffuseColor;';
 
@@ -127,24 +144,35 @@ export interface RoomLightPatch {
 
 
 /**
- * Paint every room's footprint into the field (once, when the rooms are known; again if they change).
- * rgb: the light's colour and strength. alpha: 1 inside a room, about 0.5 everywhere else (the spill).
+ * Paint the rooms' footprints and spills into the field: all of it, or only the part inside `box` (world
+ * x0, z0, x1, z1: after one room's light has changed). rgb: the light's colour and strength. alpha: 255 inside a
+ * room, 128 everywhere else.
  */
-export function paintRoomLight(patches: RoomLightPatch[], size: number) {
-  if (!canvas || canvas.width !== size) {
-    canvas = makeCanvas(size);
-  }
-  // two working layers, dropped again once the field is composed
-  const spillCanvas = makeCanvas(size), roomCanvas = makeCanvas(size);
+export function paintRoomLight(patches: RoomLightPatch[], size: number, box?: [number, number, number, number]) {
   const k = size / BOX_SIZE;
+  if (fieldSize !== size) {
+    // The GPU texture is allocated once at its first size (immutable storage): a larger image handed to it later
+    // is silently refused, which is how the first version of this field never lit a single room. A new size is a
+    // new allocation.
+    roomLightTexture.dispose();
+    pixels = new Uint8Array(size * size * 4);
+    for (let i = 3; i < pixels.length; i += 4) pixels[i] = 128;
+    fieldSize = size;
+    roomLightTexture.image = { data: pixels, width: size, height: size } as unknown as typeof roomLightTexture.image;
+    box = undefined;
+  }
+  const px0 = box ? Math.max(0, Math.floor((box[0] - BOX_X0) * k) - 1) : 0, pz0 = box ? Math.max(0, Math.floor((box[1] - BOX_Z0) * k) - 1) : 0;
+  const px1 = box ? Math.min(size, Math.ceil((box[2] - BOX_X0) * k) + 1) : size, pz1 = box ? Math.min(size, Math.ceil((box[3] - BOX_Z0) * k) + 1) : size;
+  const w = px1 - px0, h = pz1 - pz0;
+  if (w <= 0 || h <= 0) return;
   const col = new THREE.Color();
-  const U = (x: number) => (x - BOX_X0) * k, V = (z: number) => (z - BOX_Z0) * k;
+  const U = (x: number) => (x - BOX_X0) * k - px0, V = (z: number) => (z - BOX_Z0) * k - pz0;
   const rgb = (c: THREE.Color, s: number) => `rgb(${Math.round(c.r * s * 255)},${Math.round(c.g * s * 255)},${Math.round(c.b * s * 255)})`;
+  const spillCanvas = makeCanvas(w, h), roomCanvas = makeCanvas(w, h);
   // 1. the spill: a soft fan in front of each opening, brightest at the threshold (overlaps take the brighter)
-  const sg = spillCanvas.getContext('2d')!;
-  sg.globalCompositeOperation = 'source-over';
+  const sg = spillCanvas.getContext('2d', { willReadFrequently: true })!;
   sg.fillStyle = '#000';
-  sg.fillRect(0, 0, size, size);
+  sg.fillRect(0, 0, w, h);
   sg.globalCompositeOperation = 'lighten';
   for (const p of patches) {
     const sp = p.spill;
@@ -158,7 +186,7 @@ export function paintRoomLight(patches: RoomLightPatch[], size: number) {
     gr.addColorStop(1, '#000');
     sg.fillStyle = gr;
     // widening a little as it leaves the opening
-    const ex = (sp.b[0] - sp.a[0]), ez = (sp.b[1] - sp.a[1]);
+    const ex = sp.b[0] - sp.a[0], ez = sp.b[1] - sp.a[1];
     const el = Math.hypot(ex, ez) || 1, wx = (ex / el) * sp.reach * 0.35, wz = (ez / el) * sp.reach * 0.35;
     sg.beginPath();
     sg.moveTo(U(sp.a[0] - sp.n[0] * 0.4), V(sp.a[1] - sp.n[1] * 0.4));
@@ -168,10 +196,8 @@ export function paintRoomLight(patches: RoomLightPatch[], size: number) {
     sg.closePath();
     sg.fill();
   }
-  // 2. the rooms themselves, opaque on a clear ground (overlapping rooms, a shared party wall: the later one)
-  const rg = roomCanvas.getContext('2d')!;
-  rg.globalCompositeOperation = 'source-over';
-  rg.clearRect(0, 0, size, size);
+  // 2. the rooms themselves, opaque on a clear ground (where two overlap, the later one)
+  const rg = roomCanvas.getContext('2d', { willReadFrequently: true })!;
   for (const p of patches) {
     if (p.pts.length < 3) continue;
     col.set(p.color);
@@ -185,22 +211,21 @@ export function paintRoomLight(patches: RoomLightPatch[], size: number) {
     rg.closePath();
     rg.fill();
   }
-  // 3. together: spill at half alpha, rooms at full alpha over it
-  const g = canvas.getContext('2d')!;
-  g.globalCompositeOperation = 'source-over';
-  g.clearRect(0, 0, size, size);
-  g.globalAlpha = 0.5;
-  g.drawImage(spillCanvas, 0, 0);
-  g.globalAlpha = 1;
-  g.drawImage(roomCanvas, 0, 0);
+  // 3. into the field's bytes
+  const sd = sg.getImageData(0, 0, w, h).data, rd = rg.getImageData(0, 0, w, h).data;
+  for (let y = 0; y < h; y++) {
+    let o = ((pz0 + y) * size + px0) * 4, i = y * w * 4;
+    for (let x = 0; x < w; x++, o += 4, i += 4) {
+      const a = rd[i + 3];
+      if (a > 100) {
+        // a room (edge pixels come back un-premultiplied, so their colour is already whole)
+        pixels[o] = rd[i]; pixels[o + 1] = rd[i + 1]; pixels[o + 2] = rd[i + 2]; pixels[o + 3] = 255;
+      } else {
+        pixels[o] = sd[i]; pixels[o + 1] = sd[i + 1]; pixels[o + 2] = sd[i + 2]; pixels[o + 3] = 128;
+      }
+    }
+  }
   spillCanvas.width = spillCanvas.height = roomCanvas.width = roomCanvas.height = 0;
-  // The GPU texture is allocated once at its first size (immutable storage): a field painted after the 4 px
-  // placeholder had been drawn with was silently never uploaded, and no room was lit by it at all. Dropping the
-  // GPU copy whenever the image changes size makes the next draw allocate it afresh.
-  const cur = roomLightTexture.image as HTMLCanvasElement | undefined;
-  if (!cur || cur !== canvas || uploadedSize !== size) roomLightTexture.dispose();
-  uploadedSize = size;
-  roomLightTexture.image = canvas;
   roomLightTexture.needsUpdate = true;
 }
 
