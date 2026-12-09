@@ -1,5 +1,5 @@
 {
-  "title": "9. Potted kumquat in its pot (restaurant door, Pagoda St)",
+  "title": "9. Potted kumquat, third pass: curved waxy leaves, dimpled fruit, crumpled bows, glazed pot",
   "noBefore": true,
   "shots": {
     "context": {
@@ -188,9 +188,9 @@
     "asPhoto"
   ],
   "numbers": [
-    "LOD 0 47,108 triangles (pot 2,960, plant 44,148; was 38,256: the shell of 330 leaf sprays and the under-layer are new, the leaves hidden in the core are gone); LOD 1 2,432 (pot 408, plant 2,024; was 7,680, 3.2 times cheaper); LOD 2 196 (pot 126, canopy 70; was 252). lodDistances 6 m and 22 m (were 7 and 24)",
+    "LOD 0 92,584 triangles (leaves are now curved surfaces of 16 or 8 quads instead of folded blades of 8 or 12 triangles; 84 fruit of 16 sides with a calyx, was 60 of 10); LOD 1 2,752; LOD 2 196. lodDistances 6 m and 22 m",
     "LOD 1 is built for the street: a dark leafy core (108 triangles), 495 broad folded leaves of two triangles each laid on the canopy like shingles, 40 eight-sided fruit, five simple bows. Two parts (kumquatPot, kumquatPlant), two draw calls per level",
-    "textures: one 1024 set kumquat (albedo, normal, ORM), detail_plastic 256 shared; samplers per material 4 close-up, 3 mid, 1 far (the leaf translucency uses no texture)",
+    "textures: one 1024 set kumquat (albedo, normal, ORM; two new leaf cells, yellowing and damaged, and a calyx cell), detail_plastic 256 shared; samplers per material 4 close-up, 3 mid, 1 far; the matt underside of the leaves is a shader term (no texture)",
     "CHECKED against lamp_post/lamp_post_2.jpg (Pagoda Street 2025 (02)), plant at x 1716-1812, y 900-1100; scale 4.3 mm per pixel from the white menu stand's width (88 px taken as 0.38 m); the plant stands in the stand's shade, the stand's white beside it reads #777677, and surface colours below are the photo's values scaled by that white.",
     "CHECKED canopy outline: a column with no gap from the pot rim (y 1100) up to the underside of the stand (y 925), at least 90 px = 0.39 m wide, evenly dense, darkest gaps between leaves #0c0b09 to #110f09. Model: rounded column 0.464 m across from 0.46 m up to 0.77 m, top at 1.085 m (0.785 m above the rim), with a dark core behind the leaves.",
     "CHECKED leaf colour: shaded leaves #1b251d to #253125 (surface colour about #314735), deepest #0c120c, sky gloss on upturned leaves #364035 to #536356. Model leaf albedo #1e4424 (mature), #183a1c and #0e2612 (inner), #3c6a2a for one young leaf in six; roughness 0.27. The first pass was #1d4a1b with a #4a7a26 young leaf and brighter veins.",
@@ -200,14 +200,15 @@
     "NOT in the photo: a back-lit leaf. The translucency (a leaf lit from behind passes about twice what it reflects, yellower) is the known behaviour of citrus leaves, not a measurement."
   ],
   "fallsShort": [
-    "Still one photograph, small (the pot is about 75 px tall) and half hidden behind a menu stand. Pot height (0.30 m), rim (0.37 m) and bush height (0.78 m above the rim) are scaled from the stand's width, taken as 0.38 m: they could be 15% out. The top of the bush and its left edge are hidden.",
-    "LOD 0 is heavier than before (47,108 triangles): acceptable only because it shows within 6 m. LOD 1 reads as the same dense column at street distance but its leaves are about twice life size and a little lighter than LOD 0 (they do not shade one another); LOD 2 is a painted canopy shape with 7 sides.",
-    "The light through the leaves falls off with the depth of canopy between the leaf and the sun, worked out for an upright column: it ignores the shadows of other objects (a plant under an awning still shows lit rims) and the pot's own shadow.",
-    "Leaves are folded blades of 8 or 12 triangles; close up their folds show as facets and fruit are 10-sided. The under-layer of broad leaves can be seen through the gaps from very close.",
-    "Pot material cannot be told from the photo (modelled as moulded red plastic with a printed band; it may be glazed ceramic). Foot, base, inside and soil are not visible and are generic.",
-    "The band's characters cannot be read (two dark brush-written figures at the edge of the visible band): the render prints two four-character good-luck phrases in a plain face; wording, style and position are unverified.",
-    "Bows: now five different sizes, but each is still a tidy two-loop bow; the photographed ones are crumpled. Streamers are even helices.",
-    "Not wired into the game (the five-foot way shows a flat card of plants at cafes and hotels, see the note). Not yet seen on a GPU."
+    "Still one photograph, small (the pot is about 75 px tall) and half hidden behind a menu stand. Pot height (0.30 m), rim (0.37 m) and bush height are scaled from the stand: they could be 15% out. Top of the bush and its left edge hidden.",
+    "Beside the photograph the render's bush is tidier and more evenly filled, its outline smoother; the photograph's has more fruit showing and looser sprigs standing out of the outline.",
+    "Leaves: curved (groove at the midrib, arched halves, margin turned down, bowed, twisted), sizes 0.6 to 1.4 of the mean, one in about 45 yellowing, one in 17 spotted, mined or bitten; but no real thickness (a paler rim line in the texture stands for the cut edge) and no petiole wing.",
+    "LOD 1 is unchanged: broad kites with the leaf texture stretched over them read as shards from 6 to 15 m; it needs its own leaf-cluster cards.",
+    "LOD 0 is heavy (92,584 triangles): acceptable only because it shows within 6 m and few plants are near at once.",
+    "Pot: now glazed stoneware (deep red glaze breaking paler on the edges, pooled at the foot, crazed, unglazed foot ring) with an overglaze printed band; whether the photographed pot is glazed ceramic or plastic cannot be told at 75 px.",
+    "The band's characters cannot be read in the photograph; the render prints two four-character good-luck phrases in a plain face: wording, style and position unverified.",
+    "Bows: crumpled (path displaced, width buckled and twisted, creases in the satin), but smaller and fewer than the photograph's, whose long red tails hang down the bush.",
+    "Light through the leaves ignores the shadows of other objects. Not wired into the game; not yet seen on a GPU."
   ],
   "refCrops": [
     {
