@@ -438,8 +438,10 @@ export function addLanternString(parent: THREE.Object3D, o: { a: V3; b: V3; sag?
     }
   }
   if (geos.length) {
+    // (strands darker and under a pixel wide: in the v04 photo they are dark wire against the sky, the bulbs too small to
+    // read at 20 m; ours drew as bright white bars)
     const m = kind === 'icicle'
-      ? once('mat:icicle', () => hairline(new THREE.MeshStandardMaterial({ color: '#d9d4c6', emissive: '#fff1cf', emissiveIntensity: 0.15, roughness: 0.4 }), 0.004))
+      ? once('mat:icicle', () => hairline(new THREE.MeshStandardMaterial({ color: '#77756f', emissive: '#fff1cf', emissiveIntensity: 0.04, roughness: 0.5 }), 0.004, 0.8))
       : once('mat:lanternSilk', () => new THREE.MeshStandardMaterial({ color: '#c8161d', emissive: '#4a0505', roughness: 0.6 }));
     grp.add(kind === 'icicle' ? hairMesh(mergeSimple(geos), m) : new THREE.Mesh(mergeSimple(geos), m));
   }

@@ -173,8 +173,10 @@ def sky_refine(vp, cam, drv, evals=30):
     i0 = score(0, 0, 0)
     best = (0.0, 0.0, 0.0)
     fb = i0
+    # a focal length known from the photo's EXIF stays put ("fix": ["vfov"])
+    fixf = 'vfov' in vp.get('fix', [])
     # 1: along the street, coarse
-    for s_ in (-20, -15, -10, -5, 5, 10, 15, 20):
+    for s_ in (-40, -30, -20, -15, -10, -5, 5, 10, 15, 20):
         f = score(s_, 0, 0)
         if f > fb:
             fb, best = f, (s_, 0.0, 0.0)
@@ -183,7 +185,7 @@ def sky_refine(vp, cam, drv, evals=30):
         improved = True
         while improved and len(cache) < evals:
             improved = False
-            for i in range(3):
+            for i in range(2 if fixf else 3):
                 for sg in (1, -1):
                     c = list(best)
                     c[i] += sg * st[i]

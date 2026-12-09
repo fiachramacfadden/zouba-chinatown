@@ -31,11 +31,14 @@ export interface StreetDef {
 // photo's camera): 10.7 per 100 m2 = 5.9 (Saturday curve at 13:34) x the Saturday factor 1.8 (H count, H area).
 // (A first pass took the area as 9 x 45 m = 405 m2, 8.1, and the game frame then showed 13 walkers near the
 // camera against the photo's 30.)
+// (Recounted 2026-12-10 once v04 had the photo's real lens, 50 mm equivalent rather than the 31 mm the first solve
+// gave: the frame's ground within 35 m is about 200 m2 of walking lanes once the terrace and the kiosks are out, not
+// 307, so 16.5 per 100 m2 and a peak of 11.1 (H count, M area). About 20 of the photo's people stand 8-17 m off.)
 // Smith St: 8 people in about 600 m2 at Friday 10:22 (Smith_Street,_Singapore,_2018_(01)) = 1.3 at curve 0.22;
 // about 50 in about 800 m2 at Friday 18:05 (Smith_Street,_Singapore,_2014) = 6.2 at curve 0.9 (H counts, M areas;
 // the food street's 50 m is under a canopy with the crowd on open ground, so all of it was countable).
 export const STREETS: StreetDef[] = [
-  { name: 'Pagoda Street', cls: 'market', peak: 7.2, tourist: 0.55 },
+  { name: 'Pagoda Street', cls: 'market', peak: 11.1, tourist: 0.55 },
   { name: 'Trengganu Street', cls: 'market', peak: 5.8, tourist: 0.5 }, // M: same market, a little less dense in Pagoda (03)
   { name: 'Sago Street', cls: 'market', peak: 3.8, tourist: 0.45 }, // L: no dated photo in the sets
   { name: 'Temple Street', cls: 'market', peak: 4.5, tourist: 0.5 }, // L

@@ -77,27 +77,28 @@
  "v04_pagoda_2026": {
   "cam": {
    "h": 1.6,
-   "pitch": 7.177,
+   "pitch": 4.2,
    "roll": 0.0,
-   "vfov": 42.389,
-   "x": 52.967,
-   "yaw": 120.546,
-   "z": 290.645
+   "vfov": 26.8,
+   "x": 33.0,
+   "yaw": 122.8,
+   "z": 279.47
   },
-  "f35": 30.9,
+  "f35": 50.3,
   "rms_px": 0.0,
   "rms_px_after": 0.0,
-  "sky_iou_after": 0.387,
-  "sky_iou_before": 0.352,
+  "sky_iou_after": 0.226,
+  "sky_iou_before": 0.188,
   "stage1": {
    "h": 1.6,
-   "pitch": 7.922,
+   "pitch": 3.573,
    "roll": -0.0,
-   "vfov": 46.389,
+   "vfov": 21.767,
    "x": 62.0,
-   "yaw": 120.6,
+   "yaw": 120.287,
    "z": 295.0
-  }
+  },
+  "note": "Fitted to the CBD skyline (cbd_towers.json, OSM): with the lens at vfov 26.8 (50 mm equivalent, close to the EXIF 54 mm of the X-T30 at 35.8 mm), heading 122.8 and pitch 4.2, the towers 700-1300 m off land on the photo's cluster (tops rows 45-180) and the street vanishing point stays at row 558. Position from the near pole, LTA lamp PAS10X/6, 11.6 deg left of the street axis, and the cup 12.4 m off (foot 230 px under the horizon)."
  },
  "v05_pagoda_temple_2010": {
   "cam": {

@@ -1127,6 +1127,11 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   const ltaKerbs = loadLtaKerbs(); // LTA kerb lines, then the paint layers and URA lots, fetched alongside
   const ltaRoad = loadLtaRoadData();
   const skyBlocks = loadSkylineBlocks(); // HDB / OSM heights for the big blocks (skylineFixes.ts)
+  // the CBD, Marina Bay and Tanjong Pagar towers past the edge of the building list (OSM footprints and heights,
+  // tools/opendata/build_cbd_towers.py): the cluster behind Pagoda St in the v04 photo
+  const cbdTowers: Promise<{ towers: { p: [number, number][]; h: number; base: number; kind: 'office' | 'block' }[]; heights?: [number, number, number][] } | null> = fetch('/data/open/cbd_towers.json')
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
   // NEA food-shop licences (eating_establishments.json): which shophouse units are eateries
   const foodLicences = fetch('/data/open/eating_establishments.json')
     .then((r) => (r.ok ? r.json() : null))
@@ -1590,6 +1595,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         const shopSrc = new Set(shopLayer.replacedSrc);
         const heroRings = Object.values(data.heroes).map((hh) => hh.p);
         const sky: SkylineInput[] = [];
+        const ct = await cbdTowers;
+        const osmH: [number, number, number][] = ct?.heights ?? [];
         for (const b of data.buildings) {
           if (b.p.length < 3 || plainSrc.has(b.p) || shopSrc.has(b.p)) continue;
           // Blk 333 Kreta Ayer Rd (19 storeys, 1981; HDB Property Information, data to 2025-12-31) still
@@ -1605,10 +1612,18 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           if (Math.abs(m.lx) < 23 && Math.abs(m.lz) < 43) continue;
           if (isLandmarkSite(b.c[0], b.c[1])) continue;
           if (heroRings.some((r) => pointInPoly(r, b.c[0], b.c[1]))) continue;
+          // OSM's height where it has one for a far block (cbd_towers.json heights: the town extract carries
+          // placeholder heights on some CBD blocks, e.g. Robinson Square 155 m against OSM's 23 m)
+          if (far && osmH.length) {
+            let hh = 0;
+            for (const [px, pz, ph] of osmH) if (ph > hh && pointInPoly(b.p, px, pz)) hh = ph;
+            if (hh > 0) b.h = hh;
+          }
           const info = SKY_INFO.get(b);
           const kind: SkyKind = info?.kind === 'pinnacle' ? 'pinnacle' : info?.kind === 'hdb' ? 'hdb' : b.s === 'cbd' ? 'office' : b.h > 30 ? 'block' : 'low';
           sky.push({ p: b.p, h: b.h, base: podiumH.get(b) ?? 0, kind, label: info?.label });
         }
+        if (ct) for (const t of ct.towers) sky.push({ p: t.p, h: t.h, base: t.base, kind: t.kind });
         buildSkyline(scene, sky);
       }
       // Mondrian Duxton: the rain tree at its foot on Duxton Hill (Street View heading 190) and the

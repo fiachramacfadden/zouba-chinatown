@@ -143,8 +143,8 @@ ledMaterial.onBeforeCompile = (sh) => {
       `#include <color_fragment>
       float ldot = 1.0 - smoothstep(0.12, 0.32, abs(fract(vLedS / 0.07) - 0.5));
       ldot = mix(ldot, 0.42, clamp((vLedD - 6.0) / 20.0, 0.0, 1.0));
-      diffuseColor.rgb = mix(vec3(0.62, 0.62, 0.6), vLedC * 2.6 * ldot, uLedNight);
-      diffuseColor.a = mix(clamp(16.0 / vLedD, 0.12, 1.0), clamp(30.0 / vLedD, 0.35, 1.0), uLedNight);`
+      diffuseColor.rgb = mix(vec3(0.42, 0.42, 0.41), vLedC * 2.6 * ldot, uLedNight);
+      diffuseColor.a = mix(clamp(9.0 / vLedD, 0.1, 0.85), clamp(30.0 / vLedD, 0.35, 1.0), uLedNight);`
     );
 };
 ledMaterial.customProgramCacheKey = () => 'zbLed1';
@@ -550,7 +550,9 @@ function segDist(x: number, z: number, a: [number, number], b: [number, number])
 
 /** One icicle drop: two crossed thin quads from `top` down L metres. */
 function drop(top: THREE.Vector3, L: number, c: THREE.Color, ux: number, uz: number) {
-  const w = 0.008;
+  // (8 mm half-width read as bright 2 px bars across the towers at the v04 photo's 62 mm lens; real drops are a 2 mm
+  // wire with 5 mm bulbs, a faint dark hairline against the sky in the photo)
+  const w = 0.004;
   const pos: number[] = [], col: number[] = [], s: number[] = [];
   for (const [ax, az] of [[ux, uz], [-uz, ux]]) {
     for (const [d, y] of [[-w, 0], [w, 0], [w, -L], [-w, 0], [w, -L], [-w, -L]]) {

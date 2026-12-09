@@ -105,6 +105,7 @@ export function loadSkylineBlocks(): Promise<SkylineBlocks | null> {
 /** OSM heights for the non-HDB buildings the extract had wrong (skyline_blocks.json `osm`; DATA_AUDIT #7, #9). */
 const NAMED_FIX: [RegExp, number, string?][] = [
   [/^Cecil Court$/, 56], // OSM height=56
+  [/^Solitaire on Cecil$/, 127], // 20 storeys, 127 m (developer brochure via homy.sg, 2026-12-10); OSM has no height
   [/^158 Cecil Street$/, 50], // OSM building:levels=14 (office storeys ~3.6 m)
   [/^MND Building \(Annexe B\)$/, 20, 'midrise'], // OSM building:levels=5
   [/^Hong Lim Market and Food Cent/, 16, 'midrise'], // OSM height=16 (HDB 531A: 4 storeys)

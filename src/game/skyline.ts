@@ -48,7 +48,9 @@ const SPEC: Record<Style, { w: number; storeys: number; storey: number; tints: s
   kaCorr: { w: 24, storeys: 8, storey: 2.8, tints: ['#ffffff'] },
   // CBD office towers: glass curtain wall; tint per tower
   // (tints blue: the glass is mostly reflection, and the tint colours it; the v04 photo's curtain walls read deep blue)
-  office: { w: 18, storeys: 8, storey: 3.9, tints: ['#b9cfe8', '#a9c2e0', '#c3d4e4', '#d0dbe6', '#9fb8d8'] },
+  // (v04 at the photo's 62 mm, 2026-12: the CBD cluster reads as separate towers of clearly different glass, one deep
+  // blue-black, one silver, one green-grey, so the tints spread wider than the old five pale blues)
+  office: { w: 18, storeys: 8, storey: 3.9, tints: ['#b9cfe8', '#8ea9cc', '#c3d4e4', '#e2e6ea', '#7d99c0', '#a8b8b4', '#6f86a6', '#cfd6dc'] },
   // mid-rise blocks and hotels: punched windows in render
   block: { w: 13.6, storeys: 4, storey: 3.4, tints: ['#ece8de', '#e3ddd0', '#d9d8d2', '#efe9dc', '#dcd3c2'] },
   // low streets past the edge: shophouse-scale storeys with timber windows
@@ -60,6 +62,8 @@ const SPEC: Record<Style, { w: number; storeys: number; storey: number; tints: s
 // way to the sky). Mixed in the lit colour by view distance, gone at night.
 // (frame-matched at v04, 2026-12: towers 300-600 m off read sRGB 171-190 grey against the photo's 116-130 blue;
 // the scene fog was the cause, so the massing now skips it and this term alone does the falloff)
+// (falloff 500 m -> 1100 m once the real towers came in at 700-1300 m, 2026-12: at 500 m every curtain wall went to the
+// same pale haze and the cluster read as one flat wall; the photo keeps each tower's tone and its window grid)
 // (haze colour measured at v04 with the fog off: 0.15 0.2 0.29 gave towers 113 133 158 / 127 139 161 against the
 // photo's 116 141 164 / 130 146 163)
 const HAZE_DAY = new THREE.Color(0.16, 0.21, 0.3);
@@ -75,7 +79,7 @@ function addAerialHaze(m: THREE.Material) {
     sh.uniforms.uZbHaze = HAZE;
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uZbHaze;')
-      .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, uZbHaze, (1.0 - exp(-length(vViewPosition) / 500.0)) * step(0.001, dot(uZbHaze, vec3(1.0))));\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, uZbHaze, (1.0 - exp(-length(vViewPosition) / 1100.0)) * step(0.001, dot(uZbHaze, vec3(1.0))));\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'zb-skyline-haze';
 }

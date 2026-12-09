@@ -26,12 +26,18 @@ export function pagoda2026On(): boolean {
   }
 }
 
-// street frame: origin on the street axis near No. 48, s along the street towards South Bridge Rd (ESE),
-// t to the north side (left when looking ESE). x is metres west, z north.
-const O = { x: 56.8, z: 290.0 };
+// street frame: s along the street towards South Bridge Rd (ESE), t to the north side (left when looking ESE). x is
+// metres west, z north. The dressing was first laid out round a v04 camera solved at 31 mm equivalent; the Commons
+// original's EXIF gives a FUJIFILM X-T30 at 54 mm equivalent, and the CBD towers on the photo's skyline fit 50 mm, so
+// everything had been put about 30 m west of where it stands. Two fixed points place it now: the photo's near
+// pole carries lamp number 6, LTA lamp PAS10X/6 (lamp_posts.json), and the cup is Amacha's (pois.json, No. 40s),
+// with the Chinatown Heritage Centre's sign under the scaffold behind the pole. The origin moved 28.3 m along the
+// street; every s below is in the original layout's numbers.
 const B = (119.5 * Math.PI) / 180;
 const F = { x: -Math.sin(B), z: Math.cos(B) };
 const L = { x: -Math.sin(B - Math.PI / 2), z: Math.cos(B - Math.PI / 2) };
+const S_SHIFT = 28.3;
+const O = { x: 56.8 + F.x * S_SHIFT, z: 290.0 + F.z * S_SHIFT };
 const Y0 = 0.1; // paving level here
 function W(s: number, t: number): [number, number] {
   return [O.x + F.x * s + L.x * t, O.z + F.z * s + L.z * t];
@@ -52,9 +58,12 @@ function yawOf(ds: number, dt: number) {
 const TREES: [number, number, number, number][] = [
   // (re-solved against the fitted camera, 2026-12: the crown's base at row 470 and top at 300 put it about 34 m
   // off, 10 m tall and 9 m across; at s 22 it hung down to head height over the middle of the frame)
-  [33, 5.0, 10, 1.1],
-  [44, 3.2, 8, 0.8],
-  [57, 2.2, 7.5, 0.7],
+  // (again with the lens and heading the CBD towers fix, 2026-12-10: the crown's foot 88 px over the horizon puts it
+  // about 44 m ahead, 3 degrees left of the axis; the far crowns on the south side, 38 px over it, about 89 m. In
+  // this frame's numbers, after the 28.3 m shift.)
+  [42, 4.8, 8, 0.9],
+  [86, -5, 8, 0.8],
+  [95, -4.5, 7.5, 0.7],
 ];
 /** The street trees as NParks survey rows (x, z, species index 45 = Pterocarpus indicus, girth, band, height). */
 export function pagoda2026Trees(): [number, number, number, number | null, string, number | null, number | null, string, number | null, string, string][] {
@@ -69,7 +78,7 @@ export function pagoda2026Trees(): [number, number, number, number | null, strin
 export function pagoda2026SkipKiosk(x: number, z: number): boolean {
   if (!pagoda2026On()) return false;
   const [s, t] = ST(x, z);
-  if (t > 0 && s > -4 && s < 15.2) return true; // the cup and its deck, and the tiled stall behind it
+  if (t > 0 && s > -4 && s < 18.4) return true; // the cup and its deck, and the tiled stall behind it
   if (t < 0 && s > -3 && s < 23.5) return true; // the terrace
   if (TREES.some(([a, b]) => Math.hypot(s - a, t - b) < 2.6)) return true; // a planter tree
   return false;
@@ -201,26 +210,33 @@ function lightboxTexture(): THREE.Texture {
     gr.addColorStop(1, '#14100e');
     g.fillStyle = gr;
     g.fillRect(0, 0, 2048, 128);
-    const n = 16;
+    // (v04 photo at 62 mm, 2026-12: the band is a row of big square-cropped dish photos, nearly the band's height,
+    // on a near-black face with thin gaps, each shot on its own dark table, not plates on a white ring)
+    const n = 12, cw = 2048 / n;
     for (let i = 0; i < n; i++) {
-      const cx = (i + 0.5) * (2048 / n), cy = 64;
+      const x0 = i * cw + 6, w = cw - 12, y0 = 8, h = 112;
       g.save();
       g.beginPath();
-      g.arc(cx, cy, 50, 0, Math.PI * 2);
-      g.fillStyle = '#f1ede4';
-      g.fill();
-      g.beginPath();
-      g.arc(cx, cy, 44, 0, Math.PI * 2);
+      g.roundRect(x0, y0, w, h, 6);
       g.clip();
-      if (!drawDishPhoto(g, LIGHTBOX_DISHES[i % LIGHTBOX_DISHES.length], cx - 44, cy - 44, 88, 88, 1.25)) {
+      g.fillStyle = '#1d1814';
+      g.fillRect(x0, y0, w, h);
+      if (!drawDishPhoto(g, LIGHTBOX_DISHES[i % LIGHTBOX_DISHES.length], x0 + 4, y0 + 2, w - 8, h - 4, 1.05 + 0.2 * hash(i * 3.1))) {
         g.fillStyle = ['#c8792f', '#d9a441', '#9b4b2a'][i % 3];
-        g.fillRect(cx - 44, cy - 44, 88, 88);
+        g.beginPath();
+        g.ellipse(x0 + w / 2, y0 + h / 2, w * 0.4, h * 0.38, 0, 0, Math.PI * 2);
+        g.fill();
       }
+      // the lightbox glows through the print: brighter middle, darker edges
+      const vg = g.createRadialGradient(x0 + w / 2, y0 + h / 2, 10, x0 + w / 2, y0 + h / 2, w * 0.75);
+      vg.addColorStop(0, 'rgba(255,240,220,0.06)');
+      vg.addColorStop(1, 'rgba(0,0,0,0.35)');
+      g.fillStyle = vg;
+      g.fillRect(x0, y0, w, h);
       g.restore();
-      // price tag
-      g.fillStyle = '#f4f1ea';
-      g.font = 'bold 15px sans-serif';
-      g.fillText(`$${(6 + (i * 7) % 12).toFixed(0)}.90`, cx + 34, cy + 52);
+      g.fillStyle = 'rgba(250,240,220,0.85)';
+      g.font = 'bold 13px sans-serif';
+      g.fillText(`$${(6 + (i * 7) % 12).toFixed(0)}.90`, x0 + w - 48, y0 + h - 8);
     }
     t.needsUpdate = true;
   };
@@ -243,8 +259,8 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
   {
     // (placed against the fitted v04 camera: the photo has it a metre further north than first guessed)
     const [cx, cz] = W(9.9, 4.0);
-    // (scaled to 0.72 against the fitted v04 camera: at the same ground distance the photo's cup is 240 px tall and
-    // 115 px wide where ours read 315 and 170)
+    // about 1.5 m to the lid: in the photo its foot is 230 px under the horizon and it stands 222 px tall at 50 mm
+    // equivalent, so 12.4 m from the camera
     const K = 0.72;
     const H = 1.78 * K, rb = 0.44 * K, rt = 0.5 * K;
     const body = new THREE.CylinderGeometry(rt, rb, H, low ? 20 : 40, 1, true);
@@ -396,7 +412,7 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
   }
 
   // ---- 3. scaffold netting over the renovation on the north side (facade line t = 6.35 here)
-  addScaffoldNet(root, { a: W(10.4, 6.35), b: W(17.2, 6.35), yBottom: 3.8, yTop: 12.6, out: 0.35 });
+  addScaffoldNet(root, { a: W(9.6, 6.35), b: W(24.3, 6.35), yBottom: 4.0, yTop: 12.6, out: 0.35 });
 
   // ---- 4. medallions on the cross-street wires: red discs and gold ovals, alternating down the street
   const MED: [number, number, number, 'red' | 'gold'][] = [
@@ -412,31 +428,7 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
     addHangingMedallion(root, { x, y, z, yaw: yawOf(-1, 0) + (hash(s) - 0.5) * 0.4, kind, size: kind === 'red' ? 1.15 : 1.0 });
   }
 
-  // ---- 5. the lamp post in front of the north five-foot way (photo: the tall pole at the left edge), with a
-  // lantern head on a short arm
-  {
-    const [px, pz] = W(7.7, 4.0);
-    // painted steel: scanned scuffs and orange peel, smudges where hands and bags rub, splash dirt at the foot
-    const pm = propScan(new THREE.MeshStandardMaterial({ color: '#4a514c', roughness: 0.5, metalness: 0.5 }), 'paint', { scale: 0.9, detail: 0.6, bump: 0.5 });
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 6.3, 12), pm);
-    pole.position.set(px, Y0 + 3.15, pz);
-    pole.castShadow = true;
-    pole.name = 'pagoda2026:lampPost';
-    root.add(pole);
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.5, 12), pm);
-    base.position.set(px, Y0 + 0.25, pz);
-    root.add(base);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.7), pm);
-    arm.rotation.y = yawOf(0, -1);
-    const [ax, az] = W(7.7, 3.7);
-    arm.position.set(ax, Y0 + 6.1, az);
-    root.add(arm);
-    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.13, 0.45, 6), propScan(new THREE.MeshStandardMaterial({ color: '#1f2321', roughness: 0.4, metalness: 0.6 }), 'paint', { detail: 0.6 }));
-    const [hx, hz] = W(7.7, 3.4);
-    head.position.set(hx, Y0 + 5.85, hz);
-    head.castShadow = true;
-    root.add(head);
-  }
+  // ---- 5. (the pole at the photo's left edge is LTA lamp PAS10X/6, built from the lamp data with the others)
 
   // ---- 6. LED curtain strings across the street, above the medallion wires
   for (const [s0, y, sag] of [[11.5, 9.2, 0.7], [23, 8.8, 0.6], [36, 8.6, 0.5]] as const) {
@@ -448,20 +440,53 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
   // A-board, the money changer's LED sign, and the everyday pile of cartons, crates and stools
   {
     const face = yawOf(-0.35, -1); // towards the street, turned a little to people walking up from New Bridge Rd
-    const [ax, az] = W(4.6, 5.9);
+    // (re-placed with the v04 camera the CBD towers fix, 2026-12-10, each from its column and the row of its foot:
+    // the standee 13 m from the camera, the booth 15-18 m, the A-board 16 m out near the middle of the street, the
+    // pent-roofed stall 17-21 m, the '$' sign 32 m on a kiosk front)
+    const [ax, az] = W(10.6, 5.9);
     addStandee(root, { x: ax, z: az, yaw: face, seed: 3 });
-    const [bx, bz] = W(6.1, 6.1);
+    const [bx, bz] = W(13.2, 6.1);
     addPavilionBooth(root, { x: bx, z: bz, yaw: face });
-    const [cx, cz] = W(11.2, 5.2);
+    const [cx, cz] = W(13.3, 3.2);
     addABoard(root, { x: cx, z: cz, yaw: yawOf(-1, -0.25), colour: '#f2c230', title: 'Traditional massage' });
+    // the heritage centre's fascia over the five-foot way, under the scaffold (photo: px 40-215, rows 280-430)
+    {
+      const { c, g } = makeCanvas(1024, 96);
+      const gr = g.createLinearGradient(0, 0, 0, 96);
+      gr.addColorStop(0, '#7a3f26');
+      gr.addColorStop(1, '#5c2d1b');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 1024, 96);
+      for (let i = 0; i < 400; i++) {
+        g.fillStyle = `rgba(${hash(i) < 0.5 ? '30,15,8' : '160,110,80'},${0.05 + 0.1 * hash(i * 3.3)})`;
+        g.fillRect(hash(i * 7.7) * 1024, hash(i * 1.9) * 96, 2 + hash(i * 5.1) * 30, 1 + hash(i * 2.3) * 3);
+      }
+      g.font = '600 52px serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = 'rgba(20,10,5,0.55)';
+      g.fillText('CHINATOWN HERITAGE CENTRE', 514, 52);
+      g.fillStyle = '#e9d6b0';
+      g.fillText('CHINATOWN HERITAGE CENTRE', 512, 49);
+      const board = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.2, 6.4), [
+        new THREE.MeshStandardMaterial({ color: '#4e2617', roughness: 0.7 }), new THREE.MeshStandardMaterial({ map: tex(c, true, false), roughness: 0.55 }),
+        new THREE.MeshStandardMaterial({ color: '#4e2617', roughness: 0.7 }), new THREE.MeshStandardMaterial({ color: '#4e2617', roughness: 0.7 }),
+        new THREE.MeshStandardMaterial({ color: '#4e2617', roughness: 0.7 }), new THREE.MeshStandardMaterial({ color: '#4e2617', roughness: 0.7 }),
+      ]);
+      const [hx, hz] = W(12.9, 5.85);
+      board.position.set(hx, Y0 + 3.25, hz);
+      board.rotation.y = yawOf(0, -1) - Math.PI / 2;
+      board.name = 'pagoda2026:heritageFascia';
+      root.add(board);
+    }
     // the open stall under a clay-tile pent roof on timber posts (photo: px 215-385, rows 380-470), where the
     // street's other stretches have a white kiosk
     {
-      const [x, z] = W(13.3, 5.55);
+      const [x, z] = W(16.4, 5.55);
       addTiledStall(root, { x, z, yaw: yawOf(0, -1), w: 3.3, d: 1.9, h: 2.75, y: Y0, seed: 7 });
     }
-    const [dx, dz] = W(13.4, 4.9);
-    addLedSign(root, { x: dx, y: 2.65, z: dz, yaw: yawOf(-1, 0), glyph: '$', colour: '#3b7bff', size: 0.62 });
+    const [dx, dz] = W(29.6, 4.5);
+    addLedSign(root, { x: dx, y: 2.65, z: dz, yaw: yawOf(-1, 0), glyph: '$', colour: '#3b7bff', size: 0.9 });
     addFiveFootClutter(root, { a: W(13.5, 7.6), b: W(22, 7.6), depth: 1.2, seed: 11, y: Y0 + 0.03 });
     // where people stop on this side in the 2026-01-10 photo, 10 to 20 m from the camera: the heritage booth, the
     // A-board, and the shop racks along the kerb (browseSpots: the crowd's stall stops)
@@ -477,7 +502,9 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
 
   // ---- 8. the mural on the gable of the taller block behind the south row (photo: a cream wall with a blue
   // roundel, white flowers and a row of cartoon figures, above the orange shophouses)
-  addMural(root, { a: W(27.2, -8.6), b: W(27.2, -15.5), yBottom: 9.6, yTop: 15.8, out: 0.05, seed: 4 });
+  // (with the v04 camera the CBD towers fix it is the upper front of the building past the orange shophouse, 25-36 m
+  // from the camera on the south face, from about 5.4 m to the roof: px 1060-1280, rows 0-330)
+  addMural(root, { a: W(33.4, -8.1), b: W(22.6, -8.1), yBottom: 5.4, yTop: 14.5, out: 0.06, seed: 4 });
 
   // ---- 9. services on the upper floors the photo shows: split aircon units on brackets with their pipe runs,
   // downpipes at the party walls and rain streaks under the cornices (north face t 6.7, south face t -8.1)
