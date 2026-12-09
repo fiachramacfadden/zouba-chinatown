@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeCanvas, tex } from './procTex';
 import { drawDishPhoto, onDishPhotos } from './hawker/dishPhotos';
-import { addABoard, addAirconUnit, addDownpipe, addFiveFootClutter, addHangingMedallion, addLanternString, addLedSign, addMural, addPavilionBooth, addScaffoldNet, addStandee, addWeatherStain } from './chinatownKit';
+import { addABoard, addAirconUnit, addHangingMenus, addDownpipe, addFiveFootClutter, addHangingMedallion, addLanternString, addLedSign, addMural, addPavilionBooth, addScaffoldNet, addStandee, addWeatherStain } from './chinatownKit';
 
 export function pagoda2026On(): boolean {
   try {
@@ -334,6 +334,8 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
     const ROOF_Y = 3.35;
     for (let s = S0; s <= S1 + 1e-3; s += 4.2) if (!inGap(s)) steel.box(0.09, ROOF_Y - Y0, 0.09, s, (Y0 + ROOF_Y) / 2, FENCE_T - 0.25);
     dark.box(S1 - S0 + 0.4, 0.84, 0.16, (S0 + S1) / 2, 2.86, FENCE_T - 0.32); // lightbox carcass
+    // menus, offers and hand-made signs hung under the lightbox on wires (the photo's 'BEAT THE HEAT' boards)
+    if (!low) addHangingMenus(root, { a: W(S0 + 0.6, FENCE_T - 0.1), b: W(S1 - 0.6, FENCE_T - 0.1), y: 2.44, drop: 0.12, seed: 21, every: 2.2 });
     top.box(S1 - S0 + 0.4, 0.05, BACK_T - FENCE_T - 0.6, (S0 + S1) / 2, ROOF_Y + 0.12, (FENCE_T + BACK_T) / 2 - 0.3);
     // spotlights on short arms over the lightbox, every 1.5 m
     for (let s = S0 + 0.5; s < S1; s += 1.5) {

@@ -164,7 +164,7 @@ export function mergeSimple(geos: THREE.BufferGeometry[]): THREE.BufferGeometry 
 // ------------------------------------------------------------------ services on the facade
 
 /** An outdoor aircon unit on wall brackets (split condenser) or a window unit, facing yaw (its grille side). */
-export function addAirconUnit(parent: THREE.Object3D, o: { x: number; y: number; z: number; yaw: number; kind?: 'split' | 'window'; seed?: number }) {
+export function addAirconUnit(parent: THREE.Object3D, o: { x: number; y: number; z: number; yaw: number; kind?: 'split' | 'window'; seed?: number; drip?: boolean }) {
   const kind = o.kind ?? 'split';
   const r = kitHash(o.seed ?? 1);
   const grp = new THREE.Group();
@@ -191,9 +191,19 @@ export function addAirconUnit(parent: THREE.Object3D, o: { x: number; y: number;
     pipe.position.set(W / 2 + 0.06, -0.5, 0.04);
     grp.add(pipe);
   }
+  grp.traverse((m) => ((m as THREE.Mesh).castShadow = true));
+  // condensate and rust: a drip streak down the wall from the unit (every outdoor unit in the photos has one)
+  if (o.drip !== false) {
+    const dm = once('mat:acDrip:' + ((o.seed ?? 1) % 4), () => new THREE.MeshStandardMaterial({ map: stainTexture((o.seed ?? 1) + 2), transparent: true, opacity: 0.55, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
+    const len = 1.2 + r * 1.4;
+    const drip = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.7, len), dm);
+    drip.position.set(kind === 'split' ? W * 0.1 : 0, -H / 2 - len / 2 + 0.1, 0.012);
+    drip.name = 'kit:acDrip';
+    drip.receiveShadow = true;
+    grp.add(drip);
+  }
   grp.position.set(o.x, o.y, o.z);
   grp.rotation.y = o.yaw;
-  grp.traverse((m) => ((m as THREE.Mesh).castShadow = true));
   parent.add(grp);
   return grp;
 }
@@ -496,6 +506,180 @@ export function addPintuPagar(parent: THREE.Object3D, o: { x: number; z: number;
  * What piles up in a five-foot way: carton stacks, plastic crates, red stools, a folding A-board, a potted plant,
  * a trolley of drinks, bundles of cardboard. Laid along a -> b within `depth` m of the facade, deterministic by seed.
  */
+// ------------------------------------------------------------------ hand-made signs and posters
+
+const SIGN_LINES = [
+  ['3 FOR $10'], ['SALE', '50% OFF'], ['$5 ONLY'], ['特价'], ['TOURIST SIM', 'CARD HERE'], ['NO DURIAN', 'PLEASE'],
+  ['OPEN', '10am - 9pm'], ['CLOSED', 'MONDAY'], ['MAGNETS', '$2 / 3 for $5'], ['老字号'], ['SHIOK PRICE!'],
+  ['WE MOVED', 'NEXT DOOR'], ['NO CHANGE', 'FOR $50'], ['平卖'], ['KOPI $1.80'],
+  ['STAFF WANTED', 'ask inside'], ['PRIVATE', 'NO ENTRY'], ['WIFI', 'ask counter'], ['TAX FREE'],
+];
+const PAPER = ['#f7f4ea', '#fdf3a7', '#ffd23f', '#f9c6d0', '#c8f0c8', '#ffffff', '#ffb347', '#e9e4d2'];
+const INK = ['#1b1b1b', '#c62828', '#1a3e8f', '#1b1b1b', '#0f5d2a'];
+
+function posterTexture(seed: number, wPx: number, hPx: number, single = false): THREE.Texture {
+  return once(`tex:posters:${seed}:${wPx}x${hPx}:${single ? 1 : 0}`, () => {
+    const { c, g } = makeCanvas(wPx, hPx);
+    g.clearRect(0, 0, wPx, hPx);
+    const r = (k: number) => kitHash(seed * 71.3 + k * 3.7);
+    const n = single ? 1 : Math.max(3, Math.floor(wPx / 85) + Math.floor(r(1) * 2));
+    for (let i = 0; i < n; i++) {
+      const sw = single ? wPx * 0.96 : Math.min((wPx / n) * 1.15, 70 + r(i * 5 + 2) * 70);
+      const sh = single ? hPx * 0.96 : Math.min(hPx * 0.8, sw * (0.7 + r(i * 5 + 3) * 0.7));
+      const x = single ? wPx * 0.02 : (i + 0.5) * (wPx / n) - sw / 2 + (r(i * 5 + 4) - 0.5) * 12;
+      const y = single ? hPx * 0.02 : (hPx - sh) * (0.1 + r(i * 5 + 5) * 0.7);
+      const rot = single ? 0 : (r(i * 5 + 6) - 0.5) * 0.16;
+      g.save();
+      g.translate(x + sw / 2, y + sh / 2);
+      g.rotate(rot);
+      const printed = r(i * 5 + 7) < 0.3;
+      if (!single) {
+        g.fillStyle = 'rgba(0,0,0,0.18)';
+        g.fillRect(-sw / 2 + 2, -sh / 2 + 3, sw, sh);
+      }
+      g.fillStyle = printed ? '#f2efe6' : PAPER[Math.floor(r(i * 5 + 8) * PAPER.length)];
+      g.fillRect(-sw / 2, -sh / 2, sw, sh);
+      if (printed) {
+        // a printed poster: a colour block, a title band and lines of small print
+        g.fillStyle = ['#c8322a', '#1f5fa8', '#e8743b', '#2f7d3a'][Math.floor(r(i * 5 + 9) * 4)];
+        g.fillRect(-sw / 2 + 4, -sh / 2 + 4, sw - 8, sh * 0.45);
+        g.fillStyle = '#fff';
+        g.fillRect(-sw / 2 + 8, -sh / 2 + sh * 0.12, sw * 0.5, Math.max(3, sh * 0.05));
+        g.fillStyle = '#333';
+        for (let k = 0; k < 4; k++) g.fillRect(-sw / 2 + 6, -sh / 2 + sh * 0.55 + k * sh * 0.09, sw * (0.5 + r(i * 9 + k) * 0.4), Math.max(2, sh * 0.03));
+      } else {
+        // hand lettering in marker, on an uneven baseline
+        const lines = SIGN_LINES[Math.floor(r(i * 5 + 10) * SIGN_LINES.length)];
+        const ink = INK[Math.floor(r(i * 5 + 11) * INK.length)];
+        g.fillStyle = ink;
+        const fs = Math.min(sw / (Math.max(...lines.map((l) => l.length)) * 0.62), sh / (lines.length * 1.5));
+        g.font = `bold ${Math.round(fs)}px "Marker Felt", "Chalkboard SE", "Bradley Hand", cursive`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        lines.forEach((l, k) => {
+          g.save();
+          g.rotate((r(i * 13 + k) - 0.5) * 0.06);
+          // letter by letter, each a little off the line and size: hand lettering, not a typeset line
+          const y0 = (k - (lines.length - 1) / 2) * fs * 1.25;
+          let x0 = -g.measureText(l).width / 2;
+          g.textAlign = 'left';
+          for (let q = 0; q < l.length; q++) {
+            const ch = l[q];
+            g.save();
+            g.translate(x0, y0 + (r(i * 31 + k * 7 + q) - 0.5) * fs * 0.12);
+            g.rotate((r(i * 37 + k * 5 + q) - 0.5) * 0.12);
+            g.fillText(ch, 0, 0);
+            g.restore();
+            x0 += g.measureText(ch).width * (0.96 + r(i * 41 + q) * 0.1);
+          }
+          g.textAlign = 'center';
+          g.restore();
+        });
+        if (r(i * 5 + 12) < 0.4) {
+          g.strokeStyle = ink;
+          g.lineWidth = 2;
+          g.beginPath();
+          g.moveTo(-sw * 0.35, sh * 0.38);
+          g.lineTo(sw * 0.35, sh * 0.36);
+          g.stroke();
+        }
+      }
+      // sun fading at the top, grime towards the bottom
+      const fade = g.createLinearGradient(0, -sh / 2, 0, sh / 2);
+      fade.addColorStop(0, `rgba(255,250,235,${0.05 + r(i * 5 + 13) * 0.2})`);
+      fade.addColorStop(1, `rgba(120,100,70,${0.08 + r(i * 5 + 14) * 0.18})`);
+      g.fillStyle = fade;
+      g.fillRect(-sw / 2, -sh / 2, sw, sh);
+      if (!single) {
+        // tape at two or four corners: translucent, yellowed
+        g.fillStyle = 'rgba(235,225,190,0.75)';
+        const corners = r(i * 5 + 15) < 0.5 ? [[-1, -1], [1, -1]] : [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+        for (const [cx, cy] of corners) {
+          g.save();
+          g.translate((cx * sw) / 2, (cy * sh) / 2);
+          g.rotate(cx * cy * 0.7);
+          g.fillRect(-11, -4, 22, 8);
+          g.restore();
+        }
+      }
+      g.restore();
+    }
+    if (!single)
+      // old tape and torn paper left from earlier sheets
+      for (let k = 0; k < 4; k++) {
+        g.fillStyle = k % 2 ? 'rgba(225,215,180,0.6)' : 'rgba(245,240,225,0.55)';
+        g.save();
+        g.translate(r(50 + k) * wPx, hPx * (0.2 + r(60 + k) * 0.6));
+        g.rotate((r(70 + k) - 0.5) * 1.2);
+        g.fillRect(-9, -4, 18 + r(80 + k) * 14, 7);
+        g.restore();
+      }
+    return tex(c, true, false);
+  });
+}
+
+/**
+ * Hand-made signs, printed posters and taped notices on a wall, pier, shutter or kiosk side (any street): from a to
+ * b (the frontage's normal faces the street), between yBottom and yTop, a hair in front. One plane and one canvas
+ * texture (cached by seed and size).
+ */
+export function addPosterCluster(parent: THREE.Object3D, o: { a: V2; b: V2; yBottom: number; yTop: number; out?: number; seed?: number }) {
+  const f = frontage(o.a, o.b);
+  const h = o.yTop - o.yBottom;
+  const wPx = Math.max(128, Math.min(1024, Math.round((f.len * 200) / 64) * 64)), hPx = Math.max(128, Math.min(512, Math.round((h * 200) / 64) * 64));
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(f.len, h),
+    new THREE.MeshStandardMaterial({ map: posterTexture(o.seed ?? 1, wPx, hPx), transparent: true, alphaTest: 0.05, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2 })
+  );
+  const out = o.out ?? 0.015;
+  m.position.set((o.a[0] + o.b[0]) / 2 + f.nx * out, (o.yBottom + o.yTop) / 2, (o.a[1] + o.b[1]) / 2 + f.nz * out);
+  m.rotation.y = f.yawNormal;
+  m.name = 'kit:posters';
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
+/** Menu boards and hand-made signs hanging under an awning or canopy edge on short wires, a little askew (any street). */
+export function addHangingMenus(parent: THREE.Object3D, o: { a: V2; b: V2; y: number; drop?: number; seed?: number; every?: number }) {
+  const f = frontage(o.a, o.b);
+  const grp = new THREE.Group();
+  grp.name = 'kit:hangingMenus';
+  const seed = o.seed ?? 1, every = o.every ?? 2.6;
+  const wire = once('mat:menuWire', () => new THREE.MeshStandardMaterial({ color: '#2a2a2a', roughness: 0.6 }));
+  let k = 0;
+  for (let s = 0.6 + kitHash(seed) * 0.8; s < f.len - 0.4; s += every * (0.7 + kitHash(seed + s) * 0.6)) {
+    // A4 to A3 card, a few larger boards (the photo's boards are 0.3 to 0.6 m across)
+    const w = 0.3 + kitHash(seed * 3 + k) * 0.25, h = w * (0.7 + kitHash(seed * 5 + k) * 0.6);
+    const drop = (o.drop ?? 0.25) + kitHash(seed * 7 + k) * 0.2;
+    const t = posterTexture(seed * 97 + k, 128, Math.max(64, Math.round((128 * h) / w / 16) * 16), true);
+    // two faces back to back (one double-sided plane reads mirrored from behind), each lettered the right way round
+    const board = new THREE.Group();
+    const bm = new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 });
+    for (const flip of [0, Math.PI]) {
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), bm);
+      face.rotation.y = flip;
+      face.position.z = flip ? -0.004 : 0.004;
+      face.castShadow = true;
+      board.add(face);
+    }
+    const x = o.a[0] + f.ux * s, z = o.a[1] + f.uz * s;
+    board.position.set(x, o.y - drop - h / 2, z);
+    // facing along the frontage, to the people walking up it (as the photo's terrace boards hang), a little askew
+    board.rotation.y = f.yawRun + (kitHash(seed * 11 + k) - 0.5) * 0.4;
+    board.rotation.z = (kitHash(seed * 13 + k) - 0.5) * 0.08;
+    grp.add(board);
+    for (const sx of [-w * 0.4, w * 0.4]) {
+      const wl = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, drop, 4), wire);
+      wl.position.set(x + f.nx * sx, o.y - drop / 2, z + f.nz * sx);
+      grp.add(wl);
+    }
+    k++;
+  }
+  parent.add(grp);
+  return grp;
+}
+
 /**
  * Contact shadow: a soft dark blob on the paving under something standing on it (local to `grp`, w x d metres,
  * at floor height y). The sun's shadow map leaves small things floating where they meet the ground; the sky and

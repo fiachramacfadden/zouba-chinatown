@@ -9,7 +9,8 @@ import { addPalms, buildSpeciesTree, clippedBandSeg, leafCard, leafCardMaterial,
 import { LANDMARK_FOOTPRINTS } from './landmarks';
 import { surveyCovers } from './surveyTrees';
 import { inRing, insetRing, ringEdgeDist, type KerbIsland } from './kerbIslands';
-import { buildKiosk, KIOSK_FOOTPRINT, KIOSK_SHUT } from './objects/kiosk';
+import { buildKiosk, KIOSK, KIOSK_FOOTPRINT, KIOSK_SHUT } from './objects/kiosk';
+import { addPosterCluster } from './chinatownKit';
 import { buildKioskFascia, FASCIAS } from './objects/kioskFascia';
 import { buildStallDressing, DRESS_CLOSED, DRESS_KITS } from './objects/stallDressing';
 import { addInstancedLods } from './objects/lod';
@@ -1613,6 +1614,24 @@ function addHeroKiosks(scene: THREE.Scene, list: { m: THREE.Matrix4; side: numbe
     registerNightObject(obj);
     addInstancedLods({ scene, obj, matrices, name: (part, lod) => part + tag + (lod === 1 ? '' : 'L' + lod), cell: 6 });
   };
+  // the side panels carry the stall-holders' own signs: hand-lettered prices, taped notices, old posters (photo:
+  // no kiosk side in Pagoda St is bare). Twelve looks dealt round; not on the low tier (texture memory)
+  if (!low) {
+    const posters = new THREE.Group();
+    posters.name = 'kioskPosters';
+    const hw = KIOSK.W / 2 + 0.02, hd = KIOSK.D / 2 - 0.25;
+    const P = new THREE.Vector3();
+    const w = (m: THREE.Matrix4, x: number, z: number): [number, number] => {
+      P.set(x, 0, z).applyMatrix4(m);
+      return [P.x, P.z];
+    };
+    list.forEach((e, i) => {
+      const h = hash(e.m.elements[12] * 1.37 + e.m.elements[14] * 0.53 + 9);
+      addPosterCluster(posters, { a: w(e.m, hw, hd), b: w(e.m, hw, -hd), yBottom: 0.75 + h * 0.2, yTop: 2.05, seed: (i * 2) % 12 });
+      addPosterCluster(posters, { a: w(e.m, -hw, -hd), b: w(e.m, -hw, hd), yBottom: 0.8, yTop: 1.9 - h * 0.2, seed: (i * 2 + 1) % 12 });
+    });
+    scene.add(posters);
+  }
   for (const [v, ms] of byVar) add(buildKiosk(v), ms, 'V' + v);
   for (const [k, ms] of byKit) add(buildStallDressing(k), ms, 'K' + k);
   for (const [n, ms] of byName) add(buildKioskFascia(n), ms, 'N' + n);
