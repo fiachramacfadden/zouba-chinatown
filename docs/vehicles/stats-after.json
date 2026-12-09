@@ -1,25 +1,25 @@
 {
  "busDouble": {
   "near": {
-   "tris": 167188,
+   "tris": 167476,
    "draws": 37,
    "calls": 44,
-   "textures": 11,
-   "texMB": 40.4
+   "textures": 13,
+   "texMB": 40.6
   },
   "mid": {
-   "tris": 34116,
+   "tris": 33878,
    "draws": 23,
    "calls": 29,
-   "textures": 5,
-   "texMB": 32.1
+   "textures": 7,
+   "texMB": 32.2
   },
   "far": {
    "tris": 472,
    "draws": 3,
    "calls": 4,
-   "textures": 3,
-   "texMB": 31.3
+   "textures": 5,
+   "texMB": 31.4
   }
  },
  "busSingle": {

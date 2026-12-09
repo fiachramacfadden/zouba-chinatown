@@ -2,7 +2,8 @@
 //
 //   node tools/vehicles/capture.mjs <outDir> [vehicles] [cams] [lod]
 //
-// vehicles / cams: comma lists or "all". Starts its own Vite server unless VIEWER_URL is set.
+// vehicles: comma list or "all"; cams: semicolon list or "all" (a custom camera is "x,y,z,tx,ty,tz,fov",
+// optionally named "name=x,y,z,..."). Starts its own Vite server unless VIEWER_URL is set.
 // Writes <outDir>/<vehicle>_<cam>.png at 1600x1000 and <outDir>/stats.json (triangles, draw calls,
 // texture memory for each level of detail).
 import { spawn } from 'node:child_process';
@@ -55,8 +56,11 @@ try {
   for (const v of vehicles) {
     for (const cam of cams) {
       const t0 = Date.now();
-      const s = await open(v, cam, lod);
-      const name = /^[a-z0-9]+$/i.test(cam) ? cam : 'custom';
+      // a custom camera may be named: "name=x,y,z,tx,ty,tz,fov" is saved as <vehicle>_<name>.png
+      const eq = cam.indexOf('=');
+      const camSpec = eq > 0 ? cam.slice(eq + 1) : cam;
+      const s = await open(v, camSpec, lod);
+      const name = eq > 0 ? cam.slice(0, eq) : /^[a-z0-9]+$/i.test(cam) ? cam : 'custom';
       await page.screenshot({ path: path.join(outDir, `${v}_${name}${lod === 'near' ? '' : '_' + lod}.png`) });
       if (s.errs?.length) console.log('  errs', s.errs);
       console.log(`${v} ${name} ${lod}: ${s.tris} tris, ${s.calls} calls, ${((Date.now() - t0) / 1000).toFixed(1)} s`);

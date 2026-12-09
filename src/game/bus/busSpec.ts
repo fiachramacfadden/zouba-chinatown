@@ -187,6 +187,42 @@ export function domeDeform(g: THREE.BufferGeometry, type: BusType, keepInside = 
   return g;
 }
 
+/** Height rows for the body skin, denser towards the roof where the front dome curves. */
+export function skinRows(type: BusType) {
+  const top = BUS_DIMS[type].H - ROOF_R[type];
+  const out: number[] = [];
+  const n = type === 'double' ? 30 : 26;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    out.push(BOT + (top - BOT) * (1 - (1 - t) * (1 - t) * 0.5 - (1 - t) * 0.5));
+  }
+  return out;
+}
+
+/** Stations along the straight side (z), closer together toward the front where the rake shears the wall. */
+export function sideStations(type: BusType, coarse = false) {
+  const [zA, zB] = sideSpan(type);
+  if (coarse) return [zA, zB - 2.0, zB - 1.0, zB - 0.4, zB];
+  const out: number[] = [];
+  for (let z = zA; z < zB - 2.2; z += 0.3) out.push(z);
+  for (let z = zB - 2.2; z < zB - 1e-4; z += 0.085) out.push(z);
+  out.push(zB);
+  return out;
+}
+
+/**
+ * Stations along one end of the body skin: distance along the outline from the centre line, from one side
+ * tangent round to the other (the skin's own columns: the corners in `cornerSeg` steps, the face in `faceSeg`).
+ */
+export function endStations(type: BusType, front: boolean, cornerSeg = 12, faceSeg = 24) {
+  const e = endCurve(type, front);
+  const cs: number[] = [];
+  for (let i = 0; i < cornerSeg; i++) cs.push(-e.sHalf + ((e.sHalf - e.sFace) * i) / cornerSeg);
+  for (let i = 0; i <= faceSeg; i++) cs.push(-e.sFace + (2 * e.sFace * i) / faceSeg);
+  for (let i = 1; i <= cornerSeg; i++) cs.push(e.sFace + ((e.sHalf - e.sFace) * i) / cornerSeg);
+  return cs;
+}
+
 /** Wheel-arch spans along z (tandem axles merged). */
 export function archSpans(type: BusType) {
   const { axles } = BUS_DIMS[type];

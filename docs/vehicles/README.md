@@ -7,49 +7,92 @@ measured dimensions: `REFS.md`.
 
 | Vehicle | State | Sheet |
 | --- | --- | --- |
-| Double-decker | Rebuilt as the Alexander Dennis Enviro500 MMC (facelift), measured from photographs | `shots/bus-double_before-after.jpg`, `shots/bus-double_driver.jpg` |
+| Double-decker | Rebuilt as the Alexander Dennis Enviro500 MMC (facelift), measured from photographs; second pass on glazing, livery, rear, detail, dirt and seats | `shots/bus-double_pass2.jpg`, `shots/bus-double_pass2-details.jpg`, `shots/bus-double_pass2-cabin.jpg` (first pass: `shots/bus-double_before-after.jpg`, `shots/bus-double_driver.jpg`) |
 | Single-decker | Rebuilt as the Mercedes-Benz Citaro (two-door rigid) from photographs | `shots/bus-single_before-after.jpg` |
 | Taxi | Small pass only: headlamps redrawn from photographs; body not rebuilt | `shots/taxi_before-after.jpg` |
 | Police car, cars, van, lorry | As the first pass left them (below); not yet rebuilt against photographs | `shots/*_before-after.jpg` |
 
 ### Double-decker (Enviro500 MMC)
 
-Triangles: near 167k (about 75k without the walk-in cabin), mid 34k, far 472. Draw calls near 44, mid 29,
-far 4. Textures near 11 (the liveried sides 2625 x 1672, the ends 1650 x 1075, destination boards, cabin
-atlases); no material has more than two of its own.
+Triangles: near 167k (97k without the walk-in cabin: detail 43k, six wheels 31k, glass 9k, skins and body
+14k; cabin 71k, down from 92k), mid 34k, far 472. Draw calls near 44, mid 29, far 4. Textures near 13 (the
+liveried sides 2625 x 1672, the ends 1650 x 1075, destination boards, cabin atlases, one 128 x 128
+orange-peel normal map used by both skins); no material has more than two of its own (a skin: its artwork
+and the orange-peel map).
 
-Changed for the driving branch to know about:
+Second pass (sheets `shots/bus-double_pass2.jpg`, `-details.jpg`, `-cabin.jpg`):
 
-- `BUS_DIMS.double` is now 12.5 x 2.55 x 4.3 m with axles at z = 3.6, -1.6, -3.1 (was 11.4 x 2.52 x 4.35,
-  axles 3.2, -2.15, -3.55), so `userData.halfLen` / `halfWid` and the wheel positions change with it. Wheel
-  nodes, `userData.front`, rotation order, `isBus`, `driverDoor`, `zbBus.doors / screens / setLod`, the
-  mesh names and `busInterior` are as before. Each wheel also carries `userData.axle`.
-- The centre axle is single-tyred (`TWIN_AXLE` in `bus/busSpec.ts`); only the rear axle is a twin.
-- Doors moved: front 0.86-1.98 m, exit 5.5-6.72 m from the nose (the cabin plan follows `LAYOUT`).
-- The body is no longer a box: `bus/busSpec.ts` has the plan outline of each end (`endPoint`, `endCurve`,
-  `sideSpan`) and the front's rake (`rakeAt`); `domeDeform` applies both to anything built on the bus.
-  `CORNER`, `BULGE` are gone; `ROOF_R` is per type.
-- Bus glass is one material with tint and opacity per vertex (rgba); it is clearer seen from inside.
-- Bus captains come from their own pool and wear a plain uniform shirt through the attire system
-  (`BusHost.makeHuman(female, variant, uniform?)`).
-- Bus registration plates are black on white at the front, black on yellow at the rear, as photographed.
+- Glazing and livery. The dark surface is no longer black paint with holes. The whole offside "Z" (upper
+  band, both diagonals, the lower saloon glazing), the cab panel, both kerb-side bands, the front mask from
+  the foot of the windscreen up and the rear upper band are cut out of the skins; one tinted glass sheet
+  sits 9 mm inside, and behind it a black backing (geometry, `bus/e500Exterior.ts`) with the clear openings
+  in it. So the diagonals and the windows reflect as one glazed surface, as photographed. Tint is dark from
+  the street (saloon 0.9, cab 0.84, upper screen 0.8, windscreen 0.58, door leaves 0.8), still clear from a seat.
+- The layout lives in `bus/e500Livery.ts` and is used by both the artwork and the geometry. Corrected
+  against the photographs: the stripe under the upper glazing does not cross the head of the diagonals;
+  window pillars are 0.12 m (were 0.16); the cab window is nearly the full height of its panel, with a
+  sliding-pane frame and the small flap behind it; the stripe's hook at the front corner stops a third of
+  the way down the lamp blade; the line between the blades is a broad tapered bright moulding.
+- Pinstripes, panel shut lines, the bead where paint meets glass, sealant joints between panes, door seals
+  and bumper / engine-door joints are thin geometry on the skin (sharp at any distance), cut on the skin's
+  own columns where the front leans. They are still surface strips, not recesses.
+- Offside mirror: a tall head on a short stub off the screen pillar (the kerb-side one stays on its long arm).
+- Lamps: clear projector units in black shrouds set back in the blade's tray behind the cover, a lit ring
+  round the dipped beam; a clear cover over each tail-lamp stack.
+- Wheels: grey painted steel gone dull, rust-brown hubs, red loose-nut pointers, raised sidewall lettering
+  blocks (illegible, as at this range) between two moulded bands.
+- Dirt (painted into the skins over opaque paint only): road film building to the skirt, the plume behind
+  each wheel, brake dust round the arches, rain runs under the glazing and the roof edge, soot under the
+  engine grilles, stone chips. Lacquer has a faint orange peel (clear-coat normal map).
+- Rear. No photograph of an Enviro500's rear exists in the set. From the fleet's single-deckers
+  (`set3/bus_rear` 02-05) come: the yellow plate low in the bumper in a dark recess (it was above the engine
+  door), the mark with its tagline on the rear panel, the black glazed upper rear, the "60 km/h" disc on the
+  kerb side. Still the type's arrangement as recalled, unchecked: the number box under the upper window, the
+  lamp stacks' height, the engine door grille, the roof grille.
+- Cabin. Seats rebuilt (`bus/busSeatsDouble.ts`, instanced): one-piece shell with a recessed back panel and
+  a rim round the padding, waisted back pad with a lumbar swell, dished cushion with a rolled front, a broad
+  handle across the head. Colours, moquette, floor and poles are untouched (owner's decision). Gangway poles
+  now sweep out into the ceiling rail; the cove light strips are broad; the staircase enclosure is one
+  moulded panel following the flight (it was eight stepped blocks); the underfloor rails and shaft no longer
+  stand through the lower floor.
+- `tools/vehicles/capture.mjs` accepts named custom cameras (`name=x,y,z,tx,ty,tz,fov`).
+
+Changed for the driving branch to know about (second pass): nothing in names, pivots or hooks. Mesh names,
+wheel nodes, `userData.front` / `axle`, `zbBus`, `busInterior`, `driverDoor`, door leaves are as before.
+`busGlass` now also covers the areas between the decks (still one mesh, `renderOrder` 1). `skinRows` and
+`sideStations` moved from `transit.ts` to `bus/busSpec.ts` (exported); `endStations` added there.
+
+From the first pass (still true):
+
+- `BUS_DIMS.double` is 12.5 x 2.55 x 4.3 m with axles at z = 3.6, -1.6, -3.1; the centre axle is
+  single-tyred (`TWIN_AXLE`); doors at 0.86-1.98 m and 5.5-6.72 m from the nose.
+- The body follows `endPoint` / `endCurve` / `sideSpan` and the front's rake (`rakeAt`); `domeDeform`
+  applies both to anything built on the bus.
+- Bus glass is one material with tint and opacity per vertex; captains wear the uniform shirt; plates are
+  black on white at the front, black on yellow at the rear.
 
 Still short on the double-decker:
 
-- The rear is not checked against any photograph (none in the set).
-- The body skins are still liveried textures with cut-out glazing (about 5 mm per texel): pane edges,
-  pinstripes and panel joints soften in an extreme close-up, and the panel joints are drawn, not modelled.
-- Wheel radius (0.5 m against 0.48 m) and skirt height (0.32 m against about 0.25 m) are left at the shared
+- The rear is not checked against a photograph of this model (see above).
+- Skins are still textures with cut-outs (about 5 mm a texel): the cut edges are hidden under geometry beads
+  and stripes, but the mark, small type and dirt soften in an extreme close-up. Shut lines are strips on the
+  surface, not real gaps; glass has no visible edge thickness.
+- In the viewer's plain surroundings the paint and glass have little to reflect, so the lacquer reads
+  flatter than the photographs and the orange peel is barely visible. Not judged in the game's street.
+- Wheel radius (0.5 m against 0.48 m) and skirt height (0.32 m against about 0.25 m) are still the shared
   values the cabin's wheel housings are built on.
-- Cabin: the seat scheme is the game's own, restored at the owner's instruction (see `REFS.md`, Owner
-  decisions; sheet `shots/bus-cabin_seats-restored.jpg`); glazing follows the photographs, but the grab rails are straight
-  tubes (the real ones curve into the ceiling), the walls and ceiling are lighter and creamier than the
-  photographed greys, the continuous light strips are thin, and the seats are the first pass's shape and
-  colours. The lower saloon is not checked (no photograph of this model's lower deck).
-- The near level is 167k triangles with the cabin in view, above the 60-90k suggested; the cabin's seats
-  are still about half of that.
+- Lamp units are generic round projectors; the real cluster's exact optics, the maker's lower grille
+  texture and the roof's fittings behind the first two metres are not matched to anything.
+- Three-door body in the photographs, two doors in the game (kept: the cabin plan and boarding depend on it).
+- Cabin: the seat's handle is a plain tube (the real one has a ribbed grip); walls and ceiling are lighter
+  than the photographed greys; no next-stop screens or notices were added beyond those already there; bell
+  pushes are as the first pass left them. The lower saloon and the staircase are not checked against a
+  photograph (none of this model). The seat scheme itself differs from the photographed Tower Transit
+  saloons by the owner's decision (the offside photographs of SBS Transit buses do show pale blue seats).
+- Near level 167k with the cabin in view (suggested 60-90k): the cabin is 71k, the exterior 97k.
 - No maker's badge, operator name or fleet numerals (not in the game before; not added).
-- Not run in the full game in this pass: type check, the two scripts, the build and viewer stills only.
+- Not run in the full game: type check, the two scripts, the build and viewer stills only. The mid and far
+  levels were counted, not looked at in this pass.
 
 ### Single-decker (Citaro)
 

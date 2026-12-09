@@ -60,9 +60,28 @@ The captain's shirt colour (a muted mauve, short sleeves) is read from the drive
 The MAN A95 and Volvo B9TL folders were looked through for what differs (upright fronts, separate
 gasket-glazed windows) and are not what the game's double-decker is modelled on.
 
-No photograph in the set shows the rear of an Enviro500. The rear (upper window, number box, lamp stacks
-high on the corners, louvred engine door) is built from the type's known arrangement and is **not checked
-against a photograph**.
+Second pass, also used:
+
+| Commons title | Date | Licence | Used for |
+| --- | --- | --- | --- |
+| File:SG6381Z Tower Transit Singapore 969 upper deck 02-12-2024(1).jpg, (3).jpg, (4).jpg | 2024-12-02 | CC BY-SA 4.0 | an Enviro500 three-door's upper saloon: seat shell (recessed back panel, rim, handle), poles sweeping into the ceiling, broad light strips, stairwell guard |
+| File:(SGP-Singapore) SBS Transit SG3109P TRG rear 2024-11-03.jpg | 2024-11-03 | CC BY 4.0 | rear of a single-decker of the same fleet: plate low in the bumper, mark and tagline, speed disc |
+| File:(SGP-Singapore) SBS Transit SG3127L NIS rear 2024-12-19 - 1.jpg, - 2.jpg | 2024-12-19 | CC BY 4.0 | the same (single-decker) |
+| File:(SGP-Singapore) SBS Transit SG4013A 265 rear 2024-05-19.jpg | 2024-05-19 | CC BY 4.0 | the same (single-decker): black glazed upper rear, route number in it |
+
+No photograph in the set shows the rear of an Enviro500 (the double-decker in `set3/bus_rear` is a MAN seen
+from the front). Taken from the single-deckers of the same fleet: the yellow plate low in the bumper, the
+mark with its tagline on the rear panel, the black glazed upper rear, the "60 km/h" disc on the kerb side.
+The rest of the rear (number box under the upper window, lamp stacks high on the corners, louvred engine
+door) is the type's arrangement as recalled and is **not checked against a photograph**.
+
+Second-pass readings (offside photographs of SG6362D and SG6342L): the stripe under the upper glazing
+stops at the diagonals and resumes along the head of the green panel; the diagonals, the lower saloon
+glass and the upper band are one glossy dark surface; window pillars about 0.11-0.14 m; the cab window
+about 0.66-1.85 m from the nose and nearly the full height of its panel, a frame bar about a quarter in from
+its rear edge; offside mirror head about 0.70 m tall (1.74-2.44 m) on a short stub off the pillar, the
+kerb-side mirror on a long arm; the stripe's hook ends about 0.25 m below the side stripe; the bright
+moulding between the lamp blades about 0.05 m deep; wheels dull grey with red-brown hubs.
 
 ### Measured dimensions
 
@@ -113,6 +132,16 @@ rear, not photographed, is drawn black on yellow, the pairing the white front pl
 The lush-green colour, the SG-heart-BUS mark and its tagline, the wheelchair sign, the amber destination
 display and the route shown. No operator name and no maker's badge is drawn (the photographed buses carry
 both; the game did not, and none was added).
+
+Differences left for the owner (second pass):
+
+| The game has | The photographs show |
+| --- | --- |
+| two doors, one staircase | three doors (front, middle, rear) on every photographed Enviro500 |
+| no operator name, no maker's badge or model script | the operator's name by the front axle and on the bumper, the maker's roundel under the windscreen, the model script on the cab panel |
+| yellow poles and rails, pale blue seats, light floor (owner's scheme) | the Enviro500 saloon photographed inside (another operator's) has grey poles, grey seats and a dark floor; the SBS Transit buses seen from outside show pale blue seats |
+| a "60 km/h" disc added on the rear (it is on every photographed rear of the fleet) | the same; say if it should come off |
+| amber destination display with a via line | amber display, two lines with the number at the right (as the game) |
 
 ## Single-decker: Mercedes-Benz Citaro (O530 facelift, rigid, two doors)
 

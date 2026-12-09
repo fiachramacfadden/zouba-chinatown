@@ -14,6 +14,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { addCockpit, cockpitStaticGeometry } from '../vehicles/cockpit';
 import { paletteMaterial } from '../carModels';
+import { ddSeatPadGeometry, ddSeatShellGeometry } from './busSeatsDouble';
 import { BUS_DIMS, CAB_FLOOR, FLOOR, LAYOUT, ROOF_R, busPlan, domeDeform, lowerFloorAt, sideSpan, windowPanes, type BusType } from './busSpec';
 
 type G = THREE.BufferGeometry;
@@ -857,7 +858,8 @@ function cabinGeometry(type: BusType): CabinGeos {
       // (kept under the roof's radiused edge, or it shows on top of the bus)
       const top = di === 0 && st ? ceil + 0.02 : Math.min(ceil + 0.35, BUS_DIMS[type].H - ROOF_R[type] - 0.035);
       cei.push(box(dx0 - dx1, top - yb, zl, sx * (dx0 + dx1) / 2, (top + yb) / 2, zc, COVE));
-      glo.push(prep(new THREE.PlaneGeometry(zl - 0.3, 0.075).rotateY((sx * Math.PI) / 2).rotateZ(sx * 0.35).translate(sx * (dx1 - 0.004), yb + 0.08, zc), '#f6f7f4'));
+      // (the double-decker's is a broad continuous diffuser, as photographed)
+      glo.push(prep(new THREE.PlaneGeometry(zl - 0.3, type === 'double' ? 0.125 : 0.075).rotateY((sx * Math.PI) / 2).rotateZ(sx * 0.35).translate(sx * (dx1 - 0.004), yb + (type === 'double' ? 0.075 : 0.08), zc), '#f6f7f4'));
       glo.push(box(0.03, 0.008, zl - 0.3, sx * (dx1 + 0.02), yb - 0.003, zc, '#eef0ee'));
       // a slot vent per seat pitch and paired eyeball vents every other, on the cove underside
       let k = 0;
@@ -866,7 +868,7 @@ function cabinGeometry(type: BusType): CabinGeos {
         lin.push(box(0.03, 0.006, 0.12, sx * (W / 2 - 0.12), yb - 0.003, z, VENT));
         if (type === 'double' && k % 2 === 0) {
           lin.push(box(0.08, 0.012, 0.2, sx * (W / 2 - 0.26), yb - 0.006, z + 0.3, VENT));
-          for (const dz of [-0.045, 0.045]) lin.push(prep(new THREE.SphereGeometry(0.026, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).translate(sx * (W / 2 - 0.26), yb - 0.012, z + 0.3 + dz), '#2c2e30'));
+          for (const dz of [-0.045, 0.045]) lin.push(prep(new THREE.SphereGeometry(0.026, 7, 3, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).translate(sx * (W / 2 - 0.26), yb - 0.012, z + 0.3 + dz), '#2c2e30'));
         }
       }
       // the ceiling rail over the seats' aisle edge, on drop brackets, with strap grips
@@ -962,15 +964,25 @@ function cabinGeometry(type: BusType): CabinGeos {
   const stopBox = (x: number, y: number, z: number, faceX: number, faceZ: number, wc = false) => {
     // box clamped round the pole / on the wall, red push on its aisle face
     const w = faceX !== 0 ? 0.045 : 0.06, d = faceX !== 0 ? 0.06 : 0.045;
-    pol.push(rbox(w, 0.13, d, 0.012, x, y, z, wc ? '#0b5cad' : STOP_BOX));
+    // (an eight-sided prism reads as the rounded moulding at a tenth of the triangles)
+    if (type === 'double') pol.push(prep(new THREE.CylinderGeometry(0.5412, 0.5412, 0.13, 8).rotateY(Math.PI / 8).scale(w, 1, d).translate(x, y, z), wc ? '#0b5cad' : STOP_BOX));
+    else pol.push(rbox(w, 0.13, d, 0.012, x, y, z, wc ? '#0b5cad' : STOP_BOX));
     dec.push(decal(wc ? 'stopwc' : 'stop', 0.06, 0.12, x + faceX * (w / 2 + 0.002), y, z + faceZ * (d / 2 + 0.002), faceX, faceZ));
   };
   for (const p of plan.poles) {
     const deck = lay.decks[p.deck];
     const fy = deckFloor(p.deck, p.z);
-    pol.push(cyl(0.0175, deck.ceil - fy, p.x, (deck.ceil + fy) / 2, p.z, S.pole, 14));
+    if (type === 'double' && Math.abs(p.x) < 0.3) {
+      // the gangway poles sweep outward at the head into the ceiling rail (as photographed), a clamp where they meet
+      const sgn = p.x < 0 ? -1 : 1, yr = deck.ceil - 0.2, yk = deck.ceil - 0.5;
+      pol.push(cyl(0.0175, yk - fy, p.x, (yk + fy) / 2, p.z, S.pole, 10));
+      pol.push(tube([[p.x, yk - 0.02, p.z], [p.x, yk + 0.1, p.z], [p.x + sgn * 0.05, yk + 0.21, p.z], [sgn * 0.42 - sgn * 0.07, yr - 0.02, p.z], [sgn * 0.42, yr, p.z]], 0.0175, S.pole, 14));
+      pol.push(prep(new THREE.CylinderGeometry(0.026, 0.026, 0.05, 8).rotateX(Math.PI / 2).translate(sgn * 0.42, yr, p.z), POLE_FOOT));
+    } else {
+      pol.push(cyl(0.0175, deck.ceil - fy, p.x, (deck.ceil + fy) / 2, p.z, S.pole, 14));
+      pol.push(cyl(0.028, 0.03, p.x, deck.ceil - 0.015, p.z, POLE_FOOT, 12));
+    }
     pol.push(cyl(0.03, 0.04, p.x, fy + 0.02, p.z, POLE_FOOT, 12));
-    pol.push(cyl(0.028, 0.03, p.x, deck.ceil - 0.015, p.z, POLE_FOOT, 12));
     if (p.bell) {
       const wc = p.deck === 0 && Math.abs(p.z - plan.bay.z1) < 0.01 && p.x < 0;
       stopBox(p.x, fy + (wc ? 0.9 : 1.38), p.z + (wc ? 0 : 0.03), 0, wc ? 1 : -1, wc);
@@ -1159,10 +1171,24 @@ function cabinGeometry(type: BusType): CabinGeos {
     lin.push(prep(soffit, LINING));
     // the enclosure on the gangway side, stepped to follow the flight up to the deck
     const ex = st.x1 + 0.09;
-    for (let k = 0; k < 8; k++) {
-      const za = st.zTop + (zl * k) / 8, zb = st.zTop + (zl * (k + 1)) / 8;
-      const yTop = Math.min(lay.decks[0].ceil, f0 + (f1 - f0) * ((st.zBottom - zb) / zl) + 0.95);
-      lin.push(box(0.04, yTop - f0, zb - za, ex, (yTop + f0) / 2, (za + zb) / 2, CAB_GREY));
+    {
+      // one moulded panel whose top edge runs up with the flight to the ceiling, its edge rounded over
+      const c0 = lay.decks[0].ceil;
+      const top = (z: number) => Math.min(c0, f0 + (f1 - f0) * ((st.zBottom - z) / zl) + 0.95);
+      const zKnee = st.zBottom - (zl * (c0 - f0 - 0.95)) / (f1 - f0);
+      const sh = new THREE.Shape();
+      sh.moveTo(st.zTop, f0);
+      sh.lineTo(st.zBottom - 0.06, f0);
+      sh.lineTo(st.zBottom, f0 + 0.06);
+      sh.lineTo(st.zBottom, top(st.zBottom) - 0.05);
+      sh.quadraticCurveTo(st.zBottom, top(st.zBottom), st.zBottom - 0.08, top(st.zBottom - 0.08));
+      sh.lineTo(zKnee, c0);
+      sh.lineTo(st.zTop, c0);
+      sh.closePath();
+      const panel = new THREE.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2, curveSegments: 6 });
+      // the shape is drawn in (z, y): turn it to stand along the bus
+      panel.rotateY(-Math.PI / 2).translate(ex + 0.02, 0, 0);
+      lin.push(prep(panel, CAB_GREY));
     }
     lin.push(box(sw + 0.24, lay.decks[0].ceil - f0, 0.04, scx + 0.06, (lay.decks[0].ceil + f0) / 2, st.zTop - 0.06, CAB_GREY));
     // the offside glazing beside the flight is window: an inner sill rail runs up with it
@@ -1310,8 +1336,9 @@ export function addBusInterior(group: THREE.Group, type: BusType, route: { no: s
   add(geo.seats, m.seats, 'busSeatsFolded');
   // the seats: one instanced pad (the moquette colour per instance) and one instanced shell
   const si = seatInstances(type, geo.seatInst);
-  const pads = new THREE.InstancedMesh(seatPadGeometry(), m.seats, si.n);
-  const shells = new THREE.InstancedMesh(seatShellGeometry(), m.lining, si.n);
+  // the double-decker's seat is the moulded one shaped from photographs (bus/busSeatsDouble.ts)
+  const pads = new THREE.InstancedMesh(type === 'double' ? ddSeatPadGeometry() : seatPadGeometry(), m.seats, si.n);
+  const shells = new THREE.InstancedMesh(type === 'double' ? ddSeatShellGeometry(SHELL, HANDLE) : seatShellGeometry(), m.lining, si.n);
   pads.instanceMatrix = si.matrix;
   pads.instanceColor = si.color;
   shells.instanceMatrix = si.matrix;
@@ -1490,11 +1517,15 @@ export interface BusDoors {
 
 let leafFrameMat: THREE.MeshStandardMaterial | null = null;
 let leafGlassMat: THREE.MeshPhysicalMaterial | null = null;
+let leafGlassDark: THREE.MeshPhysicalMaterial | null = null;
 export function addBusDoors(group: THREE.Group, type: BusType): BusDoors {
   const { L, W } = BUS_DIMS[type];
   const lay = LAYOUT[type];
   leafFrameMat ??= new THREE.MeshStandardMaterial({ color: '#141618', roughness: 0.5, metalness: 0.3 });
   leafGlassMat ??= new THREE.MeshPhysicalMaterial({ color: '#10161a', roughness: 0.03, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, clearcoat: 1 });
+  // the double-decker's door glass carries the same dark tint as its saloon glazing (as photographed)
+  leafGlassDark ??= new THREE.MeshPhysicalMaterial({ color: '#0a0e11', roughness: 0.03, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, clearcoat: 1 });
+  const leafGlass = type === 'double' ? leafGlassDark : leafGlassMat;
   const y0 = 0.3, y1 = lay.doorTop - 0.02;
   const leaves: { g: THREE.Group; dir: number; w: number }[][] = [];
   lay.doors.forEach(([d0, d1]) => {
@@ -1505,7 +1536,7 @@ export function addBusDoors(group: THREE.Group, type: BusType): BusDoors {
       const g = new THREE.Group();
       const frame = new THREE.Mesh(leafFrameGeometry(w, y1 - y0), leafFrameMat!);
       // glazed nearly full height, as on the photographed fleet: slim rails, a low kick rail
-      const glass = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.1, y1 - y0 - 0.22).rotateY(Math.PI / 2).translate(0, 0.05, 0), leafGlassMat!);
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.1, y1 - y0 - 0.22).rotateY(Math.PI / 2).translate(0, 0.05, 0), leafGlass);
       glass.renderOrder = 1;
       frame.castShadow = true;
       g.add(frame, glass);
