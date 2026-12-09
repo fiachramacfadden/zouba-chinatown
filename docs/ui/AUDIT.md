@@ -99,7 +99,7 @@ the list at the end.
 | Controls (/) | `*-controls-*` | A clean key list in four tabs. Good. | Type scale. |
 | Mission card | `*-mission-*` | Kicker, two-line brief, the words to listen for, 好 and ×. Within budget. | Type scale. |
 | Ordering | `*-order-*`, `*-maxwell-*`, `fix-hint-*` | White discs (bug 2). Menu sheet 360 px at 1080p: small. At the stall, a world hint (● Q) sat on the E/R/G prompt's text; the prompt itself is three lines over the stall's own price list. | **Fixed**: discs; sheets widen with the type scale; hints step aside for any action prompt. Prompt length left. |
-| Stall signs (in the world) | `fix-hint-*` | The sugarcane stall's price board printed "Chrysanthemum" into its $1.50. | **Fixed**: a long name shrinks to fit beside its price. |
+| Stall signs (in the world) | `fix-sign-*` | The sugarcane stall's price board printed "Chrysanthemum" into its $1.50. | **Fixed**: a long name is set narrower (full height) to fit beside its price. |
 | Lesson card, quiz | `*-lesson-*`, `*-quiz-*` | 车 card then four characters: clean, taught before tested. | Type scale. |
 | Class | `fix-class-*` | Bug 1, and the blank board. | **Fixed**. |
 
@@ -111,7 +111,28 @@ come from three tokens (7, 14, 20).
 
 Run under SwiftShader (no GPU here), so frame-rate and timing checks cannot hold; every gate was run on
 this branch and on the baseline under the same load, and a failure counts against this branch only
-if the baseline passes it. Results: GATES_RESULTS
+if the baseline passes it. `tests/ui_check.mjs` and `tests/lessons_check.mjs` launch Chrome without the
+software-GL flags, so on a machine with no GPU they need `ZB_CHROME` pointed at a wrapper that adds
+`--use-angle=swiftshader --enable-unsafe-swiftshader` (otherwise they wait forever for the page).
+
+| Gate | this branch | baseline (b02b33b) | |
+| --- | --- | --- | --- |
+| `boot` | pass | — | |
+| `story` | **pass, 54/54**: all six chapters | pass, 54/54 | |
+| `ui` | 48 pass, 18 fail | 48 pass, 18 fail | the same 18: Enter timing on subtitles, and the class (it takes minutes to set up here) |
+| `lessons` | 15 / 15, then a protocol time-out in the class | 14 / 17, the same time-out | |
+| `order` | "card closed early", then a protocol time-out | the same | |
+| `openA` | 12 / 9 | 12 / 9 | identical lists |
+| `openB` | 8 / 9 (re-run) | 8 / 9 | identical; the first run on this branch reached one more step and missed a 1.8 s wait |
+| `openD` | 25 / 30 (re-run) | 25 / 30 | identical; the first run missed one taxi turn at ~2 fps |
+| `openC` | 11 / 13 | 11 / 13 | identical |
+| `first10` | 18 / 25 | 18 / 25 | identical (frame-rate floor and timings) |
+| `missions` | 22 / 18 | crashed after 5 / 1 | known out of date (`tools/gates/README.md`) |
+
+So nothing fails here that passes on the baseline. The checks that need a GPU (frame rates, the class
+set-up inside the `ui` and `lessons` time limits) should be run once on a GPU machine before merging;
+`lessons` now also asserts that the class card leaves the whiteboard uncovered. Static checks, before
+each push: `tsc --noEmit`, `validate:lexicon`, `test:quiz-gate` and `npm run build` all pass.
 
 ## Left
 
@@ -125,9 +146,9 @@ if the baseline passes it. Results: GATES_RESULTS
   nearest three.
 - **Stall prompt**: three lines (Start, Read the menu, Order) over the stall's own price board. One
   line (the order) with the others on R would be quieter.
-- **Inline sizes**: the large-screen step covers the type tokens and sheets. HUD pieces that set
-  their own px inline (objective line 15 px, banner 34 px, notices) keep their size at 1080p; they
-  should move onto the tokens.
+- **Inline sizes**: the large-screen step covers the type tokens, sheets, the objective line and
+  taunts. Other pieces that set their own px inline (the centre banner at 34 px, the speedometer, the
+  phone's app grid) keep their size at 1080p; they should move onto the tokens too.
 - **Speed of the class set-up**: under SwiftShader the class took 2 to 5 minutes to find its spot
   (`__classFindMs` 118 to 312 s) and the teacher's walk is frame-rate bound (her step is capped at
   50 ms). Not a UI fault, but worth timing on a low-end GPU.
