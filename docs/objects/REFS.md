@@ -152,6 +152,26 @@ Not wired into the game (the street uses the kiosks in `greenery.ts`); no names 
 Falls short: the list on the sheet. In one line: the density is there, the variety and the soft
 goods (bags, plush, fans, blister packs) are not, and the artwork is too clean.
 
-## 4, 5, 7 to 10
+## 7. A-frame menu board and hanging shop sign
+
+Code: `src/game/objects/shopSigns.ts`; surfaces: `tools/workshop/bake/recipes/ssigns.ts`; entry
+`tools/workshop/entries/shopSigns.ts`; sheet: `shots/shopSigns.jpg`.
+
+| Page | Date | Licence | Shows |
+| --- | --- | --- | --- |
+| https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(03).jpg | 2025-02-24 | CC BY-SA 4.0 (Bahnfrend) | two aluminium A-frame poster stands |
+| https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(01).jpg | 2025-02-24 | CC BY-SA 4.0 (Bahnfrend) | a black A-frame with a printed list |
+| https://commons.wikimedia.org/wiki/File:Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4505.jpg | 2019-11-04 | CC BY-SA 4.0 (Dietmar Rabich) | a vertical blue light-box sign on a shophouse |
+
+Built: an A-frame of two 0.6 x 0.9 m poster panels (frame bars, corner buttons, back sheet and
+rails) on square-tube legs with rubber feet, pinned hinges at the top, a folding stay each side
+with rivets; one face a bilingual menu of eight dishes, the other three set meals. A vertical light
+box 0.5 x 1.9 x 0.16 m with brushed frame, cap plate, two printed faces (Chinese down the middle,
+English down the side, the unit number in red), two arms on bolted plates and a conduit.
+
+Numbers (measured): A-frame LOD 0 7,096 triangles, LOD 1 2,600, LOD 2 220; hanging sign 3,140 /
+868 / 112. One shared 1024 set `ssigns`. Not wired into the game. Falls short: the sheet's list.
+
+## 4, 5, 8 to 10
 
 See `docs/objects/notes/` and the sections below as they are added.

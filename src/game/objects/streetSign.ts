@@ -14,7 +14,7 @@ import { objectMaterial } from './materials';
  * the angle bracket with two bolts that fixes the square end to the pole's arm.
  * Heights: 0.22 m (English plate) and 0.20 m (Chinese plate): pass `h`.
  *
- * Triangles per blade (body + cap): LOD 0 1,176; LOD 1 264; LOD 2 44. Cleat: 492 / 124 / 12.
+ * Triangles per blade (body + cap, measured): LOD 0 692; LOD 1 248; LOD 2 132. Cleat: 540 / 216 / 216.
  * Textures: one 512 set `ssign` (albedo, normal, ORM) and the shared powder-coat detail tile.
  */
 export const SSIGN_RECTS = {
