@@ -1,0 +1,311 @@
+{
+ "strings": 850,
+ "han": 348,
+ "faces": {
+  "kaiTrad": {
+   "family": "ZBSign kaiTrad",
+   "file": "kaiTrad.woff2",
+   "weight": 400,
+   "kind": "cjk",
+   "cover": "·éñ—’•一三上丙中串乙了二云五亥京人今付仲价休会体余佛元光公再冒冬冰出到劉包化北医午南卯厨参友双只司合吉同名吞周味和品喜四園坊城堂壬声夏夜大天太央好如妖威子孟季安宗宝室家寅密寶寿小屋峽川州工己巷布干平年庄店庚庭式彭德心念思恭息惠意愛戊成房所手才打找拉按振推摩收教敦文斤斯新旅旗无日旦早昇昌易星春景曲書會月有朋服期未机李材来東林椰業楼榴款武每氏气水沙油泰洋海港湘源火点焼熊營爆牙牛特猫玉甜生甲申癸百益眼石砂社祥福私秋科租穀立童米粉粤糖紫羊美老聯肉胡脚興花苑茶茸菜華萬藥蜀蜜行街衣表裁裕角言記語谷豆貿赤起跌軒辰迎送遇郎郷都酒醇醫金銀阪阿限院陽隆面韵食飯餐香骨鳳麵鼎龍",
+   "probe": {
+    "W": 950,
+    "i": 410,
+    "M": 920,
+    "g": 600
+   },
+   "bytes": 138524,
+   "upstream": "YujiSyuku-Regular.ttf",
+   "licence": "ofl/yujisyuku"
+  },
+  "antique": {
+   "family": "ZBSign antique",
+   "file": "antique.woff2",
+   "weight": 400,
+   "kind": "cjk",
+   "cover": "·éñ—’•一三上丙中串乙了二云五亥京人今付仲价休会体余佛元光公再冒冬冰出到劉包化北医午南卯厨参友双只司合吉同名周味和品喜四園坊城堂壬声夏夜大天太央好如妖威子孟季安宗宝室家寅密寶寿小屋峽川州工己巷布干平年庄店庚庭式彭德心念思恭息惠意愛戊成房所手才打找拉按振推摩收教敦文斤斯新旅旗无日旦早昇昌易星春景曲書會月有朋服期未机李材来東林椰業楼榴款武氏气水沙油泰洋海港湘源火点焼熊營爆牙牛特猫玉甜生甲申癸百益眼石砂社祥福私秋科租穀立童米粉粤糖紫羊美老聯肉胡脚興花苑茶茸菜華萬藥蜀蜜行街衣表裁裕角言記語谷豆貿赤起跌軒辰迎送遇郎郷都酒醇醫金銀阪阿限院陽隆面韵食飯餐香骨鳳鼎龍",
+   "probe": {
+    "W": 990,
+    "i": 325,
+    "M": 887,
+    "g": 584
+   },
+   "bytes": 85036,
+   "upstream": "ZenAntique-Regular.ttf",
+   "licence": "ofl/zenantique"
+  },
+  "kai": {
+   "family": "ZBSign kai",
+   "file": "kai.woff2",
+   "weight": 700,
+   "kind": "cjk",
+   "cover": "·éñ—’•一三上丙业东中丰串临乐乙乡买了二云五亚亥京亲人今付仲价休会体余佛元光公再冒冬冰出到劉包化北医午华南卯厨叁参友双发只司合吉同名吞周味和咖品啡喜喱四园園坊城堂壬声夏夜大天太央头好如妖威嬷子孟季安宗宝室家寅密寶寿小屋峽川州工己巷布干平年庄店庚庭式彭德心念思恭息惠意愛戊成房所手才打扫找拉按振换推摩撸收教敦文斤斯新旅旗无日旦早时昇昌易星春景曲書會月有朋服期未机杂李材来東林椰業楼榴欢款武每氏气水沙油泰洋海港湘源满火点烛烤烧焼煲熊營爆爹牙牛特猫玉现甜生甲申癸百益眼石码砂社祥福私秋科租穀立童米粉粤糖紫纪纹线经缘缝羊美老聯肉胡脚腊興舰艺花苑茶茸药莲菜華营萬藥蜀蜜行街衣表裁裕角言記語记诊语说谷豆貿货赤起跌跷軒轩辰迎运送遇郎郷都鄉酒酱醇醫金銀钟铺锅镜间阪阿限院陽隆雞面韵顺食飯餐饭饰饺饼馆香验骨鱼鲜鳳鸡鸿麵鼎龍",
+   "probe": {
+    "W": 880,
+    "i": 263,
+    "M": 855,
+    "g": 580
+   },
+   "bytes": 105580,
+   "upstream": "LXGWWenKaiTC-Bold.ttf",
+   "licence": "ofl/lxgwwenkaitc"
+  },
+  "brush": {
+   "family": "ZBSign brush",
+   "file": "brush.woff2",
+   "weight": 400,
+   "kind": "cjk",
+   "cover": "—’•一三上丙业东中丰串临乐乙乡买了二云五亚亥京亲人今付仲价休会体余佛元光公再冒冬冰出到包化北医午华南卯厨叁参友双发只司合吉同名吞周味和咖品啡喜喱四园坊城堂壬声夏夜大天太央头好如妖威嬷子孟季安宗宝室家寅密寿小屋川州工己巷布干平年庄店庚庭式彭德心念思恭息惠意戊成房所手才打扫找拉按振换推摩撸收教敦文斤斯新旅旗无日旦早时昌易星春景曲月有朋服期未机杂李材来林椰楼榴欢款武每氏气水沙油泰洋海港湘源满火点烛烤烧煲熊爆爹牙牛特猫玉现甜生甲申癸百益眼石码砂社祥福私秋科租立童米粉粤糖紫纪纹线经缘缝羊美老肉胡脚腊舰艺花苑茶茸药莲菜营蜀蜜行街衣表裁裕角言记诊语说谷豆货赤起跌跷轩辰迎运送遇郎都酒酱醇金钟铺锅镜间阪阿限院隆面韵顺食餐饭饰饺饼馆香验骨鱼鲜鸡鸿鼎",
+   "probe": {
+    "W": 611,
+    "i": 240,
+    "M": 715,
+    "g": 347
+   },
+   "bytes": 140332,
+   "upstream": "MaShanZheng-Regular.ttf",
+   "licence": "ofl/mashanzheng"
+  },
+  "xing": {
+   "family": "ZBSign xing",
+   "file": "xing.woff2",
+   "weight": 400,
+   "kind": "cjk",
+   "cover": "—’•一三上丙业东中丰串临乐乙乡买了二云五亚亥京亲人今付仲价休会体余佛元光公再冒冬冰出到包化北医午华南卯厨叁参友双发只司合吉同名吞周味和咖品啡喜喱四园坊城堂壬声夏夜大天太央头好如妖威嬷子孟季安宗宝室家寅密寿小屋川州工己巷布干平年庄店庚庭式彭德心念思恭息惠意戊成房所手才打扫找拉按振换推摩撸收教敦文斤斯新旅旗无日旦早时昌易星春景曲月有朋服期未机杂李材来林椰楼榴欢款武每氏气水沙油泰洋海港湘源满火点烛烤烧煲熊爆爹牙牛特猫玉现甜生甲申癸百益眼石码砂社祥福私秋科租立童米粉粤糖紫纪纹线经缘缝羊美老肉胡脚腊舰艺花苑茶茸药莲菜营蜀蜜行街衣表裁裕角言记诊语说谷豆货赤起跌跷轩辰迎运送遇郎都酒酱醇金钟铺锅镜间阪阿限院隆面韵顺食餐饭饰饺饼馆香验骨鱼鲜鸡鸿鼎",
+   "probe": {
+    "W": 611,
+    "i": 240,
+    "M": 715,
+    "g": 347
+   },
+   "bytes": 106176,
+   "upstream": "ZhiMangXing-Regular.ttf",
+   "licence": "ofl/zhimangxing"
+  },
+  "hei": {
+   "family": "ZBSign hei",
+   "file": "hei.woff2",
+   "weight": 900,
+   "kind": "cjk",
+   "cover": "·éñ—’•一三上丙业东中丰串临乐乙乡买了二云五亚亥京亲人今付仲价休会体余佛元光公再冒冬冰出到劉包化北医午华南卯厨叁参友双发只司合吉同名吞周味和咖品啡喜喱四园園坊城堂壬声夏夜大天太央头好如妖威嬷子孟季安宗宝室家寅密寶寿小屋峽川州工己巷布干平年庄店庚庭式彭德心念思恭息惠意愛戊成房所手才打扫找拉按振换推摩撸收教敦文斤斯新旅旗无日旦早时昇昌易星春景曲書會月有朋服期未机杂李材来東林椰業楼榴欢款武每氏气水沙油泰洋海港湘源满火点烛烤烧焼煲熊營爆爹牙牛特猫玉现甜生甲申癸百益眼石码砂社祥福私秋科租穀立童米粉粤糖紫纪纹线经缘缝羊美老聯肉胡脚腊興舰艺花苑茶茸药莲菜華营萬藥蜀蜜行街衣表裁裕角言記語记诊语说谷豆貿货赤起跌跷軒轩辰迎运送遇郎郷都鄉酒酱醇醫金銀钟铺锅镜间阪阿限院陽隆雞面韵顺食飯餐饭饰饺饼馆香验骨鱼鲜鳳鸡鸿麵鼎龍",
+   "probe": {
+    "W": 935,
+    "i": 321,
+    "M": 877,
+    "g": 616
+   },
+   "bytes": 59676,
+   "upstream": "NotoSansSC_wght.ttf",
+   "licence": "ofl/notosanssc"
+  },
+  "song": {
+   "family": "ZBSign song",
+   "file": "song.woff2",
+   "weight": 900,
+   "kind": "cjk",
+   "cover": "·éñ—’•一三上丙业东中丰串临乐乙乡买了二云五亚亥京亲人今付仲价休会体余佛元光公再冒冬冰出到劉包化北医午华南卯厨叁参友双发只司合吉同名吞周味和咖品啡喜喱四园園坊城堂壬声夏夜大天太央头好如妖威嬷子孟季安宗宝室家寅密寶寿小屋峽川州工己巷布干平年庄店庚庭式彭德心念思恭息惠意愛戊成房所手才打扫找拉按振换推摩撸收教敦文斤斯新旅旗无日旦早时昇昌易星春景曲書會月有朋服期未机杂李材来東林椰業楼榴欢款武每氏气水沙油泰洋海港湘源满火点烛烤烧焼煲熊營爆爹牙牛特猫玉现甜生甲申癸百益眼石码砂社祥福私秋科租穀立童米粉粤糖紫纪纹线经缘缝羊美老聯肉胡脚腊興舰艺花苑茶茸药莲菜華营萬藥蜀蜜行街衣表裁裕角言記語记诊语说谷豆貿货赤起跌跷軒轩辰迎运送遇郎郷都鄉酒酱醇醫金銀钟铺锅镜间阪阿限院陽隆雞面韵顺食飯餐饭饰饺饼馆香验骨鱼鲜鳳鸡鸿麵鼎龍",
+   "probe": {
+    "W": 1111,
+    "i": 358,
+    "M": 1014,
+    "g": 612
+   },
+   "bytes": 77376,
+   "upstream": "NotoSerifSC_wght.ttf",
+   "licence": "ofl/notoserifsc"
+  },
+  "deco": {
+   "family": "ZBSign deco",
+   "file": "deco.woff2",
+   "weight": 400,
+   "kind": "cjk",
+   "cover": "—’•一三上丙业东中丰串临乐乙乡买了二云五亚亥京亲人今付仲价休会体余佛元光公再冒冬冰出到劉包化北医午华南卯厨叁参友双发只司合吉同名吞周味和咖品啡喜喱四园園坊城堂壬声夏夜大天太央头好如妖威嬷子孟季安宗宝室家寅密寶寿小屋峽川州工己巷布干平年庄店庚庭式彭德心念思恭息惠意愛戊成房所手才打扫找拉按振换推摩撸收教敦文斤斯新旅旗无日旦早时昇昌易星春景曲書會月有朋服期未机杂李材来東林椰業楼榴欢款武每氏气水沙油泰洋海港湘源满火点烛烤烧煲熊營爆爹牙牛特猫玉现甜生甲申癸百益眼石码砂社祥福私秋科租穀立童米粉粤糖紫纪纹线经缘缝羊美老聯肉胡脚腊興舰艺花苑茶茸药莲菜華营萬藥蜀蜜行街衣表裁裕角言記語记诊语说谷豆貿货赤起跌跷軒轩辰迎运送遇郎都鄉酒酱醇醫金銀钟铺锅镜间阪阿限院陽隆面韵顺食飯餐饭饰饺饼馆香验骨鱼鲜鳳鸡鸿鼎龍",
+   "probe": {
+    "W": 577,
+    "i": 212,
+    "M": 617,
+    "g": 436
+   },
+   "bytes": 61064,
+   "upstream": "ZCOOLQingKeHuangYou-Regular.ttf",
+   "licence": "ofl/zcoolqingkehuangyou"
+  },
+  "wei": {
+   "family": "ZBSign wei",
+   "file": "wei.woff2",
+   "weight": 400,
+   "kind": "cjk",
+   "cover": "—’•一三上丙业东中丰串临乐乙乡买了二云五亚亥京亲人今付仲价休会体余佛元光公再冒冬冰出到包化北医午华南卯厨叁参友双发只司合吉同名吞周味和咖品啡喜喱四园坊城堂壬声夏夜大天太央头好如妖威嬷子孟季安宗宝室家寅密寿小屋川州工己巷布干平年庄店庚庭式彭德心念思恭息惠意戊成房所手才打扫找拉按振换推摩撸收教敦文斤斯新旅旗无日旦早时昌易星春景曲月有朋服期未机杂李材来林椰楼榴欢款武每氏气水沙油泰洋海港湘源满火点烛烤烧煲熊爆爹牙牛特猫玉现甜生甲申癸百益眼石码砂社祥福私秋科租立童米粉粤糖紫纪纹线经缘缝羊美老肉胡脚腊舰艺花苑茶茸药莲菜营蜀蜜行街衣表裁裕角言记诊语说谷豆货赤起跌跷轩辰迎运送遇郎都酒酱醇金钟铺锅镜间阪阿限院隆面韵顺食餐饭饰饺饼馆香验骨鱼鲜鸡鸿鼎",
+   "probe": {
+    "W": 866,
+    "i": 246,
+    "M": 855,
+    "g": 492
+   },
+   "bytes": 81300,
+   "upstream": "ZCOOLXiaoWei-Regular.ttf",
+   "licence": "ofl/zcoolxiaowei"
+  },
+  "kr": {
+   "family": "ZBSign kr",
+   "file": "kr.woff2",
+   "weight": 700,
+   "kind": "kr",
+   "cover": "·éñ—’•가갈강꽃돼맥명비삼생주지차포한활",
+   "probe": {
+    "W": 915,
+    "i": 304,
+    "M": 853,
+    "g": 597
+   },
+   "bytes": 9888,
+   "upstream": "NotoSansKR_wght.ttf",
+   "licence": "ofl/notosanskr"
+  },
+  "gothic": {
+   "family": "ZBSign gothic",
+   "file": "gothic.woff2",
+   "weight": 600,
+   "kind": "latin",
+   "cover": "·éñ—’•",
+   "probe": {
+    "W": 704,
+    "i": 257,
+    "M": 695,
+    "g": 489
+   },
+   "bytes": 7328,
+   "upstream": "Oswald_wght.ttf",
+   "licence": "ofl/oswald"
+  },
+  "cond": {
+   "family": "ZBSign cond",
+   "file": "cond.woff2",
+   "weight": 700,
+   "kind": "latin",
+   "cover": "·éñ—’•",
+   "probe": {
+    "W": 774,
+    "i": 228,
+    "M": 683,
+    "g": 501
+   },
+   "bytes": 6072,
+   "upstream": "ArchivoNarrow_wght.ttf",
+   "licence": "ofl/archivonarrow"
+  },
+  "grot": {
+   "family": "ZBSign grot",
+   "file": "grot.woff2",
+   "weight": 700,
+   "kind": "latin",
+   "cover": "·éñ—’•",
+   "probe": {
+    "W": 1084,
+    "i": 265,
+    "M": 949,
+    "g": 633
+   },
+   "bytes": 9080,
+   "upstream": "LibreFranklin_wght.ttf",
+   "licence": "ofl/librefranklin"
+  },
+  "didot": {
+   "family": "ZBSign didot",
+   "file": "didot.woff2",
+   "weight": 700,
+   "kind": "latin",
+   "cover": "·éñ—’•",
+   "probe": {
+    "W": 968,
+    "i": 315,
+    "M": 927,
+    "g": 553
+   },
+   "bytes": 12564,
+   "upstream": "PlayfairDisplay_wght.ttf",
+   "licence": "ofl/playfairdisplay"
+  },
+  "serif": {
+   "family": "ZBSign serif",
+   "file": "serif.woff2",
+   "weight": 700,
+   "kind": "latin",
+   "cover": "·éñ—’•",
+   "probe": {
+    "W": 1227,
+    "i": 361,
+    "M": 1145,
+    "g": 610
+   },
+   "bytes": 11608,
+   "upstream": "LibreBaskerville_wght.ttf",
+   "licence": "ofl/librebaskerville"
+  },
+  "roman": {
+   "family": "ZBSign roman",
+   "file": "roman.woff2",
+   "weight": 600,
+   "kind": "latin",
+   "cover": "·éñ—’•",
+   "probe": {
+    "W": 975,
+    "i": 347,
+    "M": 946,
+    "g": 734
+   },
+   "bytes": 9984,
+   "upstream": "Cinzel_wght.ttf",
+   "licence": "ofl/cinzel"
+  },
+  "slab": {
+   "family": "ZBSign slab",
+   "file": "slab.woff2",
+   "weight": 400,
+   "kind": "latin",
+   "cover": "·éñ—’•",
+   "probe": {
+    "W": 1207,
+    "i": 346,
+    "M": 1143,
+    "g": 654
+   },
+   "bytes": 5756,
+   "upstream": "AlfaSlabOne-Regular.ttf",
+   "licence": "ofl/alfaslabone"
+  },
+  "script": {
+   "family": "ZBSign script",
+   "file": "script.woff2",
+   "weight": 400,
+   "kind": "latin",
+   "cover": "·éñ—’•",
+   "probe": {
+    "W": 953,
+    "i": 236,
+    "M": 942,
+    "g": 450
+   },
+   "bytes": 15844,
+   "upstream": "KaushanScript-Regular.ttf",
+   "licence": "ofl/kaushanscript"
+  },
+  "script2": {
+   "family": "ZBSign script2",
+   "file": "script2.woff2",
+   "weight": 400,
+   "kind": "latin",
+   "cover": "·éñ—’•",
+   "probe": {
+    "W": 896,
+    "i": 203,
+    "M": 772,
+    "g": 418
+   },
+   "bytes": 11760,
+   "upstream": "Yellowtail-Regular.ttf",
+   "licence": "apache/yellowtail"
+  }
+ },
+ "bytes": 954948
+}

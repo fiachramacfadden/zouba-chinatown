@@ -64,6 +64,9 @@ export interface ShopEntry {
   signMount?: string;
   /** backlit / neon sign */
   lit?: boolean;
+  /** the record's lettering styles as keys (src/game/signs picks its typefaces from these) */
+  fontStyle?: string;
+  cnStyle?: string;
 }
 
 // Goods atlas tiles
@@ -154,6 +157,8 @@ for (const r of REAL_SHOPFRONTS) {
     awningText: r.awningText,
     signMount: r.signMount,
     lit: r.lit,
+    fontStyle: r.font,
+    cnStyle: r.cnFont,
     tpl: TPL(tplKind),
     real: true,
   });
@@ -200,6 +205,8 @@ for (const r of SMITH_FNB) {
     tables: false,
     open: tpl.open,
     lit: r.lit,
+    fontStyle: r.font,
+    cnStyle: r.cnFont,
     signMount: 'facade',
     tpl: TPL(tplKind),
   });
@@ -1642,14 +1649,18 @@ export const BLADE_COLS = 4;
 export const bladeRows = () => Math.max(1, Math.ceil(BLADE_TILE.size / BLADE_COLS));
 SHOPS.forEach((e, i) => { if (e.signMount?.includes('blade')) BLADE_TILE.set(i, BLADE_TILE.size); });
 
-export function buildShopAtlases(): ShopAtlases {
+/**
+ * `plainSigns` false: the flat signboard and blade atlases are not painted (the sign layer of
+ * src/game/signs draws the signs instead); 4 px placeholders stand in for them.
+ */
+export function buildShopAtlases(plainSigns = true): ShopAtlases {
   const A = cv(4096, 2048, 'shopfronts');
   const paintFronts = () => SHOPS.slice(0, Math.min(32, TEMPLATE_COUNT)).forEach((e, i) => paintShopfront(A.ctx, (i % 8) * 512, Math.floor(i / 8) * 512, e, i * 7 + 3));
   paintFronts();
   const shopfront = tex(A.c);
   // signboards: one 512 x 64 tile per entry (painted at 1024 x 128 design size, scaled down)
-  const S = cv(SIGN_COLS * 512, signRows() * 64, 'shop-signs');
-  SHOPS.forEach((e, i) => {
+  const S = plainSigns ? cv(SIGN_COLS * 512, signRows() * 64, 'shop-signs') : cv(4, 4);
+  if (plainSigns) SHOPS.forEach((e, i) => {
     S.ctx.save();
     S.ctx.translate((i % SIGN_COLS) * 512, Math.floor(i / SIGN_COLS) * 64);
     S.ctx.scale(0.5, 0.5);
@@ -1669,8 +1680,8 @@ export function buildShopAtlases(): ShopAtlases {
   for (let v = 0; v < VSIGNS.length; v++) paintVSign(Dt.ctx, (v % 16) * 64, 512 + Math.floor(v / 16) * 256, v);
   const goods = tex(G.c);
   goods.premultiplyAlpha = false;
-  const Bl = cv(BLADE_COLS * 256, bladeRows() * 128, 'shop-blades');
-  for (const [i, t] of BLADE_TILE) {
+  const Bl = plainSigns ? cv(BLADE_COLS * 256, bladeRows() * 128, 'shop-blades') : cv(4, 4);
+  if (plainSigns) for (const [i, t] of BLADE_TILE) {
     Bl.ctx.save();
     Bl.ctx.translate((t % BLADE_COLS) * 256, Math.floor(t / BLADE_COLS) * 128);
     Bl.ctx.scale(0.5, 0.5);
@@ -1686,6 +1697,22 @@ export function buildShopAtlases(): ShopAtlases {
     details: tex(Dt.c),
     blades: tex(Bl.c),
   };
+}
+
+/** One shop's signboard as the old flat atlas drew it (512 x 64): kept for the before/after sheets. */
+export function paintSignCanvas(i: number): HTMLCanvasElement {
+  const S = cv(512, 64);
+  S.ctx.scale(0.5, 0.5);
+  paintSign(S.ctx, 0, 0, 1024, 128, SHOPS[i], i * 5 + 1);
+  return S.c;
+}
+
+/** One shop's projecting sign as the old blade atlas drew it (256 x 128). */
+export function paintBladeCanvas(i: number): HTMLCanvasElement {
+  const S = cv(256, 128);
+  S.ctx.scale(0.5, 0.5);
+  paintSign(S.ctx, 0, 0, 512, 256, SHOPS[i], i * 5 + 1);
+  return S.c;
 }
 
 /** UV rectangle [u0, v0, u1, v1] (v measured upward) of tile (col,row) in a grid with rows counted from the top. */

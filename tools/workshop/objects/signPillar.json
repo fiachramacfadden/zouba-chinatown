@@ -1,0 +1,193 @@
+{
+ "title": "Sign type 6: pillar signs (records: Lau Choy Seng 劉再成 painted on the pier; Wui Chiu Fui Kun 惠州会馆 glazed tiles; a door plaque)",
+ "noBefore": true,
+ "shots": {
+  "context": {
+   "pos": [
+    -2.3,
+    1.6,
+    3.4
+   ],
+   "target": [
+    -2.3,
+    1.933,
+    0
+   ],
+   "fov": 40,
+   "sun": {
+    "az": 0.75,
+    "el": 0.95
+   }
+  },
+  "threeq": {
+   "pos": [
+    -0.4299999999999997,
+    1.7,
+    2.108
+   ],
+   "target": [
+    -2.3,
+    1.95,
+    0.1
+   ],
+   "fov": 40,
+   "sun": {
+    "az": 0.75,
+    "el": 0.95
+   }
+  },
+  "close": {
+   "pos": [
+    -2.014,
+    1.91,
+    0.95
+   ],
+   "target": [
+    -2.264,
+    1.97,
+    0.1
+   ],
+   "fov": 40,
+   "sun": {
+    "az": 0.75,
+    "el": 0.95
+   }
+  },
+  "rake": {
+   "pos": [
+    -2.81,
+    1.89,
+    0.7999999999999999
+   ],
+   "target": [
+    -2.36,
+    1.97,
+    0.1
+   ],
+   "fov": 36,
+   "sun": {
+    "az": 1.45,
+    "el": 0.28
+   },
+   "envScale": 0.45,
+   "sunScale": 1.3
+  },
+  "tile": {
+   "pos": [
+    2.75,
+    1.85,
+    1.3
+   ],
+   "target": [
+    2.3,
+    1.95,
+    0.1
+   ],
+   "fov": 36,
+   "sun": {
+    "az": 0.75,
+    "el": 0.95
+   }
+  },
+  "plaque": {
+   "pos": [
+    1.75,
+    1.55,
+    0.75
+   ],
+   "target": [
+    1.35,
+    1.5,
+    0.02
+   ],
+   "fov": 36,
+   "sun": {
+    "az": 0.75,
+    "el": 0.95
+   }
+  }
+ },
+ "sheetTop": [
+  {
+   "label": "BEFORE (what the game drew) and AFTER, straight on, same camera",
+   "items": [
+    {
+     "img": "before-lod0-context",
+     "cap": "before: {before-lod0.record}"
+    },
+    {
+     "img": "after-lod0-context",
+     "cap": "after: {after-lod0.sign}"
+    }
+   ]
+  },
+  {
+   "label": "BEFORE and AFTER, three-quarter",
+   "items": [
+    {
+     "img": "before-lod0-threeq",
+     "cap": "before"
+    },
+    {
+     "img": "after-lod0-threeq",
+     "cap": "after"
+    }
+   ]
+  },
+  {
+   "label": "NIGHT (no light of their own) and the typeface comparison",
+   "items": [
+    {
+     "file": "after-lod0-context-night.png",
+     "cap": "night, straight on"
+    },
+    {
+     "file": "after-lod0-threeq-night.png",
+     "cap": "night, three-quarter"
+    }
+   ]
+  },
+  {
+   "label": "Typefaces: the game's own sign texts in the bundled faces (why each is used: docs/signs/REFS.md section 3)",
+   "items": [
+    {
+     "file": "strip.png",
+     "w": "full",
+     "cap": ""
+    }
+   ]
+  }
+ ],
+ "sheetExtra": [
+  "tile",
+  "plaque"
+ ],
+ "numbers": [
+  "signs shown: {after-lod0.signs}",
+  "triangles per sign, LOD 0 / 1 / 2: {after-lod0.signTris}",
+  "face textures LOD 0: {after-lod0.faceTexture}",
+  "face textures LOD 1: {after-lod1.faceTexture}; LOD 2: {after-lod2.faceTexture}",
+  "hardware: one shared 1024 set signkit (albedo, normal, ORM) for every sign in the district; a face is albedo + normal + ORM + one shared detail tile = 4 samplers"
+ ],
+ "refs": [
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Shops_along_South_Bridge_Road,_Singapore_-_20120103-02.jpg",
+   "date": "2012-01-03",
+   "licence": "CC BY-SA 3.0",
+   "note": "four characters in a sunk panel on the pier of the five-foot way (lower right)"
+  },
+  {
+   "page": "https://mustsharenews.com/starbucks-chinese-signboard/",
+   "date": "read 2026-12-09 (search extract)",
+   "licence": "text source",
+   "note": "a Smith St shop with its characters on the columns"
+  }
+ ],
+ "fallsShort": [
+  "One photograph shows a pier panel, small and in shade: the proportions and paint wear are judged from it. The real panel is sunk into the plaster; here it is a painted panel with a border line and no recess. The tile version has no photograph in the set and follows glazed tile signs elsewhere in Singapore.",
+  "The name is the shop's own, stacked; old firms more often wrote their trade (參茸藥材) on the pier, which is not invented here.",
+  "Door plaques carry the name only: the records hold no unit numbers.",
+  "Wear is painted: the plaster under the lettering does not spall."
+ ],
+ "refsDoc": "docs/signs/REFS.md"
+}

@@ -1,0 +1,201 @@
+{
+ "title": "Sign type 2: hand-painted fascia board (record: Tong Ann Eating House 東安餐室)",
+ "noBefore": true,
+ "shots": {
+  "context": {
+   "pos": [
+    0,
+    1.6,
+    4.484999999999999
+   ],
+   "target": [
+    0,
+    3.202,
+    0
+   ],
+   "fov": 40,
+   "sun": {
+    "az": 0.75,
+    "el": 0.95
+   }
+  },
+  "threeq": {
+   "pos": [
+    2.4667499999999998,
+    1.7,
+    2.7806999999999995
+   ],
+   "target": [
+    0,
+    3.3,
+    0.05
+   ],
+   "fov": 40,
+   "sun": {
+    "az": 0.75,
+    "el": 0.95
+   }
+  },
+  "close": {
+   "pos": [
+    0.718,
+    3.26,
+    0.9
+   ],
+   "target": [
+    0.46799999999999997,
+    3.32,
+    0.05
+   ],
+   "fov": 40,
+   "sun": {
+    "az": 0.75,
+    "el": 0.95
+   }
+  },
+  "rake": {
+   "pos": [
+    -1.23,
+    3.2399999999999998,
+    0.75
+   ],
+   "target": [
+    -0.78,
+    3.32,
+    0.05
+   ],
+   "fov": 36,
+   "sun": {
+    "az": 1.45,
+    "el": 0.28
+   },
+   "envScale": 0.45,
+   "sunScale": 1.3
+  },
+  "strap": {
+   "pos": [
+    2.0,
+    3.95,
+    0.5
+   ],
+   "target": [
+    1.42,
+    3.66,
+    0.03
+   ],
+   "fov": 34,
+   "sun": {
+    "az": 0.75,
+    "el": 0.95
+   }
+  },
+  "corner": {
+   "pos": [
+    -1.55,
+    3.2,
+    0.45
+   ],
+   "target": [
+    -1.85,
+    3.1,
+    0.03
+   ],
+   "fov": 34,
+   "sun": {
+    "az": 0.75,
+    "el": 0.95
+   }
+  }
+ },
+ "sheetTop": [
+  {
+   "label": "BEFORE (what the game drew) and AFTER, straight on, same camera",
+   "items": [
+    {
+     "img": "before-lod0-context",
+     "cap": "before: {before-lod0.record}"
+    },
+    {
+     "img": "after-lod0-context",
+     "cap": "after: {after-lod0.sign}"
+    }
+   ]
+  },
+  {
+   "label": "BEFORE and AFTER, three-quarter",
+   "items": [
+    {
+     "img": "before-lod0-threeq",
+     "cap": "before"
+    },
+    {
+     "img": "after-lod0-threeq",
+     "cap": "after"
+    }
+   ]
+  },
+  {
+   "label": "NIGHT (tubes on a batten over the board) and the typeface comparison",
+   "items": [
+    {
+     "file": "after-lod0-context-night.png",
+     "cap": "night, straight on"
+    },
+    {
+     "file": "after-lod0-threeq-night.png",
+     "cap": "night, three-quarter"
+    }
+   ]
+  },
+  {
+   "label": "Typefaces: the game's own sign texts in the bundled faces (why each is used: docs/signs/REFS.md section 3)",
+   "items": [
+    {
+     "file": "strip.png",
+     "w": "full",
+     "cap": ""
+    }
+   ]
+  }
+ ],
+ "sheetExtra": [
+  "strap",
+  "corner"
+ ],
+ "numbers": [
+  "signs shown: {after-lod0.signs}",
+  "triangles per sign, LOD 0 / 1 / 2: {after-lod0.signTris}",
+  "face textures LOD 0: {after-lod0.faceTexture}",
+  "face textures LOD 1: {after-lod1.faceTexture}; LOD 2: {after-lod2.faceTexture}",
+  "hardware: one shared 1024 set signkit (albedo, normal, ORM) for every sign in the district; a face is albedo + normal + ORM + one shared detail tile = 4 samplers"
+ ],
+ "refs": [
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Shops_along_South_Bridge_Road,_Singapore_-_20120103-02.jpg",
+   "date": "2012-01-03",
+   "licence": "CC BY-SA 3.0",
+   "note": "English painted in condensed sans capitals on the beam (SHING LEE HARDWARE)"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Mosque_Street,_Singapore_-_20060531.jpg",
+   "date": "2006-05-31",
+   "licence": "CC BY 2.5",
+   "note": "painted boards on the beams of Mosque St"
+  },
+  {
+   "page": "https://www.figment.live/journal/sign-language-singapores-graphic-vernacular-in-jalan-besar/",
+   "date": "read 2026-12-09 (search extract)",
+   "licence": "text source",
+   "note": "red brush Chinese with a shade over drawn-out sans English"
+  }
+ ],
+ "fallsShort": [
+  "Worst first. No close photograph of a hand-painted Chinatown fascia is in the set: the drop shade, border line, screw spacing, where the paint lets go (edges, sheet joints, round the screws) and the rust runs below the screws are the trade's usual failure pattern, not copied from one board.",
+  "The brush characters are a typeface, so every stroke of the same character is identical from board to board; a signwriter's are not. Thin places in the paint are noise, not brush dynamics.",
+  "English is set in Oswald, Archivo Narrow or a serif; real signwriters stretched their capitals to fill the board, which a typeface does not do (letters are tracked instead).",
+  "Peeled vinyl, the unfaded ghost under it and the adhesive rim are painted into the face; nothing curls off the sheet in three dimensions, and the sheet itself does not buckle or oil-can.",
+  "Only names from the shop record are painted: no telephone number, unit number or trade line is invented, though real boards usually carry them.",
+  "Droppings are placed by rule along the top edge; their number follows the board's age, not where birds actually perch on the street."
+ ],
+ "refsDoc": "docs/signs/REFS.md"
+}
