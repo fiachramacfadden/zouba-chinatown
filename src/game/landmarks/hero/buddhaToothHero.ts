@@ -698,9 +698,9 @@ export function buildHeroTemple(scene: THREE.Scene, ring: [number, number][]): T
   // (which cast none) and draw nothing in the colour pass (drawRange 0 there)
   const proxy = new THREE.Group();
   proxy.name = 'buddhaToothHero:shadowProxy';
-  for (const c of builds[1].group.children) {
+  builds[1].group.traverse((c) => {
     const m = c as THREE.Mesh;
-    if (!m.isMesh || (m as THREE.InstancedMesh).isInstancedMesh || !m.castShadow) continue;
+    if (!m.isMesh || (m as THREE.InstancedMesh).isInstancedMesh || !m.castShadow) return;
     const pm = new THREE.Mesh(m.geometry, m.material);
     pm.castShadow = true;
     pm.receiveShadow = false;
@@ -708,7 +708,9 @@ export function buildHeroTemple(scene: THREE.Scene, ring: [number, number][]): T
     pm.onBeforeRender = (_r, _s, _c, g) => g.setDrawRange(0, 0);
     pm.onAfterRender = (_r, _s, _c, g) => g.setDrawRange(0, Infinity);
     proxy.add(pm);
-  }
+  });
+  // a level that switches its own shadow off must still have one: fail loudly if the proxy came out empty
+  if (!proxy.children.length) console.error('[heroTemple] shadow proxy is empty: the hero and near levels would cast no shadow');
   holder.add(proxy);
   group.updateMatrixWorld(true);
   // night lights to world space

@@ -240,111 +240,214 @@
  },
  "temple_night": {
   "title": "Buddha Tooth Relic Temple: night",
-  "subtitle": "The game's night (sky, moonlight levels, bloom, grade: workshop and game). Hero materials add 21 spot lights (column uplights, eave and wall washes, lantern light, a beam on the spire) and an analytic warm wash rising 2.4 m from each of 8 eave and balcony lines; windows glow from inside; lanterns are lit silk; the boards catch the porch light.",
+  "subtitle": "Matched to the 2024-05-14 19:29 photograph (set5) under the game's night grade from am-realism (exposure 1.2, warm highlights, saturation 1.12), merged into this branch; the temple's own lights are evaluated only in its materials.",
+  "score": 4,
   "images": [
    [
-    "heroTemple/after-lod0-street-night.png",
-    "From across South Bridge Rd, night (workshop)"
+    "ref:set5/temple/Buddha_Tooth_Relic_Temple_14-05-2024(3).jpg",
+    "2024-05-14 19:29 (look only; on the uncommitted copy)"
+   ],
+   [
+    "heroTemple/ingame-medium-p2024night-night.png",
+    "Game, approximate camera"
+   ],
+   [
+    "heroTemple/after-lod0-p2024night-night.png",
+    "Workshop, same camera"
+   ],
+   [
+    "heroTemple/after-lod0-window_upper-night.png",
+    "Upper storey: windows warm yellow behind dark bars, panels peach, fascia dim"
    ],
    [
     "heroTemple/after-lod0-night_porch-night.png",
-    "Mountain Gate at night: grazed columns, lanterns, lit board, glowing lattice above"
+    "Porch: curtain, open doors, the hall dark inside"
    ],
    [
-    "heroTemple/after-lod0-corner-night.png",
-    "Sago St corner, night"
-   ],
-   [
-    "heroTemple/ingame-night.png",
-    "In the game with ?heroTemple=1 (night, medium tier, software renderer)"
+    "heroTemple/after-lod0-p2025-night.png",
+    "The 2025 day camera at night"
    ]
   ],
+  "columns": 3,
   "numbers": [
-   "Lights: 4 column uplights (14, beam 12 degrees), 9 eave and wall washes (6-10, 55-70 degrees), 2 lantern downlights, 2 beams on the porch's gilt chiwei, 1 spire beam (19 of 24), plus the 8-line wash; about 3000 K. Evaluated only in the temple's materials, like src/game/floodLights.ts.",
-   "In the game at night (street view, medium): 121 draw calls and 7.4 M triangles for the whole frame including shadow passes (before the shadow-caster cut).",
-   "Lanterns: emissive 2.6 by night; windows 0.55; boards 0.55."
+   "Wash about 2300 K (1.0, 0.5, 0.24), weighted per material: walls 0.6, soffits and bracket sets 2.0, white fascias 0.05 (the ledge lamps sit on them and aim up), bars 0.12, tiles 0.1. Windows #ffcf78 x 1.5. The hall interior 0.07.",
+   "Photograph targets: lit panels (237, 178, 135), frames (152, 66, 42), windows (198, 163, 90), fascias dim grey-brown (69, 48, 55).",
+   "Day colour changes carry into the night: crimson lacquer, white panels (not cream)."
   ],
   "differs": [
-   "The real scheme (Aurecon 2016 LED relight) was not seen: fixture positions, colour temperature and the balance between the eaves and the walls are assumed. The dusk photograph P2 shows warm uplighting from the balconies and eaves and a porch lit from inside; that is what was built.",
-   "The wash lights every face above a line, including faces a real fitting could not reach; there is no light falloff behind columns (no shadows from these lights).",
-   "Only the porch chiwei are picked out; the wing and tower chiwei and the spire beam are faint; roof tiles get no light (right for uplighting).",
-   "No light from the lanterns onto the ground beyond their small cones; no haze or bloom around the uplights' sources.",
-   "Interior light through the open doors is not modelled (doors are shut in this model)."
+   "Camera approximate; the photograph is wider and from further across the junction, with the lit ground-hall front and the forecourt's lantern line (a festival string in May 2024) in view; the forecourt and its lights are not modelled.",
+   "The wash still lights every face above a line, including faces no fitting could reach; there is no falloff behind columns.",
+   "Spire and pavilion finials are not picked out as in the photograph.",
+   "No bloom or haze around the fittings."
   ]
  },
  "temple_lods": {
-  "title": "Buddha Tooth Relic Temple: levels of detail",
-  "subtitle": "THREE.LOD on the middle of the front. Hero 0-55 m (about 40 m out from the forecourt edge), near to 130 m, mid to 320 m, far beyond. The hero level is built only on approach (from 160 m, about 6 ms per frame) and dropped beyond 260 m; the low tier never builds it.",
+  "title": "Buddha Tooth Relic Temple: levels of detail (workshop, the 2025 camera)",
+  "subtitle": "Hero to 50 m, near to 125 m, mid to 315 m, far beyond (distance to the building's box), cross-faded over 0.6 s with a complementary dither. Each level rendered at the same camera to show what changes at a switch.",
   "images": [
    [
-    "heroTemple/after-lod0-street.png",
-    "Hero: {after-lod0.tris} triangles, {after-lod0.meshes} draw calls, geometry {after-lod0.geometryMB} MB, textures {after-lod0.textureMB} MB"
+    "heroTemple/after-lod0-p2025.png",
+    "Hero: {after-lod0.tris} triangles, {after-lod0.meshes} draws (workshop: no side culling)"
    ],
    [
-    "heroTemple/after-lod1-street.png",
-    "Near: {after-lod1.tris} triangles, {after-lod1.meshes} draws, geometry {after-lod1.geometryMB} MB, textures {after-lod1.textureMB} MB; each tile row is one low strip (shown at hero range to compare)"
+    "heroTemple/after-lod1-p2025.png",
+    "Near: {after-lod1.tris} triangles, {after-lod1.meshes} draws"
    ],
    [
-    "heroTemple/after-lod2-mid.png",
-    "Mid at 120 m: {after-lod2.tris} triangles, {after-lod2.meshes} draws, geometry {after-lod2.geometryMB} MB, textures {after-lod2.textureMB} MB"
+    "heroTemple/after-lod2-p2025.png",
+    "Mid: {after-lod2.tris} triangles, {after-lod2.meshes} draws"
    ],
    [
-    "heroTemple/after-lod3-far.png",
-    "Far at 180 m: {after-lod3.tris} triangles, {after-lod3.meshes} draws, geometry {after-lod3.geometryMB} MB, textures {after-lod3.textureMB} MB"
-   ],
-   [
-    "heroTemple/ingame-street.png",
-    "In the game, day (medium, ?heroTemple=1): the hero level from the forecourt edge"
-   ],
-   [
-    "heroTemple/ingame-low.png",
-    "In the game on the low tier: the near level only (tile-row strips), half-size textures; 83 draw calls, 2.0 M triangles for the whole frame"
+    "heroTemple/after-lod3-p2025.png",
+    "Far: {after-lod3.tris} triangles, {after-lod3.meshes} draws"
    ]
   ],
   "numbers": [
-   "Hero: tiles 1.44 M triangles (12 instanced meshes), bracket sets 0.67 M, the rest merged in about 15 materials. Lions welded after marching cubes (4 MB instead of 18), columns ringed only where they taper. Build about 2.4 s of script plus the lions, which are made at load; the rest is spread over frames on approach.",
-   "Resident while away: near 19.2 MB + mid 7.4 MB + far 0.6 MB = 27.2 MB geometry; +27 MB while the hero level exists. Landmarks' allowance (docs/perf/BUDGETS.md): 50 MB geometry and 220 MB textures on medium, half on low, 1.5x on high.",
-   "Textures shared by all levels: 65 MB on medium and high; the low tier loads the .lo sets (about 16 MB) and skips the hero level.",
-   "In the game (medium, software GL, whole frame including shadow passes): from the street 139 draw calls and 4.6 M triangles; at the porch 130 calls and 7.4 M before tiles, rafters and bars stopped casting into the sun's shadow map (about 1.6 M less).",
-   "Tiers: high and medium build the hero level on approach; low keeps near/mid/far only."
+   "Hero level: full bracket sets and column bases only below 16 m / 8 m (higher rows are never nearer than about 20 m and use the light sets); merged parts in runs of up to 65,535 vertices with 16-bit indices.",
+   "Near level keeps the gilt end discs (the gold dotted eave line reads from across the road).",
+   "In-game numbers per distance: temple_perf."
   ],
   "differs": [
-   "With the hero level built this temple holds 54 MB of geometry, over the 50 MB medium allowance for all landmarks (27 MB while away is inside it); merged parts still use 32-bit floats and unshared vertices.",
-   "The near level's tile rows are strips without end discs or drip tiles; the eave edge loses its scalloped line beyond 55 m.",
-   "The far level has no texture variation and its roofs read darker than the near level's.",
-   "The 2.4 s hero build is cut at section boundaries; a single wing's roof can take a long frame on a slow machine.",
-   "Memory was measured in the workshop (geometry and textures counted from buffers), not with tools/perf memprof.mjs in a browser."
+   "Far roofs read darker than the mid level's.",
+   "Mid level drops the bars and brackets: at 125 m the bracket band reads flatter."
   ]
  },
  "temple_beside_photo": {
-  "title": "Buddha Tooth Relic Temple: beside the photographs",
-  "subtitle": "Renders from the cameras of the two dated reference photographs, beside what those photographs show (from the earlier pass's notes and measurements). The photographs themselves could not be opened from this session and are never committed; open the links to compare.",
+  "title": "Buddha Tooth Relic Temple beside the dated photographs (matched cameras)",
+  "subtitle": "Left: the dated photograph (look only; shown only on the uncommitted copy of this sheet, out/landmarks/temple_beside_photo_with_photos.jpg). Middle: the game at the photograph's camera (whole frame, medium tier, SwiftShader). Right: the temple alone in the workshop at the same camera. Camera of img_01 solved from the porch columns (11.2 m = 320 px) and the horizon (people's heads): 32.6 m out, 1.2 m left of the axis, pitched up 17.6 deg, vertical fov 53.1 deg (iPhone 1x assumed: no EXIF).",
+  "columns": 3,
+  "score": 4,
   "images": [
    [
-    "heroTemple/after-lod0-street_overlay.png",
-    "P1 camera (across South Bridge Rd, left of the axis), with P1's measured heights as bars"
+    "ref:set5/temple/BTRTM_as_seen_from_Maxwell_MRT_entrance_(2025)_-_img_01.jpg",
+    "2025-03-02 10:12, set5 BTRTM_as_seen_from_Maxwell_MRT_entrance_(2025)_-_img_01, CC BY 4.0"
    ],
    [
-    "heroTemple/after-lod0-corner-night.png",
-    "P2 camera (dusk, from the Maxwell side): the dusk scheme"
+    "heroTemple/ingame-medium-p2025-day.png",
+    "Game, same camera (moved 1.1 m forward out of the MRT canopy)"
+   ],
+   [
+    "heroTemple/after-lod0-p2025.png",
+    "Workshop, same camera, temple alone"
+   ],
+   [
+    "ref:set5/temple/Buddha_Tooth_Relic_Temple_14-05-2024(3).jpg",
+    "2024-05-14 19:29, set5 Buddha_Tooth_Relic_Temple_14-05-2024(3), CC BY-SA 4.0"
+   ],
+   [
+    "heroTemple/ingame-medium-p2024night-night.png",
+    "Game at night, approximate camera"
+   ],
+   [
+    "heroTemple/after-lod0-p2024night-night.png",
+    "Workshop at night, approximate camera"
    ]
   ],
   "numbers": [
-   "P1 (2024-01-22, CC BY 4.0, Jakub Halun) shows: grey-tiled porch with the gilt board on blue in a gilt frame, two side pavilions with balconies, upper block as two wings round a recessed centre, cream panels in red post-and-rail frames, green barred windows, deep white balcony fascias, dark roofs on bracket sets, roof pavilions with gilt finials, granite forecourt with red-railed planters and two lions. Built: all of these.",
-   "P1 heights (porch eave, tower balcony/eave/ridge, skirt eave, balcony, top eave, ridge, pavilions) all within 0.35 m in the model; across the wings 24.5 m vs 23-25 m.",
-   "P2 (2024-05-14, dusk) shows warm uplighting on the upper walls from the balconies and eaves and the porch lit from inside. Built: the eave and balcony wash, porch uplights and lanterns."
+   "Colours sampled from the photographs: lacquer red-pixel median 123, 65, 67 (2025), 117, 54, 70 (2017 overcast): crimson-maroon, not orange; the model was #9b2d1f (green/red 0.29, blue/red 0.20), now #8e4049 (0.45, 0.51). Panels and fascias near white (median 233-246 grey), were yellowish cream. Name-board ground dark teal (71, 117, 121 in daylight), was blue.",
+   "Heights from the matched camera (each feature at its own depth): porch eave 5.4 m (model 5.6), tower balcony 7.4 (was 6.35, now 7.35), balcony fascia 19.5-21.6 (was 16.9-18.3, now 18.9-20.3), top eave 25.5 (was 23.1, now 25.1), pavilion apex 33.7-37 (was about 30.6, now 33.4). The earlier P1 figures were scaled at the porch and read every set-back face low; the published 8.2 m hall height agrees with the taller ground storey. Spire kept at the published 37.97 m.",
+   "Built from the photographs this pass: the five-colour curtain across the porch (2016, 2024, 2025), open doors with the dark hall behind, no lions, urn or lanterns in front (2025), gilt tile end discs along every eave, bracket blocks red like the arms, roof pavilions with 2.8 m eaves and 3 m pyramid roofs (eave about 10 m across, as in the photograph).",
+   "Night (2024-05-14 19:29): lit panels peach (237, 178, 135), frames orange-red (152, 66, 42), windows warm yellow (198, 163, 90), fascias dim; the wash is now about 2300 K and weighted by face (soffits and bracket sets brightest, walls softer, fascias nearly unlit), windows #ffcf78 behind bars that take no wash."
   ],
   "differs": [
-   "No pixel-by-pixel comparison was possible this pass (images blocked). Everything below is from text and the earlier notes and must be checked on the next pass with the photographs open.",
-   "Roof colour: the earlier photo palette read the main roofs as blue-charcoal (#343946 in shade) and the porch as silver-grey (#9a9b9d); the model uses #5f6268 and #8f9195 under satin glaze.",
-   "The ground storey's look behind the towers (panels or windows), the tower ground floors and the side elevations are not in P1 and are guessed.",
-   "The rooftop pagoda is hidden from P1's camera in the model; the sources say its top tier shows.",
-   "Lions and the urn: P1 shows two lions; whether the urn stands on the axis as built is unknown."
+   "The two stone guardian figures at the porch's outer columns (in every 2025 photograph) are not built: no stand-in is shown. They need a sculpted figure pair (signed-distance sculpt as for the old lions) from close photographs.",
+   "Upper heights rest on one matched photograph with an assumed lens: the model may still be up to about 1.5 m off above 15 m. A second matched camera (img_05, the 2024-05-14 dusk set) should pin them.",
+   "The bell and drum towers read differently: in the photographs their ground floors are white walls coming forward under deep balconies; the model's hall front of cream panels in red frames shows between and below them and is too prominent.",
+   "Roof tiles read as dark smooth plastic in close views: the photographs show a dry matte charcoal with light catching each cover-tile row; the glaze roughness and the tile colour (#5f6268) need re-measuring against the 2025 roofs.",
+   "Forecourt: the photographs show low planters with clipped shrubs and two trees in red-railed beds, a green fence along the pavement; the model's forecourt is bare granite with red railings at the corners only.",
+   "Night camera is approximate (the 2024 photograph was taken from the far side of the junction); the night sky, street lamps and the lit forecourt hall front are the game's, not compared.",
+   "Lighting by day: the game's sun and sky are the am-realism midday set; the photograph is 10:12 with broken cloud and the front in sun, while in the game frame the front is in shade and reads darker and flatter. A passing bus hides the porch in the game frame (traffic was not frozen).",
+   "Whole frame: surroundings (HDB blocks, trees, traffic, people) are the game's own and were not part of this pass."
   ],
   "refs": [
-   "P1 https://commons.wikimedia.org/wiki/File:Buddha_Tooth_Relic_Temple,_Singapore,_20240122_0832_2927.jpg",
-   "P2 https://commons.wikimedia.org/wiki/File:Buddha_Tooth_Relic_Temple_14-05-2024(1).jpg",
-   "Night (2024-01-21 20:00): https://commons.wikimedia.org/wiki/File:Buddha_Tooth_Relic_Temple_at_night,_Singapore,_20240121_2000_2848.jpg"
+   "Day: https://commons.wikimedia.org/wiki/File:BTRTM_as_seen_from_Maxwell_MRT_entrance_(2025)_-_img_01.jpg (2025-03-02, CC BY 4.0)",
+   "Night: https://commons.wikimedia.org/wiki/File:Buddha_Tooth_Relic_Temple_14-05-2024(3).jpg (2024-05-14, CC BY-SA 4.0)",
+   "All set5 files and dates: origin/refs-lookonly set5/SOURCES.txt; docs/landmarks/REFS.md section 1.0"
+  ]
+ },
+ "temple_perf": {
+  "title": "Buddha Tooth Relic Temple: levels of detail, streaming and cost in the game",
+  "subtitle": "In the game (medium tier, ?heroTemple=1, built server, no keys), camera walked out along the temple axis at eye height. SwiftShader software rendering (no GPU here): frame times are CPU figures and say nothing about a GPU; triangle and draw counts are exact. Temple counts are taken from the scene graph (meshes drawn and casting, in each camera's frustum).",
+  "images": [
+   [
+    "heroTemple/ingame-medium-d45.png",
+    "45 m out: hero level"
+   ],
+   [
+    "heroTemple/ingame-medium-d60.png",
+    "60 m out: near level (the upper roofs, tiles and brackets all present)"
+   ],
+   [
+    "heroTemple/ingame-medium-d130.png",
+    "130 m out: mid level"
+   ],
+   [
+    "heroTemple/ingame-medium-d330.png",
+    "330 m out: far level"
+   ]
+  ],
+  "numbers": [
+   "Bug found: the engine's static-batching and instance-chunking passes ran once after load over the whole scene, including the temple. They took the merged and instanced parts of whichever level was shown at that moment out of the level switching (drawn for ever) and split others; the hero level lost its upper-roof tiles, upper bracket sets and rafters (the probe of the old build listed them missing). Those passes now skip anything tagged userData.noBatch (the temple). Live-scene check (tools/landmarks/heroProbe.mjs): every part the builder made is in the live hero level at its full count (0 missing, 0 drawn outside the temple).",
+   "25 m out (18 m to the box): hero, temple 70 draws / 2.25 M triangles, its shadow pass 11 / 0.16 M; whole frame 1176 / 6.6 M",
+   "45 m out (38 m to the box): hero, temple 70 draws / 2.25 M triangles, its shadow pass 11 / 0.16 M; whole frame 1236 / 7.2 M",
+   "55 m out (48 m to the box): hero, temple 70 draws / 2.25 M triangles, its shadow pass 11 / 0.16 M; whole frame 1024 / 7.1 M",
+   "60 m out (53 m to the box): near, temple 46 draws / 1.26 M triangles, its shadow pass 11 / 0.16 M; whole frame 1056 / 7.2 M",
+   "80 m out (73 m to the box): near, temple 46 draws / 1.26 M triangles, its shadow pass 11 / 0.16 M; whole frame 940 / 6.6 M",
+   "130 m out (124 m to the box): near, temple 46 draws / 1.26 M triangles, its shadow pass 5 / 0.10 M; whole frame 974 / 6.4 M",
+   "200 m out (193 m to the box): mid, temple 14 draws / 0.36 M triangles, its shadow pass 0 / 0.00 M; whole frame 1051 / 6.2 M",
+   "330 m out (323 m to the box): far, temple 8 draws / 0.01 M triangles, its shadow pass 0 / 0.00 M; whole frame 1387 / 6.0 M",
+   "Hero level: 3.84 M triangles built (the game's plot is deeper than the workshop's), geometry 32.6 MB; tile sides facing away from the camera are hidden each frame (from the street in front: the back slopes and the hip ends). Before this pass the frame at the porch measured 7.4 M triangles and the old near level cast 1-3 M into the shadow map; now only the 0.13 M shadow proxy casts for the hero and near levels.",
+   "Build on approach: 100 frames of at most 4 ms of script (1180 ms in all; the longest single step 58 ms under SwiftShader, about 50 ms cold and under 25 ms warm in node), shaders compiled with compileAsync (26348 ms wall time here, off the frame), 63.8 MB uploaded in 11 frames before first view (textures one a frame, buffers 6 MB a frame). A switch cross-fades over 0.6 s with a complementary dither: no pop, no hole, no placeholder.",
+   "Memory of the temple: textures 65 MB (medium, high) or 16 MB (low, .lo sets), shared by every level; geometry while away (near + mid + far) about 25 MB in the workshop frame, about 1.6 x that on the game's deeper plot (estimate from the hero level's measured 34.4 / 21.6 MB); +34 MB while the hero level exists (medium and high only). Name boards share their canvases across levels. The game as a whole was not measured against the 1.2 / 2.5 / 4 GB budgets in this run (no GPU; see the playbook's last WebKit figure)."
+  ],
+  "differs": [
+   "Not checked on a GPU: the first-view stall and the frame time must be confirmed on real hardware (Chrome performance panel, medium tier, walking in from 300 m); this sheet shows only that the work is spread and nothing compiles or uploads in the frame the temple first appears.",
+   "The near level (50-125 m) still costs about 1-1.5 M triangles from some angles (tile-row strips over the deep wings); a cheaper strip (every 4th course point) or per-roof switching would halve it.",
+   "One hero-build step (a storey with its bays) can still take 50-75 ms of script on a slow CPU; a worker build would remove it entirely.",
+   "The far level (beyond 315 m) has darker roofs than the mid level; the cross-fade hides the switch but the far silhouette is coarse.",
+   "Whole-game memory against the tier budgets was not measured here."
+  ]
+ },
+ "temple_weathering": {
+  "title": "Buddha Tooth Relic Temple: weathering and colour (workshop, raking and close views)",
+  "subtitle": "All weathering is computed in the shader in world space from the building's own lines (heroMaterials.ts, amounts in MATS, batch.ts). Rendered with the game's sky, sun and post chain.",
+  "score": 4,
+  "images": [
+   [
+    "heroTemple/after-lod0-wall_drip.png",
+    "Wing front under the skirt eave: soot and rain runs below the ledges, chalked lacquer, varied reds"
+   ],
+   [
+    "heroTemple/after-lod0-channels.png",
+    "Drum tower roof: dirt and a little moss in the channels, gilt end discs at the eave"
+   ],
+   [
+    "heroTemple/after-lod0-bracket_set.png",
+    "Porch bracket set: all red lacquer (as photographed), dust on the top faces"
+   ],
+   [
+    "heroTemple/after-lod0-lacquer40.png",
+    "Column at 40 cm: brush drag, crazing, grime at the foot"
+   ],
+   [
+    "heroTemple/after-lod0-dust40.png",
+    "Bracket arm at 40 cm: dust on the top faces"
+   ],
+   [
+    "heroTemple/after-lod0-door.png",
+    "Open door: studded leaves swung in, the dark hall behind"
+   ]
+  ],
+  "numbers": [
+   "New this pass: chalking of sun-faded lacquer (chalk 0.45 on lacquer), runs below each ledge and eave line (drip 0.35 lacquer, 0.6 walls, 0.7 fascias; ledge heights are the wash lines), dirt and moss in the pan tiles (moss 0.45, own material glazePan) and on the near level's roof (0.35), per-piece red (value +-5 %, crimson-brick drift +-6 %) on every lacquered piece and bracket set.",
+   "Kept: sun fade on faces open to the sky, dust on upward faces (heaviest under eaves), algae and grime at the foot, bird marks on ledges, rain streaks.",
+   "Painted outlines on the bracket sets were asked for; none appear in any set5 photograph (2017 close-up of the balcony sets, 2020 corner close-up): the sets are plain red lacquer, so none were added (no exaggeration)."
+  ],
+  "differs": [
+   "The runs and the channel dirt are subtle to the point of invisibility at street distance; the photographs (2023-2025) show a building kept clean, so this may be right, but no close photograph of a wall under a ledge was available to set the amount.",
+   "Tiles read too smooth and dark at close range (see the beside-photo sheet).",
+   "Rust or green bronze runs below the gilt fittings, and wear on the step nosings, are still missing.",
+   "Crazing pixelates closer than about 30 cm (1 mm/px paint set)."
   ]
  }
 }
