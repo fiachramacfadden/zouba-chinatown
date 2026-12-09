@@ -1,0 +1,857 @@
+{
+ "groups": {
+  "sky_light": "Sky, sun, night, rain",
+  "ground": "Roads, kerbs, paving, five-foot ways",
+  "facades": "Shophouse facades by street",
+  "signs_decor": "Shop fronts, signs, stalls, lanterns",
+  "landmarks": "Temples and civic buildings",
+  "green": "Trees and plants",
+  "furniture": "Street furniture",
+  "vehicles": "Vehicles and traffic",
+  "people": "People, player, hands, animals",
+  "food_interiors": "Hawker centre, interiors, food",
+  "distance_ui": "Skyline, particles, UI in world"
+ },
+ "classes": [
+  {
+   "id": "sky",
+   "group": "sky_light",
+   "cls": "Sky and clouds",
+   "score": 3,
+   "owner": "",
+   "st": 5,
+   "cl": 3,
+   "render": "a/a_sky.png",
+   "ref": "set7/street/Pagoda_Street,_Singapore,_2025_(03).jpg",
+   "gaps": [
+    "One static HDRI: clouds never move, form or shade; no cumulus towers, no haze layer, no weather change (rain or overcast keeps the clear sky)",
+    "Sky far too saturated and dark: measured #3654a7 near the top of frame vs #f9f9fa and #d0c5bf at the same place in the Pagoda 2025 and Smith 2018 photos (hazy white sky)",
+    "Horizon has no aerial perspective: towers 300 m away keep full contrast",
+    "Night/dusk dome is a flat gradient with no cloud lit from below by the city"
+   ],
+   "missing": "time-lapse or dated sky photos for overcast, pre-storm and dusk over Chinatown"
+  },
+  {
+   "id": "sun",
+   "group": "sky_light",
+   "cls": "Sun and shadows",
+   "score": 4,
+   "owner": "am-realism",
+   "st": 5,
+   "cl": 3,
+   "render": "a/a_pagoda.png",
+   "ref": "set7/street/Pagoda_Street,_Singapore,_2025_(01).jpg",
+   "gaps": [
+    "Exposure is right (sunlit paving mean luma 166 vs 142-166 in the 2025 Pagoda photos) but the light is the problem: no awning, stall and tree shade breaking up the street, so it reads as an empty lit stage",
+    "Shade not dark enough and not blue enough under canopies and five-foot ways; no contact darkening where wall meets floor",
+    "Sun fixed at 12:30: no long morning or evening shadows, no time of day",
+    "Shadow edges uniformly sharp; no penumbra growth with distance from the caster"
+   ],
+   "missing": ""
+  },
+  {
+   "id": "night",
+   "group": "sky_light",
+   "cls": "Night and street lighting",
+   "score": 2,
+   "owner": "am-realism",
+   "st": 4,
+   "cl": 3,
+   "render": "a/a_nightPagoda.png",
+   "ref": "set7/street/Chinatown_at_night,_Singapore.jpg",
+   "gaps": [
+    "Pagoda St at night is grey and dim; the photo is a saturated warm wall of lit shopfronts, lanterns and signs",
+    "Shop interiors and lightbox signs barely glow; no light spill onto the paving in front of each unit",
+    "Lantern garlands read as a thin dotted line with no bloom or colour cast on facades",
+    "Sky a flat grey-blue; no sodium/LED glow cast on low cloud"
+   ],
+   "missing": "night photos of Smith St food street and Temple St at the same framing"
+  },
+  {
+   "id": "rain",
+   "group": "sky_light",
+   "cls": "Rain, wet surfaces and standing water",
+   "score": 1,
+   "owner": "",
+   "st": 3,
+   "cl": 4,
+   "render": "c/c_wetRoad.png",
+   "ref": "set7/street/Bury_Road,_Singapore_(2025)_wet.jpg",
+   "gaps": [
+    "With ?wet=1 the road, kerb and paving look identical to dry in our captures: no darkening, no gloss, no puddles",
+    "No falling rain, no splashes, no drips from five-foot-way eaves, no run-off along the kerb channel",
+    "Sky and light do not change with rain (photo: overcast, soft shadowless light, grey-white sky)",
+    "No wet facades, no umbrellas, no people changing behaviour; no reflections of lamps and signs at night"
+   ],
+   "missing": "rain at street level in Chinatown (day and night), puddles on herringbone paving, drain run-off"
+  },
+  {
+   "id": "road",
+   "group": "ground",
+   "cls": "Roads and road markings",
+   "score": 4,
+   "owner": "am-heroground",
+   "st": 5,
+   "cl": 3,
+   "render": "a/a_road.png",
+   "ref": "set7/street/Smith_Street,_Singapore_-_20070516.jpg",
+   "gaps": [
+    "Asphalt one even tone; no lane-wheel polishing, oil drip line, patch-work trenches or utility cuts of real SBR",
+    "Markings crisp and full-white with no wear, no bead sparkle, no overpainting ghosts",
+    "Crack decals repeat and are too dark and wide",
+    "No manhole, valve and road-stud variety at the density of the photo"
+   ],
+   "missing": ""
+  },
+  {
+   "id": "kerb",
+   "group": "ground",
+   "cls": "Kerbs and drains",
+   "score": 3,
+   "owner": "am-heroground",
+   "st": 4,
+   "cl": 4,
+   "render": "b/b_kerbB.png",
+   "ref": "set3/bus_stop_sg/bus_stop_sg_01.jpg",
+   "gaps": [
+    "Kerb is a clean black-white striped extrusion with no chips, no tyre scuffs, no stained joints",
+    "No open drains with gratings at the five-foot-way edge (the ground kit with grates is built but not wired in)",
+    "No kerb channel silt line or weed in joints",
+    "Kerb at the bus-stop view crops into an untextured flat-black panel (bus-stop panel back), visible as a black rectangle"
+   ],
+   "missing": "close photos of Chinatown kerbs, drains and gratings"
+  },
+  {
+   "id": "paving",
+   "group": "ground",
+   "cls": "Pedestrian street paving (Pagoda, Smith, Trengganu)",
+   "score": 3,
+   "owner": "am-heroground",
+   "st": 5,
+   "cl": 4,
+   "render": "b/b_stalls.png",
+   "ref": "lamp_post/lamp_post_2.jpg",
+   "gaps": [
+    "Herringbone pavers spotless and too regular; no gum spots, stains, sunken pavers, sand in joints",
+    "Grey Pagoda paving reads blue-lilac; photo is warm grey with darker wheel tracks of delivery trolleys",
+    "Smith and Trengganu red brick far too saturated and uniform",
+    "No drain covers, inspection plates or service lids set into the paving"
+   ],
+   "missing": ""
+  },
+  {
+   "id": "ffw",
+   "group": "ground",
+   "cls": "Five-foot ways",
+   "score": 3,
+   "owner": "am-heroshophouse",
+   "st": 5,
+   "cl": 5,
+   "render": "b/b_ffwBack.png",
+   "ref": "set7/street/Five_foot_way_in_Chinatown,_Singapore_-_20121017.jpg",
+   "gaps": [
+    "Too empty: real five-foot ways are packed with racks, shoe stands, crates, chairs, motorbikes, signs and shop spill",
+    "Floor tiles clean and flat; no wear path, no uneven steps between units, no ramps or level changes",
+    "Ceiling soffits plain white; no fans, conduit, lights, alarm boxes, CCTV",
+    "Columns uniform; no paint layers, posters, pipes or numbers"
+   ],
+   "missing": "five-foot ways on Pagoda and Temple St in 2025, by day and night"
+  },
+  {
+   "id": "fac_pagoda",
+   "group": "facades",
+   "cls": "Facades: Pagoda, Temple, Trengganu",
+   "score": 3,
+   "owner": "am-heroshophouse",
+   "st": 5,
+   "cl": 3,
+   "render": "a/a_pagodaUp.png",
+   "ref": "set7/street/Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4507.jpg",
+   "gaps": [
+    "Every upper floor uses the same cream plaster and identical white shutters; the street in photos is a riot of colours, mouldings and states of repair",
+    "No weathering: no algae under sills, no rust runs, no patched paint, no faded colour",
+    "Window recesses shallow; glass reflects nothing; no curtains, AC units, plants on sills",
+    "Cornices and pilasters too simple; no rooflines with clay tiles visible from street"
+   ],
+   "missing": ""
+  },
+  {
+   "id": "fac_smith",
+   "group": "facades",
+   "cls": "Facades: Smith, Sago and the canopy streets",
+   "score": 3,
+   "owner": "am-heroshophouse",
+   "st": 4,
+   "cl": 3,
+   "render": "a/a_smith.png",
+   "ref": "set7/street/Smith_Street,_Singapore,_2018_(01).jpg",
+   "gaps": [
+    "Canopy columns plain white boxes with flat brown roof panes; real canopy is a tensile steel and glass structure with lights and fans",
+    "Ground floors closed grey shutters; Smith St is a continuous lit dining frontage",
+    "Facade colours flat; mouldings missing",
+    "No hanging lanterns or banners between canopy and facades"
+   ],
+   "missing": ""
+  },
+  {
+   "id": "fac_other",
+   "group": "facades",
+   "cls": "Facades: Keong Saik, Club, Ann Siang, Amoy, Telok Ayer",
+   "score": 2,
+   "owner": "am-heroshophouse",
+   "st": 3,
+   "cl": 3,
+   "render": "a/a_wedge.png",
+   "ref": "",
+   "gaps": [
+    "Generic unit specs; no street has its own character (Club St Art Deco, Keong Saik wedge details)",
+    "Plaster clean; frontages shuttered and lifeless",
+    "Several street views spawn inside columns: street-side walkway geometry and collision disagree",
+    "No reference photos for these streets in the sets"
+   ],
+   "missing": "Keong Saik Rd, Club St, Ann Siang Rd, Amoy St, Telok Ayer St, Duxton Rd: dated street photos"
+  },
+  {
+   "id": "shopfronts",
+   "group": "signs_decor",
+   "cls": "Ground-floor shop fronts and see-in rooms",
+   "score": 2,
+   "owner": "",
+   "st": 5,
+   "cl": 5,
+   "render": "a/a_temple.png",
+   "ref": "set7/street/Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4504.jpg",
+   "gaps": [
+    "Most units are closed flat grey shutters at midday; real Chinatown units are open, lit, and spill goods onto the five-foot way",
+    "Open units show box rooms with a few flat products; no depth, clutter or people working",
+    "Glazing has no reflection, dirt or posters; door frames and roller-shutter boxes missing",
+    "No AC, no prices, no stickers (NETS, Visa), no fridges facing the street"
+   ],
+   "missing": "straight-on photos of 10 shop fronts (open and closed) on Pagoda, Temple, Trengganu St"
+  },
+  {
+   "id": "signs",
+   "group": "signs_decor",
+   "cls": "Shop signs",
+   "score": 3,
+   "owner": "am-shopsigns",
+   "st": 5,
+   "cl": 4,
+   "render": "b/b_signsUp.png",
+   "ref": "set4/shop_signs/shop_signs_05.jpg",
+   "gaps": [
+    "Signs are flat printed boards, all the same depth, crisp and clean; real signs are layered (lightbox, acrylic letters, carved timber)",
+    "No fixings, brackets, cables or stains below",
+    "Fonts too uniform; too few signs per unit compared with photos (3-6 per shop)",
+    "Vertical blade signs all the same size and style"
+   ],
+   "missing": ""
+  },
+  {
+   "id": "stalls",
+   "group": "signs_decor",
+   "cls": "Pagoda St market stalls and kiosks",
+   "score": 1,
+   "owner": "am-objects",
+   "st": 5,
+   "cl": 5,
+   "render": "b/b_stalls.png",
+   "ref": "lamp_post/lamp_post_2.jpg",
+   "gaps": [
+    "White box shelves holding coloured cubes; the real stalls are dense with hundreds of magnets, bags, T-shirts, fans",
+    "Uniform repeated unit; no awnings, no tarps, no stall-holders, no hanging goods",
+    "No cardboard boxes, trolleys, stools behind the counter",
+    "Hero kiosk is built on am-objects but not wired into the game"
+   ],
+   "missing": ""
+  },
+  {
+   "id": "lanterns",
+   "group": "signs_decor",
+   "cls": "Red lanterns (hero object)",
+   "score": 3,
+   "owner": "am-objects",
+   "st": 3,
+   "cl": 3,
+   "render": "b/b_lanternsNight.png",
+   "ref": "set2/lantern_signs/lantern_signs_01.jpg",
+   "gaps": [
+    "Too few: the street photos show dozens of lanterns per span",
+    "Lantern silk lacks translucency and inner glow at night",
+    "Hero red lantern not wired into the game",
+    "Tassels and ribs missing at street distance"
+   ],
+   "missing": ""
+  },
+  {
+   "id": "festive",
+   "group": "signs_decor",
+   "cls": "Festive light garlands and seasonal decor",
+   "score": 2,
+   "owner": "",
+   "st": 4,
+   "cl": 2,
+   "render": "a/a_pagoda.png",
+   "ref": "set7/street/Lanterns_in_Chinatown,_Singapore_-_20140214.jpg",
+   "gaps": [
+    "Baseline garlands are a hair-thin wire with sparse dots; photos show dense strings of large lanterns and LED motifs filling the sky",
+    "Spans do not sag under weight and do not sway",
+    "At night they add almost no light to the street",
+    "CNY and Mid-Autumn sets not checked in this audit (out of season in game date)"
+   ],
+   "missing": "December baseline decor on Pagoda St (2025), Mid-Autumn street set"
+  },
+  {
+   "id": "buddha",
+   "group": "landmarks",
+   "cls": "Buddha Tooth Relic Temple",
+   "score": 4,
+   "owner": "am-herotemple",
+   "st": 4,
+   "cl": 2,
+   "render": "a/a_buddha.png",
+   "ref": "set5/temple/003_Temple_Front_(34343158244).jpg",
+   "gaps": [
+    "Roof tiles and brackets read as flat bands at 40 m; red too pure, no dark lacquer depth",
+    "Walls clean; no water staining below eaves",
+    "Gate and lion statues low detail",
+    "Night: wash lights correct in placement but scene too dim around it"
+   ],
+   "missing": ""
+  },
+  {
+   "id": "mariamman",
+   "group": "landmarks",
+   "cls": "Sri Mariamman Temple",
+   "score": 4,
+   "owner": "",
+   "st": 3,
+   "cl": 3,
+   "render": "b/b_mariamman.png",
+   "ref": "set7/street/Pagoda_Street_and_Sri_Mariamman_Temple,_Singapore_-_20101102.jpg",
+   "gaps": [
+    "Gopuram figures are sculpted but read too clean and saturated; no shadow between tiers",
+    "Base storey is plain grey blocks; real base is white plaster with mouldings and gate details",
+    "Boundary wall cows and parapet lack detail",
+    "Doors flat; no shoe racks, devotees, flowers"
+   ],
+   "missing": "Sri Mariamman close-ups: base, doors, wall sculpture, night"
+  },
+  {
+   "id": "masjid",
+   "group": "landmarks",
+   "cls": "Masjid Jamae",
+   "score": 2,
+   "owner": "",
+   "st": 2,
+   "cl": 3,
+   "render": "a/a_masjid.png",
+   "ref": "",
+   "gaps": [
+    "Minarets are green stepped boxes; real minarets have miniature-palace tiers, arches and finials",
+    "Gateway flat-faced with no relief",
+    "Prayer hall and compound are generic plain blocks",
+    "No reference photos in the sets"
+   ],
+   "missing": "Masjid Jamae (Chulia): front gateway, minarets, prayer hall, night"
+  },
+  {
+   "id": "civic",
+   "group": "landmarks",
+   "cls": "Civic and large buildings (Chinatown Complex, People's Park, Jinrikisha, plain blocks)",
+   "score": 2,
+   "owner": "",
+   "st": 4,
+   "cl": 2,
+   "render": "a/a_ccclose.png",
+   "ref": "set7/street/People's_Park_building,_lanterns_in_Chinatown,_Singapore_-_panoramio.jpg",
+   "gaps": [
+    "Chinatown Complex front is a flat colour-block texture with no depth",
+    "Plain buildings are canvas-textured boxes with painted windows",
+    "No balconies, AC ledges, laundry, signs on the HDB blocks",
+    "Rooftops empty; no water tanks, lift motor rooms, antennas"
+   ],
+   "missing": "Chinatown Complex front 2025, Jinrikisha Station, Maxwell Chambers"
+  },
+  {
+   "id": "trees",
+   "group": "green",
+   "cls": "Trees",
+   "score": 3,
+   "owner": "am-herotrees",
+   "st": 5,
+   "cl": 3,
+   "render": "b/b_treeFar.png",
+   "ref": "set5/angsana/Angsana_tree_3.jpg",
+   "gaps": [
+    "Crowns are dense dark blobs; angsana crowns are open, weeping and lit through",
+    "Trunks plain cylinders without bark relief, buttress or epiphytes",
+    "No leaf litter, root heave, tree grilles",
+    "No wind motion"
+   ],
+   "missing": "rain tree and yellow flame street trees in Chinatown"
+  },
+  {
+   "id": "plants",
+   "group": "green",
+   "cls": "Shrubs, flowerbeds and potted plants",
+   "score": 2,
+   "owner": "",
+   "st": 4,
+   "cl": 4,
+   "render": "a/a_scooter.png",
+   "ref": "set7/street/Smith_Street,_Singapore,_2014_(02).JPG",
+   "gaps": [
+    "Median ixora is a solid green slab with red dots painted on; no individual shrubs, no gaps showing soil",
+    "Potted plants are a few crossed leaf cards in a plain pot",
+    "No mixed planters, no plastic pots, no dead leaves, no climbing plants on facades",
+    "Grass a flat bright green carpet with no wear or patches"
+   ],
+   "missing": "median planting on South Bridge Rd, five-foot-way pot clusters, shop-front plants"
+  },
+  {
+   "id": "lamps",
+   "group": "furniture",
+   "cls": "Street lamps and signal poles",
+   "score": 4,
+   "owner": "am-objects",
+   "st": 4,
+   "cl": 3,
+   "render": "a/a_road.png",
+   "ref": "lamp_post/lamp_post_3.jpg",
+   "gaps": [
+    "Standard lamp columns clean galvanised grey; no rust at base, no stickers, no number plates",
+    "Heritage lamps read right in shape but paint is too even",
+    "Signal heads look correct at distance; close up the visors and backplates lack wear",
+    "No cabling, junction boxes or base collars"
+   ],
+   "missing": ""
+  },
+  {
+   "id": "smallfurn",
+   "group": "furniture",
+   "cls": "Bins, bollards, hydrants, railings",
+   "score": 3,
+   "owner": "am-objects",
+   "st": 4,
+   "cl": 4,
+   "render": "a/a_coach.png",
+   "ref": "set3/litter_bin_sg/litter_bin_sg_01.jpg",
+   "gaps": [
+    "Bins uniform green drums, too clean, no lids open, no stickers",
+    "Bollards plain black cylinders with no reflective bands",
+    "Railings flat colour without scuffs",
+    "Too few: photos show far more clutter per metre"
+   ],
+   "missing": ""
+  },
+  {
+   "id": "busstop",
+   "group": "furniture",
+   "cls": "Bus stops",
+   "score": 3,
+   "owner": "am-objects",
+   "st": 3,
+   "cl": 4,
+   "render": "a/a_bus.png",
+   "ref": "set3/bus_stop_sg/bus_stop_sg_01.jpg",
+   "gaps": [
+    "Shelter generic dark box with a flat panel; real SG shelters have perforated roofs, info panels and seating",
+    "Panel back renders as untextured flat black at close range",
+    "No ads, no route board details, no people waiting",
+    "Hero bus-stop kit is built on am-objects but not wired"
+   ],
+   "missing": ""
+  },
+  {
+   "id": "taxi",
+   "group": "vehicles",
+   "cls": "Taxis",
+   "score": 3,
+   "owner": "am-herocar",
+   "st": 4,
+   "cl": 4,
+   "render": "a/a_car1.png",
+   "ref": "taxi/taxi_1.jpg",
+   "gaps": [
+    "Body too smooth; panel gaps, door handles, trim missing; livery a flat painted blue",
+    "Headlamps read as stickers; no glass depth",
+    "Wheels plain dark discs; tyres lack sidewall",
+    "Driver mannequin-like"
+   ],
+   "missing": ""
+  },
+  {
+   "id": "cars",
+   "group": "vehicles",
+   "cls": "Private cars (saloon, SUV, hatch, MPV)",
+   "score": 3,
+   "owner": "am-vehicles",
+   "st": 4,
+   "cl": 4,
+   "render": "a/a_parked.png",
+   "ref": "set2/cars_sg/cars_sg_02.jpg",
+   "gaps": [
+    "Lofted bodies without crisp character lines; reflection too uniform",
+    "Windows opaque grey; no interiors seen through glass",
+    "No dirt, scuffs, plates mostly fine",
+    "Every car the same height and stance"
+   ],
+   "missing": ""
+  },
+  {
+   "id": "vans",
+   "group": "vehicles",
+   "cls": "Vans, lorries and coaches",
+   "score": 2,
+   "owner": "am-vehicles",
+   "st": 3,
+   "cl": 3,
+   "render": "a/a_car2.png",
+   "ref": "set2/van_lorry_sg/van_lorry_sg_01.jpg",
+   "gaps": [
+    "White van is a rounded box with no door seams, no handles, no roof racks",
+    "Lorries lack load, tarpaulins and the typical goods-vehicle cages",
+    "Coaches park as blocks with no livery",
+    "No company branding"
+   ],
+   "missing": "Singapore lorries with workers in the back, coaches at Banda St"
+  },
+  {
+   "id": "bus",
+   "group": "vehicles",
+   "cls": "Buses",
+   "score": 3,
+   "owner": "am-vehicles",
+   "st": 3,
+   "cl": 4,
+   "render": "a/a_bus.png",
+   "ref": "bus_single/bus_single_2.jpg",
+   "gaps": [
+    "Green livery flat; no rubber seals, no glazing reflections",
+    "Front too square; destination display legible but flat",
+    "Wheels and arches simplified",
+    "Interior visible through glass is right in colour but plain"
+   ],
+   "missing": ""
+  },
+  {
+   "id": "twowheel",
+   "group": "vehicles",
+   "cls": "Motorcycles, scooters and bicycles",
+   "score": 1,
+   "owner": "",
+   "st": 3,
+   "cl": 4,
+   "render": "b/b_ffw.png",
+   "ref": "",
+   "gaps": [
+    "None ride on the roads; motorcycles are a large share of SG traffic",
+    "Parked scooters exist only at a few spots; capture could not find one in view",
+    "Bicycles in five-foot ways are low-detail cards",
+    "No delivery riders (food delivery bikes are everywhere in Chinatown)"
+   ],
+   "missing": "motorcycles and delivery riders on SG roads; bicycles parked in Chinatown"
+  },
+  {
+   "id": "traffic",
+   "group": "vehicles",
+   "cls": "Traffic life (density, flow, behaviour)",
+   "score": 1,
+   "owner": "",
+   "st": 5,
+   "cl": 3,
+   "render": "a/a_crowd.png",
+   "ref": "set7/street/Light_trails_at_night_-_Chinatown_-_Singapore.jpg",
+   "gaps": [
+    "10 cars and 4 buses, all on South Bridge Rd; every other road is empty",
+    "No queues at lights, no turning, no taxis stopping, no deliveries double-parked",
+    "Parked cars never leave or arrive",
+    "No horn, brake light or indicator behaviour visible"
+   ],
+   "missing": "traffic video stills of SBR / New Bridge Rd at peak"
+  },
+  {
+   "id": "crowd",
+   "group": "people",
+   "cls": "Crowd people (bodies, clothes)",
+   "score": 3,
+   "owner": "am-heroperson",
+   "st": 5,
+   "cl": 4,
+   "render": "b/b_personC.png",
+   "ref": "set7/street/Pagoda_Street,_Singapore,_2025_(02).jpg",
+   "gaps": [
+    "Bodies stiff and clean; clothes have no folds, sweat, creases",
+    "Faces low-detail with flat skin at 2 m",
+    "Too many office suits; few tourists with backpacks, shorts, caps, umbrellas",
+    "Walk cycles repeat; no phones, no carrying bags at right sizes"
+   ],
+   "missing": "close street portraits are not in the sets (licensing): use anonymous mid-distance crowd photos"
+  },
+  {
+   "id": "density",
+   "group": "people",
+   "cls": "Crowd density and behaviour",
+   "score": 1,
+   "owner": "",
+   "st": 5,
+   "cl": 3,
+   "render": "a/a_pagoda.png",
+   "ref": "set7/street/Pagoda_Street,_Singapore,_2025_(01).jpg",
+   "gaps": [
+    "Pagoda St at midday shows 3 people in frame; the 2025 photo at the same framing shows about 25",
+    "No groups stopping at stalls, no queues, no people sitting in five-foot ways",
+    "Nobody shops, eats, smokes, phones",
+    "Time-of-day density curve not visible"
+   ],
+   "missing": ""
+  },
+  {
+   "id": "player",
+   "group": "people",
+   "cls": "Player character",
+   "score": 3,
+   "owner": "am-heroperson",
+   "st": 5,
+   "cl": 5,
+   "render": "a/a_player.png",
+   "ref": "",
+   "gaps": [
+    "Plain tee and jeans with no fabric detail; reads as a game avatar",
+    "Skin, hair and shoes low-detail at 3.7 m chase distance",
+    "Animations stiff at idle",
+    "No reference for the player look"
+   ],
+   "missing": "owner choice of the player look; reference photos of the chosen outfit"
+  },
+  {
+   "id": "hands",
+   "group": "people",
+   "cls": "Hands",
+   "score": 2,
+   "owner": "",
+   "st": 2,
+   "cl": 5,
+   "render": "b/b_hands.png",
+   "ref": "",
+   "gaps": [
+    "Rocketbox hands: low-poly and low-res at 1 m (blurred skin, no nails, no knuckle creases); acceptable only at chase distance",
+    "No finger poses for holding cups, chopsticks, phone",
+    "Seen when ordering, eating and handshakes",
+    "No references collected"
+   ],
+   "missing": "hand references holding kopi cup, chopsticks, phone (owner photos)"
+  },
+  {
+   "id": "animals",
+   "group": "people",
+   "cls": "Animals and birds",
+   "score": 0,
+   "owner": "",
+   "st": 4,
+   "cl": 3,
+   "render": "",
+   "ref": "",
+   "gaps": [
+    "None exist: no pigeons, mynas, crows, sparrows, shop cats",
+    "No birdsong-linked animation",
+    "No bird droppings on ledges or lamp heads",
+    "No references collected"
+   ],
+   "missing": "pigeons and mynas on Chinatown streets; shop cats; crows"
+  },
+  {
+   "id": "maxwell",
+   "group": "food_interiors",
+   "cls": "Maxwell hawker centre (hall and stalls)",
+   "score": 3,
+   "owner": "am-maxwell",
+   "st": 3,
+   "cl": 4,
+   "render": "b/b_maxwellC.png",
+   "ref": "set3/hawker_maxwell/hawker_maxwell_02.jpg",
+   "gaps": [
+    "Stall fronts clean and flat; no steam, menus too even, no clutter on counters",
+    "Stall back walls dark flat boxes; camera can enter stall volumes",
+    "Floor tiles too clean and saturated",
+    "Whole chickens hanging look rubbery yellow"
+   ],
+   "missing": ""
+  },
+  {
+   "id": "hawkertables",
+   "group": "food_interiors",
+   "cls": "Hawker tables, stools and crockery",
+   "score": 3,
+   "owner": "am-maxwell",
+   "st": 3,
+   "cl": 5,
+   "render": "a/a_spotRing.png",
+   "ref": "set3/hawker_maxwell/hawker_maxwell_01.jpg",
+   "gaps": [
+    "Stools flat blue discs; real stools are moulded plastic with seams and scuffs",
+    "Tables too clean; no tissue packets, trays, spills",
+    "Diners rigid",
+    "Lighting uniform"
+   ],
+   "missing": ""
+  },
+  {
+   "id": "foodstreet",
+   "group": "food_interiors",
+   "cls": "Chinatown Food Street (Smith St dining)",
+   "score": 1,
+   "owner": "",
+   "st": 3,
+   "cl": 4,
+   "render": "a/a_smith.png",
+   "ref": "set7/street/Smith_Street,_Singapore,_2018_(03).jpg",
+   "gaps": [
+    "Almost empty: a few coloured stools at the far end; photo shows rows of tables, stall carts, menus and diners",
+    "Stall carts missing",
+    "No overhead fans and lights under the canopy",
+    "No night trade"
+   ],
+   "missing": ""
+  },
+  {
+   "id": "yakun",
+   "group": "food_interiors",
+   "cls": "Ya Kun interior",
+   "score": 3,
+   "owner": "am-yakun",
+   "st": 2,
+   "cl": 5,
+   "render": "b/b_yakunTable.png",
+   "ref": "set6/kaya/Ya_Kun_Kaya_Toast.JPG",
+   "gaps": [
+    "Wood floor and white walls too clean; no menu boards, posters",
+    "Tables plain white slabs; chairs simple",
+    "Lighting flat; no daylight from the street door",
+    "Food at tables small and generic"
+   ],
+   "missing": "Ya Kun Far East Square / Chinatown outlet interiors"
+  },
+  {
+   "id": "shops",
+   "group": "food_interiors",
+   "cls": "Walk-in shops (medical hall, Lim Chee Guan, souvenir, Tong Ah, convenience)",
+   "score": 2,
+   "owner": "",
+   "st": 3,
+   "cl": 5,
+   "render": "a/a_medhall.png",
+   "ref": "set3/kiosk_goods/kiosk_goods_01.jpg",
+   "gaps": [
+    "Rooms are clean boxes with shelves of repeated texture blocks",
+    "Lighting flat; no fridge glow, no clutter on floors",
+    "Staff stand still behind counters",
+    "Souvenir shop camera spawns inside a display unit"
+   ],
+   "missing": "medical hall interior, bak kwa shop counter, souvenir shop interior, Tong Ah interior"
+  },
+  {
+   "id": "food",
+   "group": "food_interiors",
+   "cls": "Food and drink",
+   "score": 3,
+   "owner": "am-herofood",
+   "st": 2,
+   "cl": 5,
+   "render": "b/b_personB.png",
+   "ref": "set6/kaya/Kaya_Toast_with_Coffee.jpg",
+   "gaps": [
+    "Dishes generic, too glossy or too matte",
+    "No steam",
+    "Cups and plates lack thickness, rim and wear",
+    "Kaya toast and kopi not checked at arm's length in this audit"
+   ],
+   "missing": ""
+  },
+  {
+   "id": "skyline",
+   "group": "distance_ui",
+   "cls": "Distant city and skyline (no tiles key)",
+   "score": 2,
+   "owner": "",
+   "st": 5,
+   "cl": 2,
+   "render": "a/a_neilSky.png",
+   "ref": "set7/street/Pagoda_Street_Chinatown_Singapore.jpg",
+   "gaps": [
+    "Towers are extruded boxes with tiled window textures; Pinnacle reads as two grey slabs",
+    "No haze; distant blocks as contrasty as near ones",
+    "Roofs flat and empty",
+    "At night every window lit in the same noise pattern"
+   ],
+   "missing": "skyline from Pagoda St and from Neil Rd, day and night"
+  },
+  {
+   "id": "facadeservices",
+   "group": "distance_ui",
+   "cls": "Facade services and overhead clutter (AC units, pipes, cables, laundry, CCTV)",
+   "score": 2,
+   "owner": "",
+   "st": 4,
+   "cl": 3,
+   "render": "a/a_templeHero.png",
+   "ref": "set7/street/Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4505.jpg",
+   "gaps": [
+    "Front facades have almost no services; real ones carry AC units, cables, alarm boxes, CCTV, signs brackets",
+    "No overhead cables across back lanes",
+    "Downpipes clean and straight",
+    "No laundry visible from main streets"
+   ],
+   "missing": "back lanes of Pagoda / Temple St"
+  },
+  {
+   "id": "particles",
+   "group": "distance_ui",
+   "cls": "Steam, smoke and small particles",
+   "score": 1,
+   "owner": "",
+   "st": 3,
+   "cl": 3,
+   "render": "b/b_maxwellC.png",
+   "ref": "set7/street/Chinatown_Singapore_market_stall_at_night.jpg",
+   "gaps": [
+    "No steam from stalls in the captures; no incense smoke at temples",
+    "No exhaust at idle",
+    "No dust or leaves blowing",
+    "No insects around lamps at night"
+   ],
+   "missing": "stall steam, temple incense photos"
+  },
+  {
+   "id": "ui",
+   "group": "distance_ui",
+   "cls": "UI in the world (spot rings, bubbles, plaques, beacons)",
+   "score": 2,
+   "owner": "",
+   "st": 4,
+   "cl": 4,
+   "render": "b/b_personA.png",
+   "ref": "",
+   "gaps": [
+    "Spot rings and floating prompt tags are flat game UI drawn in the street",
+    "Speech bubbles are comic overlays",
+    "Collectible plaques should be real objects with wear and fixings",
+    "Prompt tags float over walls and stalls"
+   ],
+   "missing": "n/a: the bar is that cues read as diegetic objects (real signs, plaques, people looking)"
+  }
+ ],
+ "briefs": {
+  "shopfronts": "shop_fronts.md",
+  "traffic": "traffic_life.md",
+  "density": "crowd_density.md",
+  "plants": "plants.md",
+  "ui": "world_ui.md",
+  "animals": "birds_animals.md",
+  "shops": "walkin_shops.md",
+  "rain": "rain.md",
+  "twowheel": "two_wheelers.md",
+  "foodstreet": "food_street.md"
+ }
+}
