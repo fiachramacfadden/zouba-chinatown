@@ -1,0 +1,116 @@
+# Baked global illumination (probe zones)
+
+The live game lights everything that the sun does not reach directly with a flat sky term (the
+processed HDRI and the hemisphere fill) darkened by a height-field sky-visibility estimate
+(`worldAO.ts`) and screen-space AO. Interiors, five-foot ways, the hawker hall and the undersides of
+things therefore look flat, while photo mode (`photoMode.ts`, path traced) looks like a photograph.
+Baked GI brings the path tracer's light into the live game: every lit material reads path-traced
+irradiance from grids of probes baked per zone and per light state.
+
+**Status: opt-in, off by default.** Turn it on with `?gi=baked` (or
+`localStorage.setItem('zb.gi', 'baked')`; `?gi=off` always wins). Only the test zones are baked so
+far (below); everywhere else the game looks exactly as before.
+
+## What it is
+
+| Part | File | What it does |
+| --- | --- | --- |
+| Zones | `src/game/gi/giZones.ts` | 18 oriented probe boxes fitted to the OSM centre lines: Pagoda St (3), Smith St (2), Trengganu St (2), Temple St (2), Sago St (2), South Bridge Rd (4), Maxwell hall, Buddha Tooth forecourt, the kaya-toast room. Streets 1 m probes from 0.5 m to 14.5 m up; the room 0.5 m to the skylight well. |
+| Format | `src/game/gi/giFormat.ts` | `public/gi/<zone>_<state>.bin`: 96-byte header + half floats, 48 bytes a probe: irradiance as L1 SH (cosine-convolved, `E(n) = A + B.n` per channel) and visibility (mean and mean-square free distance along six zone axes). |
+| Bake | `src/game/gi/giProbeBake.ts`, `scripts/bake-gi.mjs` | Photo mode's tracer with a probe camera (below). |
+| Runtime | `src/game/gi/giProbes.ts`, hooked into the shared lighting chunk in `worldAO.ts` | Streams zones near the camera into one 3D texture, samples it in every MeshStandard/Physical material. |
+| Inspect | `scripts/gi-inspect.ts` | Header and per-layer irradiance of a baked file. |
+| Sheets | `tools/shots/gi_views.mjs`, `tools/shots/gi_sheet.py`, `tools/shots/views.gi.json` | Same camera three ways (without, with, path traced) plus a reference photo. |
+
+### The bake
+
+The scene round a zone (zone box plus 45 m, 30 m indoors) is converted exactly as photo mode
+converts a view (`gatherForBake` in `photoMode.ts`: the game's materials, textures and vertex
+colours, the paving's albedo baked top-down from its own shader, signs and lanterns emissive), and
+handed to three-gpu-pathtracer. Its camera ray is swapped for a probe ray: the render target is a
+grid of 8 x 8 pixel tiles, one tile per probe, and each pixel is one cell of an equal-area
+octahedral map round the probe, jittered inside the cell every sample. One sample pass therefore
+traces 64 complete multi-bounce paths (materials, textures, MIS, emissives, lights) from every probe
+of the zone at once.
+
+- Rays leaving the probe straight to the sky see the tracer's *background*: the game's sky without
+  the sun disc. Every later bounce sees its *environment*: the same sky with a physically sized sun
+  whose irradiance equals the game's sun. So direct sun stays with the live, shadow-mapped sun, and
+  the probes carry everything else: sky, every bounce of sunlight, emissive sources.
+- Night: the hemisphere fill as sky, the scene's lights, the walk-in rooms' lamps (drawn by the room
+  shader, so added as spot lights of the same strength), and the street lamps and five-foot-way tubes
+  that the game draws as light pools (as spot / point lights whose irradiance straight below matches
+  the pools).
+- A second pass shoots the same directions through the tracer's BVH for the first-hit distance: the
+  six-lobe depth moments, and the share of rays meeting back faces. A probe with more than 20 % back
+  faces is inside a wall: it is marked invalid (zero moments) and its SH are filled from valid
+  neighbours.
+- Radiance is projected onto L1 SH on the CPU (equal-area cells, equal weights).
+
+### Runtime
+
+- One `RGBA16F` 3D texture (256 x 256 x slices) holds every bound zone: **one texture unit** (the
+  old four-unit day-only irradiance volumes, `giVolume.ts`, are compiled out when baked GI is on, so
+  the change frees three units). It is read with `texelFetch` only. A zone takes a run of whole
+  slices, 9 texels a probe: day SH, night SH, visibility. Zones are written in place with
+  `texSubImage3D` as they stream in, and the file data is dropped: no page copy.
+- Per pixel, the eight probes round the point (pushed off the surface along the normal and toward
+  the viewer) are weighted by trilinear position, a soft backface term and a Chebyshev visibility
+  test on the probe's depth moments (DDGI-style, on six lobes instead of an octahedral map), so light
+  does not leak through walls. The result replaces the indirect diffuse (sky + hemisphere + estimate).
+  Direct sun, shadows, lamps, the night light pools, specular reflections and SSAO stay on top.
+  People and cars use the same materials, so they are lit by the probes too.
+- Up to four zones are bound at once. Each fades in and out over a second as the camera comes and
+  goes, and fades spatially over the last two probes of its box, so zones blend into each other and
+  into the old lighting outside every zone.
+- Day / dusk / night: the day and night bakes are mixed by the light state (dusk: a quarter of the
+  day bake under the full night bake), easing over 1.5 s when the state changes. A zone with no bake
+  for the current state steps aside.
+- Inside a zone, the walk-in room's fake daylight openings and the room / hall "ambient level" terms
+  step aside: the probes carry that light.
+- Console: `__pgP.y = 0` shows the scene without the probes (same shader), `__pgP.z = 1` shows the
+  probe light alone, `__giProbes.stats` the pool and the bound zones.
+
+## Tiers and memory
+
+| Tier | Budget (all) | GI pool (GPU) | Probes | Zones bound | Streams within |
+| --- | --- | --- | --- | --- | --- |
+| low | 1.2 GB | 6 MB | every second probe (2 m streets, 1 m room): an eighth of the data | 3 | 30 m |
+| medium | 2.5 GB | 24 MB | full | 4 | 45 m |
+| high | 4 GB | 32 MB | full | 4 | 70 m |
+
+The pool is allocated once when baked GI is on; nothing else grows. Per zone (both states bound):
+street segments 2.5–4.5 MB (0.5–1 MB coarse), Maxwell 3.5 MB, Buddha Tooth 1.5 MB, the room 1 MB.
+Files on disk: 48 bytes a probe and state, about 68 MB for all 18 zones, day and night.
+
+Lightmaps (second UV set, KTX2 atlases for facades, floors and five-foot-way ceilings) are **not
+built**: see "Still short" below. All tiers are probes only.
+
+## Running the full bake (owner's Mac)
+
+```sh
+npm run build && tools/gates/serve.sh start
+node scripts/bake-gi.mjs                       # all 18 zones, day + night, 64 spp, 4 bounces
+node scripts/bake-gi.mjs --zones=kaya,maxwell --states=night --spp=128   # a few zones again
+npm run build                                   # copies public/gi into dist
+```
+
+Options: `--zones=a,b` (a zone can be clipped to a stretch of probes along it: `sbr3:55-95`),
+`--states`, `--spp` (samples per direction cell; 64 x 64 cells = 4096 paths a probe), `--bounces`,
+`--depth` (distance-pass samples), `--tile` (cells per probe edge), `--wait` (ms to let a zone's rooms
+build before baking), `--batch` (zones per browser session). It writes `public/gi/*.bin`,
+`index.json` (what the runtime may fetch) and `bake-log.json` (timings).
+
+Expected time: TIME_TABLE
+
+## Test bake in this environment (SwiftShader, no GPU)
+
+TEST_RESULTS
+
+## Comparison sheets
+
+SHEETS
+
+## Still short
+
+STILL_SHORT

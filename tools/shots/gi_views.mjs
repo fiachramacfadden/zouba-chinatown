@@ -4,7 +4,7 @@
 //   <view>_gi.png     the live game with ?gi=baked
 //   <view>_photo.png  path-traced photo mode (taken from the ?gi=off page)
 // plus <view>_gionly.png (probe light alone: __pgP.z = 1) and stats.json (frame times, GI memory).
-// GFX=low|medium|high (default high). Needs public/gi/*.bin in the build (dist/gi).
+// GFX=low|medium|high (default high). PHOTO_OPTS='{"scale":0.5}' passes photo-mode tuning (window.__photoOpts). Needs public/gi/*.bin in the build (dist/gi).
 import { CHROME, ANGLE, url } from '../lib/env.mjs';
 import puppeteer from 'puppeteer-core';
 import fs from 'fs';
@@ -58,7 +58,7 @@ async function session(mode) {
       await p.evaluate(() => (window.__pgP.z = 0));
     } else if (SPP > 0) {
       const t0 = Date.now();
-      await p.evaluate(() => { window.__zb.photoMode(true); });
+      await p.evaluate((o) => { if (o) window.__photoOpts = JSON.parse(o); window.__zb.photoMode(true); }, process.env.PHOTO_OPTS || '');
       await p.waitForFunction((n) => { const ph = window.__zb.photo; return ph && ph.stats && ph.stats.samples >= n; }, { timeout: 0, polling: 2000 }, SPP);
       await sleep(1000);
       await p.screenshot({ path: path.join(outDir, `${v.n}_photo.png`) });

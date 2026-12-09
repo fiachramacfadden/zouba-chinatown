@@ -53,6 +53,8 @@ export interface PhotoHost {
   /** Draws one normal game frame to the canvas. */
   renderFrame: () => void;
   night: () => boolean;
+  /** Light sources the game draws in its shaders rather than as scene lights (walk-in room lamps), day and night. */
+  extraLights?: (center: THREE.Vector3, radius: number) => THREE.Object3D[];
   /** The game's camera grade uniforms (contrast, saturation, warmth, vignette, sharpening). */
   grade?: () => Record<string, THREE.IUniform>;
 }
@@ -1584,6 +1586,8 @@ export class PhotoMode {
       this.ptScene.environmentIntensity = envIntensity;
       this.ptScene.background = null; // transparent: the game frame shows through
       if (night) this.addLights(this.ptScene);
+      const extra = this.host.extraLights?.(this.host.camera.position, R_FAR) ?? [];
+      if (extra.length) this.ptScene.add(...extra);
 
       // 3. Tracer + BVH (in a worker, so the page stays responsive).
       const pt = new WebGLPathTracer(renderer);

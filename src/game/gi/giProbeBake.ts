@@ -254,70 +254,7 @@ export async function bakeZoneProbes(host: ProbeBakeHost, zone: GiZone, opts: Pr
   // 4. distance pass through the same BVH
   const dspp = opts.depthSpp ?? 4;
   const DMAX = zone.step * 3;
-  const dmat = new THREE.RawShaderMaterial({
-    glslVersion: THREE.GLSL3,
-    blending: THREE.CustomBlending,
-    blendEquation: THREE.AddEquation,
-    blendSrc: THREE.OneFactor,
-    blendDst: THREE.OneFactor,
-    blendSrcAlpha: THREE.OneFactor,
-    blendDstAlpha: THREE.OneFactor,
-    depthTest: false,
-    depthWrite: false,
-    uniforms: { bvh: { value: mat.uniforms.bvh.value }, zbProbePos: { value: posTex }, zbTile: { value: T }, zbTilesX: { value: tilesX }, seed: { value: 0 }, dmax: { value: DMAX } },
-    vertexShader: 'precision highp float; in vec3 position; void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: /* glsl */ `
-      precision highp float;
-      precision highp isampler2D;
-      precision highp usampler2D;
-      ${BVHShaderGLSL.common_functions}
-      ${BVHShaderGLSL.bvh_struct_definitions}
-      ${BVHShaderGLSL.bvh_ray_functions}
-      uniform BVH bvh;
-      uniform sampler2D zbProbePos;
-      uniform int zbTile, zbTilesX;
-      uniform float seed, dmax;
-      out vec4 o;
-      ${OCT_GLSL}
-      float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-      void main() {
-        ivec2 px = ivec2(gl_FragCoord.xy);
-        ivec2 tl = px / zbTile;
-        ivec2 sb = px - tl * zbTile;
-        int idx = tl.y * zbTilesX + tl.x;
-        int pw = textureSize(zbProbePos, 0).x;
-        vec3 p = texelFetch(zbProbePos, ivec2(idx % pw, idx / pw), 0).xyz;
-        vec2 j = vec2(hash(vec2(px) + seed * 7.13), hash(vec2(px.yx) + seed * 3.71 + 0.5));
-        vec3 d = zbOctDecode((vec2(sb) + j) / float(zbTile));
-        uvec4 fi; vec3 fn, bc; float side, dist;
-        bool hit = bvhIntersectFirstHit(bvh, p, d, fi, fn, bc, side, dist);
-        float r = hit ? min(dist, dmax) : dmax;
-        o = vec4(r, r * r, hit && side < 0.0 ? 1.0 : 0.0, 1.0);
-      }`,
-  });
-  const drt = new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), dmat);
-  quad.frustumCulled = false;
-  const ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const prevRT = renderer.getRenderTarget();
-  const prevAuto = renderer.autoClear;
-  renderer.setRenderTarget(drt);
-  renderer.setClearColor(0x000000, 0);
-  renderer.clear();
-  renderer.autoClear = false;
-  for (let s = 0; s < dspp; s++) {
-    dmat.uniforms.seed.value = s + 1;
-    renderer.render(quad, ocam);
-    gl.finish();
-    await nextFrame();
-  }
-  renderer.autoClear = prevAuto;
-  const dep = new Float32Array(W * H * 4);
-  renderer.readRenderTargetPixels(drt, 0, 0, W, H, dep);
-  renderer.setRenderTarget(prevRT);
-  drt.dispose();
-  dmat.dispose();
-  quad.geometry.dispose();
+  const dep = await traceProbeDistances(renderer, mat.uniforms.bvh.value, posTex, { W, H, tile: T, tilesX, spp: dspp, dmax: DMAX });
 
   // 5. project
   const cells = T * T;
@@ -435,4 +372,84 @@ export async function bakeZoneProbes(host: ProbeBakeHost, zone: GiZone, opts: Pr
   const stats = { zone: zone.id, state: host.night ? 'night' : 'day', probes: n, valid, tris: res.tris, textures: res.textures, lights, bvhMs: Math.round(bvhMs), traceMs: Math.round(traceMs), totalMs: Math.round(ms), raysPerSec: Math.round((W * H * opts.spp) / (traceMs / 1000)), maxE: +maxE.toFixed(3) };
   log(`${zone.id}: done ${JSON.stringify(stats)}`);
   return { grid, stats };
+}
+
+/**
+ * First-hit distance (clamped to dmax), its square and back-face hits for every probe direction cell,
+ * summed over `spp` jittered passes: RGBA per pixel, same tile layout as the radiance pass.
+ */
+export async function traceProbeDistances(
+  renderer: THREE.WebGLRenderer,
+  bvh: unknown,
+  posTex: THREE.DataTexture,
+  o: { W: number; H: number; tile: number; tilesX: number; spp: number; dmax: number }
+) {
+  const gl = renderer.getContext();
+  const dmat = new THREE.RawShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    blending: THREE.CustomBlending,
+    blendEquation: THREE.AddEquation,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneFactor,
+    blendSrcAlpha: THREE.OneFactor,
+    blendDstAlpha: THREE.OneFactor,
+    depthTest: false,
+    depthWrite: false,
+    uniforms: { bvh: { value: bvh }, zbProbePos: { value: posTex }, zbTile: { value: o.tile }, zbTilesX: { value: o.tilesX }, uSeed: { value: 0 } },
+    defines: { ZB_DMAX: o.dmax.toFixed(4) },
+    vertexShader: 'precision highp float; in vec3 position; void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      precision highp isampler2D;
+      precision highp usampler2D;
+      ${BVHShaderGLSL.common_functions}
+      ${BVHShaderGLSL.bvh_struct_definitions}
+      ${BVHShaderGLSL.bvh_ray_functions}
+      uniform BVH bvh;
+      uniform sampler2D zbProbePos;
+      uniform int zbTile, zbTilesX;
+      uniform int uSeed;
+      const float uDmax = float(ZB_DMAX);
+      out vec4 o;
+      ${OCT_GLSL}
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main() {
+        ivec2 px = ivec2(gl_FragCoord.xy);
+        ivec2 tl = px / zbTile;
+        ivec2 sb = px - tl * zbTile;
+        int idx = tl.y * zbTilesX + tl.x;
+        int pw = textureSize(zbProbePos, 0).x;
+        vec3 p = texelFetch(zbProbePos, ivec2(idx % pw, idx / pw), 0).xyz;
+        vec2 j = vec2(hash(vec2(px) + float(uSeed) * 7.13), hash(vec2(px.yx) + float(uSeed) * 3.71 + 0.5));
+        vec3 d = zbOctDecode((vec2(sb) + j) / float(zbTile));
+        uvec4 fi; vec3 fn, bc; float side, dist;
+        bool hit = bvhIntersectFirstHit(bvh, p, d, fi, fn, bc, side, dist);
+        float r = hit ? min(dist, uDmax) : uDmax;
+        o = vec4(r, r * r, hit && side < 0.0 ? 1.0 : 0.0, 1.0);
+      }`,
+  });
+  const drt = new THREE.WebGLRenderTarget(o.W, o.H, { type: THREE.FloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), dmat);
+  quad.frustumCulled = false;
+  const ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const prevRT = renderer.getRenderTarget();
+  const prevAuto = renderer.autoClear;
+  renderer.setRenderTarget(drt);
+  renderer.setClearColor(0x000000, 0);
+  renderer.clear();
+  renderer.autoClear = false;
+  for (let s = 0; s < o.spp; s++) {
+    dmat.uniforms.uSeed.value = s + 1;
+    renderer.render(quad, ocam);
+    gl.finish();
+    await nextFrame();
+  }
+  renderer.autoClear = prevAuto;
+  const dep = new Float32Array(o.W * o.H * 4);
+  renderer.readRenderTargetPixels(drt, 0, 0, o.W, o.H, dep);
+  renderer.setRenderTarget(prevRT);
+  drt.dispose();
+  dmat.dispose();
+  quad.geometry.dispose();
+  return dep;
 }

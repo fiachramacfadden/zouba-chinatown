@@ -204,6 +204,7 @@ export class GiProbeSystem {
   }
 
   private allocPool() {
+    pool.dispose(); // a fresh GL texture: storage is immutable once allocated (and may be a 1 px placeholder)
     pool.image = { data: null, width: PW, height: PH, depth: this.slices } as unknown as typeof pool.image;
     (pool.source as unknown as { dataReady: boolean }).dataReady = false; // storage only: zones are written in place
     pool.needsUpdate = true;
@@ -260,13 +261,13 @@ export class GiProbeSystem {
   private plan(cam: THREE.Vector3) {
     const t = GI_TIERS[this.tier];
     const near = GI_ZONES.map((z) => ({ z, d: zoneDistance(z, cam.x, cam.z) }))
-      .filter((e) => e.d < 45)
+      .filter((e) => e.d < t.reach)
       .sort((a, b) => a.d - b.d)
       .slice(0, t.resident);
     const want = new Set(near.map((e) => e.z.id));
     for (const r of this.res) {
       if (want.has(r.zone.id)) r.want = true;
-      else if (zoneDistance(r.zone, cam.x, cam.z) > 60 || this.res.length > t.resident) r.want = false;
+      else if (zoneDistance(r.zone, cam.x, cam.z) > t.reach + 15 || this.res.length > t.resident) r.want = false;
     }
     for (const { z } of near) {
       if (this.res.some((r) => r.zone.id === z.id) || this.loading.has(z.id) || this.failed.has(z.id)) continue;

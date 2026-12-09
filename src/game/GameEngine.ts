@@ -13,7 +13,7 @@ import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, TIER_SETTINGS } 
 import { bakeLanternGlow, bakeNightLights, bakeWorldAO, nightParams, roofOverhead, sunBox, waoParams } from './worldAO';
 import { GI_BOXES, giParams, loadGiVolumes, setGiDay } from './giVolume';
 import { BAKED_GI_ON, GiProbeSystem, pgParams } from './gi/giProbes';
-import { setWalkinOpeningScale } from '../interiors/walkinLight';
+import { setWalkinOpeningScale, walkinLampLights } from '../interiors/walkinLight';
 import { sgtDate, sunPosition } from './env/sunPosition';
 import { decorLights, glowPoints, setStreetLanternsNight } from './streetLanterns';
 import { setHallShaftsDay } from './hallShafts';
@@ -2283,11 +2283,10 @@ export class GameEngine {
     W.__giOut = {};
     W.__giStats = [];
     try {
-      const [{ bakeZoneProbes }, { GI_ZONES }, { encodeGrid }, { walkinLampsWorld }] = await Promise.all([
+      const [{ bakeZoneProbes }, { GI_ZONES }, { encodeGrid }] = await Promise.all([
         import('./gi/giProbeBake'),
         import('./gi/giZones'),
         import('./gi/giFormat'),
-        import('../interiors/walkinLight'),
       ]);
       const states = (q.get('gistates') ?? 'day,night').split(',') as ('day' | 'night')[];
       const spp = Number(q.get('gispp') ?? 64), bounces = Number(q.get('gibounces') ?? 4), dspp = Number(q.get('gidepth') ?? 4);
@@ -2320,14 +2319,9 @@ export class GameEngine {
                 let n = 0;
                 const near = (x: number, y: number, z: number) => Math.hypot(x - c.x, y - c.y, z - c.z) < radius;
                 // the room lamps the walk-in shader draws (they are no scene lights)
-                for (const l of walkinLampsWorld(night)) {
-                  if (!near(l.pos.x, l.pos.y, l.pos.z)) continue;
-                  const s = new THREE.SpotLight(l.color, l.power, 0, l.beam > 0 ? Math.min(1.45, Math.acos(Math.pow(0.1, 1 / l.beam))) : 1.5, 1, 2);
-                  s.position.copy(l.pos);
-                  s.target.position.set(l.pos.x, l.pos.y - 1, l.pos.z);
-                  target.add(s, s.target);
-                  n++;
-                }
+                const lamps = walkinLampLights(night, c, radius);
+                if (lamps.length) target.add(...lamps);
+                n += lamps.length / 2;
                 if (!night) return n;
                 // street lamps and five-foot-way tubes, which the game draws as light pools (worldAO.ts):
                 // the pool's irradiance straight below is pi * power, so a lamp of pi * power * h^2 candela
@@ -7423,6 +7417,7 @@ export class GameEngine {
         exclude: () => [this.skyDome.mesh],
         renderFrame: () => this.pipeline.render(this.clock.elapsedTime),
         night: () => this.timeOfDay === 'night',
+        extraLights: (c, r) => walkinLampLights(this.timeOfDay === 'night', c, r),
         grade: () => this.pipeline.gradePass.uniforms,
       });
       return this.photo.enter();

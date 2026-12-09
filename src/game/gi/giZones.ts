@@ -80,13 +80,15 @@ export function zoneDistance(z: GiZone, x: number, zz: number) {
 }
 
 /**
- * Per tier: probe pool (the one 3D texture the shader samples), whether the grid is halved on load
- * (every second probe on each axis: an eighth of the memory) and whether lightmaps load.
- * Budgets (docs/perf/BUDGETS.md): low 1.2 GB, medium 2.5 GB, high 4 GB in all.
+ * Per tier: probe pool (the one 3D texture the shader samples, allocated once), whether the grid is
+ * halved on load (every second probe on each axis: an eighth of the memory), how many zones may be
+ * bound at once and how far ahead (m) zones stream in. Budgets (docs/perf/BUDGETS.md): low 1.2 GB,
+ * medium 2.5 GB, high 4 GB in all; GI's share is the pool (docs/render/BAKED_GI.md). Lightmaps are
+ * not built yet (see that page): every tier is probes only.
  */
 export const GI_TIERS = {
-  low: { poolMB: 6, coarse: true, lightmaps: false, resident: 3 },
-  medium: { poolMB: 24, coarse: false, lightmaps: false, resident: 4 },
-  high: { poolMB: 36, coarse: false, lightmaps: true, resident: 4 },
+  low: { poolMB: 6, coarse: true, resident: 3, reach: 30 },
+  medium: { poolMB: 24, coarse: false, resident: 4, reach: 45 },
+  high: { poolMB: 32, coarse: false, resident: 4, reach: 70 },
 } as const;
 export type GiTier = keyof typeof GI_TIERS;

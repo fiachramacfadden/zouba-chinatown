@@ -331,3 +331,16 @@ export function setWalkinOpeningScale(inside: (x: number, z: number) => boolean,
     setState(l, lastTod === 'night');
   }
 }
+
+/** The room lamps as scene lights of the same strength (spot lights aimed down, cone from the beam). */
+export function walkinLampLights(night: boolean, center: THREE.Vector3, radius: number) {
+  const out: THREE.Object3D[] = [];
+  for (const l of walkinLampsWorld(night)) {
+    if (l.pos.distanceTo(center) > radius) continue;
+    const s = new THREE.SpotLight(l.color, l.power, 0, l.beam > 0 ? Math.min(1.45, Math.acos(Math.pow(0.1, 1 / l.beam))) : 1.5, 1, 2);
+    s.position.copy(l.pos);
+    s.target.position.set(l.pos.x, l.pos.y - 1, l.pos.z);
+    out.push(s, s.target);
+  }
+  return out;
+}

@@ -1,4 +1,6 @@
 [
  {"n": "kayaIn", "x": -55.66, "z": 32.37, "hdg": -54.3, "pitch": -4, "h": 1.6, "fov": 70},
- {"n": "kayaFfw", "x": -46.47, "z": 50.78, "hdg": -144.3, "pitch": 0, "h": 1.6, "fov": 70}
+ {"n": "kayaFfw", "x": -46.47, "z": 50.78, "hdg": -144.3, "pitch": 0, "h": 1.6, "fov": 70},
+ {"n": "kayaInNight", "x": -55.66, "z": 32.37, "hdg": -54.3, "pitch": -4, "h": 1.6, "fov": 70, "state": "night"},
+ {"n": "kayaFfwNight", "x": -46.47, "z": 50.78, "hdg": -144.3, "pitch": 0, "h": 1.6, "fov": 70, "state": "night"}
 ]
