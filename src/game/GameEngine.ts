@@ -1391,7 +1391,9 @@ export class GameEngine {
       const dt = Math.min(0.2, (now - this.adaptAt) / 1000);
       this.adaptAt = now;
       const c = this.camera.position;
-      const target = this.timeOfDay === 'day' ? 1 + 0.9 * roofOverhead(c.x, c.y, c.z) : 1;
+      // about 1.5 stops: photographs taken in a five-foot way or the hawker hall are exposed for the shade, with
+      // the street outside close to white (refs-lookonly set7 five-foot ways, Maxwell 2024-05-14)
+      const target = this.timeOfDay === 'day' ? 1 + 1.8 * roofOverhead(c.x, c.y, c.z) : 1;
       this.adaptNow += (target - this.adaptNow) * (1 - Math.exp(-dt / 0.7));
       this.pipeline.setAdapt(this.adaptNow);
     }

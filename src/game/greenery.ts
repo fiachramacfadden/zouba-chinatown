@@ -1687,10 +1687,12 @@ export function buildPagodaStalls(
           box(W + 0.08, 0.36, 0.06, cx, Y0 + H - 0.14, cz, yaw, FR);
           signQuad(cx, Y0 + H - 0.14, cz, yaw, W - 0.1, 0.3, 0.032, Math.floor(hash(h * 5.3) * 8));
         }
-        // solid back (against the five-foot way) and side walls: dark plinth, glass above
+        // solid back (against the five-foot way) and side walls: dark plinth, glass above. The back is a light
+        // silver-grey aluminium panel as on the kiosks in the Commons photographs of Pagoda St (2025-02-24); the old
+        // dark grey (#5b5e61) left a black wall down the length of the five-foot way
         {
           const [bx, bz] = at(0, -D / 2 + 0.03);
-          box(W - 0.1, H - 0.1, 0.05, bx, Y0 + (H - 0.1) / 2, bz, yaw, '#5b5e61');
+          box(W - 0.1, H - 0.1, 0.05, bx, Y0 + (H - 0.1) / 2, bz, yaw, '#b4b7b8');
           for (const a of [-W / 2 + 0.05, W / 2 - 0.05]) {
             const [sx, sz] = at(a, 0);
             box(0.05, 0.55, D - 0.1, sx, Y0 + 0.275, sz, yaw, FR);
