@@ -1,0 +1,313 @@
+{
+ "title": "11. Hawker-centre table with a full setting (Maxwell Food Centre)",
+ "baseRef": "origin/am-props",
+ "baseNote": "am-props",
+ "shots": {
+  "plan": {
+   "pos": [
+    0,
+    4.2,
+    0.001
+   ],
+   "target": [
+    0,
+    0.76,
+    0
+   ],
+   "fov": 31
+  },
+  "threeq": {
+   "pos": [
+    1.5,
+    1.6,
+    0.55
+   ],
+   "target": [
+    0.05,
+    0.72,
+    0.02
+   ],
+   "fov": 36
+  },
+  "eye": {
+   "pos": [
+    0.5,
+    1.16,
+    0.5
+   ],
+   "target": [
+    0.2,
+    0.76,
+    0.2
+   ],
+   "fov": 60
+  },
+  "context": {
+   "pos": [
+    3.3,
+    1.6,
+    2.6
+   ],
+   "target": [
+    0,
+    0.55,
+    0
+   ],
+   "fov": 24
+  },
+  "tray": {
+   "pos": [
+    0.52,
+    1.12,
+    0.2
+   ],
+   "target": [
+    0.24,
+    0.78,
+    0.2
+   ],
+   "fov": 40
+  },
+  "bowl": {
+   "pos": [
+    0.36,
+    0.98,
+    0.36
+   ],
+   "target": [
+    0.22,
+    0.8,
+    0.19
+   ],
+   "fov": 42
+  },
+  "drink": {
+   "pos": [
+    0.46,
+    0.9,
+    0.5
+   ],
+   "target": [
+    0.12,
+    0.83,
+    0.33
+   ],
+   "fov": 34
+  },
+  "edge": {
+   "pos": [
+    0.95,
+    0.92,
+    -0.25
+   ],
+   "target": [
+    0.45,
+    0.74,
+    -0.05
+   ],
+   "fov": 36
+  },
+  "rice": {
+   "pos": [
+    -0.36,
+    1.0,
+    0.5
+   ],
+   "target": [
+    -0.24,
+    0.78,
+    0.22
+   ],
+   "fov": 42
+  },
+  "spoon": {
+   "pos": [
+    0.5,
+    0.95,
+    0.12
+   ],
+   "target": [
+    0.26,
+    0.81,
+    0.17
+   ],
+   "fov": 40
+  }
+ },
+ "refs": [
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(04).jpg",
+   "date": "2024-05-14",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "green table from 3 m: top thickness, braces, haunch, a brown tray landscape before a diner"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(05).jpg",
+   "date": "2024-05-14",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "orange tables, yellow stools on their own posts, ochre floor tiles"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(06).jpg",
+   "date": "2024-05-14",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "cleaner's trolley: dark trays, red, orange and green melamine bowls"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(08).jpg",
+   "date": "2024-05-14",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "table to stool proportions used for the sizes"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(10).jpg",
+   "date": "2024-05-14",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "table from above; blue stools; tray return rack"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Kaya_toast_with_butter_set,_Ya_Kun_Kaya_Toast,_KLIA1,_2025_(01).jpg",
+   "date": "2025-02-23",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "a tray from above: pebbled brown tray, kopi cup and saucer, iced drink"
+  }
+ ],
+ "numbers": [
+  "one table with a full setting: lod 0 43,622 triangles in 39 instanced draw calls; lod 1 5,582 in 37; lod 2 564 (in the hall: merged, two draw calls per zone)",
+  "whole Maxwell hall, 144 tables, 81 served seats (npm run table:budget): all at lod 1 = 297,732 triangles in 68 draw calls; all at lod 2 = 50,632 triangles in 23 draw calls; a player mid-aisle on the high tier draws 8 tables at lod 0 (119,382 tris, 39 calls) + 40 at lod 1 (91,080 tris, 62 calls) + 96 at lod 2",
+  "textures of its own: three 1024 atlases (furniture, setting, print), each albedo + normal + ORM, a 256 condensation pair and a 256 decal sheet; at most 4 samplers per material. The 3 x 512 floor-tile textures are the workshop's patch only",
+  "placement check (npm run test:table-layout): 7,800 layouts over 13 table shapes and seatings plus the hall's 144 tables: no footprint over an edge, no two items intersecting, every tray landscape to its diner"
+ ],
+ "fallsShort": [
+  "Seen only in this workshop (software WebGL, daylight on open ground). Not yet seen in the running game under the hall's roof and lamps, nor on a GPU; the hall's own floor is unchanged (the tile patch here is the workshop's).",
+  "No photograph in the set shows a Maxwell bowl, tray surface, spoon or drink from closer than about 3 m: their fine detail (tray pebbling, bowl foot ring and lip, the spoon's shape, the can) is the ordinary form of those objects, not measured from these photos. The can and tissue brands are invented.",
+  "Photographs show five or six stools round a table; the game seats four (its diners are tied to four seats), so four are built.",
+  "The brief asked for arms to the stools and a bolted base plate. The photographs show neither: each stool has its own post in a concrete cone and the pedestal stands in a low square haunch with no bolts in view, so that is what is built.",
+  "The top is one moulded piece in the photographs (same colour edge, about 4.5 cm); no separate laminate edge band is visible, so none is modelled.",
+  "Food: 21 dishes have their own geometry; toppings are simplified solids (a prawn is a banded curl, greens are single leaves, minced meat a lumpy mound). Broth does not refract, noodles do not droop under their own weight and nothing steams here.",
+  "Glass is alpha-blended, not refracting: ice and the straw inside the drink are not bent by the glass, and the liquid is opaque.",
+  "Lighting: sauce drips, cup rings and wear are in the textures but the sheen they change needs the hall's reflections to read; in this flat daylight they are faint.",
+  "Tent cards and the large round advertising stickers on some tables (2024 (10)) are not built. Plastic bags and umbrellas on stools are not built.",
+  "The seated diner could not be rendered here: the left-hand rest and the reach were set by measurement, not by eye (see docs/objects/notes/hawkerTable.md)."
+ ],
+ "sheetRows": [
+  [
+   "BEFORE: the hall's table on am-props (what the owner's screenshot shows). Plan, three-quarter, a seated diner's eye, context",
+   [
+    [
+     "before-lod0-plan",
+     "plan"
+    ],
+    [
+     "before-lod0-threeq",
+     "three-quarter"
+    ],
+    [
+     "before-lod0-eye",
+     "diner's eye"
+    ],
+    [
+     "before-lod0-context",
+     "context"
+    ]
+   ]
+  ],
+  [
+   "AFTER, same cameras, closest level (lod 0)",
+   [
+    [
+     "after-lod0-plan",
+     "plan"
+    ],
+    [
+     "after-lod0-threeq",
+     "three-quarter"
+    ],
+    [
+     "after-lod0-eye",
+     "diner's eye"
+    ],
+    [
+     "after-lod0-context",
+     "context"
+    ]
+   ]
+  ],
+  [
+   "AFTER: plan view (layout) and the diner's eye, larger",
+   [
+    [
+     "after-lod0-plan",
+     "plan: trays landscape to each seat, every footprint on the table"
+    ],
+    [
+     "after-lod0-eye",
+     "diner's eye, seat 1"
+    ]
+   ]
+  ],
+  [
+   "AFTER, close-ups: a tray, a bowl, a drink, the table edge",
+   [
+    [
+     "after-lod0-tray",
+     "tray"
+    ],
+    [
+     "after-lod0-bowl",
+     "bowl"
+    ],
+    [
+     "after-lod0-drink",
+     "drink"
+    ],
+    [
+     "after-lod0-edge",
+     "table edge, pedestal, stool"
+    ]
+   ]
+  ],
+  [
+   "AFTER, close-ups: rice plate, soup spoon; and the three levels of detail from the three-quarter camera",
+   [
+    [
+     "after-lod0-rice",
+     "chicken rice"
+    ],
+    [
+     "after-lod0-spoon",
+     "soup spoon and chopsticks"
+    ],
+    [
+     "after-lod1-threeq",
+     "lod 1"
+    ],
+    [
+     "after-lod2-threeq",
+     "lod 2 (hall stand-in)"
+    ]
+   ]
+  ],
+  [
+   "Levels of detail from the plan and eye cameras",
+   [
+    [
+     "after-lod1-plan",
+     "lod 1 plan"
+    ],
+    [
+     "after-lod2-plan",
+     "lod 2 plan"
+    ],
+    [
+     "after-lod1-eye",
+     "lod 1 eye"
+    ],
+    [
+     "after-lod2-eye",
+     "lod 2 eye"
+    ]
+   ]
+  ]
+ ]
+}

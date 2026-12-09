@@ -274,6 +274,39 @@ falls short:
 Where those notes say `resetObjectLods()` in `ltaFurniture.ts` stands in the way of wiring: it has
 since moved to the start of `buildPhotorealisticSingapore()`, so any builder may add a set.
 
+## 11. Hawker-centre table with a full setting (Maxwell Food Centre)
+
+Code: `src/game/hawker/tableLayout.ts` (placement), `tableGeo.ts`, `tableFood.ts`, `tableTex.ts`,
+`tableSet.ts`, `tableFar.ts`, `tableDressing.ts`; check: `npm run test:table-layout`; sheet:
+`shots/hawkerTable.jpg`; notes: `notes/hawkerTable.md`.
+
+Look-only photographs (branch `refs-lookonly`, `set3/hawker_maxwell/` and `set3/kopitiam_interior/`;
+none is in this branch):
+
+| Page | Date | Licence | Shows |
+| --- | --- | --- | --- |
+| https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(04).jpg | 2024-05-14 | CC BY-SA 4.0 (Bahnfrend) | a green table from 3 m with a diner: top thickness and rounded edge, braces under the top, the square haunch, red stools on their own posts, a dark brown tray lying landscape before her, terracotta floor |
+| https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(05).jpg | 2024-05-14 | CC BY-SA 4.0 (Bahnfrend) | the main aisle: orange tables, yellow stools, ochre floor tiles; table to stool proportions |
+| https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(06).jpg | 2024-05-14 | CC BY-SA 4.0 (Bahnfrend) | the cleaner's trolley: dark trays, solid red, orange and green melamine bowls and plates; drinks on a table |
+| https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(07).jpg | 2024-05-14 | CC BY-SA 4.0 (Bahnfrend) | tables down the aisle beside the stalls |
+| https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(08).jpg | 2024-05-14 | CC BY-SA 4.0 (Bahnfrend) | one empty table square on: five or six stools, the pedestal and haunch, stool cones |
+| https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(09).jpg | 2024-05-14 | CC BY-SA 4.0 (Bahnfrend) | people eating: a tray before a diner, plates and glasses straight on the table |
+| https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(10).jpg | 2024-05-14 | CC BY-SA 4.0 (Bahnfrend) | a table from above with blue stools, round advertising stickers and a tent card; the tray return rack with brown and black trays |
+| https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(11).jpg | 2024-05-14 | CC BY-SA 4.0 (Bahnfrend) | a table from behind a diner; two men eating from bowls with chopsticks, drinks beside them |
+| https://commons.wikimedia.org/wiki/File:Kaya_toast_with_butter_set,_Ya_Kun_Kaya_Toast,_KLIA1,_2025_(01).jpg | 2025-02-23 | CC BY-SA 4.0 (Bahnfrend) | a tray from above (not at Maxwell): pebbled brown tray with a rolled rim, kopi cup and saucer, an iced drink in a tall glass, plates inside the rim |
+
+Web search, 2026-12-09 (text pages reachable; no image site): no page gives the size of a hawker
+tray. Kept for context on tray return, which is why trays leave the tables:
+- https://www.nea.gov.sg/media/news/news/index/tray-return-initiative-to-roll-out-to-all-hawker-centres
+- https://www.nea.gov.sg/media/news/advisories/index/cleaner-tables-in-hawker-centres-and-coffeeshops
+- https://sfa.gov.sg/newsroom/press-releases/nea-sfa-media-advisory--stepped-up-enforcement-against-table-littering-from-1-june-2023
+
+What the photographs show, and what the earlier model had wrong: see `notes/hawkerTable.md`
+(measurements table). In short: the table is about 1.0 m across with a thick one-piece top; the
+stools stand close in, each on its own post and concrete cone; trays lie landscape before the
+diner and wholly on the table. No photograph shows a setting from closer than about 3 m, so the
+fine detail of the tableware is the ordinary form of each object.
+
 ## Objects with no photograph at all
 
 After the second pass: the push-button unit, the lit countdown, an arrow aspect and the post foot

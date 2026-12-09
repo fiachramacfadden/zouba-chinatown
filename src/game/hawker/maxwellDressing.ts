@@ -15,6 +15,7 @@
 // materials use a reflection probe captured inside the hall once the dressing is built.
 import * as THREE from 'three';
 import { dressTables, foodLod, TABLE_LOD } from './tableDressing';
+import { setTableEnv } from './tableSet';
 import { MX_ZONE_COUNT, mxZone, mxZoneDist } from '../maxwellHall';
 import * as BGU from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAXWELL_CENTER_X, MAXWELL_CENTER_Z, MAXWELL_ROT_Y } from '../chinatownGps';
@@ -788,6 +789,7 @@ export class MaxwellDressing {
     cube.dispose();
     this.probe = { cube, pm, at: performance.now(), done: 1 };
     setPropEnv(pm.texture);
+    setTableEnv(pm.texture);
   }
 
   dispose() {
@@ -799,6 +801,7 @@ export class MaxwellDressing {
     this.probe?.pm?.dispose();
     this.probe = null;
     setPropEnv(null);
+    setTableEnv(null);
     disposePropMats();
     G.disposePropGeometry();
     this.root.removeFromParent();
