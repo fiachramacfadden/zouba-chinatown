@@ -4,7 +4,7 @@ import type * as THREE from 'three';
 /** Materials by name (materials.ts makes them; one instance of each is shared by the whole car). */
 export type MatKey =
   | 'paint' | 'paintJamb' | 'primerBlack'
-  | 'glass' | 'glassTint' | 'frit'
+  | 'glass' | 'glassTint' | 'glassScreen' | 'frit'
   | 'blackGloss' | 'blackSatin' | 'blackGrain' | 'greyGrain' | 'rubber' | 'tyre'
   | 'chrome' | 'satinMetal' | 'alloy' | 'steelDark' | 'castIron' | 'brakeDisc' | 'caliper' | 'zinc' | 'exhaust' | 'heatShield' | 'underbody'
   | 'lensClear' | 'lensRed' | 'lensAmber' | 'lensSmoke' | 'reflector' | 'emitWhite' | 'emitWarm' | 'emitRed' | 'emitAmber' | 'emitGreen' | 'emitBlue'

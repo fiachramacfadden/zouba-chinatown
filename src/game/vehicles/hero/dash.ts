@@ -13,8 +13,8 @@ const grainN = () => { const a = tnoise(96, 5), b = tnoise(200, 6), c = tnoise(3
 /** Soft-touch dash skin with a fine leather-like grain. */
 export const mDash = () => cmat('dashSkin', () => new THREE.MeshPhysicalMaterial({ color: '#18191b', roughness: 0.74, normalMap: grainN(), normalScale: new THREE.Vector2(0.55, 0.55) }));
 /** Harder lower plastics, slightly greyer. */
-export const mDashLow = () => cmat('dashLow', () => new THREE.MeshPhysicalMaterial({ color: '#1f2023', roughness: 0.68, normalMap: grainN(), normalScale: new THREE.Vector2(0.35, 0.35) }));
-export const mTrim = () => cmat('dashTrim', () => new THREE.MeshPhysicalMaterial({ color: '#2b2d31', roughness: 0.5, normalMap: grainN(), normalScale: new THREE.Vector2(0.15, 0.15) }));
+export const mDashLow = () => cmat('dashLow', () => new THREE.MeshPhysicalMaterial({ color: '#232427', roughness: 0.68, normalMap: grainN(), normalScale: new THREE.Vector2(0.35, 0.35) }));
+export const mTrim = () => cmat('dashTrim', () => new THREE.MeshPhysicalMaterial({ color: '#34363a', roughness: 0.5, normalMap: grainN(), normalScale: new THREE.Vector2(0.15, 0.15) }));
 const leatherN = () => {
   const r = rng(21), pts: number[] = [];
   for (let i = 0; i < 520; i++) pts.push(r(), r());
@@ -273,17 +273,17 @@ export function vent(k: Kit, M: THREE.Matrix4, o: P2[], slats: number, tilt = 0.
   if (!vertical) {
     for (let i = 0; i < slats; i++) {
       const y = lerp(y0, y1, (i + 0.5) / slats), [a, b] = spanAt(o, y);
-      k.put('blackGrain', rbox(b - a - 0.005, 0.0022, 0.017, 0.001, 1, 1).rx(tilt).at((a + b) / 2, y, -0.009).xf(M));
+      k.put('blackGrain', rbox(b - a - 0.005, 0.0022, 0.017, 0.0009, 1, 1).rx(tilt).at((a + b) / 2, y, -0.009).xf(M));
       if (i === Math.floor(slats / 2)) { k.put('blackSatin', rbox(0.02, 0.0056, 0.009, 0.002, 1, 2).rx(tilt).at((a + b) / 2, y, 0.0005).xf(M)); k.put('satinMetal', rbox(0.012, 0.006, 0.002, 0.0008, 1, 1).rx(tilt).at((a + b) / 2, y + 0.0003, 0.0045).xf(M)); }
     }
-    for (let i = 0; i < 5; i++) { const x = lerp(x0, x1, (i + 0.5) / 5); k.put('blackGrain', rbox(0.002, y1 - y0 - 0.006, 0.012, 0.0008, 1, 1).ry(0.15).at(x, (y0 + y1) / 2, -0.023).xf(M)); }
+    for (let i = 0; i < 5; i++) { const x = lerp(x0, x1, (i + 0.5) / 5); k.put('blackGrain', rbox(0.002, y1 - y0 - 0.006, 0.012, 0, 1, 1).ry(0.15).at(x, (y0 + y1) / 2, -0.023).xf(M)); }
   } else {
     for (let i = 0; i < slats; i++) {
       const x = lerp(x0, x1, (i + 0.5) / slats);
       k.put('blackGrain', rbox(0.0022, y1 - y0 - 0.005, 0.017, 0.001, 1, 1).ry(tilt).at(x, (y0 + y1) / 2, -0.009).xf(M));
       if (i === Math.floor(slats / 2)) k.put('blackSatin', rbox(0.0056, 0.02, 0.009, 0.002, 1, 2).ry(tilt).at(x, (y0 + y1) / 2, 0.0005).xf(M));
     }
-    for (let i = 0; i < 6; i++) { const y = lerp(y0, y1, (i + 0.5) / 6); k.put('blackGrain', rbox(x1 - x0 - 0.006, 0.002, 0.012, 0.0008, 1, 1).at((x0 + x1) / 2, y, -0.023).xf(M)); }
+    for (let i = 0; i < 6; i++) { const y = lerp(y0, y1, (i + 0.5) / 6); k.put('blackGrain', rbox(x1 - x0 - 0.006, 0.002, 0.012, 0, 1, 1).at((x0 + x1) / 2, y, -0.023).xf(M)); }
   }
 }
 
@@ -322,7 +322,7 @@ export function deckY(x: number, z: number) {
 }
 
 function dashBody(k: Kit) {
-  const nu = k.n(96, 14), per = k.hero ? 5 : 2, nv = SEG * per;
+  const nu = k.n(76, 14), per = k.hero ? 4 : 2, nv = SEG * per;
   const g = new G();
   for (let i = 0; i <= nu; i++) {
     const x = lerp(-DW, DW, i / nu), s = section(x);
@@ -368,23 +368,23 @@ function gapLine(k: Kit, pts: P2[], closed: boolean, r = 0.0011, mat: Mat = 'pri
 }
 
 function binnacle(k: Kit) {
-  const y0 = 0.94, zl = 0.795, zf = 1.07, HW = 0.275;
-  const hgt = (x: number) => 0.082 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x) / HW, 3.2)), 0.55);
+  const y0 = 0.94, zl = 0.795, zf = 1.07, HW = 0.285;
+  const hgt = (x: number) => 0.09 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x) / HW, 7)), 0.5);
   // outer skin: from the front foot, over the top, round the lip, back along the ceiling
   const prof = (x: number): P2[] => {
     const h = hgt(x), lip = zl + 0.03 * (x / HW) * (x / HW);
-    return [[zf, y0 - 0.006], [zf - 0.05, y0 + h * 0.34], [lerp(zf, lip, 0.55), y0 + h * 0.78], [lip + 0.03, y0 + h * 0.985], [lip + 0.004, y0 + h], [lip - 0.003, y0 + h - 0.005], [lip + 0.001, y0 + h - 0.011], [lip + 0.02, y0 + h - 0.0125], [lip + 0.07, y0 + h * 0.85 - 0.012], [lip + 0.13, y0 + h * 0.74 - 0.012]];
+    return [[zf, y0 - 0.006], [zf - 0.05, y0 + h * 0.34], [lerp(zf, lip, 0.55), y0 + h * 0.78], [lip + 0.03, y0 + h * 0.985], [lip + 0.004, y0 + h], [lip - 0.003, y0 + h - 0.005], [lip + 0.001, y0 + h - 0.011], [lip + 0.02, y0 + h - 0.0125], [lip + 0.07, y0 + h * 0.9 - 0.011], [lip + 0.13, y0 + h * 0.76 - 0.011]];
   };
   const nu = k.n(56, 10), nv = k.hero ? 36 : 12;
   const g = grid((u, v) => { const x = lerp(-HW, HW, u), q = cr(prof(x), v); return [x, Math.max(q[1], y0 - 0.008), q[0]]; }, nu, nv, false, (u, v) => [u * 0.55, v * 0.4]);
   k.put(mDash(), g);
   // display wall: gloss surround with the two colour screens behind one smoked lens
-  const dz = zl + 0.105, tilt = 0.32;
-  const M = T4(tr(0, y0 + 0.031, dz), rotY(Math.PI), rotX(-tilt));
-  k.put('blackGloss', rbox(0.5, 0.062, 0.008, 0.003, 1, 2).xf(M));
-  k.put(mScreen(), decal(0.47, 0.054, px(SCR.inst[0], SCR.inst[1], SCR.inst[2], SCR.inst[3])).at(0, 0.001, 0.0043).xf(M));
+  const dz = zl + 0.088, tilt = 0.3;
+  const M = T4(tr(0, y0 + 0.0295, dz), rotY(Math.PI), rotX(-tilt));
+  k.put('blackGloss', rbox(0.47, 0.056, 0.008, 0.003, 1, 2).xf(M));
+  k.put(mScreen(), decal(0.45, 0.05, px(SCR.inst[0], SCR.inst[1], SCR.inst[2], SCR.inst[3])).at(0, 0.001, 0.0043).xf(M));
   // floor of the hood
-  k.put('blackGrain', rbox(0.5, 0.004, 0.12, 0.002, 1, 1).at(0, y0 + 0.002, zl + 0.07));
+  k.put('blackGrain', rbox(0.5, 0.004, 0.1, 0.002, 1, 1).at(0, y0 + 0.002, zl + 0.06));
 }
 
 function dashDetails(k: Kit) {
@@ -403,7 +403,7 @@ function dashDetails(k: Kit) {
     const M = T4(tr(x, y + 0.0005, z), rotY(-a), rotX(-Math.PI / 2 - sl));
     k.put('blackGrain', bezel(rrect(0.17, 0.016, 0.006, 3), [[-0.003, -0.003], [-0.003, 0.0006], [-0.0015, 0.0016], [0.0005, 0.0016], [0.0015, 0.0006], [0.002, -0.012]]).xf(M));
     k.put('primerBlack', decal(0.165, 0.012).at(0, 0, -0.011).xf(M));
-    if (hero) for (let j = 0; j < 9; j++) k.put('blackGrain', rbox(0.0016, 0.012, 0.006, 0.0005, 1, 1).at(-0.072 + j * 0.018, 0, -0.004).xf(M));
+    if (hero) for (let j = 0; j < 9; j++) k.put('blackGrain', rbox(0.0016, 0.012, 0.006, 0, 1, 1).at(-0.072 + j * 0.018, 0, -0.004).xf(M));
   }
   // speaker grilles at the dash-top corners and tweeter pods
   if (k.lod <= 1) for (const s of [-1, 1]) {
@@ -635,7 +635,7 @@ export function steeringWheel(k: Kit) {
     put('primerBlack', rbox(0.03, 0.09, 0.004, 0.002, 1, 1).at(0, -0.11, -0.028));
   }
   // airbag boss with a blank oval emblem
-  const boss = box(ax(-0.08, 0.08, k.n(10, 2), 0.028, hero ? 4 : 2), ax(-0.066, 0.056, k.n(8, 2), 0.028, hero ? 4 : 2), ax(-0.065, -0.002, 2, 0.02, hero ? 3 : 2), 0.028).warp((p) => {
+  const boss = box(ax(-0.08, 0.08, k.n(8, 2), 0.028, hero ? 3 : 2), ax(-0.066, 0.056, k.n(6, 2), 0.028, hero ? 3 : 2), ax(-0.065, -0.002, 1, 0.02, 2), 0.028).warp((p) => {
     const t = (p[1] + 0.066) / 0.122, f = sstep(-0.03, -0.004, p[2]);
     const x = p[0] * (0.78 + 0.3 * t - 0.1 * t * t);
     return [x, p[1], p[2] + f * 0.01 * (1 - (x / 0.085) ** 2) * (1 - ((p[1] + 0.005) / 0.065) ** 2)];

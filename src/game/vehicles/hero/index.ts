@@ -7,6 +7,7 @@ import { heroMaterial, isTransparent } from './materials';
 import { buildShell } from './shell';
 import { buildLamps } from './lamps';
 import { buildTrim } from './trim';
+import { buildDecals } from './decals';
 import type { HeroPart, NodeKey } from './types';
 
 export interface HeroOpts {
@@ -123,6 +124,6 @@ export function assemble(parts: HeroPart[], override?: THREE.Material): HeroCar 
 
 export function buildHeroTaxi(o: HeroOpts & { override?: THREE.Material } = {}): HeroCar {
   const shell = buildShell({ tol: o.tol, maxLen: o.maxLen });
-  const parts = [...shell.parts, ...buildLamps(shell.fine, shell.coarse), ...buildTrim(shell.fine, shell.coarse, { plate: o.plate ?? 'SHD 3187M', sign: o.sign ?? 'TAXI' })];
+  const parts = [...shell.parts, ...buildLamps(shell.fine, shell.coarse), ...buildTrim(shell.fine, shell.coarse, { plate: o.plate ?? 'SHD 3187M', sign: o.sign ?? 'TAXI' }), ...buildDecals(shell.fine)];
   return assemble(parts, o.override);
 }

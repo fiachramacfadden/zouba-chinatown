@@ -18,6 +18,10 @@ export function rng(seed: number) {
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
+/** Level of detail the primitives are being built for (set by the part collector): coarser arcs above 0. */
+let DETAIL = 0;
+export function setDetail(lod: number) { DETAIL = lod; }
+
 // ---------------------------------------------------------------- mesh builder
 /** Indexed triangles under construction. Normals are computed once (welded by position, split at creases). */
 export class G {
@@ -191,6 +195,7 @@ export function grid(f: (u: number, v: number) => V3, nu: number, nv: number, fl
  *  and extra lines packed around places that will be creased ([centre, half-width, count]). */
 export function ax(a: number, b: number, n: number, r = 0, rs = 2, dense: number[][] = []): number[] {
   const out: number[] = [];
+  if (DETAIL > 0 || r < 0.0045) rs = 1;
   for (let k = 0; k < rs; k++) { const e = r * (1 - Math.tan((Math.PI / 4) * (1 - k / rs))); out.push(a + e, b - e); }
   const m = Math.max(1, Math.round(n));
   for (let k = 0; k <= m; k++) out.push(lerp(a + r, b - r, k / m));
@@ -237,15 +242,17 @@ export function rbox(w: number, h: number, d: number, r: number, n: number | num
 
 // ---------------------------------------------------------------- outlines
 export function rrect(w: number, h: number, r: number, n = 4): P2[] {
+  if (DETAIL > 0) n = Math.min(n, 2);
   const o: P2[] = [], rr = Math.min(r, w / 2, h / 2);
   const cs: P2[] = [[w / 2 - rr, h / 2 - rr], [-w / 2 + rr, h / 2 - rr], [-w / 2 + rr, -h / 2 + rr], [w / 2 - rr, -h / 2 + rr]];
   for (let c = 0; c < 4; c++) for (let k = 0; k <= n; k++) { const a = (c + k / n) * Math.PI / 2; o.push([cs[c][0] + rr * Math.cos(a), cs[c][1] + rr * Math.sin(a)]); }
   return o;
 }
-export function ellipse(rx: number, ry: number, n = 24): P2[] { const o: P2[] = []; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; o.push([rx * Math.cos(a), ry * Math.sin(a)]); } return o; }
+export function ellipse(rx: number, ry: number, n = 24): P2[] { if (DETAIL > 0) n = Math.max(8, n >> 1); const o: P2[] = []; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; o.push([rx * Math.cos(a), ry * Math.sin(a)]); } return o; }
 /** A convex polygon (anticlockwise) with every corner filleted. */
 export function rpoly(pts: P2[], r: number | number[], n = 4): P2[] {
   const o: P2[] = [], N = pts.length;
+  if (DETAIL > 0) n = Math.min(n, 2);
   for (let i = 0; i < N; i++) {
     const A = pts[(i + N - 1) % N], B = pts[i], C = pts[(i + 1) % N], ri = typeof r === 'number' ? r : r[i];
     let d1: P2 = [A[0] - B[0], A[1] - B[1]], d2: P2 = [C[0] - B[0], C[1] - B[1]];
@@ -317,6 +324,7 @@ export function bezel(o: P2[], section: P2[]) {
 /** Revolve a profile of [radius, y] pairs (listed bottom to top for an outward-facing skin) about the y axis. */
 export function lathe(profile: P2[], seg = 24, arc = Math.PI * 2) {
   const g = new G(), M = profile.length;
+  if (DETAIL > 0) seg = Math.max(6, seg >> 1);
   for (let k = 0; k < M; k++) for (let i = 0; i <= seg; i++) { const a = (i / seg) * arc; g.v(profile[k][0] * Math.cos(a), profile[k][1], profile[k][0] * Math.sin(a), i / seg, k / (M - 1)); }
   for (let k = 0; k < M - 1; k++) for (let i = 0; i < seg; i++) { const a = k * (seg + 1) + i, b = a + seg + 1; g.quad(a, b, b + 1, a + 1); }
   return g;
@@ -336,6 +344,7 @@ export function path(pts: V3[], n: number, closed = false): V3[] {
 /** Round tube along a path (radius may vary along it: t = 0..1). */
 export function tube(pts: V3[], r: number | ((t: number) => number), seg = 10, caps = true, squash = 1) {
   const g = new G(), M = pts.length;
+  if (DETAIL > 0) seg = Math.max(4, seg >> 1);
   const T: THREE.Vector3[] = [], P = pts.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
   for (let k = 0; k < M; k++) T.push(P[Math.min(M - 1, k + 1)].clone().sub(P[Math.max(0, k - 1)]).normalize());
   let N = new THREE.Vector3(0, 1, 0);
@@ -443,7 +452,7 @@ export function cmat(name: string, make: () => THREE.Material): THREE.Material {
 // ---------------------------------------------------------------- part collector
 export class Kit {
   private map = new Map<string, { mat: MatKey | THREE.Material; g: G; node?: NodeKey; transparent?: boolean }>();
-  constructor(public lod: 0 | 1 | 2 | 3, public prefix = 'int') {}
+  constructor(public lod: 0 | 1 | 2 | 3, public prefix = 'int') { setDetail(lod); }
   get hero() { return this.lod === 0; }
   /** Grid counts scale with the level of detail. */
   n(count: number, min = 1) { return Math.max(min, Math.round(count * (this.lod === 0 ? 1 : this.lod === 1 ? 0.3 : 0.12))); }
@@ -564,9 +573,9 @@ function frontSeat(k: Kit, hip: V3, outer: number, worn: boolean) {
   // ---- cushion
   const SX = 0.158, cw = 0.255;
   const cush = box(
-    ax(-cw, cw, k.n(10, 3), 0.05, rs, hero ? [[-SX, 0.012, 5], [SX, 0.012, 5]] : []),
-    ax(-0.225, -0.088, k.n(4, 1), 0.05, rs),
-    ax(-0.13, 0.4, k.n(15, 4), 0.05, rs, hero ? [[0.0, 0.008, 4], [0.165, 0.008, 4]] : []), 0.05, 'xXYzZ');
+    ax(-cw, cw, k.n(8, 3), 0.05, rs, hero ? [[-SX, 0.012, 5], [SX, 0.012, 5]] : []),
+    ax(-0.225, -0.088, k.n(2, 1), 0.05, 2),
+    ax(-0.13, 0.4, k.n(11, 4), 0.05, rs, hero ? [[0.0, 0.008, 4], [0.165, 0.008, 4]] : []), 0.05, 'xXYzZ');
   const WC = (p: V3): V3 => {
     const axx = Math.abs(p[0]), t = sstep(-0.2, -0.1, p[1]);
     const b = sstep(SX - 0.01, 0.235, axx), ins = 1 - sstep(SX - 0.004, SX + 0.004, axx);
@@ -597,9 +606,9 @@ function frontSeat(k: Kit, hip: V3, outer: number, worn: boolean) {
   // ---- backrest (modelled upright with its front face at z = 0, then reclined about the hinge)
   const BX = 0.15, bw = 0.25, BH = 0.6, rec = 0.4;
   const back = box(
-    ax(-bw, bw, k.n(10, 3), 0.045, rs, hero ? [[-BX, 0.012, 5], [BX, 0.012, 5]] : []),
-    ax(-0.07, BH, k.n(17, 4), 0.045, rs, hero ? [[0.13, 0.008, 4], [0.29, 0.008, 4], [0.45, 0.008, 4]] : []),
-    ax(-0.125, 0, k.n(4, 1), 0.045, rs), 0.045);
+    ax(-bw, bw, k.n(8, 3), 0.045, rs, hero ? [[-BX, 0.012, 5], [BX, 0.012, 5]] : []),
+    ax(-0.07, BH, k.n(12, 4), 0.045, rs, hero ? [[0.13, 0.008, 4], [0.29, 0.008, 4], [0.45, 0.008, 4]] : []),
+    ax(-0.125, 0, k.n(2, 1), 0.045, 2), 0.045);
   const RB = new THREE.Matrix4().makeTranslation(0, -0.055, -0.118).multiply(new THREE.Matrix4().makeRotationX(-rec));
   const tv = new THREE.Vector3();
   const WB0 = (p: V3): V3 => {
@@ -641,7 +650,7 @@ function frontSeat(k: Kit, hip: V3, outer: number, worn: boolean) {
   // ---- plastic side shields
   for (const s of [outer, -outer]) {
     const isOuter = s === outer;
-    const sh = box(ax(-0.016, 0.016, 1, 0.012, 2), ax(-0.245, -0.14, k.n(3, 1), 0.012, 2), ax(-0.2, isOuter ? 0.36 : 0.2, k.n(14, 3), 0.012, 2), 0.012);
+    const sh = box(ax(-0.016, 0.016, 1, 0.012, 2), ax(-0.245, -0.14, k.n(3, 1), 0.012, 2), ax(-0.2, isOuter ? 0.36 : 0.2, k.n(9, 3), 0.012, 2), 0.012);
     sh.warp((p) => {
       const rise = (isOuter ? 1 : 0.35) * sstep(0.0, -0.17, p[2]) * sstep(-0.24, -0.14, p[1]);
       return [p[0] + s * (0.272 + 0.006 * sstep(-0.245, -0.15, p[1])), p[1] + 0.12 * rise - 0.03 * sstep(0.2, 0.36, p[2]) * sstep(-0.24, -0.14, p[1]), p[2]];
@@ -726,9 +735,9 @@ function rearBench(k: Kit) {
   const HW = 0.655, S1 = 0.175, S2 = 0.545;
   const dz = (c: number): number[] => [c, 0.011, 4];
   const cush = box(
-    ax(-HW, HW, k.n(18, 6), 0.05, rs, hero ? [dz(-S2), dz(-S1), dz(S1), dz(S2)] : []),
-    ax(0.255, 0.415, k.n(4, 1), 0.05, rs),
-    ax(-1.22, -0.66, k.n(14, 4), 0.05, rs, hero ? [[-0.96, 0.008, 4]] : []), 0.05, 'xXYzZ');
+    ax(-HW, HW, k.n(13, 6), 0.05, rs, hero ? [dz(-S2), dz(-S1), dz(S1), dz(S2)] : []),
+    ax(0.255, 0.415, k.n(2, 1), 0.05, 2),
+    ax(-1.22, -0.66, k.n(10, 4), 0.05, rs, hero ? [[-0.96, 0.008, 4]] : []), 0.05, 'xXYzZ');
   const WC = (p: V3): V3 => {
     const axx = Math.abs(p[0]), t = sstep(0.3, 0.4, p[1]);
     const seat = bump(axx, 0.36, 0.17), ins = sstep(S1 - 0.004, S1 + 0.004, axx) * (1 - sstep(S2 - 0.004, S2 + 0.004, axx));
@@ -748,9 +757,9 @@ function rearBench(k: Kit) {
   // backrest, modelled upright (front face z = 0), then reclined
   const BH = 0.62, rec = 0.47, SPLIT = -0.215, AW = 0.125;
   const back = box(
-    ax(-HW, HW, k.n(20, 6), 0.045, rs, hero ? [dz(-S2), dz(S2), dz(SPLIT), [-AW, 0.01, 5], [AW, 0.01, 5]] : []),
-    ax(0, BH, k.n(14, 4), 0.045, rs, hero ? [[0.15, 0.008, 4], [0.36, 0.008, 4], [0.48, 0.008, 4]] : []),
-    ax(-0.12, 0, k.n(3, 1), 0.045, rs), 0.045);
+    ax(-HW, HW, k.n(14, 6), 0.045, rs, hero ? [dz(-S2), dz(S2), dz(SPLIT), [-AW, 0.01, 5], [AW, 0.01, 5]] : []),
+    ax(0, BH, k.n(10, 4), 0.045, rs, hero ? [[0.15, 0.008, 4], [0.36, 0.008, 4], [0.48, 0.008, 4]] : []),
+    ax(-0.12, 0, k.n(2, 1), 0.045, 2), 0.045, 'xXyYZ');
   const RB = new THREE.Matrix4().makeTranslation(0, 0.4, -1.175).multiply(new THREE.Matrix4().makeRotationX(-rec));
   const tv = new THREE.Vector3();
   const WB = (p: V3): V3 => {

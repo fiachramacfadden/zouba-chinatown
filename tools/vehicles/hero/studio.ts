@@ -4,10 +4,10 @@ import * as THREE from 'three';
 
 export function studioEnvironment(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
   const room = new THREE.Scene();
-  const box = new THREE.Mesh(new THREE.BoxGeometry(40, 16, 40), new THREE.MeshBasicMaterial({ color: '#17181b', side: THREE.BackSide }));
+  const box = new THREE.Mesh(new THREE.BoxGeometry(40, 16, 40), new THREE.MeshBasicMaterial({ color: '#0b0c0e', side: THREE.BackSide }));
   box.position.y = 7.5;
   room.add(box);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#5d5f63' }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#2a2b2e' }));
   floor.position.y = -0.4;
   room.add(floor);
   const panel = (w: number, h: number, pos: [number, number, number], look: [number, number, number], power: number, tint = '#ffffff') => {
@@ -16,22 +16,24 @@ export function studioEnvironment(renderer: THREE.WebGLRenderer, scene: THREE.Sc
     m.lookAt(...look);
     room.add(m);
   };
-  // overhead bank (the long highlight down the roof and bonnet), split into strips so reflections show form
-  for (let i = -2; i <= 2; i++) panel(1.5, 9, [i * 2.1, 7.2, 0], [i * 2.1, 0, 0], 9);
-  // side soft boxes, a front fill, a warm rear kicker, and a horizon strip all round
-  panel(7, 3.2, [-9, 3.2, 1], [0, 0.8, 0], 7.5);
-  panel(7, 3.2, [9, 3.4, -1], [0, 0.8, 0], 5.5);
-  panel(5, 2.6, [0, 2.8, 11], [0, 0.8, 0], 5);
-  panel(5, 2.4, [1, 3, -11], [0, 0.8, 0], 4, '#ffe9d2');
+  // a long overhead box (the highlight that runs down the roof and bonnet) flanked by two thinner strips,
+  // tall side boxes for the body side, a front fill, a warm rear kicker and a faint horizon band
+  panel(1.7, 10, [0, 7.0, 0], [0, 0, 0], 5.5);
+  panel(0.5, 9, [-3.0, 6.6, 0], [0, 0, 0], 4);
+  panel(0.5, 9, [3.0, 6.6, 0], [0, 0, 0], 4);
+  panel(8, 2.6, [-10, 2.6, 0.5], [0, 0.8, 0], 3.6);
+  panel(8, 2.6, [10, 2.8, -0.5], [0, 0.8, 0], 2.6);
+  panel(4.5, 2.2, [0, 2.4, 12], [0, 0.8, 0], 2.4);
+  panel(4.5, 2.2, [1, 2.6, -12], [0, 0.8, 0], 2.2, '#ffe9d2');
   for (let k = 0; k < 4; k++) {
     const a = (k * Math.PI) / 2;
-    panel(40, 0.9, [Math.sin(a) * 19.5, 0.55, Math.cos(a) * 19.5], [0, 0.55, 0], 1.2);
+    panel(40, 0.5, [Math.sin(a) * 19.5, 0.3, Math.cos(a) * 19.5], [0, 0.3, 0], 0.5);
   }
   const pm = new THREE.PMREMGenerator(renderer);
   const rt = pm.fromScene(room, 0, 0.1, 100);
   scene.environment = rt.texture;
-  scene.background = new THREE.Color('#2b2d31');
-  const key = new THREE.DirectionalLight('#ffffff', 1.4);
+  scene.background = new THREE.Color('#1b1c1f');
+  const key = new THREE.DirectionalLight('#ffffff', 1.1);
   key.position.set(-6, 9, 5);
   key.castShadow = true;
   key.shadow.mapSize.set(4096, 4096);
@@ -42,7 +44,7 @@ export function studioEnvironment(renderer: THREE.WebGLRenderer, scene: THREE.Sc
   key.shadow.radius = 6;
   scene.add(key);
   // studio floor
-  const g = new THREE.Mesh(new THREE.CircleGeometry(30, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#3c3e42', roughness: 0.55, metalness: 0 }));
+  const g = new THREE.Mesh(new THREE.CircleGeometry(30, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2e3033', roughness: 0.5, metalness: 0 }));
   g.receiveShadow = true;
   g.position.y = -0.001;
   scene.add(g);

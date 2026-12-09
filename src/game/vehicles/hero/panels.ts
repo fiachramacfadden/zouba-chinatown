@@ -57,6 +57,28 @@ export const LINES = {
   dloTop: [[1.2, 0.9], [0.97, 0.955, 1], [0.6, 1.118], [0.3, 1.262], [0.05, 1.342], [-0.3, 1.388], [-0.7, 1.381], [-1.1, 1.336], [-1.5, 1.24], [-1.79, 1.168, 1], [-2.1, 1.1]] as Pt[],
 };
 
+/** Outlines that wrap a corner, on the tub's unrolled chart [arc from the nose centre, y]. */
+export function chartOutlines() {
+  const B = priusBody();
+  const F = (x: number) => B.plan.aXF(x), S = (z: number) => B.plan.aZ(z), R = (x: number) => B.plan.aXR(x);
+  return {
+    headlamp: [[F(0.365), 0.722, 1], [F(0.47), 0.742], [F(0.555), 0.768], [S(1.75), 0.784], [S(1.645), 0.799, 1], [S(1.73), 0.748], [S(1.8), 0.708], [F(0.79), 0.66], [F(0.775), 0.6, 1], [F(0.735), 0.655], [F(0.6), 0.684], [F(0.48), 0.702]] as Pt[],
+    fogPod: [[F(0.805), 0.572, 1], [F(0.8), 0.49], [F(0.79), 0.408, 1], [F(0.74), 0.435], [F(0.685), 0.478, 1], [F(0.745), 0.525]] as Pt[],
+    tailLamp: [[S(-1.8), 1.09, 1], [S(-1.95), 1.137], [S(-2.06), 1.166], [R(0.775), 1.181], [R(0.712), 1.184, 1], [R(0.706), 1.1], [R(0.702), 1.02], [R(0.74), 0.9], [R(0.8), 0.76], [R(0.842), 0.655, 1], [S(-2.125), 0.8], [S(-2.1), 0.95], [S(-2.06), 1.035], [S(-1.95), 1.066]] as Pt[],
+  };
+}
+/** Front and rear view outlines [x, y] and plan outlines [x, z] (half; mirrored in the build). */
+export const ENDS = {
+  plateF: { y: 0.5175, w: 0.52, h: 0.11 }, plateR: { y: 0.848, w: 0.52, h: 0.11 },
+  emblemF: [0, 0.648] as P2, emblemR: [0, 0.978] as P2,
+  intake: [[0, 0.443], [0.25, 0.442], [0.5, 0.44], [0.565, 0.42], [0.6, 0.375], [0.605, 0.33], [0.57, 0.306], [0.3, 0.3], [0, 0.298]] as P2[],
+  slot: [[0, 0.618], [0.2, 0.618], [0.47, 0.607], [0.2, 0.596], [0, 0.596]] as P2[],
+  tailgateU: [[0.3, 0.735], [0.5, 0.74], [0.6, 0.81], [0.655, 0.9], [0.69, 1.0], [0.698, 1.1]] as P2[],
+  lowerGlass: [[0, 1.042], [0.5, 1.045], [0.57, 1.1], [0.575, 1.172], [0, 1.182]] as P2[],
+  screenPlan: [[0, 1.165], [0.3, 1.15], [0.55, 1.095], [0.705, 1.0], [0.672, 0.76], [0.618, 0.5], [0.576, 0.3], [0.548, 0.21], [0.3, 0.292], [0, 0.318]] as P2[],
+  backlightPlan: [[0, -1.315], [0.3, -1.33], [0.525, -1.372], [0.575, -1.6], [0.618, -1.85], [0.632, -2.02], [0.3, -2.075], [0, -2.085]] as P2[],
+};
+
 // ---------------------------------------------------------------- build
 
 export interface PanelSet { panels: Panel[]; /** Left-half region meshes kept for decals and inner shells. */ regions: Record<string, SMesh>; surfaces: { tub: Surface; canopy: Surface; bonnet: Surface } }
@@ -92,12 +114,13 @@ export function buildPanels(o: { tol?: number; maxLen?: number } = {}): PanelSet
   const onSide: Field = (p) => 0.5 - p[0];
 
   // ---- lamps and openings on the tub's chart [arc, y]
-  const headlamp = loop(CHART, [[F(0.365), 0.722, 1], [F(0.47), 0.742], [F(0.555), 0.768], [S(1.75), 0.784], [S(1.645), 0.799, 1], [S(1.73), 0.748], [S(1.8), 0.708], [F(0.79), 0.66], [F(0.775), 0.6, 1], [F(0.735), 0.655], [F(0.6), 0.684], [F(0.48), 0.702]]);
-  const fogPod = loop(CHART, [[F(0.805), 0.572, 1], [F(0.8), 0.49], [F(0.79), 0.408, 1], [F(0.74), 0.435], [F(0.685), 0.478, 1], [F(0.745), 0.525]]);
+  const CO = chartOutlines();
+  const headlamp = loop(CHART, CO.headlamp);
+  const fogPod = loop(CHART, CO.fogPod);
   const intake = loop(ENDV, [[-0.5, 0.44], [-0.25, 0.442], [0, 0.443], [0.25, 0.442], [0.5, 0.44], [0.565, 0.42], [0.6, 0.375], [0.605, 0.33], [0.57, 0.306], [0.3, 0.3], [0, 0.298], [-0.3, 0.3], [-0.57, 0.306], [-0.605, 0.33], [-0.6, 0.375], [-0.565, 0.42]]);
   const slot = loop(ENDV, [[-0.47, 0.607, 1], [-0.2, 0.618], [0.2, 0.618], [0.47, 0.607, 1], [0.2, 0.596], [-0.2, 0.596]]);
   const frontOnly: Field = (p) => 1.6 - p[2];
-  const tailLamp = loop(CHART, [[S(-1.8), 1.09, 1], [S(-1.95), 1.137], [S(-2.06), 1.166], [R(0.775), 1.181], [R(0.712), 1.184, 1], [R(0.706), 1.1], [R(0.702), 1.02], [R(0.74), 0.9], [R(0.8), 0.76], [R(0.842), 0.655, 1], [S(-2.125), 0.8], [S(-2.1), 0.95], [S(-2.06), 1.035], [S(-1.95), 1.066]]);
+  const tailLamp = loop(CHART, CO.tailLamp);
   const rearOnly: Field = (p) => p[2] + 1.6;
   // tailgate on the tail face: a U between the lamps, down to the bumper
   const tgU = loop(ENDV, [[-0.7, 1.4], [-0.698, 1.1], [-0.69, 1.0], [-0.655, 0.9], [-0.6, 0.81], [-0.5, 0.74], [-0.3, 0.735], [0.3, 0.735], [0.5, 0.74], [0.6, 0.81], [0.655, 0.9], [0.69, 1.0], [0.698, 1.1], [0.7, 1.4]]);
@@ -173,7 +196,7 @@ export function buildPanels(o: { tol?: number; maxLen?: number } = {}): PanelSet
   // ---- canopy
   const doorFz = and(fDoorFront, fB), doorRz = and(not(fB), fRear);
   add('roof', canopy, B.canopy, [not(fDlo), not(screen), not(fTailgateTop)], 'paint', body);
-  add('windscreen', canopy, B.canopy, [screen], 'glass', body, { noHem: true });
+  add('windscreen', canopy, B.canopy, [screen], 'glassScreen', body, { noHem: true });
   add('tailgate_upper', canopy, B.canopy, [fTailgateTop, not(backlight)], 'paint', 'tailgate', { hem: 0.025 });
   add('backlight', canopy, B.canopy, [backlight, fTailgateTop], 'glassTint', 'tailgate', { noHem: true });
   const paneF = and(fDlo, inset(fDoorFront, 0.05), inset(fB, 0.052), (_p: V3, _u: number, v: number) => (v - 0.985) * 1), paneFtop = inset(line(SIDE, L.dloTop, [0, 1.0], false), 0.026);

@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import type { HeroPart, MatKey, NodeKey } from './types';
 import { SPEC, TYRE_R, WHEEL_Y, AXLE_F } from './spec';
+import { pchip } from './surf';
 
 export type V3 = [number, number, number];
 export type P2 = [number, number];
@@ -377,6 +378,19 @@ export interface Opening {
   rb: number;
   /** Half angular width at radius r (zero at ra and rb). */
   hw: (r: number) => number;
+  /** Radii at which the edge must have a vertex (corner fillets). */
+  rows?: number[];
+}
+/** An opening with straight-ish sides of half width W(r) (metres) and ends rounded with fillets rhoA
+ *  (inner) and rhoB (outer); a fillet as large as the half width gives a fully round end, a smaller one
+ *  leaves a flat end that follows the arc. */
+export function slot(th: number, ra: number, rb: number, W: (r: number) => number, rhoA: number, rhoB: number, m = 4): Opening {
+  const rA = Math.min(rhoA, W(ra)), rB = Math.min(rhoB, W(rb));
+  const ins = (d: number, rho: number) => (d >= rho ? 0 : rho - Math.sqrt(Math.max(0, rho * rho - (rho - d) * (rho - d))));
+  const hw = (r: number) => Math.max(0, W(r) - ins(Math.max(0, r - ra), rA) - ins(Math.max(0, rb - r), rB)) / r;
+  const rows = [ra, rb];
+  for (let k = 1; k <= m; k++) { const c = 1 - Math.cos(((k / m) * Math.PI) / 2); rows.push(ra + rA * c, rb - rB * c); }
+  return { th, ra, rb, hw, rows };
 }
 export interface Pierced {
   face: GB;
@@ -387,54 +401,63 @@ export interface Pierced {
   outer: number[];
 }
 /** A dished annulus r1..r2 about the x axis with `n`-fold openings. Between openings the face is a
- *  grid whose columns run from one opening's edge to the next, so every edge is a clean curve. */
-export function pierced(o: { n: number; r1: number; r2: number; rows: number[]; cols: number[]; ops: Opening[]; x: (r: number, th: number, strip: number, c: number) => number; back?: boolean }): Pierced {
+ *  grid whose columns run from one opening's edge to the next, so every edge is a clean curve; an opening
+ *  with a flat (arc) end gets a cap strip beyond that end so the arc has vertices along it. */
+export function pierced(o: { n: number; r1: number; r2: number; rows: number[]; cols: (number | number[])[]; ops: Opening[]; x: (r: number, th: number, strip: number, c: number) => number; back?: boolean; capStep?: number }): Pierced {
   const g = new GB();
   const per = TAU / o.n, K = o.ops.length;
-  const edge = (k: number, r: number, side: number) => {
-    const op = o.ops[k % K], w = r > op.ra && r < op.rb ? Math.max(0, op.hw(r)) : 0;
-    return op.th + (k >= K ? per : 0) + side * w;
-  };
+  const R = o.rows, nr = R.length - 1;
+  const hwAt = (op: Opening, r: number) => Math.max(0, op.hw(clamp(r, op.ra, op.rb)));
+  const edge = (k: number, r: number, side: number) => { const op = o.ops[k % K]; return op.th + (k >= K ? per : 0) + side * hwAt(op, r); };
+  const rowOf = (r: number) => { let best = 0; for (let i = 1; i <= nr; i++) if (Math.abs(R[i] - r) < Math.abs(R[best] - r)) best = i; return best; };
+  const capN = (op: Opening, r: number) => { const H = hwAt(op, r); return H * r < 0.0004 ? 0 : Math.max(1, Math.ceil((2 * H * r) / (o.capStep ?? 0.011))); };
   const loops: V3[][][] = o.ops.map(() => []);
   const inner: number[] = [], outer: number[] = [];
-  const R = o.rows, nr = R.length - 1;
+  const uvOf = (r: number, a: number): P2 => [0.5 + r * Math.cos(a) * 2, 0.5 + r * Math.sin(a) * 2];
   for (let p = 0; p < o.n; p++) {
     const a0 = p * per;
     for (let k = 0; k < K; k++) {
-      const nc = o.cols[k];
-      const th = (i: number, j: number) => lerp(edge(k, R[i], 1), edge(k + 1, R[i], -1), j / nc);
-      g.grid(nr, nc, (i, j) => {
-        const a = th(i, j);
-        return [o.x(R[i], a, k, j / nc), R[i] * Math.cos(a + a0), R[i] * Math.sin(a + a0)];
-      }, { flip: !o.back, uv: (i, j) => [0.5 + (R[i] * Math.cos(th(i, j) + a0)) * 2, 0.5 + R[i] * Math.sin(th(i, j) + a0) * 2] });
-      for (let j = 0; j <= nc; j++) { if (j < nc || (p === o.n - 1 && k === K - 1)) { inner.push(th(0, j) + a0); outer.push(th(nr, j) + a0); } }
-    }
-    for (let k = 0; k < K; k++) {
       const op = o.ops[k];
-      const act: number[] = [];
-      for (let i = 0; i <= nr; i++) if (R[i] >= op.ra - 1e-9 && R[i] <= op.rb + 1e-9) act.push(i);
+      const iA = rowOf(op.ra), iB = rowOf(op.rb), nA = capN(op, op.ra), nB = capN(op, op.rb);
+      const capA = (i: number, j: number) => op.th + lerp(-1, 1, j / nA) * hwAt(op, R[i]);
+      const capB = (i: number, j: number) => op.th + lerp(-1, 1, j / nB) * hwAt(op, R[i]);
+      const P = (i: number, a: number, c: number, strip: number): V3 => [o.x(R[i], a, strip, c), R[i] * Math.cos(a + a0), R[i] * Math.sin(a + a0)];
+      // cap strips beyond the flat ends of the opening
+      if (nA && iA > 0) g.grid(iA, nA, (i, j) => P(i, capA(i, j), 0, k), { flip: !o.back, uv: (i, j) => uvOf(R[i], capA(i, j) + a0) });
+      if (nB && iB < nr) g.grid(nr - iB, nB, (i, j) => P(iB + i, capB(iB + i, j), 0, k), { flip: !o.back, uv: (i, j) => uvOf(R[iB + i], capB(iB + i, j) + a0) });
+      for (let j = 0; j < nA; j++) inner.push(capA(0, j) + a0);
+      for (let j = 0; j < nB; j++) outer.push(capB(nr, j) + a0);
+      // the strip from this opening to the next
+      const ck = o.cols[k];
+      const cf = typeof ck === 'number' ? Array.from({ length: ck + 1 }, (_, j) => j / ck) : ck;
+      const nc = cf.length - 1;
+      const th = (i: number, j: number) => lerp(edge(k, R[i], 1), edge(k + 1, R[i], -1), cf[j]);
+      g.grid(nr, nc, (i, j) => P(i, th(i, j), cf[j], k), { flip: !o.back, uv: (i, j) => uvOf(R[i], th(i, j) + a0) });
+      for (let j = 0; j < nc; j++) { inner.push(th(0, j) + a0); outer.push(th(nr, j) + a0); }
+      // the opening's edge loop: up the left side, across the outer end, down the right, back across the inner end
       const loop: V3[] = [];
-      const pt = (i: number, side: number): V3 => {
-        const w = R[i] > op.ra && R[i] < op.rb ? Math.max(0, op.hw(R[i])) : 0, a = op.th + side * w;
-        // strip index/column of this edge: the left edge of opening k is the last column of strip k-1
-        const x = side < 0 ? o.x(R[i], a, (k - 1 + K) % K, 1) : o.x(R[i], a, k, 0);
-        return [x, R[i] * Math.cos(a + a0), R[i] * Math.sin(a + a0)];
-      };
-      for (let q = 0; q < act.length; q++) loop.push(pt(act[q], -1));
-      for (let q = act.length - 2; q >= 1; q--) loop.push(pt(act[q], 1));
+      for (let i = iA; i <= iB; i++) loop.push(P(i, edge(k, R[i], -1), 1, (k - 1 + K) % K));
+      for (let j = 1; j < nB; j++) loop.push(P(iB, capB(iB, j), 0, k));
+      for (let i = nB ? iB : iB - 1; i >= (nA ? iA : iA + 1); i--) loop.push(P(i, edge(k, R[i], 1), 0, k));
+      for (let j = nA - 1; j >= 1; j--) loop.push(P(iA, capA(iA, j), 0, k));
       loops[k].push(loop);
     }
   }
+  inner.push(inner[0] + TAU);
+  outer.push(outer[0] + TAU);
   return { face: g, loops, inner, outer };
 }
 /** Rows for a pierced disc: even steps plus cosine-spaced rows over each opening so its ends are round. */
 export function piercedRows(r1: number, r2: number, n: number, ops: Opening[], per: number): number[] {
   const rows: number[] = [];
   for (let k = 0; k <= n; k++) rows.push(lerp(r1, r2, k / n));
-  for (const op of ops) for (let k = 0; k <= per; k++) rows.push(lerp(op.ra, op.rb, 0.5 - 0.5 * Math.cos((k / per) * Math.PI)));
+  for (const op of ops) {
+    if (op.rows) for (const r of op.rows) rows.push(r);
+    else for (let k = 0; k <= per; k++) rows.push(lerp(op.ra, op.rb, 0.5 - 0.5 * Math.cos((k / per) * Math.PI)));
+  }
   rows.sort((a, b) => a - b);
   const out: number[] = [];
-  for (const r of rows) if (!out.length || r - out[out.length - 1] > 0.0012) out.push(r);
+  for (const r of rows) if (!out.length || r - out[out.length - 1] > 0.00035) out.push(r);
   // keep the exact ends of every opening
   for (const op of ops) for (const e of [op.ra, op.rb]) { let best = 0; for (let k = 1; k < out.length; k++) if (Math.abs(out[k] - e) < Math.abs(out[best] - e)) best = k; out[best] = e; }
   out[0] = r1; out[out.length - 1] = r2;
@@ -442,7 +465,7 @@ export function piercedRows(r1: number, r2: number, n: number, ops: Opening[], p
 }
 /** Walls down from an edge loop lying roughly in a plane of constant x: each step is [depth along -x,
  *  inset toward the middle of the opening]. Returns the last ring. `floor` closes it. */
-export function sink(g: GB, loop: V3[], steps: P2[], o: { floor?: boolean; dir?: number; from?: P2 } = {}): V3[] {
+export function sink(g: GB, loop: V3[], steps: P2[], o: { floor?: boolean; dir?: number; from?: P2; cols?: V3[] } = {}): V3[] {
   const n = loop.length, dir = o.dir ?? -1;
   let cy = 0, cz = 0;
   for (const q of loop) { cy += q[1] / n; cz += q[2] / n; }
@@ -459,7 +482,7 @@ export function sink(g: GB, loop: V3[], steps: P2[], o: { floor?: boolean; dir?:
   const ring = (s: number): V3[] => loop.map((q, k) => [q[0] + dir * all[s][0], q[1] + nrm[k][0] * all[s][1], q[2] + nrm[k][1] * all[s][1]] as V3);
   const base = g.nv;
   const rings = all.map((_, s) => ring(s));
-  for (const r of rings) for (const q of r) g.v(q[0], q[1], q[2], 0.5 + q[1] * 2, 0.5 + q[2] * 2);
+  rings.forEach((r, s) => { if (o.cols) g.cur = o.cols[Math.min(s, o.cols.length - 1)]; for (const q of r) g.v(q[0], q[1], q[2], 0.5 + q[1] * 2, 0.5 + q[2] * 2); });
   const first = g.nt;
   for (let s = 0; s + 1 < rings.length; s++) for (let k = 0; k < n; k++) {
     const k2 = (k + 1) % n;
@@ -564,10 +587,10 @@ function tyreMaterial(centre?: V3): THREE.Material {
     sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `
       {
         float tDeep = smoothstep(0.0, 0.3, vColor.r);
-        vec3 tCol = mix(mix(vec3(0.0185), vec3(0.0062), vColor.g), vec3(0.0012), tDeep);
+        vec3 tCol = mix(mix(vec3(0.034, 0.033, 0.032), vec3(0.017), vColor.g), vec3(0.0025), tDeep);
         diffuseColor.rgb = tCol;
       }`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor = mix(mix(0.9, 0.7, vColor.g), 1.0, smoothstep(0.0, 0.3, vColor.r));`)
+      roughnessFactor = mix(mix(0.92, 0.66, vColor.g), 1.0, smoothstep(0.0, 0.3, vColor.r));`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
       { float tOcc = 1.0 - 0.92 * smoothstep(0.0, 0.3, vColor.r); reflectedLight.indirectDiffuse *= tOcc; reflectedLight.indirectSpecular *= tOcc; reflectedLight.directSpecular *= tOcc; }`);
   };
@@ -704,7 +727,7 @@ function buildTread(g: GB, pitches: number, rich: boolean) {
   g.col(C_GROOVE[0], C_GROOVE[1], C_GROOVE[2]);
   for (const gc of [-0.047, -0.015, 0.015, 0.047]) {
     const prof: P2[] = [-0.0046, 0, 0.0046].map((ds) => { const q = carcass.atS(gc + ds); return [q.x - q.nx * GROOVE_D, q.r - q.nr * GROOVE_D] as P2; });
-    g.add(lathe(prof, 120).paint(C_GROOVE[0], C_GROOVE[1], C_GROOVE[2]));
+    g.add(lathe([prof[0], prof[2]], 104).paint(C_GROOVE[0], C_GROOVE[1], C_GROOVE[2]));
     for (let k = 0; k < 6; k++) {
       const a = (k / 6) * TAU + gc * 9, da = 0.004 / R0;
       const bar = new GB().col(0.8, 0, 0);
@@ -805,7 +828,7 @@ function roundStroke(s: number[][]): number[][] {
   for (let k = closed ? 0 : 1; k < s.length - 1; k++) {
     const a = s[(k - 1 + s.length - (closed && k === 0 ? 1 : 0)) % s.length], b = s[k], c = s[k + 1];
     const la = Math.hypot(b[0] - a[0], b[1] - a[1]), lc = Math.hypot(c[0] - b[0], c[1] - b[1]);
-    const ca = Math.min(0.32, la * 0.3) / (la || 1), cc = Math.min(0.32, lc * 0.3) / (lc || 1);
+    const ca = Math.min(0.36, la * 0.27) / (la || 1), cc = Math.min(0.36, lc * 0.27) / (lc || 1);
     out.push([lerp(b[0], a[0], ca), lerp(b[1], a[1], ca)], [lerp(b[0], c[0], cc), lerp(b[1], c[1], cc)]);
   }
   if (closed) out.push(out[0]); else out.push(s[s.length - 1]);
@@ -828,19 +851,19 @@ function sidewallText(g: GB, text: string, o: { rc: number; h: number; a0: numbe
   for (const ch of text) {
     const gl = GLYPH[ch] ?? GLYPH[' '];
     for (const raw of gl.s) {
-      const st = roundStroke(raw);
+      const st = o.h < 0.004 ? raw : o.h > 0.01 ? roundStroke(roundStroke(raw)) : roundStroke(raw);
       // to metres, then split long runs so the ribbon follows the curve of the sidewall
       const pts: P2[] = [];
       for (let q = 0; q < st.length; q++) {
         const p: P2 = [u0 + st[q][0] * kx, st[q][1] * k];
         if (q) {
-          const a = pts[pts.length - 1], n = Math.max(1, Math.ceil(Math.hypot(p[0] - a[0], p[1] - a[1]) / 0.006));
+          const a = pts[pts.length - 1], n = Math.max(1, Math.ceil(Math.hypot(p[0] - a[0], p[1] - a[1]) / 0.009));
           for (let e = 1; e < n; e++) pts.push([lerp(a[0], p[0], e / n), lerp(a[1], p[1], e / n)]);
         }
         pts.push(p);
       }
       const n = pts.length;
-      const sec: P2[] = o.ridge ? [[-wHalf, -0.00008], [0, o.lift], [wHalf, -0.00008]] : [[-wHalf - 0.00018, -0.0001], [-wHalf + 0.00012, o.lift], [wHalf - 0.00012, o.lift], [wHalf + 0.00018, -0.0001]];
+      const sec: P2[] = o.ridge ? [[-wHalf, -0.00008], [0, o.lift], [wHalf, -0.00008]] : [[-wHalf - 0.00018, -0.00016], [-wHalf + 0.00012, o.lift], [wHalf - 0.00012, o.lift], [wHalf + 0.00018, -0.00016]];
       const rows: number[][] = [];
       for (let q = 0; q < n; q++) {
         const a = pts[Math.max(0, q - 1)], b = pts[Math.min(n - 1, q + 1)], c = pts[q];
@@ -872,24 +895,24 @@ function buildTyre(parts: Parts, o: { lod: Lod; left: boolean; mat: THREE.Materi
   if (o.lod === 0) {
     buildTread(g, 52, true);
     const prof = sidewallProfile(true);
-    g.add(lathe(prof, 128).paint(C_SIDE[0], C_SIDE[1], C_SIDE[2]));
-    g.add(lathe(sidewallProfile(false), 96).paint(C_SIDE[0], C_SIDE[1], C_SIDE[2]).mirrorX());
+    g.add(lathe(prof, 112).paint(C_SIDE[0], C_SIDE[1], C_SIDE[2]));
+    g.add(lathe(sidewallProfile(false), 72).paint(C_SIDE[0], C_SIDE[1], C_SIDE[2]).mirrorX());
     const t = new GB().col(C_LETTER[0], C_LETTER[1], C_LETTER[2]);
     const dir = o.left ? 1 : -1;
     for (const a0 of [0, Math.PI]) {
-      sidewallText(t, 'MERLION', { rc: 0.262, h: 0.0215, a0: a0 + dir * 0.36, dir, lift: 0.0007, weight: 0.17, sx: 1.15 });
-      sidewallText(t, 'TOURER T2', { rc: 0.2595, h: 0.0135, a0: a0 - dir * 0.42, dir, lift: 0.0006, weight: 0.12, sx: 1.1 });
-      sidewallText(t, '195/65R15 91H', { rc: 0.259, h: 0.0125, a0: a0 + Math.PI / 2 + dir * 0.1, dir, lift: 0.0006, weight: 0.14 });
+      sidewallText(t, 'MERLION', { rc: 0.2625, h: 0.021, a0: a0 + dir * 0.36, dir, lift: 0.0008, weight: 0.2, sx: 1.18 });
+      sidewallText(t, 'TOURER T2', { rc: 0.2595, h: 0.0135, a0: a0 - dir * 0.42, dir, lift: 0.0007, weight: 0.16, sx: 1.1 });
+      sidewallText(t, '195/65R15 91H', { rc: 0.259, h: 0.0125, a0: a0 + Math.PI / 2 + dir * 0.1, dir, lift: 0.0007, weight: 0.17 });
     }
-    sidewallText(t, 'OUTSIDE', { rc: 0.2745, h: 0.0062, a0: Math.PI / 2 - dir * 0.52, dir, lift: 0.0004, weight: 0.15 });
-    sidewallText(t, 'OUTSIDE', { rc: 0.2745, h: 0.0062, a0: -Math.PI / 2 - dir * 0.52, dir, lift: 0.0004, weight: 0.15 });
-    sidewallText(t, 'TUBELESS', { rc: 0.243, h: 0.0056, a0: Math.PI / 2 - dir * 0.5, dir, lift: 0.0004, weight: 0.15 });
-    sidewallText(t, 'STEEL BELTED RADIAL', { rc: 0.243, h: 0.0056, a0: -Math.PI / 2 - dir * 0.5, dir, lift: 0.0004, weight: 0.15 });
-    const small = { rc: 0.2385, h: 0.0036, dir, lift: 0.0003, weight: 0.22, ridge: true };
-    sidewallText(t, 'MAX LOAD 615 KG (1356 LBS)   MAX PRESS 350 KPA (51 PSI)', { ...small, a0: dir * 0.36 });
-    sidewallText(t, 'TREAD: 1 POLYESTER + 2 STEEL + 1 NYLON   SIDEWALL: 1 POLYESTER', { ...small, a0: Math.PI + dir * 0.36 });
-    sidewallText(t, 'TREADWEAR 420   TRACTION A   TEMPERATURE A', { ...small, rc: 0.2775, a0: -dir * 0.42 });
-    sidewallText(t, 'M+S    MT 7K4 TLR 2823', { ...small, rc: 0.2775, a0: Math.PI - dir * 0.42 });
+    const mid = { h: 0.0058, dir, lift: 0.00045, weight: 0.2, ridge: true };
+    sidewallText(t, 'OUTSIDE', { ...mid, rc: 0.2745, a0: Math.PI / 2 - dir * 0.52 });
+    sidewallText(t, 'OUTSIDE', { ...mid, rc: 0.2745, a0: -Math.PI / 2 - dir * 0.52 });
+    sidewallText(t, 'TUBELESS', { ...mid, rc: 0.243, a0: Math.PI / 2 - dir * 0.5 });
+    sidewallText(t, 'STEEL BELTED RADIAL', { ...mid, rc: 0.243, a0: -Math.PI / 2 - dir * 0.5 });
+    const small = { rc: 0.2372, h: 0.0034, dir, lift: 0.0003, weight: 0.24, ridge: true };
+    sidewallText(t, 'MAX LOAD 615 KG (1356 LBS)  MAX PRESS 350 KPA (51 PSI)', { ...small, a0: dir * 0.36 });
+    sidewallText(t, 'TREADWEAR 420  TRACTION A  TEMPERATURE A', { ...small, rc: 0.2372, a0: Math.PI + dir * 0.36 });
+    sidewallText(t, 'M+S   MT 7K4 TLR 2823', { ...small, rc: 0.2775, a0: Math.PI - dir * 0.42 });
     g.add(t);
   } else if (o.lod === 1) {
     // grooves in the profile, nothing across them
@@ -915,3 +938,345 @@ function buildTyre(parts: Parts, o: { lod: Lod; left: boolean; mat: THREE.Materi
     g.add(lathe(prof, o.lod === 2 ? 20 : 10).paint(C_SIDE[0], C_SIDE[1], C_SIDE[2]));
   }
 }
+
+// ---------------------------------------------------------------- alloy wheel
+
+const env2 = (t: number, pIn: number, pOut: number) => { const u = 2 * clamp(t) - 1, p = u < 0 ? pIn : pOut; return Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), p)), 1 / p); };
+const PAD_X = 0.068; // outer face of the hub pad
+const SPOKE_T = 0.02; // depth of a spoke
+const dish = (r: number) => 0.0665 + 0.025 * Math.pow(clamp((r - 0.0725) / 0.1135), 1.5);
+const DUST: V3 = [0.36, 0.34, 0.32];
+const shade = (k: number): V3 => [k, k, k];
+/** Outboard rim lip from the face ring round to the tyre, [x, r]. */
+const LIP: P2[] = [[0.0923, 0.1845], [0.0928, 0.193], [0.0936, 0.199], [0.0936, 0.2035], [0.0925, 0.2066], [0.09, 0.2083], [0.087, 0.2083], [0.084, 0.206], [0.0826, 0.201], [0.0826, 0.194]];
+
+function alloyOpenings(fine: boolean): Opening[] {
+  const per = TAU / 5;
+  const gapHalf = (r: number) => lerp(0.0026, 0.0125, sstep(0.085, 0.171, r));
+  const spokeW = (r: number) => lerp(0.0215, 0.0135, clamp((r - 0.075) / 0.1));
+  return [
+    slot(0, 0.0755, 0.1735, (r) => r * (per / 2) - gapHalf(r) - spokeW(r), 0.017, 0.009, fine ? 4 : 2),
+    slot(per / 2, 0.089, 0.171, gapHalf, 0.004, 0.0055, fine ? 3 : 1),
+  ];
+}
+/** Section across a spoke: a flat face with a soft bevel either side. */
+const SPOKE_C = [0, 0.11, 0.5, 0.89, 1];
+const spokeX = (c: number) => -0.0017 * (1 - sstep(0, 0.11, Math.min(c, 1 - c))) + 0.0003 * Math.sin(Math.PI * c);
+
+function buildAlloy(parts: Parts, o: { lod: Lod; cover: boolean; rash: boolean }) {
+  const g = parts.on(alloyMat(), { color: true, crease: 46 });
+  const fine = o.lod === 0;
+  const seg = fine ? 96 : o.lod === 1 ? 32 : 16;
+  const ops = alloyOpenings(fine && !o.cover);
+  const full = fine && !o.cover; // under the cover the alloy is only glimpsed: lighter mesh
+  // rim lip (outboard) and the inside of the barrel round to the inboard lip
+  g.col(1, 1, 1);
+  g.add(lathe(fine ? LIP : [LIP[0], LIP[2], LIP[3], LIP[5], LIP[8]], seg, { flip: true }));
+  const barrel: P2[] = [[dish(0.186) - SPOKE_T, 0.186], [0.069, 0.1785], [0.058, 0.171], [0.03, 0.169], [0.018, 0.17], [0.008, 0.1775], [-0.06, 0.1795], [-0.072, 0.1805], [-0.08, 0.183], [-0.088, 0.187],
+    [-0.0925, 0.192], [-0.0936, 0.198], [-0.0936, 0.2035], [-0.0925, 0.2066], [-0.09, 0.2083], [-0.087, 0.2083], [-0.084, 0.206], [-0.0826, 0.201], [-0.0826, 0.194]];
+  g.add(lathe(fine ? barrel : [barrel[0], barrel[2], barrel[4], barrel[5], barrel[8], barrel[11], barrel[12], barrel[14], barrel[17]], seg).paint(DUST[0], DUST[1], DUST[2]));
+  if (o.lod >= 2) return;
+  if (o.cover && o.lod === 1) {
+    // only a dark backing shows through the cover at this distance
+    g.add(lathe([[0.075, 0], [0.075, 0.186]], 20, { flip: true }).paint(0.25, 0.25, 0.25));
+    return;
+  }
+  // spoked face
+  const rows = piercedRows(0.0725, 0.186, full ? 8 : 3, ops, 4);
+  const cols = full ? [SPOKE_C, SPOKE_C] : [1, 1];
+  const crown = (r: number, c: number) => spokeX(c) * sstep(0.074, 0.09, r) * (1 - sstep(0.168, 0.183, r));
+  g.col(1, 1, 1);
+  const face = pierced({ n: 5, r1: 0.0725, r2: 0.186, rows, cols, ops, x: (r, _t, _k, c) => dish(r) + (full ? crown(r, c) : 0) });
+  g.add(face.face);
+  for (const set of face.loops) for (const loop of set) {
+    if (full) sink(g, loop, [[0.0011, 0.0011], [0.008, 0.0024], [0.017, 0.003], [SPOKE_T, 0]], { cols: [shade(1), shade(0.96), shade(0.8), shade(0.62), DUST] });
+    else sink(g, loop, [[SPOKE_T, 0.002]], { cols: [shade(1), shade(0.6)] });
+  }
+  if (full) {
+    g.col(DUST[0] * 0.8, DUST[1] * 0.8, DUST[2] * 0.8);
+    g.add(pierced({ n: 5, r1: 0.0725, r2: 0.186, rows, cols: [1, 1], ops, x: (r) => dish(r) - SPOKE_T, back: true }).face);
+    g.add(lathe([[dish(0.0725) - SPOKE_T, 0.0728], [HUB_X, 0.071]], 30));
+  }
+  // hub pad with five nut wells, centre bore and cap
+  const hole: Opening = { th: 0, ra: 0.035, rb: 0.065, hw: (r) => Math.acos(clamp((r * r + 0.05 * 0.05 - 0.015 * 0.015) / (2 * r * 0.05), -1, 1)) };
+  g.col(1, 1, 1);
+  const pad = pierced({ n: 5, r1: 0.03, r2: 0.0728, rows: piercedRows(0.03, 0.0728, 2, [hole], full ? 12 : 5), cols: [full ? 6 : 2], ops: [hole], x: () => PAD_X });
+  g.add(pad.face);
+  for (const loop of pad.loops[0]) sink(g, loop, full ? [[0.0009, 0.0009], [0.0195, 0.0016], [0.02, 0.0045]] : [[0.02, 0.002]], { floor: true, cols: [shade(1), shade(0.95), shade(0.5), shade(0.42)] });
+  g.col(1, 1, 1);
+  g.add(lathe([[PAD_X - 0.0006, 0.0705], [PAD_X + 0.0003, 0.0716], [PAD_X + 0.0003, 0.0728], [dish(0.074), 0.0742], [dish(0.075) - 0.0005, 0.0752]], fine ? 60 : 30, { flip: true }));
+  g.add(lathe([[PAD_X - 0.0004, 0.0312], [PAD_X + 0.0003, 0.0304], [PAD_X - 0.0006, 0.0291], [PAD_X - 0.011, 0.0284]], fine ? 40 : 20));
+  const cap = parts.on(coverDarkMat(), { color: true });
+  cap.col(1, 1, 1);
+  cap.add(lathe([[PAD_X - 0.011, 0.0286], [PAD_X - 0.0092, 0.0272], [PAD_X - 0.0084, 0.024], [PAD_X - 0.008, 0.012], [PAD_X - 0.0079, 0]], fine ? 40 : 16));
+  if (fine) {
+    // plain oval blank where the maker's emblem would be
+    const oval = lathe([[0, 0.0105], [0.0006, 0.0101], [0.0009, 0.0085], [0.001, 0]], 36);
+    parts.on('chrome').add(oval, new THREE.Matrix4().makeScale(1, 0.72, 1.12).setPosition(PAD_X - 0.008, 0, 0));
+  }
+  // nuts: flanged, closed-end, 21 mm across the flats
+  const nuts = parts.on('chrome');
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * TAU;
+    const m = new THREE.Matrix4().makeRotationX(a + k * 0.37).setPosition(PAD_X - 0.02, 0.05 * Math.cos(a), 0.05 * Math.sin(a));
+    if (full) {
+      nuts.add(lathe([[0, 0.006], [0, 0.0128], [0.0018, 0.0128], [0.0026, 0.0122]], 20), m);
+      nuts.add(lathe([[0.0026, 0.0121], [0.0148, 0.0121], [0.0163, 0.0102]], 6), m);
+      nuts.add(lathe([[0.0163, 0.0102], [0.0188, 0.0092], [0.021, 0.0068], [0.0222, 0.0035], [0.0226, 0]], 14), m);
+    } else nuts.add(lathe([[0, 0.0121], [0.016, 0.0121], [0.0215, 0.004], [0.0222, 0]], 6), m);
+  }
+  if (!fine) return;
+  // snap-in valve through the outer end of one window
+  {
+    const m = along([0.0745, 0.1772, 0], [0.0745 + 0.92, 0.1772 - 0.39, 0]);
+    parts.on('rubber').add(lathe([[0, 0.0078], [0.004, 0.0074], [0.0075, 0.0052], [0.016, 0.0044], [0.0185, 0.004]], 12), m);
+    parts.on('zinc').add(lathe([[0.0185, 0.0036], [0.0215, 0.0036]], 10), m);
+    parts.on('blackSatin').add(lathe([[0.021, 0.0046], [0.0285, 0.0044], [0.0296, 0.0036], [0.0298, 0]], 8), m);
+  }
+  // balance weights: a clip-on at the lip (bare wheel only) and a stick-on strip inside the barrel
+  const zn = parts.on('zinc');
+  if (!o.cover) zn.add(lathe([[0.0918, 0.1955], [0.0952, 0.1965], [0.0956, 0.205], [0.094, 0.2092], [0.0905, 0.2098], [0.0885, 0.2088], [0.0918, 0.2075], [0.0918, 0.1955]], 6, { a0: 0.42, a1: 0.56, caps: true }));
+  for (let k = 0; k < 5; k++) {
+    const a = 2.1 + k * 0.1;
+    zn.add(rbox(0.019, 0.0042, 0.0155, 0.0012), frame([1, 0, 0], [0, Math.cos(a), Math.sin(a)], [0, -Math.sin(a), Math.cos(a)], [-0.03, 0.1774 * Math.cos(a), 0.1774 * Math.sin(a)]));
+  }
+  if (o.rash && !o.cover) kerbRash(parts.on(rashMat(), { crease: 20 }), [LIP[2], LIP[3], LIP[4], LIP[5]], 4.6);
+}
+/** Kerb rash: ragged scuffed patches lying a hair proud of a lip profile, over an arc of 60 degrees. */
+function kerbRash(g: GB, prof: P2[], a0: number) {
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const n = prof.length - 1;
+  for (let k = 0; k < 9; k++) {
+    const s = a0 + rnd() * 0.95, len = 0.03 + rnd() * 0.16, i0 = Math.floor(rnd() * (n - 0.5)), i1 = Math.min(n, i0 + 1 + Math.floor(rnd() * 2));
+    const sub = prof.slice(i0, i1 + 1);
+    const segs = Math.max(3, Math.round(len / 0.02));
+    g.grid(sub.length - 1, segs, (i, j) => {
+      const a = s + (j / segs) * len;
+      const taper = j === 0 || j === segs ? 0.4 : 1;
+      const jx = (rnd() - 0.5) * 0.0005, x = sub[i][0] + 0.0002 * taper + jx, r = sub[i][1] + 0.00022 * taper + (rnd() - 0.5) * 0.0004 + (i === 0 ? (rnd() - 0.3) * 0.0016 : 0);
+      return [x, r * Math.cos(a), r * Math.sin(a)];
+    }, { flip: true });
+  }
+}
+
+// ---------------------------------------------------------------- clip-on wheel cover
+
+const coverDish = pchip([[0, 0.0958], [0.04, 0.0938], [0.07, 0.0966], [0.11, 0.0986], [0.15, 0.0991], [0.18, 0.0979], [0.1935, 0.0964], [0.21, 0.094]]);
+function buildCover(parts: Parts, o: { lod: Lod; rash: boolean }) {
+  const g = parts.on(coverMat(), { color: true, crease: 46 });
+  const dark = parts.on(coverDarkMat(), { color: true, crease: 46 });
+  const fine = o.lod === 0;
+  const per = TAU / 5;
+  const pocketHalf = (r: number) => lerp(0.0045, 0.0125, sstep(0.08, 0.18, r));
+  const spokeW = (r: number) => lerp(0.025, 0.0185, clamp((r - 0.09) / 0.09));
+  const ops: Opening[] = [
+    slot(0, 0.09, 0.1765, (r) => r * (per / 2) - pocketHalf(r) - spokeW(r), 0.013, 0.0095, fine ? 4 : 2),
+    slot(per / 2, 0.078, 0.181, pocketHalf, 0.006, 0.0055, fine ? 3 : 1),
+  ];
+  const r1 = 0.0405, r2 = 0.1935;
+  if (o.lod >= 2) {
+    // a few polygons: face with the five windows, and a dark disc behind
+    const rows = [r1, 0.09, 0.125, 0.16, 0.1765, 0.2];
+    g.col(1, 1, 1);
+    g.add(pierced({ n: 5, r1, r2: 0.2, rows, cols: [1, 1], ops: [{ ...ops[0], rows: undefined }, { ...ops[1], hw: () => 0, rows: undefined }], x: (r) => coverDish(r) }).face);
+    g.add(lathe([[0.0958, 0], [0.094, r1]], 10, { flip: true }));
+    dark.col(0.5, 0.5, 0.5);
+    dark.add(lathe([[0.08, 0], [0.08, 0.186]], 10, { flip: true }));
+    return;
+  }
+  const rows = piercedRows(r1, r2, fine ? 8 : 3, ops, 4);
+  const crown = (r: number, c: number) => (spokeX(c) + 0.0009 * Math.sin(Math.PI * c)) * sstep(0.08, 0.1, r) * (1 - sstep(0.168, 0.187, r));
+  g.col(1, 1, 1);
+  const face = pierced({ n: 5, r1, r2, rows, cols: fine ? [SPOKE_C, SPOKE_C] : [1, 1], ops, x: (r, _t, _k, c) => coverDish(r) + (fine ? crown(r, c) : 0) });
+  g.add(face.face);
+  for (const loop of face.loops[0]) {
+    if (fine) sink(g, loop, [[0.001, 0.001], [0.004, 0.0018], [0.013, 0.0026]], { cols: [shade(1), shade(0.97), shade(0.8), shade(0.5)] });
+    else sink(g, loop, [[0.012, 0.002]], { cols: [shade(1), shade(0.55)] });
+  }
+  for (const loop of face.loops[1]) {
+    const ring = fine ? sink(g, loop, [[0.0009, 0.0009]], { cols: [shade(1), shade(0.95)] }) : loop;
+    sink(dark, ring, fine ? [[0.0042, 0.0012], [0.0046, 0.002]] : [[0.004, 0.001]], { floor: true, cols: [shade(1), shade(0.85), shade(0.8)] });
+  }
+  // rolled edge onto the rim, centre boss and cap
+  g.col(1, 1, 1);
+  g.add(lathe([[coverDish(0.1925) + 0.0005, 0.1925], [0.0964, 0.196], [0.0958, 0.1988], [0.0946, 0.2003], [0.0936, 0.2006]], fine ? 96 : 32, { flip: true }));
+  g.add(lathe([[coverDish(0.0415) + 0.0004, 0.0415], [0.0936, 0.0392], [0.0922, 0.0372], [0.092, 0.0345]], fine ? 48 : 20));
+  g.add(lathe([[0.092, 0.0345], [0.0938, 0.0333], [0.0952, 0.029], [0.0958, 0.016], [0.096, 0]], fine ? 48 : 20));
+  if (!fine) return;
+  const oval = lathe([[0, 0.0135], [0.0006, 0.0131], [0.001, 0.011], [0.0011, 0]], 40);
+  parts.on('chrome').add(oval, new THREE.Matrix4().makeScale(1, 0.7, 1.12).setPosition(0.0956, 0, 0));
+  // retaining tabs behind the rim of the cover (glimpsed through the windows)
+  for (let k = 0; k < 10; k++) {
+    const a = (k + 0.5) * (TAU / 10) + 0.1;
+    dark.col(0.6, 0.6, 0.6);
+    dark.add(rbox(0.012, 0.004, 0.014, 0.001), frame([1, 0, 0], [0, Math.cos(a), Math.sin(a)], [0, -Math.sin(a), Math.cos(a)], [0.087, 0.1835 * Math.cos(a), 0.1835 * Math.sin(a)]));
+  }
+  if (o.rash) kerbRash(parts.on('blackGrain', { crease: 20 }), [[0.0964, 0.196], [0.0958, 0.1988], [0.0946, 0.2003]], 4.6);
+}
+
+// ---------------------------------------------------------------- brakes and hub
+
+function buildBrake(parts: Parts, o: { lod: Lod; front: boolean; wheel: NodeKey; hub: NodeKey }) {
+  const fine = o.lod === 0;
+  const d = o.front ? SPEC.discFront : SPEC.discRear;
+  const R = d.d / 2, x1 = 0.018, x0 = x1 - d.t;
+  const seg = fine ? 72 : 24;
+  const W = { node: o.wheel }, H = { node: o.hub };
+  // --- disc (spins)
+  const face = parts.on(discMat(), { ...W, color: true });
+  const iron = parts.on('castIron', W);
+  const swept = (x: number, out: boolean): GB => {
+    const rs = fine ? [0.079, 0.0845, 0.0855, 0.096, 0.107, 0.118, R - 0.0026, R - 0.0018, R - 0.0006] : [0.079, 0.086, R - 0.002, R - 0.0006];
+    const prof: P2[] = rs.map((r) => [x, r] as P2);
+    const gb = lathe(out ? prof.slice().reverse() : prof, seg);
+    // lightly banded: each ring of the swept face reflects a little differently; the unswept margins are rusty
+    const band = [0.93, 1, 0.9, 0.98, 0.94, 1, 0.92];
+    for (let v = 0; v < gb.nv; v++) {
+      const r = Math.hypot(gb.p[v * 3 + 1], gb.p[v * 3 + 2]);
+      const rust = r < 0.085 || r > R - 0.0022;
+      const k = band[Math.round((r - 0.08) / 0.0105) % band.length] ?? 1;
+      gb.c[v * 3] = rust ? 0.34 : 0.56 * k; gb.c[v * 3 + 1] = rust ? 0.25 : 0.57 * k; gb.c[v * 3 + 2] = rust ? 0.2 : 0.585 * k;
+    }
+    return gb;
+  };
+  face.add(swept(x1, true)).add(swept(x0, false));
+  // hat
+  iron.add(lathe([[x1, 0.0792], [x1 + 0.0025, 0.0745], [HUB_X - 0.002, 0.0722], [HUB_X, 0.0705], [HUB_X, 0.033]], seg));
+  iron.add(lathe([[x0, 0.0792], [x0, 0.066]], seg, { flip: true }));
+  if (o.front) {
+    const pt = 0.0085;
+    iron.add(lathe([[x1 - pt, R], [x1 - 0.0006, R], [x1, R - 0.0006]], seg));
+    iron.add(lathe([[x0, R - 0.0006], [x0 + 0.0006, R], [x0 + pt, R]], seg));
+    if (fine) {
+      iron.add(lathe([[x1 - pt, 0.083], [x1 - pt, R]], seg));
+      iron.add(lathe([[x0 + pt, R], [x0 + pt, 0.083]], seg));
+      iron.add(lathe([[x0 + pt, 0.083], [x1 - pt, 0.083]], 36));
+      for (let k = 0; k < 36; k++) {
+        const a = (k / 36) * TAU;
+        iron.add(boxAt(x0 + pt, x1 - pt, 0.0835, R - 0.0008, -0.0016, 0.0016, 0), new THREE.Matrix4().makeRotationX(a));
+      }
+    } else iron.add(lathe([[x0 + pt, R - 0.004], [x1 - pt, R - 0.004]], seg));
+  } else iron.add(lathe([[x0, R - 0.0006], [x0 + 0.0006, R], [x1 - 0.0006, R], [x1, R - 0.0006]], seg));
+  // --- hub carrier stub and dust shield (do not spin)
+  const al = o.front ? 90 * DEG : -98 * DEG; // caliper ahead of the axle at the front, behind it at the rear
+  const hubIron = parts.on('castIron', H);
+  hubIron.add(cyl(x0 - 0.064, x0 - 0.011, 0.047, fine ? 28 : 12, 0.004));
+  if (o.lod <= 1) {
+    const xs = x0 - 0.011;
+    const sheet: P2[] = [[xs, 0.05], [xs, 0.098], [xs + 0.003, 0.104], [xs + 0.003, R + 0.002], [xs + 0.0085, R + 0.0075], [xs + 0.0155, R + 0.0085]];
+    const back = sheet.map((q) => [q[0] - 0.0012, q[1] + 0.0006] as P2).reverse();
+    parts.on('steelDark', H).add(lathe([...sheet, ...back, sheet[0]], fine ? 56 : 18, { a0: al + 42 * DEG, a1: al + 318 * DEG, caps: fine }));
+  }
+  // --- caliper
+  const s = o.front ? 1 : 0.84;
+  const arc = (x0a: number, x1a: number, r0: number, r1: number, b0: number, b1: number, bev = 0.002) => lathe(rectProf(x0a, x1a, r0, r1, bev), fine ? Math.max(2, Math.round(Math.abs(b1 - b0) / 5)) : 1, { a0: al + b0 * DEG, a1: al + b1 * DEG, caps: true });
+  const body = parts.on('caliper', H), bracket = hubIron, steel = parts.on('steelDark', H), lining = parts.on('blackGrain', H);
+  const M = frame([1, 0, 0], [0, Math.cos(al), Math.sin(al)], [0, -Math.sin(al), Math.cos(al)]);
+  if (!fine) {
+    body.add(arc(x0 - 0.05, x1 + 0.026, R - 0.04 * s, R + 0.024, -22 * s, 22 * s, 0.004));
+    return;
+  }
+  const up = -Math.sign(Math.sin(al)); // which tangential end of the caliper is uppermost
+  // pads
+  lining.add(arc(x1 + 0.0004, x1 + 0.009, R - 0.042 * s, R - 0.001, -20 * s, 20 * s, 0.0008));
+  lining.add(arc(x0 - 0.009, x0 - 0.0004, R - 0.042 * s, R - 0.001, -20 * s, 20 * s, 0.0008));
+  steel.add(arc(x1 + 0.009, x1 + 0.014, R - 0.044 * s, R + 0.002, -21 * s, 21 * s, 0.0008));
+  steel.add(arc(x0 - 0.014, x0 - 0.009, R - 0.044 * s, R + 0.002, -21 * s, 21 * s, 0.0008));
+  // floating body: two bridges over the disc with a window between, outer fingers, the cylinder inboard
+  for (const q of [-1, 1]) {
+    body.add(arc(x0 - 0.03, x1 + 0.027, R + 0.006, R + 0.0245, q * 4.5 * s, q * 19 * s, 0.0045));
+    body.add(arc(x1 + 0.0145, x1 + 0.027, R - 0.037 * s, R + 0.012, q * 3.5 * s, q * 18.5 * s, 0.003));
+  }
+  body.add(arc(x1 + 0.0145, x1 + 0.027, R - 0.012 * s, R + 0.0245, -5 * s, 5 * s, 0.003));
+  body.add(arc(x0 - 0.03, x0 - 0.014, R - 0.02 * s, R + 0.0245, -19 * s, 19 * s, 0.004));
+  const rc = R - 0.024 * s, pr = 0.0295 * s;
+  body.add(lathe([[x0 - 0.016, pr], [x0 - 0.057, pr], [x0 - 0.062, pr - 0.004], [x0 - 0.064, pr - 0.012], [x0 - 0.064, 0]], 22, { flip: true }).move(0, rc, 0), M);
+  body.add(arc(x0 - 0.058, x0 - 0.045, R - 0.008 * s, R + 0.019, -27.5 * s, 27.5 * s, 0.003));
+  // carrier bracket: an arm each end, over the disc, tied across inboard
+  for (const q of [-1, 1]) {
+    const b0 = q * 20.6 * s, b1 = q * 27.6 * s;
+    bracket.add(arc(x0 - 0.03, x0 - 0.0155, R - 0.056 * s, R + 0.016, b0, b1, 0.003));
+    bracket.add(arc(x0 - 0.03, x1 + 0.016, R + 0.0035, R + 0.016, b0, b1, 0.003));
+    bracket.add(arc(x1 + 0.0005, x1 + 0.016, R - 0.045 * s, R + 0.016, b0, b1, 0.003));
+    // slide pin: boot and bolt head
+    const ap = al + q * 24.2 * s * DEG, rp = R + 0.0075;
+    const mp = at(0, rp * Math.cos(ap), rp * Math.sin(ap));
+    parts.on('rubber', H).add(bellows(x0 - 0.045, x0 - 0.0305, 0.0062, 0.0075, 3, 0.0018, 12), mp);
+    parts.on('zinc', H).add(hex(0, 0.007, 0.014).mirrorX().move(x0 - 0.058, 0, 0), mp);
+    // bracket-to-knuckle bolts
+    const ab = al + q * 21 * s * DEG, rb = R - 0.05 * s;
+    parts.on('zinc', H).add(hex(0, 0.008, 0.017).mirrorX().move(x0 - 0.03, 0, 0), at(0, rb * Math.cos(ab), rb * Math.sin(ab)));
+  }
+  bracket.add(arc(x0 - 0.03, x0 - 0.018, R - 0.064 * s, R - 0.046 * s, -27.6 * s, 27.6 * s, 0.003));
+  // bleed nipple with its rubber cap, and the flexible hose on a banjo
+  {
+    const base: V3 = [x0 - 0.054, rc + pr * 0.62, up * pr * 0.66];
+    const tip: V3 = [base[0] - 0.012, base[1] + 0.006, base[2] + up * 0.016];
+    const m = new THREE.Matrix4().multiplyMatrices(M, along(base, tip));
+    parts.on('zinc', H).add(hex(-0.002, 0.005, 0.009), m).add(cyl(0.005, 0.0125, 0.0028, 8, 0.0005), m);
+    parts.on('rubber', H).add(lathe([[0.0115, 0.0036], [0.0195, 0.0036], [0.0205, 0.0026], [0.0205, 0]], 8), m);
+    const b0: V3 = [x0 - 0.064, rc - pr * 0.25, -up * pr * 0.2];
+    parts.on('zinc', H).add(hex(0, 0.007, 0.014).mirrorX().move(b0[0], b0[1], b0[2]), M).add(cyl(b0[0] - 0.006, b0[0] + 0.001, 0.0095, 12, 0.001).move(0, b0[1], b0[2]), M);
+    const path: V3[] = spline([[b0[0] - 0.003, b0[1], b0[2]], [b0[0] - 0.004, b0[1] - 0.012, b0[2] + up * 0.03], [b0[0] - 0.02, b0[1] - 0.03, b0[2] + up * 0.075], [b0[0] - 0.05, b0[1] - 0.045, b0[2] + up * 0.105], [b0[0] - 0.085, b0[1] - 0.05, b0[2] + up * 0.12]], 5);
+    parts.on('rubber', H).add(tube(path, 0.0052, 8, { caps: true }), M);
+    parts.on('zinc', H).add(tube(path.slice(1, 4), 0.0062, 8, { caps: true }), M);
+  }
+}
+
+// ---------------------------------------------------------------- assembly
+
+const NODES: Record<string, [NodeKey, NodeKey]> = { FL: ['wheelFL', 'hubFL'], FR: ['wheelFR', 'hubFR'], RL: ['wheelRL', 'hubRL'], RR: ['wheelRR', 'hubRR'] };
+
+export const WHEEL_INFO = {
+  /** Free radius of the tyre and its section width. */
+  tyreR: R0,
+  tyreW: SPEC.tyreWidth,
+  /** x of the tyre's outboard sidewall in the wheel frame (the rim protector is the widest point). */
+  outerFaceX: 0.0985,
+  /** Loaded radius: the tyre material flattens the contact patch to this height below the axle. */
+  loadedR: WHEEL_Y,
+};
+
+/** One wheel assembly in its own frame (origin at the wheel centre, +x outboard). Spinning parts are on
+ *  the wheel node, the caliper, dust shield and carrier stub on the hub node. The assembler mirrors
+ *  right-hand wheels with a scale of -1 in x; pass `left` so the sidewall lettering still reads. */
+export function buildWheel(o: { front: boolean; left: boolean; lod: 0 | 1 | 2 | 3; cover?: boolean; rash?: boolean }, tyreCentre?: V3): HeroPart[] {
+  const [wheel, hub] = NODES[(o.front ? 'F' : 'R') + (o.left ? 'L' : 'R')];
+  const cover = o.cover !== false;
+  const parts = new Parts(`wheel${o.front ? 'F' : 'R'}${o.left ? 'L' : 'R'}`, wheel, true);
+  buildTyre(parts, { lod: o.lod, left: o.left, mat: tyreMaterial(tyreCentre) });
+  if (o.lod === 3) {
+    // a drum: the tyre and a flat silver face
+    parts.on(cover ? coverMat() : alloyMat(), { color: true }).add(lathe([[0.094, 0], [0.094, 0.205]], 8, { flip: true }));
+    return parts.done();
+  }
+  buildAlloy(parts, { lod: o.lod, cover, rash: Boolean(o.rash) });
+  if (cover) buildCover(parts, { lod: o.lod, rash: Boolean(o.rash) });
+  if (o.lod <= 1) buildBrake(parts, { lod: o.lod, front: o.front, wheel, hub });
+  else parts.on('brakeDisc').add(lathe([[0.018, 0], [0.018, (o.front ? SPEC.discFront.d : SPEC.discRear.d) / 2]], 10, { flip: true }));
+  return parts.done();
+}
+
+/** Move wheel-frame parts into vehicle space (for previews): mirrors right-hand wheels. */
+export function placeWheel(parts: HeroPart[], centre: V3, left: boolean): HeroPart[] {
+  for (const p of parts) {
+    if (!left) {
+      p.geometry.scale(-1, 1, 1);
+      const idx = p.geometry.getIndex();
+      if (idx) for (let k = 0; k < idx.count; k += 3) { const a = idx.getX(k + 1); idx.setX(k + 1, idx.getX(k + 2)); idx.setX(k + 2, a); }
+    }
+    p.geometry.translate(centre[0], centre[1], centre[2]);
+    p.local = false;
+  }
+  return parts;
+}
+/** One front-left hero wheel standing at its place in vehicle space. `variant`: 'bare' drops the cover,
+ *  'rash' adds kerb rash, a number picks the level of detail. */
+export function preview(variant?: string | number): HeroPart[] {
+  const c: V3 = [SPEC.trackFront / 2, WHEEL_Y, AXLE_F];
+  const v = String(variant ?? '');
+  const lod = (v.match(/[0-3]/) ? Number(v.match(/[0-3]/)![0]) : 0) as Lod;
+  return placeWheel(buildWheel({ front: !v.includes('rear'), left: true, lod, cover: !v.includes('bare'), rash: v.includes('rash') }, c), c, true);
+}
+void TYRE_R;
