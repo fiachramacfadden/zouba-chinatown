@@ -26,6 +26,8 @@ const U = {
   uHlTube: { value: new THREE.Vector3() },
   uHlSky: { value: new THREE.Vector3() },
   uHlDesat: { value: 0.55 },
+  /** gain on the tube rows' and skylights' highlights (representative point, see the shader) */
+  uHlSpec: { value: 0.06 },
   uHlStall: { value: new THREE.Vector3() },
   uHlSign: { value: new THREE.Vector3() },
   uHlFood: { value: new THREE.Vector3() },
@@ -121,11 +123,21 @@ export function applyHallLight(hall: THREE.Object3D) {
     hl.color = ${col} * (ends / (r + 0.8)) * ${col === 'uHlTube' ? 'smoothstep(-0.1, 0.9, d.y)' : '1.0'};
     hl.direction = normalize((viewMatrix * vec4(Lw, 0.0)).xyz);
     hl.visible = true;
-    // a line source's highlight is spread along its length; taken as a point at the nearest spot it would put the
-    // whole line's energy into one hot spot on the steel (and bloom it), so only part of the specular is kept
+    // diffuse from the nearest point of the line; the highlight from its "representative point", the point of the
+    // line nearest the reflected view ray (Karis 2013), so glossy table tops and wet floors show the tubes as streaks
+    // where a mirror would put them, with the energy spread along the line (a / (a + 0.5 / r)); the nearest-point
+    // highlight is dropped, it put the whole line into one hot spot on the steel pilasters
     vec3 hlSpec = reflectedLight.directSpecular;
     RE_Direct(hl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
-    reflectedLight.directSpecular = hlSpec + (reflectedLight.directSpecular - hlSpec) * ${LINE_SPEC};
+    reflectedLight.directSpecular = hlSpec;
+    {
+      float sr = max(dot(d, hlR.xy) / max(dot(hlR.xy, hlR.xy), 1e-4), 0.0);
+      vec3 rep = vec3(d, sr * hlR.z);
+      vec3 Ls = normalize((viewMatrix * vec4(uHlRot * normalize(rep), 0.0)).xyz);
+      float a = material.roughness * material.roughness;
+      float dnl = saturate(dot(geometryNormal, Ls));
+      reflectedLight.directSpecular += hl.color * dnl * BRDF_GGX(Ls, geometryViewDir, geometryNormal, material) * (uHlSpec * a / (a + 0.5 / r));
+    }
   }`
       )
       .join('\n');
@@ -158,7 +170,7 @@ export function applyHallLight(hall: THREE.Object3D) {
             '#include <common>',
             `#include <common>
 varying vec3 vHlW;
-uniform mat4 uHlInv; uniform mat3 uHlRot; uniform vec3 uHlTube; uniform vec3 uHlSky; uniform float uHlDesat; uniform vec3 uHlStall; uniform vec3 uHlSign; uniform vec3 uHlFood; uniform vec4 uHlOpen[26];`
+uniform mat4 uHlInv; uniform mat3 uHlRot; uniform vec3 uHlTube; uniform vec3 uHlSky; uniform float uHlDesat; uniform vec3 uHlStall; uniform float uHlSpec; uniform vec3 uHlSign; uniform vec3 uHlFood; uniform vec4 uHlOpen[26];`
           )
           .replace(
             '#include <lights_fragment_end>',
@@ -166,6 +178,8 @@ uniform mat4 uHlInv; uniform mat3 uHlRot; uniform vec3 uHlTube; uniform vec3 uHl
   vec3 hp = (uHlInv * vec4(vHlW, 1.0)).xyz;
   if (abs(hp.x) < 17.0 && abs(hp.z) < ${(HALF_LEN + 1).toFixed(1)} && hp.y < 9.6) {
     float ends = smoothstep(${(HALF_LEN + 0.6).toFixed(1)}, ${(HALF_LEN - 1.5).toFixed(1)}, abs(hp.z));
+    // the reflected view ray in hall-local axes (for the line sources' highlights)
+    vec3 hlR = transpose(uHlRot) * (vec4(reflect(-geometryViewDir, geometryNormal), 0.0) * viewMatrix).xyz;
 ${line(ROWS_X, ROW_Y, 'uHlTube')}
 ${line(SKY_X, SKY_Y, 'uHlSky')}
 ${stallGlsl()}
