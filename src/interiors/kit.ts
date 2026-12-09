@@ -65,6 +65,11 @@ const PBR: Record<PbrName, { diff: string; nor: string; rough?: string }> = {
 
 const matCache = new Map<string, THREE.MeshStandardMaterial>();
 /** Shared material for a spec (materials without an atlas are shared between rooms). */
+/** A room's own materials (drawing its atlas) leave the cache when the room is freed (system.ts). */
+export function forgetAtlasMaterials(atlas: THREE.Texture) {
+  for (const [k, m] of matCache) if (m.map === atlas || m.emissiveMap === atlas) matCache.delete(k);
+}
+
 export function material(spec: MatSpec, atlas?: THREE.Texture): THREE.MeshStandardMaterial {
   const key = JSON.stringify(spec) + (spec.atlas ? (atlas?.uuid ?? '') : '');
   let m = matCache.get(key);
@@ -100,8 +105,12 @@ export function material(spec: MatSpec, atlas?: THREE.Texture): THREE.MeshStanda
   m.envMapIntensity = spec.envMapIntensity ?? 0.6;
   m.name = `interior:${spec.pbr ?? spec.color ?? 'mat'}`;
   matCache.set(key, m);
+  if (!(spec.atlas && atlas)) sharedMaterials.add(m);
   return m;
 }
+
+/** Materials every room draws with (kept when a room is freed): the cache's plain ones, the goods'. */
+export const sharedMaterials = new WeakSet<THREE.Material>();
 
 // ---------------------------------------------------------------- atlas (menu boards, signs, prints)
 
@@ -156,6 +165,28 @@ export class RoomAtlas {
     this.texture.needsUpdate = true;
     const S = this.size;
     return { u0: (X + 0.5) / S, v0: 1 - (Y + h - 0.5) / S, u1: (X + w - 0.5) / S, v1: 1 - (Y + 0.5) / S };
+  }
+
+  /**
+   * After the room is painted: keep only the rows in use (most rooms fill a fraction of the 2048 px
+   * square). The regions handed out stay valid: the texture's own transform maps them onto the
+   * shorter canvas (flipY puts canvas row 0 at v = 1, so v' = 1 - (1 - v) * size / rows).
+   * Returns the fraction kept.
+   */
+  trim(): number {
+    const S = this.size;
+    const rows = Math.min(S, Math.ceil((this.y + this.rowH + 4) / 4) * 4);
+    if (rows > S * 0.85) return 1;
+    const c = document.createElement('canvas');
+    c.width = S;
+    c.height = rows;
+    c.getContext('2d')!.drawImage(this.canvas, 0, 0);
+    this.canvas.width = this.canvas.height = 0; // free the full square's backing store
+    this.texture.image = c;
+    this.texture.repeat.set(1, S / rows);
+    this.texture.offset.set(0, 1 - S / rows);
+    this.texture.needsUpdate = true;
+    return rows / S;
   }
 }
 

@@ -162,6 +162,9 @@ export interface SingaporeCityResult {
   steamParticles: { mesh: THREE.Mesh; origin: THREE.Vector3; phase: number; speed: number }[];
   /** Maxwell's simple stall props and table food: hidden while hawker/maxwellDressing.ts is built */
   maxwellStallLod: THREE.Group | null;
+  /** everything under Maxwell's roof: freed from across town, rebuilt on the way back (GameEngine.updateMaxwellInside) */
+  maxwellInside: THREE.Group | null;
+  rebuildMaxwellInside(): THREE.Group | null;
   trafficPaths: PolylineTrafficPath[];
   /** Built LTA bus stops (shelter centre), filled once the OSM layer loads. */
   busStops: { x: number; z: number; code: string }[];
@@ -330,7 +333,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   const nightLights: THREE.PointLight[] = [];
   const skyscraperMaterials: THREE.MeshStandardMaterial[] = [];
   const steamParticles: { mesh: THREE.Mesh; origin: THREE.Vector3; phase: number; speed: number }[] = [];
-  const maxwellOut: { stallLod?: THREE.Group } = {};
+  const maxwellOut: { stallLod?: THREE.Group; inside?: THREE.Group; rebuild?: () => THREE.Group } = {};
   const trafficPaths: PolylineTrafficPath[] = [];
   const strollerPaths: PolylineStrollerPath[] = [];
   const hawkerCooks: HawkerCookSpawn[] = [];
@@ -1051,6 +1054,12 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       set stallLod(g) {
         maxwellOut.stallLod = g;
       },
+      get inside() {
+        return maxwellOut.inside;
+      },
+      set inside(g) {
+        maxwellOut.inside = g;
+      },
       ceilingFans,
       nightLights,
       steamParticles,
@@ -1059,6 +1068,14 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       hawkerStanding,
       maxwellTables,
     });
+    // the engine frees the hall's inside from across town and calls this on the way back
+    maxwellOut.rebuild = () => {
+      const scratch = { ceilingFans: [], nightLights: [], steamParticles: [], hawkerCooks: [], hawkerDiners: [], hawkerStanding: [], maxwellTables: [] } as Parameters<typeof buildMaxwellHall>[2];
+      const g = buildMaxwellHall(mg, stallConfigs, scratch, 'inside');
+      maxwellOut.inside = g;
+      maxwellOut.stallLod = scratch.stallLod;
+      return g;
+    };
     // soft contact shadows under the tables and their ring of stools (contactShadows.ts)
     addContactShadows(mg, maxwellTables.map((t) => ({ x: t.lx, z: t.lz, r: 1.25 })), 0.88, 0.7, 'contactShadowsMaxwell');
     // sun shafts through the four ridge skylight strips (hallShafts.ts); strip geometry from maxwellHall.ts
@@ -2117,6 +2134,12 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     steamParticles,
     get maxwellStallLod() {
       return maxwellOut.stallLod ?? null;
+    },
+    get maxwellInside() {
+      return maxwellOut.inside ?? null;
+    },
+    rebuildMaxwellInside() {
+      return maxwellOut.rebuild ? maxwellOut.rebuild() : null;
     },
     trafficPaths,
     busStops: builtBusStops,

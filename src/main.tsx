@@ -1,4 +1,6 @@
-// First import: texture URL rewrites must be in place before any module starts a texture load.
+// First import: every 2D canvas is followed from here on, for its baked copy (canvasBake.ts).
+import './game/canvasRecorder';
+// Texture URL rewrites must be in place before any module starts a texture load.
 import './game/textureUrls';
 import React from 'react';
 import ReactDOM from 'react-dom/client';

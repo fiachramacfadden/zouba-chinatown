@@ -43,7 +43,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 if (process.argv.includes('--rekey')) {
   const idx = JSON.parse(fs.readFileSync(INDEX, 'utf8'));
   idx.key = key;
-  for (const e of Object.values(idx.entries)) e.b = key;
+  for (const [url, e] of Object.entries(idx.entries)) if (e.b !== 'content') e.b = key; // content-keyed entries hold for any tree
   fs.writeFileSync(INDEX, JSON.stringify(idx, null, 1) + '\n');
   console.log(`bake: ${Object.keys(idx.entries).length} atlases re-keyed to ${key} (nothing was re-painted)`);
   process.exit(0);
@@ -57,20 +57,34 @@ try {
   await W(2500);
   const puppeteer = (await import('puppeteer-core')).default;
   browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', protocolTimeout: 600000, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1280,800'] });
-  const page = await browser.newPage();
-  await page.setViewport({ width: 1280, height: 800 });
-  await page.goto(`http://localhost:${port}/?skipTitle&bake=1&tier=high&gfx=high`, { waitUntil: 'domcontentloaded' });
-  const waitFor = async (js, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await page.evaluate(js).catch(() => false)) return true; await W(300); } return false; };
-  if (!(await waitFor('!!window.__zb && !!window.__zb.gpuReady', 180000))) throw new Error('the game did not come up');
-  await W(3000);
-  const names = await page.evaluate('Object.keys(window.__zbBake || {})');
-  console.log(`bake: key ${key}, ${names.length} atlases: ${names.join(', ')}`);
   fs.mkdirSync(TMP, { recursive: true });
   fs.mkdirSync(OUT, { recursive: true });
   const prev = fs.existsSync(INDEX) ? JSON.parse(fs.readFileSync(INDEX, 'utf8')) : { entries: {} };
   const entries = {};
+  const entriesByName = {};
   const jobs = [];
   const sharp = (await import('sharp')).default;
+  // Named atlases (atlasCanvas) are captured on the first tier. Content-keyed canvases (canvasBake.ts,
+  // names starting with "h") are captured on every tier listed, since a tier can paint some canvases
+  // differently, and at a few places, since some parts of the town are built only when the camera is near.
+  const TIERS = (process.env.BAKE_TIERS || 'high,low').split(',');
+  for (const tier of TIERS) {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 800 });
+  await page.goto(`http://localhost:${port}/?skipTitle&bake=1&tier=${tier}&gfx=${tier}`, { waitUntil: 'domcontentloaded' });
+  const waitFor = async (js, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await page.evaluate(js).catch(() => false)) return true; await W(300); } return false; };
+  if (!(await waitFor('!!window.__zb && !!window.__zb.gpuReady', 180000))) throw new Error('the game did not come up');
+  await W(3000);
+  // walk the camera past the places built on demand (walk-in rooms, Maxwell's inside), then back
+  const doors = await page.evaluate('(window.__interiors?.debug?.() || []).map((r) => r.door).filter(Boolean).map((d) => [d.x, d.z])').catch(() => []);
+  for (const [x, z] of [...doors, [-60, 222], [-9.5, 4.5]]) {
+    await page.evaluate(`(() => { const zb = window.__zb; zb.playerPos.set(${x}, 0.12, ${z}); zb.camera.position.set(${x}, 2.5, ${z}); zb.updateCamera = () => { zb.playerPos.set(${x}, 0.12, ${z}); zb.camera.position.set(${x}, 2.5, ${z}); }; })()`);
+    await W(2500);
+  }
+  await page.evaluate('window.__zb.releaseStaticTextureCopies && window.__zb.releaseStaticTextureCopies()').catch(() => {});
+  await W(1000);
+  const names = (await page.evaluate('Object.keys(window.__zbBake || {})')).filter((n) => !(n in entriesByName) && (tier === TIERS[0] || n.startsWith('h')));
+  console.log(`bake: key ${key}, ${tier}: ${names.length} canvases`);
   for (const name of names) {
     const size = await page.evaluate(`(() => { const c = window.__zbBake[${JSON.stringify(name)}]; return [c.width, c.height]; })()`);
     if (!size[0] || !size[1]) { console.warn(`bake: ${name} was released before it could be read, skipped`); continue; }
@@ -83,7 +97,9 @@ try {
     fs.writeFileSync(file, png);
     const raw = await sharp(png, { limitInputPixels: false }).ensureAlpha().raw().toBuffer();
     const pix = crypto.createHash('sha1').update(raw).digest('hex');
-    const rule = { ...DEFAULT, ...(RULES[name] || {}) };
+    // content-keyed canvases: <hash>-<w>x<h>-<f|n><c|d> (flipped or not, colour or data)
+    const hm = /^h[0-9a-f]{16}-\d+x\d+-([fn])([cd])$/.exec(name);
+    const rule = hm ? { ...DEFAULT, kind: hm[2] === 'c' ? 'color' : 'data', flipY: hm[1] === 'f', floor: 256 } : { ...DEFAULT, ...(RULES[name] || {}) };
     const opts = { mode: rule.mode, kind: rule.kind, wrap: false, flipY: rule.flipY, uastcLevel: 2, rdo: rule.rdo, quality: rule.quality ?? 255, effort: 2 };
     const [Wd, Ht] = size;
     const variants = [];
@@ -103,7 +119,10 @@ try {
     for (const v of variants) if (!fs.existsSync(path.join(OUT, v.rel))) jobs.push({ id: jobs.length, file, w: v.w, h: v.h, out: path.join(OUT, v.rel), opts, name });
     const thumb = (await sharp(png, { limitInputPixels: false }).ensureAlpha().resize(4, 4, { fit: 'fill' }).raw().toBuffer()).toString('base64');
     entries['/baked/' + name + '.png'] = { name, opts, variants, tierIndex, thumb, pix, prevAlpha: prev.entries?.['/baked/' + name + '.png']?.a };
+    entriesByName[name] = true;
     console.log(`  ${name} ${Wd}x${Ht} png ${(png.length / 1048576).toFixed(1)} MB`);
+  }
+  await page.close();
   }
   await browser.close();
   browser = null;
@@ -141,7 +160,8 @@ try {
   for (const [url, e] of Object.entries(entries)) {
     const alpha = alphaOf.has(e.name) ? alphaOf.get(e.name) : !!e.prevAlpha;
     const bpp = 8;
-    out.entries[url] = { k: 'c', m: e.opts.mode === 'uastc' ? 'u' : 'e', a: alpha ? 1 : 0, v: e.variants.map((v) => { wanted.add(v.rel); return [v.w, v.h, '/baked/' + v.rel, fs.statSync(path.join(OUT, v.rel)).size, Math.round((v.w * v.h * 4) / 3 * bpp / 8)]; }), t: e.tierIndex, p: e.thumb, b: key };
+    // content-keyed entries are valid for any source tree (the hash is of the drawing itself)
+    out.entries[url] = { k: e.opts.kind === 'color' ? 'c' : 'd', m: e.opts.mode === 'uastc' ? 'u' : 'e', a: alpha ? 1 : 0, v: e.variants.map((v) => { wanted.add(v.rel); return [v.w, v.h, '/baked/' + v.rel, fs.statSync(path.join(OUT, v.rel)).size, Math.round((v.w * v.h * 4) / 3 * bpp / 8)]; }), t: e.tierIndex, p: e.thumb, b: e.name.startsWith('h') ? 'content' : key };
   }
   for (const f of fs.readdirSync(OUT)) if (f.endsWith('.ktx2') && !wanted.has(f)) fs.unlinkSync(path.join(OUT, f));
   fs.writeFileSync(INDEX, JSON.stringify(out, null, 1) + '\n');

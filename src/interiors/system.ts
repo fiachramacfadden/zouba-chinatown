@@ -3,7 +3,8 @@
 // nearest room two warm point lights, and hands its staff and customers to the engine's people system.
 import * as THREE from 'three';
 import { prewarmGoods } from './goods';
-import { Builder, RoomAtlas } from './kit';
+import { Builder, forgetAtlasMaterials, RoomAtlas, sharedMaterials } from './kit';
+import { freeSubtree } from '../game/gpuMemory';
 import {
   frameFromFront,
   frameYaw,
@@ -18,8 +19,12 @@ import {
 } from './registry';
 import type { InteriorDef, InteriorPerson } from './types';
 
-const BUILD_RANGE = 150;
-const SHOW_RANGE = 170;
+// Residency follows the camera: a room is built within BUILD_RANGE (one per few frames, nearest
+// first), shown within SHOW_RANGE, and freed outright beyond FREE_RANGE (its geometry, its atlas and
+// the materials drawing it; the materials every room shares stay cached). Rebuilt on the way back.
+const BUILD_RANGE = 110;
+const SHOW_RANGE = 130;
+const FREE_RANGE = 170;
 const LIGHT_RANGE = 34;
 
 interface Room {
@@ -27,6 +32,7 @@ interface Room {
   entry: InteriorEntry;
   opening?: UnitOpening;
   group: THREE.Group | null;
+  atlas: RoomAtlas | null;
   cx: number;
   cz: number;
   calls: number;
@@ -122,7 +128,7 @@ class InteriorSystem {
     }
     const entry = registerInterior(def.id, frame, L);
     const c = toWorld(frame, L.width / 2, L.depth / 2);
-    this.rooms.push({ def, entry, opening, group: null, cx: c.x, cz: c.z, calls: 0, buildMs: 0 });
+    this.rooms.push({ def, entry, opening, group: null, atlas: null, cx: c.x, cz: c.z, calls: 0, buildMs: 0 });
   }
 
   /** Add the shared root and the light pool to the scene (once, at boot: a fixed light count, no shader rebuilds later). */
@@ -153,15 +159,35 @@ class InteriorSystem {
     const atlas = new RoomAtlas(2048);
     const b = new Builder({ width: L.width, depth: L.depth, height: L.height }, atlas);
     def.build({ b, atlas, L, root: g, opening: r.opening });
+    atlas.trim();
     r.calls = b.flush(g);
     g.updateMatrixWorld(true);
     this.root.add(g);
     r.group = g;
+    r.atlas = atlas;
     r.buildMs = performance.now() - t0;
+    this.builds++;
   }
 
-  /** Per frame, from the engine: lazy builds, visibility, the light pool, entering / leaving. */
-  update(px: number, pz: number) {
+  /** Free a room built earlier: nothing of it stays resident (gpuMemory.freeSubtree). */
+  private free(r: Room) {
+    const g = r.group;
+    if (!g) return;
+    const scene = this.root.parent ?? this.root;
+    if (r.atlas) forgetAtlasMaterials(r.atlas.texture);
+    freeSubtree(g, scene, (m) => !sharedMaterials.has(m));
+    r.group = null;
+    r.atlas = null;
+    this.frees++;
+  }
+  private builds = 0;
+  private frees = 0;
+
+  /**
+   * Per frame, from the engine: lazy builds and frees, visibility, the light pool, entering / leaving.
+   * The player's position decides entering and the lights; the camera's (cx, cz) what is resident.
+   */
+  update(px: number, pz: number, cx = px, cz = pz) {
     this.finalize();
     const f = ++this.frame;
     if (f % 4 !== 0) return;
@@ -171,11 +197,13 @@ class InteriorSystem {
     let toBuildD = Infinity;
     for (const r of this.rooms) {
       const d = Math.hypot(r.cx - px, r.cz - pz);
-      if (!r.group && d < BUILD_RANGE && d < toBuildD) {
+      const dc = Math.min(d, Math.hypot(r.cx - cx, r.cz - cz));
+      if (r.group && dc > FREE_RANGE && r.def.id !== this.inside) this.free(r);
+      if (!r.group && dc < BUILD_RANGE && dc < toBuildD) {
         toBuild = r;
-        toBuildD = d;
+        toBuildD = dc;
       }
-      if (r.group) r.group.visible = d < SHOW_RANGE;
+      if (r.group) r.group.visible = dc < SHOW_RANGE;
       if (d < nearestD) {
         nearestD = d;
         nearest = r;
@@ -262,7 +290,7 @@ class InteriorSystem {
   /** Debug / test info. */
   debug() {
     this.finalize();
-    return this.rooms.map((r) => ({ id: r.def.id, built: Boolean(r.group), visible: r.group?.visible ?? false, calls: r.calls, buildMs: +r.buildMs.toFixed(1), frame: r.entry.frame, layout: { w: r.entry.layout.width, d: r.entry.layout.depth }, door: this.doorWorld(r) }));
+    return this.rooms.map((r) => ({ id: r.def.id, builds: this.builds, frees: this.frees, built: Boolean(r.group), visible: r.group?.visible ?? false, calls: r.calls, buildMs: +r.buildMs.toFixed(1), frame: r.entry.frame, layout: { w: r.entry.layout.width, d: r.entry.layout.depth }, door: this.doorWorld(r) }));
   }
 
   /** Where to stand outside the main door, and the inward yaw (for tests and teleports). */

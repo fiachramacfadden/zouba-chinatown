@@ -3,7 +3,7 @@ import { setStreetSignsNight } from './streetSigns';
 import { setLampHazeNight } from './lampHaze';
 import { bootMark } from './boot';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { initKtx, ktxEnabled, ktxGlbUrl, ktxGltfPlugin, ktxIdle, recycleIdleKtxWorkers, releaseUploadedKtx, startTextureUpgrades } from './ktx';
+import { initKtx, isBaking, ktxEnabled, ktxGlbUrl, ktxGltfPlugin, ktxIdle, recycleIdleKtxWorkers, releaseUploadedKtx, startTextureUpgrades, swapToBaked } from './ktx';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -69,7 +69,7 @@ import { StreetDamage } from './drive/streetDamage';
 import { clutterLayer } from './props/clutter';
 import { CameraRig, showCamToast } from './camera/cameraRig';
 import { addSightFadeTree, setSightLine } from './camera/sightFade';
-import { dropRestored, geometryBytesReleased, halveImage, isUploaded, recycleIdleDracoWorkers, releasable, releaseAfterUpload, releaseGeometryAfterUpload, releaseSource, trackGeometryUploads, textureBytesReleased } from './gpuMemory';
+import { capTextureSize, dropRestored, freeSubtree, geometryBytesReleased, isUploaded, recycleIdleDracoWorkers, releasable, releaseAfterUpload, releaseGeometryAfterUpload, releaseSource, trackGeometryUploads, textureBytesReleased } from './gpuMemory';
 import { makeCameraOccluder } from './camera/occluders';
 import { ambientAudio } from './ambientAudio';
 import { getLiveWeather } from './env/liveWeather';
@@ -108,6 +108,9 @@ declare global {
 }
 
 /** Body radius used for player-vs-person collision (each side). */
+/** Maxwell's inside (camera to hall centre, m): rebuilt within BUILD, freed beyond FREE (updateMaxwellInside) */
+const MX_INSIDE_BUILD = 170;
+const MX_INSIDE_FREE = 230;
 const PERSON_R = 0.35;
 const PLAYER_BODY_R = 0.35;
 const PERSON_HIT = PERSON_R + PLAYER_BODY_R;
@@ -769,6 +772,8 @@ export class GameEngine {
     this.quality = new AdaptiveQuality(this.renderer, this.applyQuality);
     // compressed textures at this tier's sizes (ktx.ts): before anything asks for a texture
     initKtx(this.renderer, this.quality.tier);
+    // low tier: canvas atlases and photos at most 1024 px on the GPU (gpuMemory.capTextureSize)
+    if (this.quality.tier === 'low') capTextureSize(this.renderer, 1024);
     this.quality.init();
 
     bootMark('quality');
@@ -2129,37 +2134,60 @@ export class GameEngine {
     let now = 0, later = 0;
     for (const [src, list] of this.staticTextureSources()) {
       if (list.every((t) => isUploaded(this.renderer, t))) {
-        releaseSource(src);
+        releaseSource(src, list[0]);
         now++;
       } else if (list.length === 1) {
         releaseAfterUpload(list[0]);
         later++;
       }
     }
+    this.swapBakedCanvases();
     const held = releaseUploadedKtx();
     console.info(`[mem] released ${now} texture copies (${later} after upload): ${(textureBytesReleased / 1048576).toFixed(0)} MB so far; compressed copies still held ${(held / 1048576).toFixed(0)} MB`);
   }
 
   /**
-   * Low tier (docs/perf/BUDGETS.md): the static city's big canvas atlases and photos go to the GPU
-   * at half width and height, a quarter of the memory. Done before their first upload.
+   * Painted-once canvases that the bake has a KTX2 copy of (canvasBake.ts): each released canvas
+   * texture in the scene becomes a compressed texture of that copy, in place. The bake key travels
+   * with the released source (gpuMemory.releaseSource).
    */
-  private halveStaticTexturesForLowTier() {
-    if (this.quality.tier !== 'low') return;
-    let n = 0, saved = 0;
-    for (const [src, list] of this.staticTextureSources(true)) {
-      if (list.some((t) => isUploaded(this.renderer, t))) continue;
-      const d = src.data as { width: number; height: number };
-      if (d.width * d.height < 1024 * 1024) continue;
-      const half = halveImage(src.data as CanvasImageSource & { width: number; height: number });
-      if (!half) continue;
-      saved += d.width * d.height * 3;
-      src.data = half;
-      src.needsUpdate = true;
-      n++;
+  private bakeSwaps = { canvases: 0, textures: 0 };
+  private swapBakedCanvases() {
+    if (!ktxEnabled() || isBaking()) return;
+    const bySrc = new Map<THREE.Source, THREE.Texture[]>();
+    const seen = new Set<THREE.Texture>();
+    this.scene.traverse((o) => {
+      const mats = (o as THREE.Mesh).material;
+      if (!mats) return;
+      for (const m of ([] as THREE.Material[]).concat(mats)) {
+        if (!m) continue;
+        for (const k in m) {
+          const t = (m as unknown as Record<string, THREE.Texture>)[k];
+          if (!t || !t.isTexture || seen.has(t) || (t as { isCompressedTexture?: boolean }).isCompressedTexture) continue;
+          seen.add(t);
+          const d = t.source?.data as { zbBakeKey?: string | null } | null;
+          if (!d || !d.zbBakeKey) continue;
+          let l = bySrc.get(t.source);
+          if (!l) bySrc.set(t.source, (l = []));
+          l.push(t);
+        }
+      }
+    });
+    let n = 0, tn = 0;
+    for (const [src, list] of bySrc) {
+      const d = src.data as { zbBakeKey?: string | null };
+      const url = `/baked/${d.zbBakeKey}.png`;
+      d.zbBakeKey = null; // looked up once
+      if (swapToBaked(list, url)) {
+        n++;
+        tn += list.length;
+      }
     }
-    console.info(`[mem] low tier: ${n} textures at half size, ${(saved / 1048576).toFixed(0)} MB less`);
+    this.bakeSwaps.canvases += n;
+    this.bakeSwaps.textures += tn;
+    if (n) console.info(`[mem] ${n} painted canvases (${tn} textures) take their baked KTX2 copies (${this.bakeSwaps.canvases} so far)`);
   }
+
 
   /**
    * Vertex and index arrays are read once, by the upload; after it the page's copy is dead weight
@@ -2306,7 +2334,6 @@ export class GameEngine {
 
   private async warmUpGpu() {
     try {
-      this.halveStaticTexturesForLowTier();
       // the city's texture files are in (or 8 s have passed): the first frame shows them, not blanks
       await ktxIdle();
       const world = await this.warmPass();
@@ -2332,6 +2359,9 @@ export class GameEngine {
       for (const ms of [4000, 10000, 20000]) window.setTimeout(() => this.releaseStaticGeometry(), ms);
       window.setInterval(() => {
         this.releaseStaticGeometry();
+        // canvases painted since (rebuilt interiors, Maxwell's inside) leave the page and take their
+        // baked copies too
+        this.releaseStaticTextureCopies();
         // the texture transcoders' WebAssembly heaps go once loading has been quiet for an interval
         recycleIdleKtxWorkers();
       }, 30000);
@@ -2833,6 +2863,38 @@ export class GameEngine {
   }
 
   /**
+   * Maxwell's inside (stalls, signs, menu boards, tables, stools, table food: maxwellHall.ts 'inside')
+   * is resident only while the camera is within MX_INSIDE_BUILD of the hall. Beyond MX_INSIDE_FREE it
+   * is freed outright (geometry, materials, textures: gpuMemory.freeSubtree), and rebuilt from code
+   * on the way back. The shell (roof, columns, floor, entrance sign) always stays: it is what is
+   * seen from across town. The game starts at the hall, so the first build is the city's own.
+   */
+  private mxInsideStats = { frees: 0, builds: 0, lastBuildMs: 0 };
+  private mxInsideGone = false;
+  private updateMaxwellInside() {
+    if (!this.city || !this.gpuReady || !this.loadMarks.batched) return;
+    const c = this.camera.position;
+    const d = Math.hypot(c.x - MX_CX, c.z - MX_CZ);
+    const inside = this.mxInsideGone ? null : this.city.maxwellInside;
+    if (inside && d > MX_INSIDE_FREE && !this.mxDressing) {
+      const f = freeSubtree(inside, this.scene);
+      this.mxInsideStats.frees++;
+      console.info(`[mem] Maxwell's inside freed (${f.geometries} geometries, ${f.materials} materials, ${f.textures} textures)`);
+      this.mxInsideGone = true;
+    } else if (!inside && d < MX_INSIDE_BUILD) {
+      const t0 = performance.now();
+      const g = this.city.rebuildMaxwellInside();
+      if (!g) return;
+      this.mxInsideGone = false;
+      g.updateMatrixWorld(true);
+      this.dropHallInteriorShadows();
+      this.mxInsideStats.builds++;
+      this.mxInsideStats.lastBuildMs = Math.round(performance.now() - t0);
+      console.info(`[mem] Maxwell's inside rebuilt in ${this.mxInsideStats.lastBuildMs} ms`);
+    }
+  }
+
+  /**
    * The world art is built from thousands of small primitives (railings, lamp posts, bollards,
    * signs, trees), each its own draw call. Once the world is built, meshes that have stayed put
    * are merged per material and per 64 m ground cell: same pixels, a fraction of the draw calls.
@@ -2857,6 +2919,7 @@ export class GameEngine {
       this.city.riverBoats.forEach((b) => ex(b.group));
       this.city.steamParticles.forEach((p) => ex(p.mesh));
       ex(this.city.maxwellStallLod); // its zones swap with the close-up dressing (hawker/maxwellDressing.ts)
+      ex(this.city.maxwellInside); // freed and rebuilt by distance (updateMaxwellInside)
       this.carLods.forEach((c) => ex(c.group));
       const out: THREE.Mesh[] = [];
       for (const top of this.scene.children) {
@@ -6365,6 +6428,7 @@ export class GameEngine {
     this.updateDrivers(dt, nowMs);
 
     for (const fan of this.city.ceilingFans) fan.rotation.y += dt * 6;
+    this.updateMaxwellInside(); // first: the dressing below takes the inside's stall LOD
     this.updateMaxwellDressing(elapsed);
     for (const p of this.city.steamParticles) {
       const t = (elapsed * p.speed * 0.35 + p.phase) % 1;
@@ -7178,7 +7242,7 @@ export class GameEngine {
     this.updateAdaptiveResolution(rawDt, now);
 
     this.updatePlayer(dt);
-    interiors.update(this.playerPos.x, this.playerPos.z);
+    interiors.update(this.playerPos.x, this.playerPos.z, this.camera.position.x, this.camera.position.z);
     shopRooms.setTier(this.quality.tier);
     shopRooms.setPeopleApi(this.roomPeople);
     shopRooms.update(this.camera.position, dt);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { canvasKey, keepForBake } from './canvasBake';
 
 /**
  * Once a texture's pixels are on the GPU, the page's own copy of them (a canvas backing store, an
@@ -22,7 +23,7 @@ export function releaseAfterUpload(t: THREE.Texture | null | undefined) {
   t.onUpdate = () => {
     prev?.(t);
     t.onUpdate = prev as any;
-    releaseSource(t.source);
+    releaseSource(t.source, t);
   };
 }
 
@@ -53,12 +54,18 @@ export function releaseDataAfterUpload(t: THREE.Texture) {
 /** Bytes of page memory freed so far (debug: window.__zb.textureBytesReleased). */
 export let textureBytesReleased = 0;
 
-/** Drop a source's pixels now (its texture must already be on the GPU). */
-export function releaseSource(src: THREE.Source) {
+/**
+ * Drop a source's pixels now (its texture must already be on the GPU). A canvas's bake key
+ * (canvasBake.ts) is kept with what remains: the engine swaps in the baked KTX2 copy if there is one.
+ * `t` (one texture drawing from it) says how that copy is oriented and coloured.
+ */
+export function releaseSource(src: THREE.Source, t?: THREE.Texture) {
   const d: any = src.data;
   if (!d || d.zbReleased) return;
   // the bake script (tools/textures/bake.mjs) reads these canvases after the game is up
   if (d.zbAtlas && typeof location !== 'undefined' && /[?&]bake=1\b/.test(location.search)) return;
+  const key = canvasKey(d, t);
+  if (keepForBake(d, key)) return;
   const w = d.width ?? 0, h = d.height ?? 0;
   const thumb = thumbnail(d);
   if (typeof ImageBitmap !== 'undefined' && d instanceof ImageBitmap) d.close();
@@ -68,7 +75,7 @@ export function releaseSource(src: THREE.Source) {
     d.height = 0;
   } else if (!(typeof HTMLImageElement !== 'undefined' && d instanceof HTMLImageElement)) return;
   textureBytesReleased += w * h * 4;
-  src.data = { width: w, height: h, zbReleased: true, zbThumb: thumb };
+  src.data = { width: w, height: h, zbReleased: true, zbThumb: thumb, zbBakeKey: key };
   src.dataReady = false;
 }
 
@@ -354,4 +361,88 @@ export function halveImage(img: CanvasImageSource & { width: number; height: num
   } catch {
     return null;
   }
+}
+
+/**
+ * Free everything `root` alone holds on the GPU and in the page, and take it out of the scene: its
+ * geometries, materials (their programs, when nothing else uses them) and textures. Anything also used
+ * by an object outside `root` in `scene` (a material shared with a building's shell, a texture shared
+ * with a sign elsewhere), or a material `owns` says is not the subtree's own (kept in a cache for the
+ * next build), is left alone. For parts of the world that are rebuilt from code when
+ * needed again (Maxwell's inside, walk-in interiors). Returns what was freed, for the log.
+ */
+export function freeSubtree(root: THREE.Object3D, scene: THREE.Object3D, owns?: (m: THREE.Material) => boolean): { geometries: number; materials: number; textures: number } {
+  const keepG = new Set<THREE.BufferGeometry>();
+  const keepM = new Set<THREE.Material>();
+  const keepT = new Set<THREE.Texture>();
+  const texOf = (m: THREE.Material, into: Set<THREE.Texture>) => {
+    for (const k in m) {
+      const v = (m as unknown as Record<string, unknown>)[k] as THREE.Texture | null;
+      if (v && (v as { isTexture?: boolean }).isTexture) into.add(v);
+    }
+  };
+  const visitOutside = (o: THREE.Object3D) => {
+    if (o === root) return;
+    const m = o as THREE.Mesh;
+    if (m.geometry) keepG.add(m.geometry);
+    if (m.material) for (const mat of ([] as THREE.Material[]).concat(m.material)) if (mat && !keepM.has(mat)) (keepM.add(mat), texOf(mat, keepT));
+    for (const c of o.children) visitOutside(c);
+  };
+  visitOutside(scene);
+  const geos = new Set<THREE.BufferGeometry>();
+  const mats = new Set<THREE.Material>();
+  const texs = new Set<THREE.Texture>();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.geometry && !keepG.has(m.geometry)) geos.add(m.geometry);
+    if (m.material)
+      for (const mat of ([] as THREE.Material[]).concat(m.material)) {
+        if (!mat || keepM.has(mat)) continue;
+        if (owns && !owns(mat)) {
+          // shared through a cache the caller keeps (`owns`): it and its textures stay
+          keepM.add(mat);
+          texOf(mat, keepT);
+          continue;
+        }
+        mats.add(mat);
+        texOf(mat, texs);
+      }
+  });
+  root.removeFromParent();
+  for (const g of geos) discardGeometry(g);
+  const keepSrc = new Set<THREE.Source>();
+  for (const t of keepT) keepSrc.add(t.source);
+  for (const t of texs) {
+    if (keepT.has(t)) continue;
+    // a canvas not yet uploaded (never drawn) goes too, unless a texture outside shares it
+    if (!keepSrc.has(t.source)) releaseSource(t.source);
+    (t as { zbForget?: () => void }).zbForget?.(); // a KTX2 texture: no re-fetch on dispose (ktx.ts)
+    t.dispose();
+  }
+  for (const m of mats) m.dispose();
+  return { geometries: geos.size, materials: mats.size, textures: [...texs].filter((t) => !keepT.has(t)).length };
+}
+
+/**
+ * Low tier: no image, canvas or bitmap texture goes to the GPU larger than `max` on its long side.
+ * three already scales anything over the GPU's own limit down at upload (WebGLTextures.resizeImage);
+ * lowering the limit it reads makes it do the same for every big canvas atlas and photo, before the
+ * first upload, at a quarter of the memory per halving. Compressed (KTX2) textures come at the tier's
+ * own size from their files and are not touched; data textures and render targets neither. three's
+ * one-line warning per resized texture is counted instead of printed.
+ */
+export const textureCap = { max: 0, resized: 0 };
+export function capTextureSize(renderer: THREE.WebGLRenderer, max: number) {
+  const caps = renderer.capabilities as { maxTextureSize: number };
+  if (caps.maxTextureSize <= max) return;
+  caps.maxTextureSize = max;
+  textureCap.max = max;
+  const warn = console.warn.bind(console);
+  console.warn = (...args: unknown[]) => {
+    if (typeof args[0] === 'string' && args[0].startsWith('THREE.WebGLRenderer: Texture has been resized')) {
+      textureCap.resized++;
+      return;
+    }
+    warn(...args);
+  };
 }

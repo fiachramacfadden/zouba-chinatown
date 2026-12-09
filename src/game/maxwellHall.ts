@@ -76,6 +76,8 @@ export interface MaxwellHallOutputs {
   maxwellTables: { lx: number; lz: number }[];
   /** the stalls' simple counters and props and the tables' food (hidden while the close-up dressing is up) */
   stallLod?: THREE.Group;
+  /** everything under the roof (stalls, signs, tables, stallLod): freed and rebuilt by distance */
+  inside?: THREE.Group;
 }
 
 // ---- Layout constants (Maxwell-local metres; +lz = front entrance): see maxwellStalls.ts ----
@@ -376,13 +378,26 @@ function mat4(x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): THREE.Ma
   return new THREE.Matrix4().compose(_p, _q, _s);
 }
 
-export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConfig[], out: MaxwellHallOutputs) {
+/**
+ * `part` 'all' builds the whole hall. 'inside' builds only what sits under the roof (stalls, signs,
+ * menu boards, tables, stools, table food) into a new `maxwellInside` group: the engine builds it
+ * while the camera is near and frees it on leaving (GameEngine.updateMaxwellInside), so none of it
+ * is resident from across town. Spawn lists and steam puffs come from the first, 'all', build only.
+ */
+export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConfig[], out: MaxwellHallOutputs, part: 'all' | 'inside' = 'all'): THREE.Group {
+  const shell = part === 'all';
   const B = new Batch();
+  // everything under the roof: its own batch and group, so it can be freed and rebuilt by itself
+  const BI = new Batch();
+  const inside = new THREE.Group();
+  inside.name = 'maxwellInside';
+  mg.add(inside);
+  out.inside = inside;
   // stall props and table food: the far LOD of hawker/maxwellDressing.ts
   const BL = new ZonedBatch();
   const lod = new THREE.Group();
   lod.name = 'maxwellStallLod';
-  mg.add(lod);
+  inside.add(lod);
   out.stallLod = lod;
   const F = MX_FLOOR;
 
@@ -466,14 +481,13 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   const duckMat = new THREE.MeshStandardMaterial({ color: '#7e2a12', roughness: 0.35 });
   const wokMat = new THREE.MeshStandardMaterial({ color: '#1a1714', metalness: 0.7, roughness: 0.4 });
 
-  const beige = floorTileTex([186, 150, 112], '#6e5640', 3);
-  beige.repeat.set(39.2 / 1.2, (HALL_HALF_LEN * 2) / 1.2);
-  // terracotta quarry tiles under the table zones, beige aisles (accuracy AUDIT, Maxwell floor; Commons photos 2019-2025)
-  const terra = floorTileTex([160, 92, 64], '#5a3626', 5);
-  terra.repeat.set(5.0 / 1.2, 64 / 1.2);
-
   // ---------------- Floors ----------------
-  {
+  if (shell) {
+    const beige = floorTileTex([186, 150, 112], '#6e5640', 3);
+    beige.repeat.set(39.2 / 1.2, (HALL_HALF_LEN * 2) / 1.2);
+    // terracotta quarry tiles under the table zones, beige aisles (accuracy AUDIT, Maxwell floor; Commons photos 2019-2025)
+    const terra = floorTileTex([160, 92, 64], '#5a3626', 5);
+    terra.repeat.set(5.0 / 1.2, 64 / 1.2);
     const fm = new THREE.MeshStandardMaterial({ map: beige, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const f = new THREE.Mesh(new THREE.PlaneGeometry(39.2, HALL_HALF_LEN * 2), fm);
     f.rotation.x = -Math.PI / 2;
@@ -503,133 +517,136 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   const yb = F + EAVE;
   const yr = yb + RISE;
   const rafterY = (dx: number) => yb + RISE * (1 - Math.abs(dx) / halfSpan);
-  for (const bx of bays) {
-    for (let tz = -HALL_HALF_LEN; tz <= HALL_HALF_LEN + 0.01; tz += 3.05) {
-      // bottom chord + rafters
-      seg(orangeSteel, bx - halfSpan, yb, bx + halfSpan, yb, tz, 0.2);
-      seg(orangeSteel, bx - halfSpan, yb, bx, yr, tz, 0.2);
-      seg(orangeSteel, bx, yr, bx + halfSpan, yb, tz, 0.2);
-      // king post, verticals, diagonals (Howe pattern) + gusset plates
-      seg(orangeSteel, bx, yb, bx, yr, tz, 0.13);
+  // roof, lean-tos, exterior dressing, pendant lamps and fans: the shell, built once
+  if (shell) {
+    for (const bx of bays) {
+      for (let tz = -HALL_HALF_LEN; tz <= HALL_HALF_LEN + 0.01; tz += 3.05) {
+        // bottom chord + rafters
+        seg(orangeSteel, bx - halfSpan, yb, bx + halfSpan, yb, tz, 0.2);
+        seg(orangeSteel, bx - halfSpan, yb, bx, yr, tz, 0.2);
+        seg(orangeSteel, bx, yr, bx + halfSpan, yb, tz, 0.2);
+        // king post, verticals, diagonals (Howe pattern) + gusset plates
+        seg(orangeSteel, bx, yb, bx, yr, tz, 0.13);
+        for (const s of [-1, 1]) {
+          for (const d of [2.65, 5.3]) seg(orangeSteel, bx + s * d, yb, bx + s * d, rafterY(d), tz, 0.11);
+          seg(orangeSteel, bx + s * 5.3, yb, bx + s * 2.65, rafterY(2.65), tz, 0.1);
+          seg(orangeSteel, bx + s * 2.65, yb, bx, yr, tz, 0.1);
+          seg(orangeSteel, bx + s * 7.6, yb, bx + s * 5.3, rafterY(5.3), tz, 0.1);
+          for (const d of [0, 2.65, 5.3]) B.add(orangeSteel, new THREE.BoxGeometry(0.42, 0.42, 0.03), mat4(bx + s * d, yb, tz + 0.1));
+        }
+        // columns under each truss end
+        if (Math.abs(tz) < HALL_HALF_LEN - 0.5 || true) {
+          for (const cx of [bx - halfSpan + 0.1, bx + halfSpan - 0.1]) {
+            B.add(orangeSteel, new THREE.BoxGeometry(0.3, EAVE, 0.3), mat4(cx, F + EAVE / 2, tz));
+          }
+        }
+      }
+      // purlins + roof sheets + ridge skylight
       for (const s of [-1, 1]) {
-        for (const d of [2.65, 5.3]) seg(orangeSteel, bx + s * d, yb, bx + s * d, rafterY(d), tz, 0.11);
-        seg(orangeSteel, bx + s * 5.3, yb, bx + s * 2.65, rafterY(2.65), tz, 0.1);
-        seg(orangeSteel, bx + s * 2.65, yb, bx, yr, tz, 0.1);
-        seg(orangeSteel, bx + s * 7.6, yb, bx + s * 5.3, rafterY(5.3), tz, 0.1);
-        for (const d of [0, 2.65, 5.3]) B.add(orangeSteel, new THREE.BoxGeometry(0.42, 0.42, 0.03), mat4(bx + s * d, yb, tz + 0.1));
-      }
-      // columns under each truss end
-      if (Math.abs(tz) < HALL_HALF_LEN - 0.5 || true) {
-        for (const cx of [bx - halfSpan + 0.1, bx + halfSpan - 0.1]) {
-          B.add(orangeSteel, new THREE.BoxGeometry(0.3, EAVE, 0.3), mat4(cx, F + EAVE / 2, tz));
+        for (const d of [0.9, 2.0, 3.3, 4.6, 5.9, 7.2]) {
+          B.add(orangeSteel, new THREE.BoxGeometry(0.1, 0.14, HALL_HALF_LEN * 2), mat4(bx + s * d, rafterY(d) + 0.17, 0));
         }
+        const slope = Math.atan2(RISE, halfSpan);
+        const len = Math.hypot(halfSpan + 0.6, RISE);
+        const sheet = new THREE.Mesh(new THREE.BoxGeometry(len, 0.04, HALL_HALF_LEN * 2 + 1.2), zincMat);
+        sheet.position.set(bx + s * (halfSpan + 0.6) * 0.5, yb + RISE * 0.5 + 0.27, 0);
+        sheet.rotation.z = -s * slope;
+        sheet.castShadow = true;
+        sheet.receiveShadow = true;
+        mg.add(sheet);
+        // skylight strip just below the ridge
+        const sky = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.05, HALL_HALF_LEN * 2 - 2), skylightMat);
+        sky.position.set(bx + s * 0.8, rafterY(0.8) + 0.3, 0);
+        sky.rotation.z = -s * slope;
+        mg.add(sky);
+      }
+      // ridge cap
+      B.add(zincMat, new THREE.BoxGeometry(0.5, 0.12, HALL_HALF_LEN * 2 + 1.2), mat4(bx, yr + 0.34, 0));
+      // gable-end cladding above the bottom chord
+      for (const ez of [-HALL_HALF_LEN - 0.3, HALL_HALF_LEN + 0.3]) {
+        const sh = new THREE.Shape();
+        sh.moveTo(-halfSpan, 0);
+        sh.lineTo(halfSpan, 0);
+        sh.lineTo(0, RISE + 0.25);
+        sh.closePath();
+        const gm = new THREE.Mesh(new THREE.ShapeGeometry(sh), creamMat);
+        (gm.material as THREE.Material).side = THREE.DoubleSide;
+        gm.position.set(bx, yb + 0.1, ez);
+        mg.add(gm);
+        // orange rake trims along both gable edges
+        const rake = Math.hypot(halfSpan, RISE + 0.25);
+        const ra = Math.atan2(RISE + 0.25, halfSpan);
+        for (const sx of [-1, 1]) {
+          B.add(orangeSteel, new THREE.BoxGeometry(rake + 0.3, 0.32, 0.16), mat4(bx + (sx * halfSpan) / 2, yb + 0.1 + (RISE + 0.25) / 2 + 0.05, ez + Math.sign(ez) * 0.08, 0, 0, -sx * ra));
+        }
+        // fascia board
+        B.add(creamMat, new THREE.BoxGeometry(halfSpan * 2 + 0.6, 0.85, 0.16), mat4(bx, yb - 0.25, ez + Math.sign(ez) * 0.06));
+        B.add(orangeSteel, new THREE.BoxGeometry(halfSpan * 2 + 0.6, 0.12, 0.2), mat4(bx, yb - 0.62, ez + Math.sign(ez) * 0.08));
       }
     }
-    // purlins + roof sheets + ridge skylight
+    // lean-to perimeter walkway roofs
     for (const s of [-1, 1]) {
-      for (const d of [0.9, 2.0, 3.3, 4.6, 5.9, 7.2]) {
-        B.add(orangeSteel, new THREE.BoxGeometry(0.1, 0.14, HALL_HALF_LEN * 2), mat4(bx + s * d, rafterY(d) + 0.17, 0));
+      const x0 = s * 15.7;
+      const x1 = s * 20.4;
+      for (let tz = -HALL_HALF_LEN; tz <= HALL_HALF_LEN + 0.01; tz += 6.1) {
+        seg(orangeSteel, x0, yb, x1, yb - 0.7, tz, 0.16);
+        B.add(orangeSteel, new THREE.BoxGeometry(0.4, EAVE - 0.7, 0.4), mat4(s * 20.1, F + (EAVE - 0.7) / 2, tz));
+        B.add(plinthMat, new THREE.BoxGeometry(0.5, 1.05, 0.5), mat4(s * 20.1, F + 0.52, tz));
       }
-      const slope = Math.atan2(RISE, halfSpan);
-      const len = Math.hypot(halfSpan + 0.6, RISE);
+      const len = Math.hypot(x1 - x0, 0.7) + 0.4;
       const sheet = new THREE.Mesh(new THREE.BoxGeometry(len, 0.04, HALL_HALF_LEN * 2 + 1.2), zincMat);
-      sheet.position.set(bx + s * (halfSpan + 0.6) * 0.5, yb + RISE * 0.5 + 0.27, 0);
-      sheet.rotation.z = -s * slope;
+      sheet.position.set((x0 + x1) / 2, yb - 0.35 + 0.15, 0);
+      sheet.rotation.z = s * Math.atan2(0.7, Math.abs(x1 - x0)) * -1 * -1;
+      sheet.rotation.z = -s * -Math.atan2(0.7, 4.7);
       sheet.castShadow = true;
-      sheet.receiveShadow = true;
       mg.add(sheet);
-      // skylight strip just below the ridge
-      const sky = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.05, HALL_HALF_LEN * 2 - 2), skylightMat);
-      sky.position.set(bx + s * 0.8, rafterY(0.8) + 0.3, 0);
-      sky.rotation.z = -s * slope;
-      mg.add(sky);
+      B.add(creamMat, new THREE.BoxGeometry(0.2, 0.8, HALL_HALF_LEN * 2 + 1.2), mat4(s * 20.5, yb - 1.0, 0));
+      B.add(orangeSteel, new THREE.BoxGeometry(0.24, 0.12, HALL_HALF_LEN * 2 + 1.2), mat4(s * 20.5, yb - 1.36, 0));
     }
-    // ridge cap
-    B.add(zincMat, new THREE.BoxGeometry(0.5, 0.12, HALL_HALF_LEN * 2 + 1.2), mat4(bx, yr + 0.34, 0));
-    // gable-end cladding above the bottom chord
-    for (const ez of [-HALL_HALF_LEN - 0.3, HALL_HALF_LEN + 0.3]) {
-      const sh = new THREE.Shape();
-      sh.moveTo(-halfSpan, 0);
-      sh.lineTo(halfSpan, 0);
-      sh.lineTo(0, RISE + 0.25);
-      sh.closePath();
-      const gm = new THREE.Mesh(new THREE.ShapeGeometry(sh), creamMat);
-      (gm.material as THREE.Material).side = THREE.DoubleSide;
-      gm.position.set(bx, yb + 0.1, ez);
-      mg.add(gm);
-      // orange rake trims along both gable edges
-      const rake = Math.hypot(halfSpan, RISE + 0.25);
-      const ra = Math.atan2(RISE + 0.25, halfSpan);
-      for (const sx of [-1, 1]) {
-        B.add(orangeSteel, new THREE.BoxGeometry(rake + 0.3, 0.32, 0.16), mat4(bx + (sx * halfSpan) / 2, yb + 0.1 + (RISE + 0.25) / 2 + 0.05, ez + Math.sign(ez) * 0.08, 0, 0, -sx * ra));
-      }
-      // fascia board
-      B.add(creamMat, new THREE.BoxGeometry(halfSpan * 2 + 0.6, 0.85, 0.16), mat4(bx, yb - 0.25, ez + Math.sign(ez) * 0.06));
-      B.add(orangeSteel, new THREE.BoxGeometry(halfSpan * 2 + 0.6, 0.12, 0.2), mat4(bx, yb - 0.62, ez + Math.sign(ez) * 0.08));
+    // lean-to ends: cream fascia returns across the walkway ends
+    for (const s of [-1, 1]) for (const ez of [-HALL_HALF_LEN - 0.6, HALL_HALF_LEN + 0.6]) {
+      B.add(creamMat, new THREE.BoxGeometry(4.9, 0.8, 0.16), mat4(s * 18.05, yb - 1.0, ez));
     }
-  }
-  // lean-to perimeter walkway roofs
-  for (const s of [-1, 1]) {
-    const x0 = s * 15.7;
-    const x1 = s * 20.4;
-    for (let tz = -HALL_HALF_LEN; tz <= HALL_HALF_LEN + 0.01; tz += 6.1) {
-      seg(orangeSteel, x0, yb, x1, yb - 0.7, tz, 0.16);
-      B.add(orangeSteel, new THREE.BoxGeometry(0.4, EAVE - 0.7, 0.4), mat4(s * 20.1, F + (EAVE - 0.7) / 2, tz));
-      B.add(plinthMat, new THREE.BoxGeometry(0.5, 1.05, 0.5), mat4(s * 20.1, F + 0.52, tz));
-    }
-    const len = Math.hypot(x1 - x0, 0.7) + 0.4;
-    const sheet = new THREE.Mesh(new THREE.BoxGeometry(len, 0.04, HALL_HALF_LEN * 2 + 1.2), zincMat);
-    sheet.position.set((x0 + x1) / 2, yb - 0.35 + 0.15, 0);
-    sheet.rotation.z = s * Math.atan2(0.7, Math.abs(x1 - x0)) * -1 * -1;
-    sheet.rotation.z = -s * -Math.atan2(0.7, 4.7);
-    sheet.castShadow = true;
-    mg.add(sheet);
-    B.add(creamMat, new THREE.BoxGeometry(0.2, 0.8, HALL_HALF_LEN * 2 + 1.2), mat4(s * 20.5, yb - 1.0, 0));
-    B.add(orangeSteel, new THREE.BoxGeometry(0.24, 0.12, HALL_HALF_LEN * 2 + 1.2), mat4(s * 20.5, yb - 1.36, 0));
-  }
-  // lean-to ends: cream fascia returns across the walkway ends
-  for (const s of [-1, 1]) for (const ez of [-HALL_HALF_LEN - 0.6, HALL_HALF_LEN + 0.6]) {
-    B.add(creamMat, new THREE.BoxGeometry(4.9, 0.8, 0.16), mat4(s * 18.05, yb - 1.0, ez));
-  }
-  buildMaxwellExterior(mg, B, { orangeSteel, creamMat, plinthMat, F, yb, halfLen: HALL_HALF_LEN });
+    buildMaxwellExterior(mg, B, { orangeSteel, creamMat, plinthMat, F, yb, halfLen: HALL_HALF_LEN });
 
-  // pendant lamps + fans
-  for (const bx of bays) {
-    for (let lz = -HALL_HALF_LEN + 1.5; lz < HALL_HALF_LEN - 1; lz += 3.05) {
-      for (const dx of [-2.0, 2.0]) {
-        const y = yb - 0.5;
-        B.add(blackIron, new THREE.CylinderGeometry(0.012, 0.012, 0.6, 4), mat4(bx + dx, yb - 0.2, lz));
-        B.add(lampBodyMat, new THREE.CylinderGeometry(0.17, 0.19, 0.34, 14, 1, true), mat4(bx + dx, y, lz));
-        B.add(lampBodyMat, new THREE.CylinderGeometry(0.05, 0.17, 0.08, 14), mat4(bx + dx, y + 0.21, lz));
-        B.add(lampGlowMat, new THREE.CircleGeometry(0.17, 14), mat4(bx + dx, y - 0.16, lz, Math.PI / 2));
-      }
-    }
-    for (let fz = -HALL_HALF_LEN + 3; fz < HALL_HALF_LEN - 2; fz += 6.1) {
-      // Street View: the white fans hang over the seating aisles, two abreast
-      for (const dx of [-1.4, 1.4]) {
-        const fx = Math.sign(bx) * AISLE_CENTER + dx;
-        const fzz = fz + (dx > 0 ? 3.05 : 0);
-        B.add(fanWhite, new THREE.CylinderGeometry(0.025, 0.025, 1.5, 6), mat4(fx, yb - 0.75, fzz));
-        const hub = new THREE.Group();
-        hub.position.set(fx, yb - 1.52, fzz);
-        hub.add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.12, 12), fanWhite));
-        for (let b = 0; b < 3; b++) {
-          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.016, 0.16), fanWhite);
-          const a = (b * Math.PI * 2) / 3;
-          blade.position.set(Math.cos(a) * 0.5, 0, -Math.sin(a) * 0.5);
-          blade.rotation.y = a;
-          blade.rotation.x = 0.12;
-          hub.add(blade);
+    // pendant lamps + fans
+    for (const bx of bays) {
+      for (let lz = -HALL_HALF_LEN + 1.5; lz < HALL_HALF_LEN - 1; lz += 3.05) {
+        for (const dx of [-2.0, 2.0]) {
+          const y = yb - 0.5;
+          B.add(blackIron, new THREE.CylinderGeometry(0.012, 0.012, 0.6, 4), mat4(bx + dx, yb - 0.2, lz));
+          B.add(lampBodyMat, new THREE.CylinderGeometry(0.17, 0.19, 0.34, 14, 1, true), mat4(bx + dx, y, lz));
+          B.add(lampBodyMat, new THREE.CylinderGeometry(0.05, 0.17, 0.08, 14), mat4(bx + dx, y + 0.21, lz));
+          B.add(lampGlowMat, new THREE.CircleGeometry(0.17, 14), mat4(bx + dx, y - 0.16, lz, Math.PI / 2));
         }
-        mg.add(hub);
-        out.ceilingFans.push(hub);
       }
-    }
-    for (const lz of [-24, -8, 8, 24]) {
-      const pl = new THREE.PointLight('#fff1d6', 16, 22, 1.5);
-      pl.position.set(bx, yb - 0.8, lz);
-      mg.add(pl);
-      out.nightLights.push(pl);
+      for (let fz = -HALL_HALF_LEN + 3; fz < HALL_HALF_LEN - 2; fz += 6.1) {
+        // Street View: the white fans hang over the seating aisles, two abreast
+        for (const dx of [-1.4, 1.4]) {
+          const fx = Math.sign(bx) * AISLE_CENTER + dx;
+          const fzz = fz + (dx > 0 ? 3.05 : 0);
+          B.add(fanWhite, new THREE.CylinderGeometry(0.025, 0.025, 1.5, 6), mat4(fx, yb - 0.75, fzz));
+          const hub = new THREE.Group();
+          hub.position.set(fx, yb - 1.52, fzz);
+          hub.add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.12, 12), fanWhite));
+          for (let b = 0; b < 3; b++) {
+            const blade = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.016, 0.16), fanWhite);
+            const a = (b * Math.PI * 2) / 3;
+            blade.position.set(Math.cos(a) * 0.5, 0, -Math.sin(a) * 0.5);
+            blade.rotation.y = a;
+            blade.rotation.x = 0.12;
+            hub.add(blade);
+          }
+          mg.add(hub);
+          out.ceilingFans.push(hub);
+        }
+      }
+      for (const lz of [-24, -8, 8, 24]) {
+        const pl = new THREE.PointLight('#fff1d6', 16, 22, 1.5);
+        pl.position.set(bx, yb - 0.8, lz);
+        mg.add(pl);
+        out.nightLights.push(pl);
+      }
     }
   }
 
@@ -756,6 +773,13 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   const addPuffs = (at: (x: number, z: number) => { lx: number; lz: number }, x: number, z: number, y: number, n: number, color = '#f5f7fa', scale = 1) => {
     for (let k = 0; k < n; k++) {
       if (puffCount++ > 120) return;
+      // the puffs are scene-level meshes the engine animates: made once, with the first build (the
+      // same random draws either way, so a rebuilt inside matches the first one exactly)
+      if (!shell) {
+        rnd();
+        rnd();
+        continue;
+      }
       const sp = at(x + (k - (n - 1) / 2) * 0.28, z);
       const wp = maxwellLocalToWorldXZ(sp.lx, sp.lz);
       const mesh = new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.25, depthWrite: false }));
@@ -792,7 +816,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
         const hero = L.hero;
         const base = mat4(row.frontX, F, lz, 0, theta, 0);
         const P = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) =>
-          B.add(mat, geo, base.clone().multiply(mat4(x, y, z, rx, ry, rz)));
+          BI.add(mat, geo, base.clone().multiply(mat4(x, y, z, rx, ry, rz)));
         // the stall's counter and props: far LOD, hidden while the close-up dressing is built (hawker/maxwellDressing.ts)
         const PL = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) =>
           BL.add(mat, geo, base.clone().multiply(mat4(x, y, z, rx, ry, rz)));
@@ -832,10 +856,10 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
         const signM = base.clone().multiply(mat4(0, 3.5, 0.28, -0.1, 0, 0));
         const body = new THREE.Mesh(arch ? signBodyGeo : rectBodyGeo, signFrameMat);
         body.applyMatrix4(signM);
-        mg.add(body);
+        inside.add(body);
         const face = new THREE.Mesh(arch ? signFaceGeo : rectFaceGeo, new THREE.MeshBasicMaterial({ map: tex }));
         face.applyMatrix4(signM.clone().multiply(mat4(0, 0, 0.005)));
-        mg.add(face);
+        inside.add(face);
 
         if (provision) {
           // provision / biscuit shop (Street View: Hock Kee Biscuit): the shutter is up and the
@@ -874,7 +898,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
           const sh = new THREE.Mesh(new THREE.PlaneGeometry(SLOT_W - 0.3, 3.0), shutterMat);
           sh.applyMatrix4(base.clone().multiply(mat4(0, 1.5, -0.12)));
           sh.receiveShadow = true;
-          mg.add(sh);
+          inside.add(sh);
           continue;
         }
 
@@ -883,7 +907,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
         PL(new THREE.BoxGeometry(SLOT_W - 0.3, 0.04, 0.7), stainless, 0, 0.97, -0.42);
         const menu = new THREE.Mesh(new THREE.PlaneGeometry(SLOT_W - 0.45, (SLOT_W - 0.45) * (MENU_H / MENU_W)), menuMat(def, seed));
         menu.applyMatrix4(base.clone().multiply(mat4(0, 2.55, -0.25)));
-        mg.add(menu);
+        inside.add(menu);
         const pk = def.props;
         if (pk !== 'fridge_drinks') PL(new THREE.BoxGeometry(2.0, 0.9, 0.7), stainless, 0.2, 0.45, -2.5);
         const CT = 0.99; // counter top
@@ -1145,10 +1169,10 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
           // green halal certificate sticker on the glass / counter front
           const st = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2), halalStickerMat);
           st.applyMatrix4(base.clone().multiply(mat4(-0.95, 0.72, -0.145)));
-          mg.add(st);
+          inside.add(st);
           const st2 = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.17), halalStickerMat);
           st2.applyMatrix4(base.clone().multiply(mat4(-SLOT_W / 2 + 0.17, 2.0, -0.08)));
-          mg.add(st2);
+          inside.add(st2);
         }
         if (pk !== 'fridge_drinks' && pk !== 'kopi' && pk !== 'toast' && pk !== 'sugarcane' && pk !== 'coconut' && pk !== 'shaved_ice' && (seed % 5) < 3) fridge(SLOT_W / 2 - 0.45, -1.4);
         for (let k = 0; k < 3; k++) {
@@ -1214,19 +1238,19 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
           const facing = Math.sign(z) || 1;
           // Street View: block ends read as stall fronts, not bare tile: stainless counter with
           // a glass display, warm beige tile above carrying the menu photo panels
-          B.add(endMat, new THREE.BoxGeometry(w + 0.1, 2.3, 0.12), mat4(cx, F + 2.25, z));
-          B.add(pilasterMat, new THREE.BoxGeometry(w + 0.1, 1.1, 0.5), mat4(cx, F + 0.55, z + facing * 0.2));
-          B.add(glassMat, new THREE.BoxGeometry(w - 0.6, 0.42, 0.4), mat4(cx, F + 1.32, z + facing * 0.22));
-          B.add(pilasterMat, new THREE.BoxGeometry(w - 0.5, 0.03, 0.44), mat4(cx, F + 1.54, z + facing * 0.22));
+          BI.add(endMat, new THREE.BoxGeometry(w + 0.1, 2.3, 0.12), mat4(cx, F + 2.25, z));
+          BI.add(pilasterMat, new THREE.BoxGeometry(w + 0.1, 1.1, 0.5), mat4(cx, F + 0.55, z + facing * 0.2));
+          BI.add(glassMat, new THREE.BoxGeometry(w - 0.6, 0.42, 0.4), mat4(cx, F + 1.32, z + facing * 0.22));
+          BI.add(pilasterMat, new THREE.BoxGeometry(w - 0.5, 0.03, 0.44), mat4(cx, F + 1.54, z + facing * 0.22));
           const nPosters = w > 4 ? 3 : 1;
           for (let k = 0; k < nPosters; k++) {
             const px = cx + (nPosters === 3 ? (k - 1) * Math.min(2.4, (w - 0.2) / 3) : 0);
             const pw = nPosters === 3 ? Math.min(2.3, (w - 0.2) / 3 - 0.1) : 2.3;
-            B.add(blackIron, new THREE.BoxGeometry(pw, pw * 0.43, 0.05), mat4(px, F + 2.35, z + facing * 0.08));
+            BI.add(blackIron, new THREE.BoxGeometry(pw, pw * 0.43, 0.05), mat4(px, F + 2.35, z + facing * 0.08));
             const poster = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.1, pw * 0.43 - 0.1), menuVariants[pi++ % menuVariants.length]);
             poster.position.set(px, F + 2.35, z + facing * 0.115);
             poster.rotation.y = facing > 0 ? 0 : Math.PI;
-            mg.add(poster);
+            inside.add(poster);
           }
         }
       }
@@ -1234,8 +1258,8 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   }
 
   // central back-to-back block cap + service wall
-  B.add(stallCeilMat, new THREE.BoxGeometry(0.2, 3.0, (MX_ROW_END - MX_ROW_START) * 2 + 3.2), mat4(0, F + 1.5, 0));
-  B.add(pilasterMat, new THREE.BoxGeometry(MX_INNER_FRONT * 2, 0.12, 2.0), mat4(0, F + 3.0, 0));
+  BI.add(stallCeilMat, new THREE.BoxGeometry(0.2, 3.0, (MX_ROW_END - MX_ROW_START) * 2 + 3.2), mat4(0, F + 1.5, 0));
+  BI.add(pilasterMat, new THREE.BoxGeometry(MX_INNER_FRONT * 2, 0.12, 2.0), mat4(0, F + 3.0, 0));
 
   // ---------------- Tables & stools ----------------
   // Diners' food: a varied mix of noodle soups, rice plates, nasi lemak on banana
@@ -1463,7 +1487,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   }
 
   // ---------------- Exterior entrance sign ----------------
-  {
+  if (shell) {
     const t = canvasTex(1024, 256, (g) => {
       g.fillStyle = '#1d4d3a';
       g.fillRect(0, 0, 1024, 256);
@@ -1492,7 +1516,9 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   }
 
   B.flush(mg);
+  BI.flush(inside);
   BL.flush(lod, false);
+  return inside;
 }
 
 // Stainless stair railings and platform-edge guard rails at the Maxwell entrance.

@@ -65,7 +65,7 @@ const waiting: Rec[] = [];
 const imageLoader = new THREE.ImageLoader();
 let pendingLoads = 0;
 const idleWaiters: (() => void)[] = [];
-const stats = { files: 0, fileBytes: 0, gpuBytes: 0, pageBytesHeld: 0, released: 0, reloads: 0, fallbacks: 0, failed: 0 };
+const stats = { files: 0, fileBytes: 0, gpuBytes: 0, pageBytesHeld: 0, released: 0, reloads: 0, fallbacks: 0, failed: 0, swapped: 0 };
 
 /** Load each texture's smallest copy first and its full size after the game is playable (medium and high). */
 let previewFirst = false;
@@ -287,7 +287,7 @@ export class ZbTexture extends THREE.Texture {
   zbKey = '';
   /** waiting for the data to come back: not uploadable */
   zbHold = false;
-  private zbDisposeHooked = false;
+  zbDisposeHooked = false;
 
   zbAdopt(rec: Rec) {
     this.zbRec = rec;
@@ -299,7 +299,7 @@ export class ZbTexture extends THREE.Texture {
       // three frees the GL texture on dispose; if the texture is drawn again it uploads again
       this.addEventListener('dispose', () => {
         const r = this.zbRec;
-        if (r && r.state === 'ready' && !r.payload && !r.upgrading && this.source === r.source) {
+        if (r && !this.zbGone && r.state === 'ready' && !r.payload && !r.upgrading && this.source === r.source) {
           this.zbHold = true;
           this.version = 0;
           void r.reacquire();
@@ -355,6 +355,25 @@ export class ZbTexture extends THREE.Texture {
     const rec = this.zbRec!;
     if (!rec.source.data) rec.source.data = image;
     super.needsUpdate = true;
+  }
+
+  /** set by zbForget: this texture is gone for good */
+  zbGone = false;
+  /**
+   * This texture will not be drawn again (its part of the world was freed, gpuMemory.freeSubtree):
+   * dispose() then frees the GPU copy without fetching the file again, and the file's compressed
+   * copy in the page goes once no texture uses it.
+   */
+  zbForget() {
+    const rec = this.zbRec;
+    this.zbGone = true;
+    if (!rec) return;
+    rec.users.delete(this);
+    if (rec.first === this) rec.first = [...rec.users][0] ?? null;
+    if (!rec.users.size && rec.payload && !rec.keep) {
+      for (const m of rec.payload.mipmaps) stats.pageBytesHeld -= (m.data as Uint8Array).byteLength;
+      rec.payload = null;
+    }
   }
 
   zbOnGpu(r: THREE.WebGLRenderer) {
@@ -696,6 +715,45 @@ export function atlasTexture(canvas: HTMLCanvasElement): THREE.Texture {
   // kept for the bake script to read; otherwise as any canvas texture
   if (BAKING) t.userData.zbBakeKeep = true;
   return t;
+}
+
+/**
+ * Content-keyed canvas bakes (canvasBake.ts): once the KTX2 copy of `url` is in, turn each texture of
+ * `list` (they share one released canvas source) into a compressed texture of it, in place: the same
+ * object, so materials and shader uniforms that hold it need not change, with its own wrapping,
+ * repeat, filtering and colour space. The uncompressed GPU copy is freed. Returns false if `url` has
+ * no KTX2 copy here.
+ */
+export function swapToBaked(list: THREE.Texture[], url: string, done?: () => void): boolean {
+  if (!enabled || !manifest[url]) return false;
+  const rec = record(url, true);
+  const go = () => {
+    if (rec.state !== 'ready') return;
+    // the file's page copy may have gone already (its other textures are uploaded): fetch it again
+    // first, so the converted textures never sit there without data (three would upload nothing)
+    if (!rec.payload) {
+      void rec.reacquire().then(() => rec.payload && go());
+      return;
+    }
+    for (const t of list) {
+      if ((t as ZbTexture).zbRec) continue;
+      t.dispose();
+      Object.setPrototypeOf(t, ZbTexture.prototype);
+      const z = t as ZbTexture & { zbDisposeHooked: boolean; isCanvasTexture?: boolean };
+      z.zbRec = null;
+      z.zbKey = '';
+      z.zbHold = false;
+      z.zbDisposeHooked = false;
+      z.zbGone = false;
+      z.isCanvasTexture = false;
+      z.zbAdopt(rec);
+    }
+    stats.swapped += list.length;
+    done?.();
+  };
+  if (rec.state === 'ready') go();
+  else rec.callbacks.push(go);
+  return true;
 }
 
 /** True while the bake script is capturing: canvases must not be released or shrunk. */

@@ -7,7 +7,7 @@
 // The atlas is painted a few cells per idle callback from boot (behind the title), so rooms built later
 // find it ready; a room built earlier just sees it fill in.
 import * as THREE from 'three';
-import { CN_FONT, EN_FONT } from './kit';
+import { CN_FONT, EN_FONT, sharedMaterials } from './kit';
 
 // ---------------------------------------------------------------- atlas
 
@@ -620,6 +620,8 @@ function materials() {
     goodsMat.name = 'interior:goods';
     glassMat = new THREE.MeshStandardMaterial({ color: '#dfeef0', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.2, envMapIntensity: 1.2, depthWrite: false });
     glassMat.name = 'interior:goods-glass';
+    sharedMaterials.add(goodsMat);
+    sharedMaterials.add(glassMat);
   }
   return { goodsMat, glassMat: glassMat! };
 }

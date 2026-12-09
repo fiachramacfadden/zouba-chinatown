@@ -41,12 +41,21 @@ interface MapData {
   heroes?: Record<string, { p: Pt[] }>;
 }
 
-// Offscreen pre-render: pixels per metre and bounds (E = -x, N = z)
+// Offscreen pre-render: pixels per metre and bounds (E = -x, N = z). Only a window around the player
+// is painted (WIN metres square, 4.4 MB instead of 18 MB for the whole town, plus its copy on the
+// GPU): it is painted again once the player is MOVE metres from its centre, which still leaves more
+// than the display's corner (radius x sqrt 2) inside it.
 const S = 1.5;
+const WIN = 700;
+const MOVE = 140;
 interface Baked {
   canvas: HTMLCanvasElement;
   eMin: number;
   nMax: number;
+  /** world x, z of the window's centre */
+  cx: number;
+  cz: number;
+  v: MapVariant;
 }
 
 // A quiet map: ground, roads, buildings one step off the ground. The only colour is the accent, on
@@ -98,7 +107,6 @@ if (typeof window !== 'undefined') {
     },
   };
 }
-const bakedFor = new Map<MapVariant, Promise<Baked>>();
 const MAP_FONT = "'Plus Jakarta Sans', 'Noto Sans SC', 'PingFang SC', sans-serif";
 
 let dataPromise: Promise<MapData> | null = null;
@@ -111,24 +119,33 @@ const mapData = () =>
       return d;
     }));
 
-function bake(v: MapVariant): Promise<Baked> {
-  const have = bakedFor.get(v);
-  if (have) return have;
+/** Bounds of each polygon and line (E, N), worked out once: a window paints only what it touches. */
+const boxes = new WeakMap<Pt[], [number, number, number, number]>();
+function boxOf(pts: Pt[]) {
+  let b = boxes.get(pts);
+  if (!b) {
+    b = [Infinity, -Infinity, Infinity, -Infinity];
+    for (const p of pts) {
+      const e = -p[0];
+      if (e < b[0]) b[0] = e;
+      if (e > b[1]) b[1] = e;
+      if (p[1] < b[2]) b[2] = p[1];
+      if (p[1] > b[3]) b[3] = p[1];
+    }
+    boxes.set(pts, b);
+  }
+  return b;
+}
+
+function bake(v: MapVariant, cx: number, cz: number): Promise<Baked> {
   const P = PALETTES[v];
-  const made = mapData()
+  return mapData()
     .then((d: MapData) => {
-      let eMin = Infinity, eMax = -Infinity, nMin = Infinity, nMax = -Infinity;
-      const grow = (p: Pt) => {
-        const e = -p[0];
-        if (e < eMin) eMin = e;
-        if (e > eMax) eMax = e;
-        if (p[1] < nMin) nMin = p[1];
-        if (p[1] > nMax) nMax = p[1];
+      const eMin = -cx - WIN / 2, eMax = -cx + WIN / 2, nMin = cz - WIN / 2, nMax = cz + WIN / 2;
+      const near = (pts: Pt[], m = 20) => {
+        const b = boxOf(pts);
+        return b[1] >= eMin - m && b[0] <= eMax + m && b[3] >= nMin - m && b[2] <= nMax + m;
       };
-      d.buildings.forEach((b) => b.p.forEach(grow));
-      d.roads.forEach((r) => r.p.forEach(grow));
-      const pad = 200;
-      eMin -= pad; eMax += pad; nMin -= pad; nMax += pad;
       const canvas = document.createElement('canvas');
       canvas.width = Math.ceil((eMax - eMin) * S);
       canvas.height = Math.ceil((nMax - nMin) * S);
@@ -158,11 +175,13 @@ function bake(v: MapVariant): Promise<Baked> {
       // parks
       ctx.fillStyle = P.park;
       (d.parks || []).forEach((p) => {
+        if (!near(p)) return;
         poly(p);
         ctx.fill();
       });
       // buildings first, then the streets on top of them
       d.buildings.forEach((b) => {
+        if (!near(b.p)) return;
         poly(b.p);
         ctx.fillStyle = P.block;
         ctx.fill();
@@ -171,6 +190,7 @@ function bake(v: MapVariant): Promise<Baked> {
       ctx.lineJoin = 'round';
       const roadW = (r: { w: number; k: string }) => Math.max(r.w || 6, r.k === 'pedestrian' ? 3 : 5) * S;
       d.roads.forEach((r) => {
+        if (!near(r.p)) return;
         ctx.strokeStyle = r.k === 'pedestrian' || r.k === 'service' ? P.lane : P.road;
         ctx.lineWidth = roadW(r);
         line(r.p);
@@ -178,14 +198,13 @@ function bake(v: MapVariant): Promise<Baked> {
       });
       // landmarks, in the accent
       Object.values(d.heroes || {}).forEach((h) => {
+        if (!near(h.p)) return;
         poly(h.p);
         ctx.fillStyle = P.hero;
         ctx.fill();
       });
-      return { canvas, eMin, nMax };
+      return { canvas, eMin, nMax, cx, cz, v };
     });
-  bakedFor.set(v, made);
-  return made;
 }
 
 const STALLS = CHINATOWN_SPOTS.filter((s) => s.kind === 'stall').map((s) => ({
@@ -224,17 +243,24 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, blips, size
   useEffect(() => {
     let raf = 0;
     let baked: Baked | null = null;
-    let bakedAs: MapVariant | null = null;
+    let baking = false;
     let alive = true;
     const draw = () => {
       raf = requestAnimationFrame(draw);
-      if (bakedAs !== variant) {
-        const want = (bakedAs = variant);
-        bake(want)
+      const t0 = telRef.current;
+      if (!baking && (!baked || baked.v !== variant || Math.max(Math.abs(t0.x - baked.cx), Math.abs(t0.z - baked.cz)) > MOVE)) {
+        // the old window shows until the new one is painted, then its backing store is freed
+        baking = true;
+        bake(variant, t0.x, t0.z)
           .then((b) => {
-            if (alive && variant === want) baked = b;
+            if (!alive) return;
+            if (baked) baked.canvas.width = baked.canvas.height = 0;
+            baked = b;
           })
-          .catch(() => undefined);
+          .catch(() => undefined)
+          .finally(() => {
+            baking = false;
+          });
       }
       const P = PALETTES[variant];
       const cv = canvasRef.current;
