@@ -256,6 +256,7 @@ export class CrowdDirector {
   private agents: Agent[] = [];
   private free: CrowdBody[] = [];
   private time = 0;
+  private lastPick = -1;
   private hour = 12.5;
   private day: DayKind = 'weekday';
   private nextId = 1;
@@ -831,6 +832,12 @@ export class CrowdDirector {
     for (const a of this.agents) {
       a.dist = Math.hypot(a.x - cp.x, a.z - cp.z);
     }
+    // the full choice of who has a body runs five times a second, or while bodies are still due
+    if (this.time - this.lastPick < 0.2 && !this.stats.pending) {
+      for (const a of this.agents) if (a.body && a.dist > near + 0.5) this.unbind(a);
+      return;
+    }
+    this.lastPick = this.time;
     // every frame: release the clearly far; pick who gets a body by distance (in view first)
     const cand: { a: Agent; p: number }[] = [];
     for (const a of this.agents) {
@@ -926,6 +933,12 @@ export class CrowdDirector {
     a.body = undefined;
     // sitters are fitted to their own stool: not reused
     if (b.mode === 'sit') {
+      this.host.despawn(b);
+      this.made--;
+      return;
+    }
+    // a small cache of parked bodies for reuse as the camera moves; beyond it, bodies are released
+    if (this.free.length >= Math.ceil(this.budget.near * 0.25)) {
       this.host.despawn(b);
       this.made--;
       return;
