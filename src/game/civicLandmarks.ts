@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { textureLoader } from './ktx';
+import { buildJamaeGateway, buildJamaeHallRoof, JAMAE_GATE } from './masjidJamae';
+import { buildPeoplesParkComplex } from './peoplesParkComplex';
 import { weatherGrass } from './roadSurface';
 import { addPalms, buildStreetTree, leafCardMaterial, shrubClump } from './foliage';
 import { surveyCovers } from './surveyTrees';
@@ -40,7 +42,8 @@ export const AL_ABRAR: Ring = [[-312.99, -86.83], [-290.21, -76.03], [-297.07, -
 export const NAGORE: Ring = [[-385.23, 53.06], [-382.18, 47.65], [-379.25, 42.45], [-360.41, 52.92], [-366.38, 63.54]];
 export const FAR_EAST_SQ: Ring = [[-368.61, 244.69], [-364.58, 237.8], [-375.25, 230.98], [-386.67, 222.01], [-399.06, 208.6], [-393.83, 199.33], [-403.83, 194.21], [-394.13, 178.2], [-345.77, 204.88], [-330.47, 213.78], [-333.31, 218.53], [-329.73, 220.75], [-345.55, 248.69], [-350.1, 246.1], [-354.21, 253.37]];
 // People's Park Complex (1973), Eu Tong Sen St / Park Rd: podium outline from chinatown_real.json; the
-// 31-storey slab line triangulated from Street View (V061 / V140 / V144)
+// 31-storey slab from its OpenStreetMap building:part (way 326926558, ODbL: height 102 m, levels 4-31;
+// podium height 25 m on way 44414589), as in public/data/open/skyline_blocks.json
 export const PPC: Ring = [[225.33, 273.95], [248.57, 292.94], [282.1, 320.35], [264.33, 342.72], [281.98, 357.23], [275.86, 364.57], [282.16, 370.1], [282.53, 382.11], [277.76, 388.69], [247.28, 364.24], [204.02, 416.16], [191.69, 406.06], [149.94, 372.44], [147.62, 370.49], [159.4, 355.81], [198.88, 306.63], [207.66, 296.11]];
 // Hong Lim Complex (1978-80), Upper Cross St: podium outline from chinatown_real.json. Its towers keep
 // their photogrammetry above the 16.6 m procedural podium; the podium gets its white arched skin here.
@@ -460,17 +463,18 @@ const chambersBayTex = () =>
     c.fillStyle = 'rgba(90,85,80,0.35)';
     c.fillRect(0, yy(15.2), W, 6);
   });
-// Jamae boundary wall (3 m x 3 m repeat): mint-green render, round pierced vents, white coping
+// Jamae boundary wall (3 m x 3 m repeat): olive-green render (the 2024 repaint; Commons, Jamae Mosque
+// gateway 01, 2026-09-18), round pierced vents, white coping
 const mintWallTex = () =>
   canvasTex(128, 128, (c) => {
-    c.fillStyle = '#a8d8bd';
+    c.fillStyle = '#6c7149';
     c.fillRect(0, 0, 128, 128);
     c.fillStyle = '#f4f6f0';
     c.fillRect(0, 0, 128, 9);
     c.fillRect(0, 118, 128, 10);
     c.fillStyle = '#f4f6f0';
     c.beginPath(); c.arc(64, 50, 20, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#5d7d6b';
+    c.fillStyle = '#4c5232';
     for (let i = -2; i <= 2; i++) for (let k = -2; k <= 2; k++) if (i * i + k * k <= 5) { c.beginPath(); c.arc(64 + i * 6.5, 50 + k * 6.5, 2.2, 0, Math.PI * 2); c.fill(); }
     c.fillStyle = 'rgba(255,255,255,0.4)';
     c.fillRect(0, 0, 4, 128);
@@ -1375,48 +1379,6 @@ const wellTex = () =>
       c.fillRect(x0 - 4, 0, 4, 512); c.fillRect(x1, 0, 4, 512);
     }
   }, true);
-/** People's Park Complex slab: 4 bays x 4 storeys (14.4 m x 11.6 m) of beige frames round dark
- * balcony recesses, pale balustrades, the odd lit window, laundry poles and air-con units */
-const ppcSlabTex = () =>
-  canvasTex(512, 412, (c) => {
-    c.fillStyle = '#c4ad82';
-    c.fillRect(0, 0, 512, 412);
-    let seed = 7;
-    const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let fy = 0; fy < 4; fy++)
-      for (let bx = 0; bx < 4; bx++) {
-        const x = bx * 128, y = fy * 103;
-        c.fillStyle = '#b39b70';
-        c.fillRect(x, y + 96, 128, 7); // floor slab edge
-        const dark = ['#2c2f31', '#34373a', '#3b3c3a', '#4a4a46'][Math.floor(r() * 4)];
-        c.fillStyle = dark;
-        c.fillRect(x + 10, y + 12, 108, 70);
-        if (r() < 0.25) { c.fillStyle = '#8d8a7c'; c.fillRect(x + 14 + r() * 50, y + 18, 34, 40); }
-        c.fillStyle = '#d3c19a';
-        c.fillRect(x + 8, y + 62, 112, 26); // balustrade
-        c.fillStyle = 'rgba(0,0,0,0.18)';
-        for (let k = 0; k < 9; k++) c.fillRect(x + 12 + k * 12, y + 64, 2, 22);
-        if (r() < 0.45) { c.fillStyle = '#9a9a92'; c.fillRect(x + 6, y + 30, 116, 3); for (let k = 0; k < 4; k++) { c.fillStyle = ['#b04a3a', '#3f6aa8', '#e8e3d6', '#c9a640'][Math.floor(r() * 4)]; c.fillRect(x + 14 + r() * 90, y + 33, 10, 22); } }
-        if (r() < 0.35) { c.fillStyle = '#cfcfc9'; c.fillRect(x + 92, y + 66, 22, 16); }
-        c.fillStyle = 'rgba(90,70,40,0.12)';
-        c.fillRect(x, y + 88, 128, 10);
-      }
-  });
-/** People's Park Complex podium: pea-green mosaic tile with a dark ribbon window per storey (6 m x 4.5 m) */
-const ppcPodiumTex = () =>
-  canvasTex(256, 192, (c) => {
-    c.fillStyle = '#9fc79a';
-    c.fillRect(0, 0, 256, 192);
-    c.fillStyle = 'rgba(40,70,40,0.12)';
-    for (let x = 0; x < 256; x += 6) c.fillRect(x, 0, 1, 192);
-    for (let y = 0; y < 192; y += 6) c.fillRect(0, y, 256, 1);
-    c.fillStyle = '#3d4a4a';
-    c.fillRect(0, 70, 256, 52);
-    c.fillStyle = 'rgba(200,220,225,0.25)';
-    for (let x = 0; x < 256; x += 42) c.fillRect(x + 4, 74, 34, 44);
-    c.fillStyle = '#8fb98b';
-    c.fillRect(0, 122, 256, 10);
-  });
 /** People's Park Complex shopfronts: glazed bays under coloured signboards (8 m x 4.6 m) */
 const ppcShopTex = () =>
   canvasTex(256, 148, (c) => {
@@ -1436,19 +1398,6 @@ const ppcShopTex = () =>
       c.fillStyle = '#9a9c98';
       c.fillRect(x, 34, 4, 114);
     }
-  });
-/** People's Park Complex south-west end wall: beige, with 珍珠坊 in tall red characters */
-const ppcEndTex = () =>
-  canvasTex(256, 1024, (c) => {
-    c.fillStyle = '#cdb98e';
-    c.fillRect(0, 0, 256, 1024);
-    c.fillStyle = 'rgba(80,60,30,0.08)';
-    for (let y = 0; y < 1024; y += 41) c.fillRect(0, y, 256, 3);
-    c.fillStyle = '#c8452c';
-    c.font = 'bold 150px "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    ['珍', '珠', '坊'].forEach((ch, i) => c.fillText(ch, 128, 140 + i * 175));
   });
 /** Nagore arcade bay (fit to the arch): brown panelled timber double doors, semicircular fanlight
  * with radiating glazing bars in the arch head */
@@ -1575,11 +1524,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     cShrub: new Bucket(),
     cNagTrim: new Bucket(),
     cTile: new Bucket(),
-    ppcSlab: new Bucket(),
-    ppcPodium: new Bucket(),
     ppcShop: new Bucket(),
-    ppcGreen: new Bucket(),
-    ppcEnd: new Bucket(),
     graniteBrown: new Bucket(),
     wellFloor: new Bucket(),
     hlArch: new Bucket(),
@@ -1645,7 +1590,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     fesGlass: new THREE.MeshStandardMaterial({ map: fesGlassTex(), roughness: 0.2, metalness: 0.3 }),
     tiles: new THREE.MeshStandardMaterial({ map: makeRoofTiles(), roughness: 0.75, side: THREE.DoubleSide }),
     domeGreen: new THREE.MeshStandardMaterial({ color: '#7d9a8a', roughness: 0.55, metalness: 0.25 }),
-    mint: new THREE.MeshStandardMaterial({ color: '#a8d8bd', roughness: 0.75 }),
+    mint: new THREE.MeshStandardMaterial({ color: '#6c7149', roughness: 0.75 }), // olive green since the 2024 repaint
     mintWall: new THREE.MeshStandardMaterial({ map: mintWallTex(), roughness: 0.8, side: THREE.DoubleSide }),
     redCoping: new THREE.MeshStandardMaterial({ color: '#9e2a22', roughness: 0.6 }),
     chambers: new THREE.MeshStandardMaterial({ map: chambersBayTex(), roughness: 0.8 }),
@@ -1678,8 +1623,8 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     cGrass: pbr('grass', { color: '#d8e6c0', normal: 1.0 }),
     cConcrete: pbr('concrete', { color: '#cfcdc6', grime: 0.8 }),
     cTerrazzo: pbr('terrazzo', { color: '#e6e2da', roughness: 0.7 }),
-    cMint: pbr('render', { color: '#c6ead2', grime: 0.4, normal: 0.8 }),
-    cMintShade: pbr('render', { color: '#93b9a2', normal: 0.8 }),
+    cMint: pbr('render', { color: '#737a4e', grime: 0.4, normal: 0.8 }), // Masjid Jamae: olive green (2024 repaint)
+    cMintShade: pbr('render', { color: '#585d3a', normal: 0.8 }),
     cCream: pbr('render', { color: '#faf2dc', grime: 0.7, normal: 0.8 }),
     cCreamShade: pbr('render', { color: '#9a917c', normal: 0.8 }),
     cPink: pbr('render', { color: '#f4ead8', grime: 0.8, normal: 0.8 }),
@@ -1695,11 +1640,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     cNagTrim: pbr('render', { color: '#eab79c', grime: 0.3, normal: 0.7 }),
     // TEL station cladding: large-format light terracotta tiles (as on Maxwell Exits 1 and 3)
     cTile: (() => { const m = pbr('brick', { grime: 0.25, normal: 0.6 }); m.color.setRGB(1.75, 1.12, 0.82, THREE.LinearSRGBColorSpace); return m; })(),
-    ppcSlab: new THREE.MeshStandardMaterial({ map: ppcSlabTex(), roughness: 0.85 }),
-    ppcPodium: new THREE.MeshStandardMaterial({ map: ppcPodiumTex(), roughness: 0.8 }),
     ppcShop: new THREE.MeshStandardMaterial({ map: ppcShopTex(), roughness: 0.6 }),
-    ppcGreen: pbr('render', { color: '#79b08a', grime: 0.5, normal: 0.6 }),
-    ppcEnd: new THREE.MeshStandardMaterial({ map: ppcEndTex(), roughness: 0.85 }),
     graniteBrown: pbr('concrete', { color: '#7a6253', roughness: 0.45, normal: 0.5 }),
     wellFloor: new THREE.MeshBasicMaterial({ map: wellTex() }),
     hlArch: new THREE.MeshStandardMaterial({ map: hlArchTex(), roughness: 0.8 }),
@@ -3236,56 +3177,17 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     band(B.cRender, HONG_LIM, 16.6, 0.3, 0.45, 2);
   }
 
-  // People's Park Complex: pea-green podium of shops under ribbon-windowed upper floors, with the
-  // 31-storey slab on top (beige balcony grid, green fins, green crown, 珍珠坊 on the south-west end)
+  // People's Park Complex (red and white since its repaint): peoplesParkComplex.ts builds the podium
+  // walls, the slab, crown and signs; the podium roof is capped here.
   {
     const r = PPC;
     footprints.push(r);
     opts.collide(r);
-    const PH = 21; // podium roof
-    prismWalls(B.ppcShop, r, GROUND, 4.6, 8, 4.6);
-    prismWalls(B.ppcPodium, r, 4.6, PH, 6, 4.5);
+    const PH = 25; // podium roof (OSM height=25)
     cap(B.cConcrete, r, PH, true, 4);
-    band(B.ppcGreen, r, PH - 0.2, 1.2, 0.15, 2);
-    // shop canopy round the podium
-    const can = offsetRing(r, 2.2);
-    cap(B.cRenderShade, can, 4.55, false, 2);
-    cap(B.cConcrete, can, 4.95, true, 2);
-    prismWalls(B.ppcGreen, can, 4.55, 4.95, 2, 2);
-    // slab
-    const A: [number, number] = [206, 306], Bp: [number, number] = [270, 358];
-    const L = Math.hypot(Bp[0] - A[0], Bp[1] - A[1]);
-    const u: [number, number] = [(Bp[0] - A[0]) / L, (Bp[1] - A[1]) / L], nn: [number, number] = [-u[1], u[0]];
-    const hd = 8, S0 = PH, S1 = 92;
-    const sl: Ring = [
-      [A[0] - nn[0] * hd, A[1] - nn[1] * hd], [Bp[0] - nn[0] * hd, Bp[1] - nn[1] * hd],
-      [Bp[0] + nn[0] * hd, Bp[1] + nn[1] * hd], [A[0] + nn[0] * hd, A[1] + nn[1] * hd],
-    ];
-    const rot = -Math.atan2(u[1], u[0]);
-    for (let i = 0; i < 4; i++) {
-      const a = sl[i], c = sl[(i + 1) % 4];
-      const n = edgeNormal(sl, i);
-      const long = i % 2 === 0;
-      if (long) {
-        wall(B.ppcSlab, a, c, S0, S1, n, 14.4, 11.6);
-        // green fins: projecting service shafts at intervals along the face
-        for (let k = 0; k <= 7; k++) {
-          const t = 0.03 + (k / 7) * 0.94;
-          box(B.ppcGreen, 1.3, S1 - S0 + 1.5, 1.4, a[0] + (c[0] - a[0]) * t + n[0] * 0.7, S0 + (S1 - S0 + 1.5) / 2, a[1] + (c[1] - a[1]) * t + n[1] * 0.7, rot);
-        }
-      } else {
-        // end walls: the south-west one (at A) carries the name, the other is plain beige
-        const atA = Math.hypot((a[0] + c[0]) / 2 - A[0], (a[1] + c[1]) / 2 - A[1]) < 9;
-        if (atA)
-          quad(B.ppcEnd, [new THREE.Vector3(a[0], S0, a[1]), new THREE.Vector3(c[0], S0, c[1]), new THREE.Vector3(c[0], S1, c[1]), new THREE.Vector3(a[0], S1, a[1])], [[0, 0], [1, 0], [1, 1], [0, 1]], new THREE.Vector3(n[0], 0, n[1]));
-        else wall(B.cRenderShade, a, c, S0, S1, n, 4, 4);
-      }
-    }
-    // green crown: deep parapet band and the rooftop plant room
-    band(B.ppcGreen, sl, S1, 3.2, 0.5, 2);
-    cap(B.cConcrete, offsetRing(sl, 0.5), S1 + 3.2, true, 4);
-    box(B.ppcGreen, 24, 6, 9, (A[0] + Bp[0]) / 2, S1 + 3.2 + 3, (A[1] + Bp[1]) / 2, rot);
-    box(B.ppcGreen, 8, 4, 7, A[0] + u[0] * 12, S1 + 3.2 + 2, A[1] + u[1] * 12, rot);
+    // slab centre line between the mid-points of the OSM slab's two end walls (way 326926558), 13.7 m deep;
+    // the plant room on the crown tops out near the OSM height of 102 m
+    buildPeoplesParkComplex(scene, { podium: r, A: [203.3, 301.35], B: [277.6, 362.5], halfDepth: 6.85, podiumTop: PH, ground: GROUND });
   }
 
   // Far East Square: Cross St frontage of green glass louvres over a colonnade of round columns
@@ -3486,7 +3388,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     B.bay.add(geo);
   }
 
-  // Masjid Jamae (Chulia): mint-green compound. Low boundary wall with round pierced vents,
+  // Masjid Jamae (Chulia): olive-green compound with white bands (repainted 2024; Commons 2026-09-18). Low boundary wall with round pierced vents,
   // prayer hall under orange clay hipped roofs, and the South Bridge Rd gatehouse: an arched
   // gate between two slender tiered minarets, a miniature palace facade above the arch.
   {
@@ -3521,58 +3423,23 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
       facade(a, c, n, 0, 6.0, L > 3 ? bays(L, 3.0, 1.1, 1.2, 4.6, 'arch', 0.8) : [], { wall: B.cRender, tm: 2, reveal: B.cRenderShade, depth: 0.25, pane: B.cShutter, frame: B.cMint, frameW: 0.14, frameOut: 0.04 });
     }
     band(B.cMint, hall, 5.5, 0.5, 0.12, 2);
-    hipRoof(B.tiles, offsetRing(hall, 0.6), 6.0, 2.6, 2.0);
-    // gate on the South Bridge Rd frontage: a LOW gate block (about 1.5 storeys) with a big open
-    // round arch at street level, a pierced parapet of miniature arches on top, and the two
-    // stepped minarets rising from its front corners to about 2.5x its height
-    const gcx = -133.16, gcz = 235.59;
-    const ux = -0.48, uz = 0.877; // along the road
-    const nx = -0.877, nz = -0.48; // toward the road
-    const rot = -Math.atan2(uz, ux);
-    const GH = 5.4, HW = 4.4, HD = 2.0;
-    const bx = gcx - nx * (HD - 0.3), bz = gcz - nz * (HD - 0.3);
-    const gq = (hw: number, hd: number, cx: number, cz: number): Ring => [
-      [cx + ux * hw + nx * hd, cz + uz * hw + nz * hd], [cx - ux * hw + nx * hd, cz - uz * hw + nz * hd],
-      [cx - ux * hw - nx * hd, cz - uz * hw - nz * hd], [cx + ux * hw - nx * hd, cz + uz * hw - nz * hd],
-    ];
-    const gate = gq(HW, HD, bx, bz);
-    for (let k = 0; k < 4; k++) {
-      const a = gate[k], c = gate[(k + 1) % 4];
-      const n = edgeNormal(gate, k);
-      const dn = n[0] * nx + n[1] * nz;
-      const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
-      facade(a, c, n, 0.3, GH, Math.abs(dn) > 0.9 ? [{ u0: L / 2 - 1.6, u1: L / 2 + 1.6, v0: 0.32, v1: 4.4, shape: 'arch' }] : [],
-        { wall: B.cMint, tm: 2, reveal: B.cRender, depth: HD * 2, frame: B.cRender, frameW: 0.28, frameOut: 0.07, keystone: true });
-    }
-    prismWalls(B.cMintShade, offsetRing(gate, 0.06), GROUND - 0.02, 0.3, 2, 2);
-    band(B.cRender, gate, 4.75, 0.22, 0.1, 2);
-    band(B.cRender, gate, GH - 0.1, 0.3, 0.22, 2);
-    cap(B.cRender, gate, GH + 0.2, true, 2);
-    // pierced parapet between the minarets: miniature arches, both faces, white coping
+    // flat roofs behind the parapet, and one clay hipped roof over the main prayer hall (a single hip over the
+    // whole concave outline folded a roof plane up into the air beside the minarets)
+    cap(B.cRender, hall, 6.0, true, 2);
+    root.add(buildJamaeHallRoof(-84.6, 247.9, -0.973, -0.232, 11.2, 10.6, 6.0 + GROUND, 3.0));
+    // gate on the South Bridge Rd frontage: modelled in masjidJamae.ts (gate block, canopy, the two
+    // minarets and the miniature palace facade between them), placed on the outline's gate vertex
     {
-      const pf = bx + nx * (HD - 0.3), pz = bz + nz * (HD - 0.3);
-      const half = HW - 2.5;
-      const a: [number, number] = [pf - ux * half, pz - uz * half], c: [number, number] = [pf + ux * half, pz + uz * half];
-      const L = half * 2;
-      const holes = bays(L, 0.62, 0.36, GH + 0.45, GH + 1.45, 'arch', 0.12);
-      const o = { wall: B.cMint, tm: 2, reveal: B.cRender, depth: 0.25, frame: B.cRender, frameW: 0.05, frameOut: 0.02 };
-      facade(a, c, [nx, nz], GH + 0.2, GH + 1.75, holes, o);
-      facade(c, a, [-nx, -nz], GH + 0.2, GH + 1.75, holes.map((h) => ({ ...h, u0: L - h.u1, u1: L - h.u0 })), o);
-      beam(B.cRender, a[0] - nx * 0.12, a[1] - nz * 0.12, c[0] - nx * 0.12, c[1] - nz * 0.12, 0.45, 0.16, GH + 1.83);
-      // little domed finials along the coping
-      for (let t = 0; t <= 4; t++) {
-        const x = a[0] + (c[0] - a[0]) * (t / 4) - nx * 0.12, z = a[1] + (c[1] - a[1]) * (t / 4) - nz * 0.12;
-        cyl(B.cMint, 0.1, 0.12, 0.45, x, GH + 2.13, z, 8);
-        const d = new THREE.SphereGeometry(0.14, 8, 6);
-        d.scale(1, 1.4, 1);
-        d.translate(x, GH + 2.45, z);
-        B.cRender.add(d);
-      }
-    }
-    // minarets: broad stepped "miniature palace" towers on the gate's front corners
-    for (const sd of [-1, 1]) {
-      const mx = bx + ux * sd * (HW - 1.25) + nx * (HD - 1.15), mz = bz + uz * sd * (HW - 1.25) + nz * (HD - 1.15);
-      tierTower(mx, mz, -rot, { w: 2.5, tiers: 6, baseH: GH + 0.9, tierH: 1.6, wall: B.cMint, shade: B.cMintShade, shrink: 0.93 });
+      const gcx = -133.16, gcz = 235.59;
+      const ux = -0.48, uz = 0.877; // along the road
+      const nx = -0.877, nz = -0.48; // toward the road
+      const g = buildJamaeGateway();
+      const ax = new THREE.Vector3(ux, 0, uz), outN = new THREE.Vector3(nx, 0, nz);
+      if (new THREE.Vector3().crossVectors(ax, new THREE.Vector3(0, 1, 0)).dot(outN) < 0) ax.negate();
+      g.matrixAutoUpdate = false;
+      g.matrix.makeBasis(ax, new THREE.Vector3(0, 1, 0), outN).setPosition(gcx - nx * (JAMAE_GATE.d / 2 - 0.3), GROUND, gcz - nz * (JAMAE_GATE.d / 2 - 0.3));
+      g.updateMatrixWorld(true);
+      root.add(g);
     }
   }
 

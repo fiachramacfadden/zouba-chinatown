@@ -1,4 +1,4 @@
-// Title + loading screen. Sits over the live engine (which keeps initialising underneath),
+// Title + loading screen (styles: src/ui/ui-menus.css, .zbt-*). Sits over the live engine (which keeps initialising underneath),
 // shows real Google 3D Tiles progress, rotates Mandarin tips, then waits for ENTER / click.
 // That gesture unlocks WebAudio (ambience, engine sounds, TTS) and asks for the mic up front.
 //
@@ -239,7 +239,6 @@ export function TitleScreen({ onStart }: { onStart?: () => void }) {
       role="dialog"
       aria-label="ZǒuBa title screen"
     >
-      <style>{CSS}</style>
       <div className={`zbt-curtain ${reveal ? 'zbt-curtain-off' : ''}`} />
       <div className="zbt-shade" />
 
@@ -247,31 +246,40 @@ export function TitleScreen({ onStart }: { onStart?: () => void }) {
         <h1 className="zbt-word">
           ZǒuBa <span lang="zh">走吧</span>
         </h1>
-        <p className="zbt-tag">Speak to move. Chinatown, Singapore.</p>
+        <p className="zbt-tag">
+          <span>Mandarin, one street at a time.</span> <span>Chinatown, Singapore.</span>
+        </p>
 
         {ready ? (
-          <button className="zbt-press" onClick={(e) => { e.stopPropagation(); dismiss(true); }} autoFocus>
-            Press ENTER to start
+          <button className="zbt-press" data-testid="title-start" aria-label="Start" onClick={(e) => { e.stopPropagation(); dismiss(true); }}>
+            <span className="zb-k">↵</span>
+            <span className="zb-hz" lang="zh-Hans">走吧</span>
+            <span>Start</span>
           </button>
         ) : (
           <div className="zbt-load">
-            <div className="zbt-bar">
+            <div className="zbt-bar" data-busy="" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} aria-label={label}>
               <div className="zbt-fill" style={{ transform: `scaleX(${progress.toFixed(3)})` }} />
             </div>
             <div className="zbt-load-row">
               <span>{label}</span>
               <span className="zbt-pct">{Math.round(progress * 100)}%</span>
             </div>
-            {loadError && (
-              <div className="zbt-error">
-                Something went wrong while loading: {loadError.slice(0, 140)}
-                <button onClick={(e) => { e.stopPropagation(); location.reload(); }}>Reload</button>
+            {/* slow, or something failed to load: one quiet row (the detail is in the server log, not here) */}
+            {(loadError || showEscape) && (
+              <div className="zbt-outs" id="title-outs">
+                {loadError && <span data-words="note">Something didn’t load.</span>}
+                {loadError && (
+                  <button className="zbt-out" data-tone="acc" onClick={(e) => { e.stopPropagation(); location.reload(); }}>
+                    Reload
+                  </button>
+                )}
+                {showEscape && (
+                  <button className="zbt-out" onClick={(e) => { e.stopPropagation(); dismiss(true); }}>
+                    Start anyway
+                  </button>
+                )}
               </div>
-            )}
-            {showEscape && (
-              <button className="zbt-escape" onClick={(e) => { e.stopPropagation(); dismiss(true); }}>
-                Start anyway
-              </button>
             )}
           </div>
         )}
@@ -282,46 +290,8 @@ export function TitleScreen({ onStart }: { onStart?: () => void }) {
         <span className="zbt-tip-pin">
           {tip.pinyin} · {tip.english.split('. ')[0]}
         </span>
-        <span className="zbt-tip-en">{tip.english.split('. ').slice(1).join('. ')}</span>
       </div>
     </div>
   );
 }
 
-const CSS = `
-.zbt-root{position:fixed;inset:0;z-index:9999;overflow:hidden;color:#fff;background:transparent;
-  font-family:"Plus Jakarta Sans","Helvetica Neue",Arial,sans-serif;user-select:none;cursor:default;
-  transition:opacity .8s cubic-bezier(.4,0,.2,1)}
-.zbt-leaving{opacity:0;pointer-events:none}
-.zbt-error{margin-top:14px;font-size:13px;line-height:1.45;color:rgba(255,255,255,.82);max-width:520px}
-.zbt-error button{margin-left:10px;padding:3px 10px;border:1px solid rgba(255,255,255,.6);border-radius:3px;background:transparent;color:#fff;font:inherit;cursor:pointer}
-/* Hide the gameplay HUD (rendered after this) until the player starts. */
-.zbt-root:not(.zbt-leaving) ~ *{visibility:hidden !important}
-.zbt-curtain{position:absolute;inset:0;background:#000;transition:opacity 1.6s ease}
-.zbt-curtain-off{opacity:0}
-.zbt-shade{position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(0deg,rgba(0,0,0,.82) 0%,rgba(0,0,0,.55) 22%,rgba(0,0,0,.12) 48%,rgba(0,0,0,0) 62%)}
-.zbt-main{position:absolute;left:6vw;bottom:8vh}
-.zbt-word{margin:0;font-weight:800;font-size:clamp(56px,6.6vw,124px);line-height:.95;letter-spacing:-.035em;color:#fff;white-space:nowrap;
-  text-shadow:0 2px 14px rgba(0,0,0,.35)}
-.zbt-word span{font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;font-weight:900;letter-spacing:0;margin-left:.08em}
-.zbt-tag{margin:1.4vh 0 0;font-size:clamp(12px,.95vw,16px);font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.78)}
-.zbt-load{margin-top:4.5vh;width:min(440px,40vw)}
-.zbt-bar{height:2px;background:rgba(255,255,255,.18);overflow:hidden}
-.zbt-fill{height:100%;width:100%;background:#fff;transform-origin:left;transition:transform .45s ease-out}
-.zbt-load-row{display:flex;justify-content:space-between;margin-top:10px;font-size:12px;font-weight:500;color:rgba(255,255,255,.6)}
-.zbt-pct{font-variant-numeric:tabular-nums;color:#fff}
-.zbt-escape{margin-top:14px;background:none;border:0;padding:0;font:inherit;font-size:12px;color:rgba(255,255,255,.7);
-  text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.zbt-escape:hover{color:#fff}
-.zbt-press{margin-top:4.5vh;background:none;border:0;padding:0;cursor:pointer;font:inherit;font-weight:700;
-  font-size:clamp(14px,1.1vw,18px);letter-spacing:.2em;text-transform:uppercase;color:#fff;animation:zbt-blink 1.8s ease-in-out infinite;outline:none}
-@keyframes zbt-blink{0%,100%{opacity:1}50%{opacity:.45}}
-.zbt-tip{position:absolute;right:6vw;bottom:8vh;max-width:min(380px,32vw);text-align:right;display:flex;flex-direction:column;align-items:flex-end;
-  transition:opacity .35s}
-.zbt-tip-out{opacity:0}
-.zbt-tip-han{font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;font-weight:700;font-size:clamp(40px,3.6vw,64px);line-height:1;color:#fff}
-.zbt-tip-pin{margin-top:8px;font-size:clamp(15px,1.15vw,19px);font-weight:700;color:#fff}
-.zbt-tip-en{margin-top:4px;font-size:clamp(13px,.95vw,15px);line-height:1.45;color:rgba(255,255,255,.72)}
-@media (prefers-reduced-motion:reduce){.zbt-press{animation:none}.zbt-tip,.zbt-curtain{transition:none}}
-`;

@@ -1,0 +1,1119 @@
+/* Styles for one area of the UI, built on the tokens and primitives in ./ui.css.
+ * Area: the phone, the journal, 我的词典, badges, the controls list, the radio label and the title. */
+
+/* ------------------------------------------------------------------ panel: a page that waits for you (phone, journal, badges, controls) */
+.zb-panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--zb-r-l);
+  background: var(--zb-ink-solid);
+  color: var(--zb-text);
+  font-family: var(--zb-font);
+  font-size: var(--zb-t-15);
+  line-height: 1.4;
+  overflow: hidden;
+  animation: zb-rise var(--zb-in) var(--zb-ease) both;
+}
+.zb-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  scrollbar-width: none;
+}
+.zb-panel-body::-webkit-scrollbar {
+  display: none;
+}
+/* the top row: back, a title, close. No rule under it: the spacing separates. */
+.zb-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 52px;
+  padding: 4px 6px 0;
+}
+.zb-bar-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 8px;
+  font: 600 var(--zb-t-15) / 1.3 var(--zb-font);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.zb-bar-title .zb-hz {
+  font-size: var(--zb-t-18);
+}
+.zb-bar-title .zb-en {
+  font-size: var(--zb-t-13);
+}
+/* a bare icon button inside a panel (back, close): 44 px, no surface of its own */
+.zb-tool {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--zb-text-2);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.zb-tool:active {
+  background: var(--zb-raise-2);
+}
+.zb-tool:focus-visible,
+.zb-tab:focus-visible,
+.zb-row-ctl:focus-visible {
+  outline: 2px solid var(--zb-acc);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .zb-tool:hover {
+    background: var(--zb-raise);
+    color: var(--zb-text);
+  }
+}
+/* a quiet group label inside a panel: sentence case, no tracking */
+.zb-label {
+  padding: 14px 14px 4px;
+  font: 500 var(--zb-t-12) / 1.3 var(--zb-font);
+  color: var(--zb-text-3);
+}
+/* an icon at the head of a zb-item row */
+.zb-item-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  color: var(--zb-text-2);
+}
+/* a progress line: how far, in the accent */
+.zb-meter {
+  display: block;
+  flex: none;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--zb-raise-2);
+  overflow: hidden;
+}
+.zb-meter > i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--zb-acc);
+  transform-origin: left;
+}
+/* tabs: views of the same list */
+.zb-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 2px 8px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.zb-tabs::-webkit-scrollbar {
+  display: none;
+}
+.zb-tab {
+  flex: none;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  color: var(--zb-text-3);
+  font: 500 var(--zb-t-13) / 1 var(--zb-font);
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.zb-tab[aria-selected='true'] {
+  background: var(--zb-raise-2);
+  color: var(--zb-text);
+}
+@media (pointer: coarse) {
+  .zb-tab {
+    min-height: 44px;
+  }
+}
+/* a settings row: what it is on the left, its control or value on the right */
+.zb-row-ctl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 14px 6px 14px;
+  border: 0;
+  border-radius: var(--zb-r-m);
+  background: transparent;
+  color: var(--zb-text);
+  font: 500 var(--zb-t-15) / 1.3 var(--zb-font);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.zb-row-ctl > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.zb-row-val {
+  flex: none;
+  font: 500 var(--zb-t-15) / 1 var(--zb-font);
+  color: var(--zb-text-2);
+}
+@media (hover: hover) and (pointer: fine) {
+  button.zb-row-ctl:hover,
+  label.zb-row-ctl:hover {
+    background: var(--zb-raise);
+  }
+}
+.zb-row-ctl input[type='checkbox'],
+.zb-row-ctl input[type='range'] {
+  accent-color: var(--zb-acc);
+}
+.zb-row-ctl input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+}
+.zb-row-ctl select {
+  max-width: 60%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--zb-r-s);
+  background: var(--zb-raise-2);
+  color: var(--zb-text);
+  font: 500 16px/1.2 var(--zb-font);
+}
+
+/* ------------------------------------------------------------------ the phone: a handset that rises in the bottom right; a bottom sheet on a narrow screen */
+.zb-phone {
+  position: fixed;
+  right: 22px;
+  bottom: calc(22px + var(--zb-safe-b));
+  z-index: 48;
+  width: 316px;
+  height: min(580px, calc(100dvh - 44px));
+  border: 1px solid #2c2a28;
+  border-radius: 36px;
+  /* the bezel: a hard ring, not a glow */
+  box-shadow: 0 0 0 5px #0a0909;
+  transform-origin: 100% 100%;
+  animation: pn-up 240ms var(--zb-ease) both;
+  user-select: none;
+  -webkit-user-select: none;
+}
+@keyframes pn-up {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.97);
+  }
+}
+.zb-phone .zb-bar {
+  padding: 8px 10px 0;
+}
+.zb-phone .zb-panel-body {
+  padding: 6px 8px 14px;
+}
+/* home: the clock, the street you are standing in, the apps */
+.pn-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px 0 24px;
+  font: 600 var(--zb-t-13) / 1 var(--zb-font);
+  color: var(--zb-text-2);
+}
+.pn-here {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 0 24px 26px;
+}
+.pn-here .zb-hz {
+  font-size: var(--zb-t-44);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.pn-here .zb-en {
+  font-size: var(--zb-t-13);
+}
+.pn-apps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 10px;
+  padding: 0 18px 22px;
+}
+.pn-app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--zb-text);
+  font-family: var(--zb-font);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+/* the icon is the word itself */
+.pn-app-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 84px;
+  aspect-ratio: 1;
+  border-radius: 24px;
+  background: var(--zb-raise);
+  font-size: var(--zb-t-22);
+  font-weight: 700;
+  line-height: 1;
+  transition:
+    background-color 140ms ease,
+    scale 140ms ease-out;
+}
+.pn-app[data-tone='acc'] .pn-app-icon {
+  background: var(--zb-acc);
+  color: var(--zb-on-acc);
+}
+.pn-app[data-live] .pn-app-icon {
+  outline: 2px solid var(--zb-acc);
+  outline-offset: -2px;
+}
+.pn-app:active .pn-app-icon {
+  scale: 0.96;
+}
+.pn-app:focus-visible {
+  outline: none;
+}
+.pn-app:focus-visible .pn-app-icon {
+  outline: 2px solid var(--zb-acc);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pn-app:not([data-tone]):hover .pn-app-icon {
+    background: var(--zb-raise-2);
+  }
+  .pn-app[data-tone='acc']:hover .pn-app-icon {
+    background: color-mix(in oklch, var(--zb-acc) 90%, #fff);
+  }
+}
+.pn-app-name {
+  font: 500 var(--zb-t-12) / 1.2 var(--zb-font);
+  color: var(--zb-text-2);
+  white-space: nowrap;
+}
+.pn-app-fig {
+  margin-top: -5px;
+  font: 500 11px/1 var(--zb-font);
+  color: var(--zb-text-3);
+}
+@media (max-width: 520px) {
+  .zb-phone {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    height: min(78dvh, 640px);
+    border: 0;
+    border-radius: 24px 24px 0 0;
+    box-shadow: none;
+    padding-bottom: var(--zb-safe-b);
+    transform-origin: 50% 100%;
+  }
+  /* home is short: as tall as the street name and the apps */
+  .zb-phone[data-app='home'] {
+    height: auto;
+  }
+  .pn-here {
+    flex: none;
+    padding-top: 14px;
+  }
+  .pn-apps {
+    gap: 14px;
+    padding: 0 24px 22px;
+  }
+  .pn-app-icon {
+    max-width: 92px;
+  }
+}
+/* a short, wide screen (a phone on its side): the handset fills the right edge */
+@media (max-height: 520px) and (min-width: 521px) {
+  .zb-phone {
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: 10px;
+    width: 320px;
+    height: calc(100dvh - 20px);
+    border-radius: 26px;
+    box-shadow: 0 0 0 3px #0a0909;
+  }
+  .pn-here {
+    padding-bottom: 14px;
+  }
+  .pn-here .zb-hz {
+    font-size: var(--zb-t-28);
+  }
+  .pn-apps {
+    gap: 8px 10px;
+    padding: 0 22px 14px;
+  }
+  .pn-app {
+    gap: 4px;
+  }
+  .pn-app-icon {
+    max-width: 62px;
+    border-radius: 18px;
+    font-size: var(--zb-t-18);
+  }
+  .pn-app-fig {
+    display: none;
+  }
+}
+/* places to go: the names are long, so they are set smaller */
+.pn-places .zb-item-hz {
+  font-size: 17px;
+}
+/* the teacher's page: one thing to do now, then the rest */
+.pn-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 16px 16px 14px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--zb-raise);
+  color: var(--zb-text);
+  font-family: var(--zb-font);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 140ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pn-hero:hover {
+    background: var(--zb-raise-2);
+  }
+}
+.pn-hero:focus-visible {
+  outline: 2px solid var(--zb-acc);
+  outline-offset: 2px;
+}
+.pn-hero-hz {
+  font-size: var(--zb-t-28);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.pn-hero-sub {
+  margin-top: 2px;
+  font: 500 var(--zb-t-13) / 1.35 var(--zb-font);
+  color: var(--zb-text-3);
+}
+.pn-hero-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  margin-top: 14px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: var(--zb-acc);
+  color: var(--zb-on-acc);
+  font: 600 var(--zb-t-13) / 1 var(--zb-font);
+}
+.pn-hero-go .zb-hz {
+  font-size: 16px;
+  font-weight: 700;
+}
+.pn-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-family: var(--zb-font);
+  font-size: var(--zb-t-13);
+  color: var(--zb-text-2);
+}
+.zb-phone .ta-app > .flex-1 {
+  padding: 6px 10px 16px !important;
+}
+.zb-phone .ta-label {
+  margin: 16px 10px 4px;
+}
+/* three figures, read at a glance */
+.pn-figs {
+  display: flex;
+  gap: 22px;
+  padding: 6px 10px 8px;
+  font: 500 var(--zb-t-12) / 1.3 var(--zb-font);
+  color: var(--zb-text-3);
+}
+.pn-figs b {
+  display: block;
+  font: 700 var(--zb-t-22) / 1.15 var(--zb-font);
+  color: var(--zb-text);
+}
+.pn-figs i {
+  font: 500 var(--zb-t-13) / 1 var(--zb-font);
+  font-style: normal;
+  color: var(--zb-text-3);
+}
+/* the lessons of a unit: small, quiet, lit once done */
+.pn-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.pn-chips > button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--zb-raise);
+  color: var(--zb-text-3);
+  font: 500 14px/1 var(--zb-font-hz);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.pn-chips > button[data-on] {
+  background: var(--zb-raise-2);
+  color: var(--zb-text);
+}
+/* a setting: its name, then one choice lit in a quiet track */
+.pn-setting {
+  padding-bottom: 2px;
+}
+.pn-seg {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 13px;
+  background: var(--zb-raise);
+}
+.pn-seg > button {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--zb-text-3);
+  font: 500 var(--zb-t-13) / 1.1 var(--zb-font);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+.pn-seg > button[data-on] {
+  background: var(--zb-raise-2);
+  color: var(--zb-text);
+  font-weight: 600;
+}
+.pn-seg > button:focus-visible,
+.pn-chips > button:focus-visible {
+  outline: 2px solid var(--zb-acc);
+  outline-offset: 1px;
+}
+@media (pointer: coarse) {
+  .pn-seg > button,
+  .pn-chips > button {
+    min-height: 44px;
+  }
+}
+/* a switch, where a checkbox was */
+.zb-row-ctl input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 26px;
+  margin: 0;
+  border-radius: 13px;
+  background: var(--zb-raise-2);
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+.zb-row-ctl input[type='checkbox']::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 160ms var(--zb-ease);
+}
+.zb-row-ctl input[type='checkbox']:checked {
+  background: var(--zb-acc);
+}
+.zb-row-ctl input[type='checkbox']:checked::after {
+  transform: translateX(16px);
+}
+.zb-row-ctl input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--zb-acc);
+  outline-offset: 2px;
+}
+.pn-call-btn {
+  width: 68px;
+  height: 68px;
+  animation: none;
+  touch-action: manipulation;
+}
+.pn-call-btn:not([data-state]) {
+  background: var(--zb-acc);
+  color: var(--zb-on-acc);
+}
+/* street view: the photo is the page */
+.pn-sv {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 4px 10px 12px;
+  border-radius: 26px;
+  overflow: hidden;
+  background: #0c0b0b;
+}
+.pn-sv img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 200ms ease;
+}
+.pn-sv:not([data-state='ok']) img {
+  opacity: 0;
+}
+.pn-sv-turn {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  display: flex;
+  gap: 10px;
+  transform: translateX(-50%);
+}
+.pn-sv-turn .zb-tool {
+  background: var(--zb-ink);
+  color: var(--zb-text);
+}
+.pn-sv[data-state='none'] .pn-sv-turn {
+  display: none;
+}
+.pn-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  font: 500 var(--zb-t-13) / 1.4 var(--zb-font);
+  color: var(--zb-text-3);
+}
+.pn-empty .zb-hz {
+  font-size: var(--zb-t-28);
+  font-weight: 700;
+  color: var(--zb-text-2);
+}
+/* the journal's one number */
+.pn-count {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 14px 16px;
+}
+.pn-count-n {
+  font: 800 56px/1 var(--zb-font);
+  letter-spacing: -0.03em;
+}
+.pn-count-of {
+  font: 500 var(--zb-t-13) / 1.3 var(--zb-font);
+  color: var(--zb-text-3);
+}
+.pn-count-of .zb-hz {
+  font-size: var(--zb-t-15);
+  color: var(--zb-text-2);
+}
+.pn-count-due {
+  color: var(--zb-acc);
+}
+.pn-count .zb-pill {
+  align-self: center;
+}
+#journal .zb-line[data-done] > span:first-child {
+  color: var(--zb-text-3);
+}
+#journal .zb-line[data-here] {
+  font-weight: 600;
+}
+.pn-lead {
+  margin-top: 10px;
+  color: var(--zb-text-2);
+}
+#journal .zb-bar .zb-tab {
+  min-height: 32px;
+}
+@media (pointer: coarse) {
+  #journal .zb-bar .zb-tab {
+    min-height: 44px;
+  }
+}
+.zb-call {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  padding: 16px;
+  text-align: center;
+}
+.zb-level {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 56px;
+}
+.zb-level > i {
+  width: 5px;
+  height: 56px;
+  border-radius: 3px;
+  background: var(--zb-raise-2);
+  transform: scaleY(0.2);
+  transition: transform 80ms linear;
+}
+.zb-level[data-live] > i {
+  background: var(--zb-acc);
+}
+.zb-streetview {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 12px;
+}
+.zb-streetview img {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: cover;
+  border-radius: var(--zb-r-m);
+  background: #000;
+}
+
+/* ------------------------------------------------------------------ centred panels (journal, badges, controls) */
+.zb-scrim {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+}
+.zb-scrim > .zb-panel {
+  width: min(var(--panel-w, 560px), 100%);
+  max-height: min(84dvh, 100%);
+}
+@media (max-width: 520px) {
+  .zb-scrim {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .zb-scrim > .zb-panel {
+    width: 100%;
+    border-radius: var(--zb-r-l) var(--zb-r-l) 0 0;
+    padding-bottom: var(--zb-safe-b);
+  }
+}
+/* a line in a panel that is read, not picked: name left, progress right */
+.zb-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 36px;
+  padding: 2px 14px;
+  font: 500 var(--zb-t-15) / 1.3 var(--zb-font);
+}
+.zb-line-fig {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  font: 500 var(--zb-t-13) / 1 var(--zb-font);
+  font-variant-numeric: tabular-nums;
+  color: var(--zb-text-3);
+}
+.zb-streets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 8px;
+}
+@media (max-width: 520px) {
+  .zb-streets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* badges: a grid of medals; the word under each one you have */
+.zb-badges {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 2px;
+  padding: 2px 2px 8px;
+}
+.zb-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 2px 8px;
+  border: 0;
+  border-radius: var(--zb-r-m);
+  background: none;
+  color: var(--zb-text);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 140ms ease;
+}
+.zb-badge:active {
+  background: var(--zb-raise-2);
+}
+.zb-badge:focus-visible {
+  outline: 2px solid var(--zb-acc);
+  outline-offset: -2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .zb-badge:hover {
+    background: var(--zb-raise);
+  }
+}
+.zb-badge-name {
+  height: 18px;
+  font: 500 var(--zb-t-12) / 18px var(--zb-font);
+  color: var(--zb-text-2);
+  white-space: nowrap;
+}
+.zb-badge-toast {
+  position: fixed;
+  right: 16px;
+  top: calc(84px + var(--zb-safe-t));
+  z-index: 50;
+  pointer-events: none;
+  user-select: none;
+}
+
+.zb-badges[data-locked] {
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 0;
+  padding-top: 6px;
+}
+.zb-badges[data-locked] .zb-badge {
+  padding: 5px 0;
+  justify-content: center;
+}
+.zb-badge-hint {
+  min-height: 18px;
+  padding: 2px 12px 10px;
+  font: 500 var(--zb-t-13) / 18px var(--zb-font);
+  color: var(--zb-text-3);
+  text-align: center;
+}
+
+/* engine-drawn notes (photo mode's status, the F8 graphics note): dressed from here to match; they have no classes of their own */
+[data-photo-mode],
+body > div[style*='z-index: 9999'][style*='top: 18px'][style*='translateX(-50%)'] {
+  padding: 9px 16px !important;
+  border-radius: var(--zb-r-m) !important;
+  background: var(--zb-ink) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  color: var(--zb-text) !important;
+  font: 500 var(--zb-t-13) / 1.2 var(--zb-font) !important;
+  letter-spacing: 0 !important;
+}
+[data-photo-mode] {
+  bottom: calc(22px + var(--zb-safe-b)) !important;
+}
+
+/* controls: what it does, and its key; one short list at a time */
+.zb-keys {
+  display: grid;
+  padding: 2px 8px 10px;
+}
+.zb-keys-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+  padding: 0 8px;
+  font: 500 var(--zb-t-15) / 1.3 var(--zb-font);
+  color: var(--zb-text);
+}
+.zb-keys-row > span:last-child {
+  display: inline-flex;
+  gap: 4px;
+  flex: none;
+}
+#controls-help .zb-k {
+  min-width: 24px;
+  height: 24px;
+  font-size: var(--zb-t-13);
+}
+
+/* ------------------------------------------------------------------ radio: the station as you tune, straight on the world; karaoke lines */
+.zb-radio {
+  position: fixed;
+  left: 50%;
+  top: calc(58px + var(--zb-safe-t));
+  z-index: 40;
+  transform: translateX(-50%);
+  text-align: center;
+  font-family: var(--zb-font);
+  color: var(--zb-text);
+  text-shadow: var(--zb-halo);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.zb-radio > div {
+  animation: zb-rise var(--zb-in) var(--zb-ease) both;
+}
+/* While karaoke lyrics are up they take the objective's place at the bottom centre; it comes back when they go. */
+body.zb-karaoke #hud-objective {
+  opacity: 0;
+  transition: opacity 200ms;
+}
+
+/* ------------------------------------------------------------------ title */
+.zbt-root {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  overflow: hidden;
+  color: #fff;
+  background: transparent;
+  font-family: var(--zb-font);
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.zbt-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+/* Hide the gameplay HUD (rendered after this) until the player starts. */
+.zbt-root:not(.zbt-leaving) ~ * {
+  visibility: hidden !important;
+}
+.zbt-curtain {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  transition: opacity 1.6s ease;
+}
+.zbt-curtain-off {
+  opacity: 0;
+}
+/* a scrim so the wordmark reads over the live street behind it */
+.zbt-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.55) 22%, rgba(0, 0, 0, 0.12) 48%, rgba(0, 0, 0, 0) 62%);
+}
+.zbt-main {
+  position: absolute;
+  left: 6vw;
+  right: 6vw;
+  bottom: calc(8vh + var(--zb-safe-b));
+}
+.zbt-word {
+  margin: 0;
+  font-weight: 800;
+  font-size: clamp(44px, 6.6vw, 124px);
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+.zbt-word span {
+  font-family: var(--zb-font-hz);
+  font-weight: 900;
+  letter-spacing: 0;
+  margin-left: 0.08em;
+}
+.zbt-tag {
+  margin: 1.4vh 0 0;
+  font-size: clamp(14px, 1.05vw, 17px);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.74);
+}
+.zbt-load {
+  margin-top: 4.5vh;
+  width: min(440px, 100%);
+}
+.zbt-bar {
+  height: 2px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+.zbt-fill {
+  height: 100%;
+  width: 100%;
+  background: #fff;
+  transform-origin: left;
+  transition: transform 0.45s ease-out;
+}
+.zbt-load-row {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.6);
+}
+.zbt-pct {
+  font-variant-numeric: tabular-nums;
+}
+.zbt-error {
+  margin-top: 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.82);
+  max-width: 520px;
+}
+.zbt-error button,
+.zbt-escape {
+  margin-top: 10px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, 0.74);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-decoration-thickness: from-font;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.zbt-error button {
+  margin-left: 10px;
+}
+/* the one thing to do: start */
+.zbt-press {
+  margin-top: 4.5vh;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 22px 0 14px;
+  border: 0;
+  border-radius: var(--zb-r-m);
+  background: var(--zb-acc);
+  color: var(--zb-on-acc);
+  font: 600 16px/1 var(--zb-font);
+  cursor: pointer;
+  outline: none;
+  transition: scale 140ms ease-out;
+  animation: zb-rise var(--zb-in) var(--zb-ease) both;
+}
+.zbt-press:active {
+  scale: 0.97;
+}
+.zbt-press:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+.zbt-press .zb-k {
+  background: rgba(0, 0, 0, 0.14);
+  color: var(--zb-on-acc);
+}
+.zbt-tip {
+  position: absolute;
+  right: 6vw;
+  bottom: calc(8vh + var(--zb-safe-b));
+  max-width: min(340px, 32vw);
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  transition: opacity 0.35s;
+}
+.zbt-tip-out {
+  opacity: 0;
+}
+.zbt-tip-han {
+  font-family: var(--zb-font-hz);
+  font-weight: 700;
+  font-size: clamp(36px, 3.6vw, 64px);
+  line-height: 1.1;
+}
+.zbt-tip-pin {
+  margin-top: 6px;
+  font-size: clamp(14px, 1.1vw, 17px);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.74);
+}
+/* a narrow screen has room for the wordmark and the start button, not the rotating word too */
+@media (max-width: 640px) {
+  .zbt-tip {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zb-panel,
+  .zb-phone,
+  .zb-radio > div,
+  .zbt-press {
+    animation: none !important;
+  }
+  .zb-tool,
+  .pn-app-icon,
+  .pn-hero,
+  .pn-seg > button,
+  .pn-sv img,
+  .zb-row-ctl input[type='checkbox'],
+  .zb-row-ctl input[type='checkbox']::after,
+  .zb-badge,
+  .zb-level > i,
+  .zbt-tip,
+  .zbt-curtain,
+  .zbt-press {
+    transition: none !important;
+  }
+}

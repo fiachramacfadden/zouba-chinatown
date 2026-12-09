@@ -52,6 +52,7 @@ export interface Attire {
   headscarf?: string;
   cap?: string;
   apron?: string;
+  shirt?: string;
 }
 
 interface Spawn {
@@ -73,6 +74,8 @@ export interface MaxwellHallOutputs {
   hawkerDiners: Spawn[];
   hawkerStanding: (Spawn & { talk: boolean })[];
   maxwellTables: { lx: number; lz: number }[];
+  /** the stalls' simple counters and props and the tables' food (hidden while the close-up dressing is up) */
+  stallLod?: THREE.Group;
 }
 
 // ---- Layout constants (Maxwell-local metres; +lz = front entrance): see maxwellStalls.ts ----
@@ -302,6 +305,65 @@ class Batch {
   }
 }
 
+/**
+ * Maxwell's close-up zones (hall-local): the two halves across by 6 bands of 12 m along (few zones
+ * keep the stand-in's draw calls down). hawker/maxwellDressing.ts swaps the simple
+ * stall props and table food of a zone for its detailed dressing while the camera is near it.
+ */
+export const MX_TABLE_COLOURS = ['#2f7a4e', '#c8612c'];
+export const MX_STOOL_COLOUR = '#e9b923';
+/** Which top colour a table has (index into MX_TABLE_COLOURS): mostly green, some orange. */
+export function mxTableColour(tx: number, tz: number): number {
+  const h = Math.abs(Math.sin(tx * 3.7 + tz * 11.3) * 9137.7) % 1;
+  return h < 0.62 ? 0 : 1;
+}
+export const MX_ZONE_COLS = [-20, 0, 20];
+export const MX_ZONE_Z0 = -36;
+export const MX_ZONE_BAND = 12;
+export const MX_ZONE_COUNT = 12;
+export function mxZone(x: number, z: number): number {
+  const c = x < 0 ? 0 : 1;
+  const b = Math.max(0, Math.min(5, Math.floor((z - MX_ZONE_Z0) / MX_ZONE_BAND)));
+  return b * 2 + c;
+}
+/** Distance (hall-local, x-z) from a point to a zone's rectangle. */
+export function mxZoneDist(zone: number, x: number, z: number): number {
+  const c = zone % 2, b = Math.floor(zone / 2);
+  const x0 = MX_ZONE_COLS[c], x1 = MX_ZONE_COLS[c + 1];
+  const z0 = MX_ZONE_Z0 + b * MX_ZONE_BAND, z1 = z0 + MX_ZONE_BAND;
+  const dx = x < x0 ? x0 - x : x > x1 ? x - x1 : 0;
+  const dz = z < z0 ? z0 - z : z > z1 ? z - z1 : 0;
+  return Math.hypot(dx, dz);
+}
+/** A Batch per zone (by each part's origin); flushed into one group per zone, named `mxZone:<n>`. */
+class ZonedBatch {
+  private zones = new Map<number, Batch>();
+  add(mat: THREE.Material, geo: THREE.BufferGeometry, m: THREE.Matrix4) {
+    const z = mxZone(m.elements[12], m.elements[14]);
+    let b = this.zones.get(z);
+    if (!b) this.zones.set(z, (b = new Batch()));
+    b.add(mat, geo, m);
+  }
+  flush(parent: THREE.Object3D, shadows = true) {
+    const groups = new Map<number, THREE.Group>();
+    const group = (z: number) => {
+      let g = groups.get(z);
+      if (!g) {
+        g = new THREE.Group();
+        g.name = `mxZone:${z}`;
+        g.userData.mxZone = z;
+        groups.set(z, g);
+        parent.add(g);
+      }
+      return g;
+    };
+    // loose meshes already in the parent (fridge fronts) join the zone they stand in
+    for (const o of [...parent.children]) if (!(o.userData.mxZone >= 0)) group(mxZone(o.position.x, o.position.z)).add(o);
+    for (const [z, b] of this.zones) b.flush(group(z), shadows);
+    this.zones.clear();
+  }
+}
+
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
@@ -316,6 +378,12 @@ function mat4(x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): THREE.Ma
 
 export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConfig[], out: MaxwellHallOutputs) {
   const B = new Batch();
+  // stall props and table food: the far LOD of hawker/maxwellDressing.ts
+  const BL = new ZonedBatch();
+  const lod = new THREE.Group();
+  lod.name = 'maxwellStallLod';
+  mg.add(lod);
+  out.stallLod = lod;
   const F = MX_FLOOR;
 
   // ---------------- Materials ----------------
@@ -370,19 +438,18 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   })();
   const pipeMat = new THREE.MeshStandardMaterial({ color: '#8a8f93', metalness: 0.6, roughness: 0.4 });
   const stainless = new THREE.MeshStandardMaterial({ map: brushedSteelTex(), color: '#eef1f4', metalness: 0.72, roughness: 0.3 });
-  const glassMat = new THREE.MeshPhysicalMaterial({ color: '#dff3ff', transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0, transmission: 0 });
+  // display-case glass: nearly clear, read through its reflections and the steel frame round it
+  const glassMat = new THREE.MeshPhysicalMaterial({ color: '#f4fbff', transparent: true, opacity: 0.06, roughness: 0.02, metalness: 0, transmission: 0, specularIntensity: 1, envMapIntensity: 1.6, depthWrite: false });
   const fridgeMat = new THREE.MeshStandardMaterial({ color: '#f5f5f5', roughness: 0.35 });
   const fridgeGlass = new THREE.MeshStandardMaterial({ color: '#9fd8ff', emissive: '#bfe7ff', emissiveIntensity: 0.35, roughness: 0.1 });
   const crateCols = ['#d63031', '#0984e3', '#fdcb6e', '#00b894'].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }));
   const signFrameMat = new THREE.MeshStandardMaterial({ color: '#2b2b2e', roughness: 0.4, metalness: 0.4 });
   const shTex = shutterTex();
   const shutterMat = new THREE.MeshStandardMaterial({ map: shTex, roughness: 0.55, metalness: 0.45 });
-  const tableMat = new THREE.MeshStandardMaterial({ map: tableTopTex(), roughness: 0.42 });
-  const tableEdge = new THREE.MeshStandardMaterial({ color: '#6b4426', roughness: 0.5, side: THREE.DoubleSide });
-  // Street View interior: the stools are blue / teal plastic throughout
-  const stoolYellow = new THREE.MeshStandardMaterial({ color: '#2b93b5', roughness: 0.4 });
-  const stoolBlue = new THREE.MeshStandardMaterial({ color: '#2a6fae', roughness: 0.4 });
-  const stoolRed = new THREE.MeshStandardMaterial({ color: '#2f9ea0', roughness: 0.4 });
+  // Commons photos 2024 (05) and 2025-09-12: glossy green or orange moulded table tops with the
+  // same colour rim, black pedestals, and yellow stools on their own posts
+  const tableMats = MX_TABLE_COLOURS.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.3, side: THREE.DoubleSide }));
+  const stoolYellow = new THREE.MeshStandardMaterial({ color: MX_STOOL_COLOUR, roughness: 0.35 });
   const plateMat = new THREE.MeshStandardMaterial({ color: '#fbfbfb', roughness: 0.25 });
   const provTable = new THREE.MeshStandardMaterial({ color: '#b9bcc0', roughness: 0.5, metalness: 0.4 });
   const provBlue = new THREE.MeshStandardMaterial({ color: '#2a4fa0', roughness: 0.5 });
@@ -401,7 +468,8 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
 
   const beige = floorTileTex([186, 150, 112], '#6e5640', 3);
   beige.repeat.set(39.2 / 1.2, (HALL_HALF_LEN * 2) / 1.2);
-  const terra = floorTileTex([172, 128, 92], '#634631', 5);
+  // terracotta quarry tiles under the table zones, beige aisles (accuracy AUDIT, Maxwell floor; Commons photos 2019-2025)
+  const terra = floorTileTex([160, 92, 64], '#5a3626', 5);
   terra.repeat.set(5.0 / 1.2, 64 / 1.2);
 
   // ---------------- Floors ----------------
@@ -725,6 +793,9 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
         const base = mat4(row.frontX, F, lz, 0, theta, 0);
         const P = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) =>
           B.add(mat, geo, base.clone().multiply(mat4(x, y, z, rx, ry, rz)));
+        // the stall's counter and props: far LOD, hidden while the close-up dressing is built (hawker/maxwellDressing.ts)
+        const PL = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) =>
+          BL.add(mat, geo, base.clone().multiply(mat4(x, y, z, rx, ry, rz)));
         const local = (x: number, z: number) => {
           // stall-local (x along width, z toward aisle) -> Maxwell-local
           const lx2 = row.frontX + Math.sin(theta) * z + Math.cos(theta) * x;
@@ -808,63 +879,70 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
         }
 
         // counter + menu board + back counter
-        P(new THREE.BoxGeometry(SLOT_W - 0.4, 0.95, 0.6), stainless, 0, 0.475, -0.45);
-        P(new THREE.BoxGeometry(SLOT_W - 0.3, 0.04, 0.7), stainless, 0, 0.97, -0.42);
+        PL(new THREE.BoxGeometry(SLOT_W - 0.4, 0.95, 0.6), stainless, 0, 0.475, -0.45);
+        PL(new THREE.BoxGeometry(SLOT_W - 0.3, 0.04, 0.7), stainless, 0, 0.97, -0.42);
         const menu = new THREE.Mesh(new THREE.PlaneGeometry(SLOT_W - 0.45, (SLOT_W - 0.45) * (MENU_H / MENU_W)), menuMat(def, seed));
         menu.applyMatrix4(base.clone().multiply(mat4(0, 2.55, -0.25)));
         mg.add(menu);
         const pk = def.props;
-        if (pk !== 'fridge_drinks') P(new THREE.BoxGeometry(2.0, 0.9, 0.7), stainless, 0.2, 0.45, -2.5);
+        if (pk !== 'fridge_drinks') PL(new THREE.BoxGeometry(2.0, 0.9, 0.7), stainless, 0.2, 0.45, -2.5);
         const CT = 0.99; // counter top
         const BT = 0.9; // back counter top
         const wideDisplay = pk === 'padang' || pk === 'trays' || pk === 'rojak' || pk === 'oyster';
         const smallDisplay = !wideDisplay && pk !== 'satay' && pk !== 'prata' && pk !== 'thosai' && pk !== 'shaved_ice' && pk !== 'sugarcane';
+        // glass display case: clear panes in a thin stainless frame (corner posts and a rim)
+        const glassCase = (w: number, h: number, d: number, x: number, y0: number, z: number) => {
+          PL(new THREE.BoxGeometry(w, h, d), glassMat, x, y0 + h / 2, z);
+          for (const sx of [-1, 1]) for (const sz of [-1, 1]) PL(new THREE.BoxGeometry(0.014, h, 0.014), stainless, x + sx * (w / 2 - 0.007), y0 + h / 2, z + sz * (d / 2 - 0.007));
+          for (const sz of [-1, 1]) PL(new THREE.BoxGeometry(w, 0.014, 0.014), stainless, x, y0 + h - 0.007, z + sz * (d / 2 - 0.007));
+          for (const sx of [-1, 1]) PL(new THREE.BoxGeometry(0.014, 0.014, d), stainless, x + sx * (w / 2 - 0.007), y0 + h - 0.007, z);
+        };
         if (wideDisplay) {
-          P(new THREE.BoxGeometry(2.3, 0.5, 0.48), glassMat, 0, CT + 0.25, -0.45);
-          P(new THREE.BoxGeometry(2.3, 0.03, 0.48), stainless, 0, CT + 0.51, -0.45);
+          glassCase(2.3, 0.5, 0.48, 0, CT, -0.45);
+          PL(new THREE.BoxGeometry(2.3, 0.03, 0.48), stainless, 0, CT + 0.51, -0.45);
           for (let i = 0; i < 10; i++) {
             const tx = -0.92 + (i % 5) * 0.46;
             const tz = -0.56 + Math.floor(i / 5) * 0.22;
-            P(new THREE.BoxGeometry(0.42, 0.05, 0.2), stainless, tx, CT + 0.03, tz);
+            PL(new THREE.BoxGeometry(0.42, 0.05, 0.2), stainless, tx, CT + 0.03, tz);
             const fm = pk === 'rojak' || pk === 'oyster' ? [M.golden, M.brownMeat, M.golden, M.prataMat, M.green][i % 5] : trayFoodMats[(i * 3 + seed) % trayFoodMats.length];
-            P(new THREE.BoxGeometry(0.38, 0.045, 0.17), fm, tx, CT + 0.06, tz);
+            PL(new THREE.BoxGeometry(0.38, 0.045, 0.17), fm, tx, CT + 0.06, tz);
           }
         } else if (smallDisplay) {
-          P(new THREE.BoxGeometry(1.2, 0.45, 0.45), glassMat, -0.55, CT + 0.22, -0.45);
+          glassCase(1.2, 0.45, 0.45, -0.55, CT - 0.005, -0.45);
         }
         const stackBowls = (x: number, z: number, n = 2) => {
-          for (let k = 0; k < n; k++) P(new THREE.CylinderGeometry(0.09, 0.06, 0.2, 12), M.white, x + k * 0.2, CT + 0.1, z);
+          for (let k = 0; k < n; k++) PL(new THREE.CylinderGeometry(0.09, 0.06, 0.2, 12), M.white, x + k * 0.2, CT + 0.1, z);
         };
         const fridge = (x: number, z: number, ry = 0) => {
-          P(new THREE.BoxGeometry(0.62, 1.85, 0.6), fridgeMat, x, 0.925, z, 0, ry);
+          PL(new THREE.BoxGeometry(0.62, 1.85, 0.6), fridgeMat, x, 0.925, z, 0, ry);
           const fp = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.4), fridgeInteriorMat);
           fp.applyMatrix4(base.clone().multiply(mat4(x, 1.05, z, 0, ry)).multiply(mat4(0, 0, 0.305)));
-          mg.add(fp);
-          P(new THREE.BoxGeometry(0.03, 0.6, 0.03), stainless, x + 0.22, 1.05, z + 0.32, 0, ry);
+          lod.add(fp);
+          PL(new THREE.BoxGeometry(0.03, 0.6, 0.03), stainless, x + 0.22, 1.05, z + 0.32, 0, ry);
         };
 
         switch (pk) {
           case 'wok':
           case 'oyster': {
-            P(new THREE.CylinderGeometry(0.34, 0.2, 0.2, 16), wokMat, 0.5, BT + 0.12, -2.45);
-            P(new THREE.TorusGeometry(0.16, 0.025, 6, 16), M.flame, 0.5, BT + 0.01, -2.45, Math.PI / 2);
-            if (pk === 'oyster') P(new THREE.CylinderGeometry(0.3, 0.3, 0.01, 16), M.oil, 0.5, BT + 0.19, -2.45);
-            P(new THREE.CylinderGeometry(0.012, 0.012, 0.6, 5), blackIron, 0.75, BT + 0.35, -2.35, 0.4, 0, -0.6);
-            P(new THREE.CylinderGeometry(0.22, 0.22, 0.4, 14), stainless, -0.4, BT + 0.2, -2.45);
+            PL(new THREE.CylinderGeometry(0.34, 0.2, 0.2, 16), wokMat, 0.5, BT + 0.12, -2.45);
+            PL(new THREE.TorusGeometry(0.16, 0.025, 6, 16), M.flame, 0.5, BT + 0.01, -2.45, Math.PI / 2);
+            if (pk === 'oyster') PL(new THREE.CylinderGeometry(0.3, 0.3, 0.01, 16), M.oil, 0.5, BT + 0.19, -2.45);
+            PL(new THREE.CylinderGeometry(0.012, 0.012, 0.6, 5), blackIron, 0.75, BT + 0.35, -2.35, 0.4, 0, -0.6);
+            PL(new THREE.CylinderGeometry(0.22, 0.22, 0.4, 14), stainless, -0.4, BT + 0.2, -2.45);
             if (smallDisplay) {
-              P(new THREE.BoxGeometry(0.35, 0.08, 0.3), M.yellowNoodle, -0.85, CT + 0.05, -0.45);
-              P(new THREE.BoxGeometry(0.35, 0.08, 0.3), M.whiteNoodle, -0.45, CT + 0.05, -0.45);
+              PL(new THREE.BoxGeometry(0.35, 0.08, 0.3), M.yellowNoodle, -0.85, CT + 0.05, -0.45);
+              PL(new THREE.BoxGeometry(0.35, 0.08, 0.3), M.whiteNoodle, -0.45, CT + 0.05, -0.45);
             }
-            for (let k = 0; k < 6; k++) P(new THREE.CylinderGeometry(0.12, 0.1, 0.015, 14), M.white, 0.65, CT + 0.01 + k * 0.016, -0.45);
+            for (let k = 0; k < 6; k++) PL(new THREE.CylinderGeometry(0.12, 0.1, 0.015, 14), M.white, 0.65, CT + 0.01 + k * 0.016, -0.45);
             addPuffs(local, 0.5, -2.45, 1.25, 2);
             break;
           }
           case 'noodle': {
-            P(new THREE.BoxGeometry(0.85, 0.3, 0.55), stainless, 0.35, BT + 0.15, -2.5);
-            for (let k = 0; k < 3; k++) P(new THREE.CylinderGeometry(0.012, 0.012, 0.5, 5), blackIron, 0.12 + k * 0.22, BT + 0.4, -2.35, 0.6);
-            P(new THREE.CylinderGeometry(0.2, 0.2, 0.36, 14), stainless, -0.5, BT + 0.18, -2.45);
-            P(new THREE.BoxGeometry(0.4, 0.1, 0.3), M.yellowNoodle, -0.85, CT + 0.05, -0.45);
-            for (let k = 0; k < 8; k++) P(new THREE.SphereGeometry(0.035, 8, 6), M.white, -0.45 + (k % 4) * 0.07, CT + 0.04, -0.5 + Math.floor(k / 4) * 0.08);
+            PL(new THREE.BoxGeometry(0.85, 0.3, 0.55), stainless, 0.35, BT + 0.15, -2.5);
+            for (let k = 0; k < 3; k++) PL(new THREE.CylinderGeometry(0.012, 0.012, 0.5, 5), blackIron, 0.12 + k * 0.22, BT + 0.4, -2.35, 0.6);
+            PL(new THREE.CylinderGeometry(0.2, 0.2, 0.36, 14), stainless, -0.5, BT + 0.18, -2.45);
+            PL(new THREE.BoxGeometry(0.4, 0.1, 0.3), M.yellowNoodle, -0.85, CT + 0.05, -0.45);
+            for (let k = 0; k < 8; k++) PL(new THREE.SphereGeometry(0.035, 8, 6), M.white, -0.45 + (k % 4) * 0.07, CT + 0.04, -0.5 + Math.floor(k / 4) * 0.08);
             stackBowls(0.45, -0.45);
             addPuffs(local, 0.35, -2.45, 1.2, 3);
             break;
@@ -873,13 +951,13 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
             const duck = /duck|roast|烧|鸭/i.test(def.en + (def.cn ?? ''));
             const m = duck ? duckMat : chickenMat;
             for (let k = 0; k < 4; k++) {
-              P(new THREE.SphereGeometry(0.11, 10, 8), m, -0.95 + k * 0.27, CT + 0.63, -0.45, 0, 0, 0.2);
-              P(new THREE.CylinderGeometry(0.004, 0.004, 0.3, 4), blackIron, -0.95 + k * 0.27, CT + 0.86, -0.45);
+              PL(new THREE.SphereGeometry(0.11, 10, 8), m, -0.95 + k * 0.27, CT + 0.63, -0.45, 0, 0, 0.2);
+              PL(new THREE.CylinderGeometry(0.004, 0.004, 0.3, 4), blackIron, -0.95 + k * 0.27, CT + 0.86, -0.45);
             }
-            P(new THREE.BoxGeometry(1.25, 0.04, 0.04), stainless, -0.55, CT + 1.01, -0.45);
-            P(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 16), M.wood, 0.55, CT + 0.04, -0.45);
-            P(new THREE.BoxGeometry(0.2, 0.01, 0.09), stainless, 0.6, CT + 0.09, -0.42);
-            P(new THREE.CylinderGeometry(0.28, 0.28, 0.42, 14), stainless, 0.4, BT + 0.21, -2.45);
+            PL(new THREE.BoxGeometry(1.25, 0.04, 0.04), stainless, -0.55, CT + 1.01, -0.45);
+            PL(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 16), M.wood, 0.55, CT + 0.04, -0.45);
+            PL(new THREE.BoxGeometry(0.2, 0.01, 0.09), stainless, 0.6, CT + 0.09, -0.42);
+            PL(new THREE.CylinderGeometry(0.28, 0.28, 0.42, 14), stainless, 0.4, BT + 0.21, -2.45);
             addPuffs(local, 0.4, -2.45, 1.4, 1);
             break;
           }
@@ -889,120 +967,120 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
             const top = pk === 'porridge' ? M.congee : def.dishes[0][0] === 'mee_rebus' ? M.brownSoup : def.dishes[0][0] === 'mee_soto' ? M.yellowSoup : def.dishes[0][0] === 'sup_kambing' || def.dishes[0][0] === 'kway_chap' ? M.darkSoup : def.dishes[0][0] === 'curry_noodle' ? M.orangeSoup : def.dishes[0][0] === 'tau_suan' ? M.yellowSoup : M.paleSoup;
             for (const px of [-0.45, 0.45]) {
               const wooden = pk === 'dessert_pots' && px > 0;
-              P(new THREE.CylinderGeometry(0.3, 0.28, 0.5, 16), wooden ? M.darkWood : stainless, px, BT + 0.25, -2.45);
-              P(new THREE.CylinderGeometry(0.27, 0.27, 0.01, 16), wooden ? M.congee : top, px, BT + 0.47, -2.45);
+              PL(new THREE.CylinderGeometry(0.3, 0.28, 0.5, 16), wooden ? M.darkWood : stainless, px, BT + 0.25, -2.45);
+              PL(new THREE.CylinderGeometry(0.27, 0.27, 0.01, 16), wooden ? M.congee : top, px, BT + 0.47, -2.45);
             }
-            if (smallDisplay) P(new THREE.BoxGeometry(0.4, 0.1, 0.3), pk === 'porridge' ? M.golden : M.yellowNoodle, -0.85, CT + 0.05, -0.45);
+            if (smallDisplay) PL(new THREE.BoxGeometry(0.4, 0.1, 0.3), pk === 'porridge' ? M.golden : M.yellowNoodle, -0.85, CT + 0.05, -0.45);
             stackBowls(0.4, -0.45);
             addPuffs(local, 0, -2.45, 1.45, 3);
             break;
           }
           case 'popiah': {
-            for (let k = 0; k < 2; k++) P(new THREE.CylinderGeometry(0.17, 0.17, 0.07, 16), M.dough, 0.35 + k * 0.4, CT + 0.035, -0.4);
-            [M.brownMeat, M.green, M.yellowNoodle, M.red].forEach((mm, k) => P(new THREE.BoxGeometry(0.26, 0.06, 0.18), mm, -0.98 + k * 0.29, CT + 0.03, -0.45));
-            P(new THREE.CylinderGeometry(0.2, 0.2, 0.3, 14), stainless, 0.3, BT + 0.15, -2.45);
+            for (let k = 0; k < 2; k++) PL(new THREE.CylinderGeometry(0.17, 0.17, 0.07, 16), M.dough, 0.35 + k * 0.4, CT + 0.035, -0.4);
+            [M.brownMeat, M.green, M.yellowNoodle, M.red].forEach((mm, k) => PL(new THREE.BoxGeometry(0.26, 0.06, 0.18), mm, -0.98 + k * 0.29, CT + 0.03, -0.45));
+            PL(new THREE.CylinderGeometry(0.2, 0.2, 0.3, 14), stainless, 0.3, BT + 0.15, -2.45);
             break;
           }
           case 'rojak': {
-            P(new THREE.CylinderGeometry(0.3, 0.2, 0.14, 18), M.darkWood, 0.5, BT + 0.07, -2.4);
-            P(new THREE.CylinderGeometry(0.018, 0.018, 0.4, 6), M.wood, 0.45, BT + 0.25, -2.4, 0.3);
-            P(new THREE.BoxGeometry(0.3, 0.3, 0.3), M.darkWood, -0.4, BT + 0.15, -2.5);
+            PL(new THREE.CylinderGeometry(0.3, 0.2, 0.14, 18), M.darkWood, 0.5, BT + 0.07, -2.4);
+            PL(new THREE.CylinderGeometry(0.018, 0.018, 0.4, 6), M.wood, 0.45, BT + 0.25, -2.4, 0.3);
+            PL(new THREE.BoxGeometry(0.3, 0.3, 0.3), M.darkWood, -0.4, BT + 0.15, -2.5);
             break;
           }
           case 'trays':
           case 'padang': {
             stackBowls(-0.3, -2.4, 3);
-            P(new THREE.CylinderGeometry(0.28, 0.28, 0.4, 14), stainless, 0.5, BT + 0.2, -2.45);
-            P(new THREE.BoxGeometry(0.5, 0.25, 0.35), M.white, -0.6, BT + 0.125, -2.5); // rice warmer
+            PL(new THREE.CylinderGeometry(0.28, 0.28, 0.4, 14), stainless, 0.5, BT + 0.2, -2.45);
+            PL(new THREE.BoxGeometry(0.5, 0.25, 0.35), M.white, -0.6, BT + 0.125, -2.5); // rice warmer
             addPuffs(local, 0.5, -2.45, 1.4, 1);
             break;
           }
           case 'steamer': {
-            for (let k = 0; k < 4; k++) P(new THREE.CylinderGeometry(0.26, 0.26, 0.1, 16), M.bamboo, 0.4, BT + 0.05 + k * 0.105, -2.45);
-            P(new THREE.CylinderGeometry(0.26, 0.2, 0.06, 16), M.bamboo, 0.4, BT + 0.47, -2.45);
-            for (let k = 0; k < 8; k++) P(new THREE.CylinderGeometry(0.045, 0.04, 0.03, 10), M.white, -0.95 + (k % 4) * 0.13, CT + 0.03, -0.52 + Math.floor(k / 4) * 0.13);
+            for (let k = 0; k < 4; k++) PL(new THREE.CylinderGeometry(0.26, 0.26, 0.1, 16), M.bamboo, 0.4, BT + 0.05 + k * 0.105, -2.45);
+            PL(new THREE.CylinderGeometry(0.26, 0.2, 0.06, 16), M.bamboo, 0.4, BT + 0.47, -2.45);
+            for (let k = 0; k < 8; k++) PL(new THREE.CylinderGeometry(0.045, 0.04, 0.03, 10), M.white, -0.95 + (k % 4) * 0.13, CT + 0.03, -0.52 + Math.floor(k / 4) * 0.13);
             addPuffs(local, 0.4, -2.45, 1.55, 2);
             break;
           }
           case 'satay': {
             // long charcoal trough on the counter, skewers fanned across it, smoke billowing
-            P(new THREE.BoxGeometry(1.7, 0.16, 0.34), blackIron, -0.2, CT + 0.08, -0.45);
-            P(new THREE.BoxGeometry(1.6, 0.02, 0.26), M.ember, -0.2, CT + 0.15, -0.45);
+            PL(new THREE.BoxGeometry(1.7, 0.16, 0.34), blackIron, -0.2, CT + 0.08, -0.45);
+            PL(new THREE.BoxGeometry(1.6, 0.02, 0.26), M.ember, -0.2, CT + 0.15, -0.45);
             for (let k = 0; k < 18; k++) {
               const sx = -0.98 + k * 0.092;
-              P(new THREE.BoxGeometry(0.006, 0.006, 0.42), M.bamboo, sx, CT + 0.19, -0.45);
-              P(new THREE.BoxGeometry(0.035, 0.03, 0.16), M.brownMeat, sx, CT + 0.2, -0.47);
+              PL(new THREE.BoxGeometry(0.006, 0.006, 0.42), M.bamboo, sx, CT + 0.19, -0.45);
+              PL(new THREE.BoxGeometry(0.035, 0.03, 0.16), M.brownMeat, sx, CT + 0.2, -0.47);
             }
-            P(new THREE.BoxGeometry(0.03, 0.25, 0.22), M.wood, 0.85, CT + 0.2, -0.45, 0, 0, 0.5); // hand fan
-            P(new THREE.BoxGeometry(0.5, 0.08, 0.35), M.white, 0.9, CT + 0.04, -2.45);
-            P(new THREE.CylinderGeometry(0.22, 0.22, 0.3, 14), stainless, 0.3, BT + 0.15, -2.45);
+            PL(new THREE.BoxGeometry(0.03, 0.25, 0.22), M.wood, 0.85, CT + 0.2, -0.45, 0, 0, 0.5); // hand fan
+            PL(new THREE.BoxGeometry(0.5, 0.08, 0.35), M.white, 0.9, CT + 0.04, -2.45);
+            PL(new THREE.CylinderGeometry(0.22, 0.22, 0.3, 14), stainless, 0.3, BT + 0.15, -2.45);
             addPuffs(local, -0.2, -0.45, 1.25, 4, '#b9b4ad', 1.25);
             break;
           }
           case 'prata':
           case 'thosai': {
             const tr = pk === 'thosai' ? 0.42 : 0.36;
-            P(new THREE.CylinderGeometry(0.3, 0.32, 0.08, 16), stainless, 0.35, CT + 0.04, -0.45);
-            P(new THREE.CylinderGeometry(tr, tr, 0.025, 28), blackIron, 0.35, CT + 0.095, -0.45);
+            PL(new THREE.CylinderGeometry(0.3, 0.32, 0.08, 16), stainless, 0.35, CT + 0.04, -0.45);
+            PL(new THREE.CylinderGeometry(tr, tr, 0.025, 28), blackIron, 0.35, CT + 0.095, -0.45);
             if (pk === 'prata') {
-              for (let k = 0; k < 2; k++) P(new THREE.CylinderGeometry(0.12, 0.12, 0.012, 16), M.prataMat, 0.22 + k * 0.25, CT + 0.114, -0.45 + (k - 0.5) * 0.1);
-              P(new THREE.BoxGeometry(0.5, 0.04, 0.34), stainless, -0.7, CT + 0.02, -0.45);
-              for (let k = 0; k < 10; k++) P(new THREE.SphereGeometry(0.045, 8, 6), M.dough, -0.88 + (k % 5) * 0.09, CT + 0.07, -0.52 + Math.floor(k / 5) * 0.12);
+              for (let k = 0; k < 2; k++) PL(new THREE.CylinderGeometry(0.12, 0.12, 0.012, 16), M.prataMat, 0.22 + k * 0.25, CT + 0.114, -0.45 + (k - 0.5) * 0.1);
+              PL(new THREE.BoxGeometry(0.5, 0.04, 0.34), stainless, -0.7, CT + 0.02, -0.45);
+              for (let k = 0; k < 10; k++) PL(new THREE.SphereGeometry(0.045, 8, 6), M.dough, -0.88 + (k % 5) * 0.09, CT + 0.07, -0.52 + Math.floor(k / 5) * 0.12);
             } else {
-              P(new THREE.CylinderGeometry(0.035, 0.035, 0.5, 10), M.golden, 0.35, CT + 0.14, -0.45, 0, 0, Math.PI / 2);
+              PL(new THREE.CylinderGeometry(0.035, 0.035, 0.5, 10), M.golden, 0.35, CT + 0.14, -0.45, 0, 0, Math.PI / 2);
               [M.white, M.orangeSoup, M.red].forEach((mm, k) => {
-                P(new THREE.CylinderGeometry(0.09, 0.08, 0.14, 12), stainless, -0.95 + k * 0.22, CT + 0.07, -0.45);
-                P(new THREE.CylinderGeometry(0.08, 0.08, 0.01, 12), mm, -0.95 + k * 0.22, CT + 0.14, -0.45);
+                PL(new THREE.CylinderGeometry(0.09, 0.08, 0.14, 12), stainless, -0.95 + k * 0.22, CT + 0.07, -0.45);
+                PL(new THREE.CylinderGeometry(0.08, 0.08, 0.01, 12), mm, -0.95 + k * 0.22, CT + 0.14, -0.45);
               });
             }
             // curry pots and teh tarik mugs
             for (const px of [-0.4, 0.3]) {
-              P(new THREE.CylinderGeometry(0.22, 0.2, 0.32, 14), stainless, px, BT + 0.16, -2.45);
-              P(new THREE.CylinderGeometry(0.2, 0.2, 0.01, 14), M.orangeSoup, px, BT + 0.31, -2.45);
+              PL(new THREE.CylinderGeometry(0.22, 0.2, 0.32, 14), stainless, px, BT + 0.16, -2.45);
+              PL(new THREE.CylinderGeometry(0.2, 0.2, 0.01, 14), M.orangeSoup, px, BT + 0.31, -2.45);
             }
-            P(new THREE.CylinderGeometry(0.05, 0.045, 0.13, 10), stainless, 0.95, CT + 0.065, -0.3);
-            P(new THREE.CylinderGeometry(0.05, 0.045, 0.13, 10), stainless, 1.05, CT + 0.065, -0.5);
+            PL(new THREE.CylinderGeometry(0.05, 0.045, 0.13, 10), stainless, 0.95, CT + 0.065, -0.3);
+            PL(new THREE.CylinderGeometry(0.05, 0.045, 0.13, 10), stainless, 1.05, CT + 0.065, -0.5);
             addPuffs(local, 0, -2.45, 1.3, 2);
             break;
           }
           case 'biryani': {
-            P(new THREE.CylinderGeometry(0.4, 0.34, 0.45, 18), M.copper, 0.35, BT + 0.225, -2.45);
-            P(new THREE.TorusGeometry(0.38, 0.05, 6, 18), M.cloth, 0.35, BT + 0.45, -2.45, Math.PI / 2);
-            P(new THREE.CylinderGeometry(0.36, 0.36, 0.03, 18), M.copper, 0.35, BT + 0.47, -2.45);
+            PL(new THREE.CylinderGeometry(0.4, 0.34, 0.45, 18), M.copper, 0.35, BT + 0.225, -2.45);
+            PL(new THREE.TorusGeometry(0.38, 0.05, 6, 18), M.cloth, 0.35, BT + 0.45, -2.45, Math.PI / 2);
+            PL(new THREE.CylinderGeometry(0.36, 0.36, 0.03, 18), M.copper, 0.35, BT + 0.47, -2.45);
             const heap = new THREE.SphereGeometry(0.2, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
             heap.scale(1.4, 0.5, 0.8);
-            P(heap, M.yellowRice, -0.65, CT + 0.02, -0.45);
-            for (let k = 0; k < 5; k++) P(new THREE.SphereGeometry(0.05, 8, 6), M.brownMeat, -0.3 + k * 0.05, CT + 0.04, -0.4 - (k % 2) * 0.08);
+            PL(heap, M.yellowRice, -0.65, CT + 0.02, -0.45);
+            for (let k = 0; k < 5; k++) PL(new THREE.SphereGeometry(0.05, 8, 6), M.brownMeat, -0.3 + k * 0.05, CT + 0.04, -0.4 - (k % 2) * 0.08);
             addPuffs(local, 0.35, -2.45, 1.5, 1);
             break;
           }
           case 'kopi':
           case 'toast': {
             for (const px of [-0.5, 0.0]) {
-              P(new THREE.CylinderGeometry(0.2, 0.2, 0.55, 16), stainless, px, BT + 0.275, -2.5);
-              P(new THREE.BoxGeometry(0.04, 0.04, 0.1), blackIron, px, BT + 0.1, -2.28);
+              PL(new THREE.CylinderGeometry(0.2, 0.2, 0.55, 16), stainless, px, BT + 0.275, -2.5);
+              PL(new THREE.BoxGeometry(0.04, 0.04, 0.1), blackIron, px, BT + 0.1, -2.28);
             }
             if (pk === 'toast') {
-              P(new THREE.BoxGeometry(0.5, 0.2, 0.3), blackIron, 0.6, BT + 0.1, -2.45);
-              P(new THREE.BoxGeometry(0.44, 0.02, 0.26), M.ember, 0.6, BT + 0.21, -2.45);
-              for (let k = 0; k < 4; k++) P(new THREE.BoxGeometry(0.1, 0.012, 0.1), M.golden, 0.45 + k * 0.1, BT + 0.23, -2.45);
-              for (let k = 0; k < 4; k++) P(new THREE.CylinderGeometry(0.04, 0.04, 0.08, 10), M.caneGreen, -1.0 + k * 0.1, CT + 0.04, -0.6);
+              PL(new THREE.BoxGeometry(0.5, 0.2, 0.3), blackIron, 0.6, BT + 0.1, -2.45);
+              PL(new THREE.BoxGeometry(0.44, 0.02, 0.26), M.ember, 0.6, BT + 0.21, -2.45);
+              for (let k = 0; k < 4; k++) PL(new THREE.BoxGeometry(0.1, 0.012, 0.1), M.golden, 0.45 + k * 0.1, BT + 0.23, -2.45);
+              for (let k = 0; k < 4; k++) PL(new THREE.CylinderGeometry(0.04, 0.04, 0.08, 10), M.caneGreen, -1.0 + k * 0.1, CT + 0.04, -0.6);
             }
             // aluminium kopi pots with long spouts
             for (let k = 0; k < 3; k++) {
               const kx = 0.25 + k * 0.22;
-              P(new THREE.CylinderGeometry(0.06, 0.075, 0.26, 12), M.alu, kx, CT + 0.13, -0.5);
-              P(new THREE.CylinderGeometry(0.008, 0.014, 0.22, 6), M.alu, kx + 0.07, CT + 0.17, -0.5, 0, 0, -0.9);
-              P(new THREE.TorusGeometry(0.05, 0.008, 4, 10, Math.PI), blackIron, kx - 0.07, CT + 0.17, -0.5, 0, Math.PI / 2, Math.PI / 2);
+              PL(new THREE.CylinderGeometry(0.06, 0.075, 0.26, 12), M.alu, kx, CT + 0.13, -0.5);
+              PL(new THREE.CylinderGeometry(0.008, 0.014, 0.22, 6), M.alu, kx + 0.07, CT + 0.17, -0.5, 0, 0, -0.9);
+              PL(new THREE.TorusGeometry(0.05, 0.008, 4, 10, Math.PI), blackIron, kx - 0.07, CT + 0.17, -0.5, 0, Math.PI / 2, Math.PI / 2);
             }
             // upturned cups on saucers, stacked
             for (let k = 0; k < 9; k++) {
               const cx = -1.0 + (k % 3) * 0.12;
               const cz = -0.58 + Math.floor(k / 3) * 0.12;
-              P(new THREE.CylinderGeometry(0.055, 0.055, 0.01, 12), M.white, cx, CT + 0.005, cz);
-              P(new THREE.CylinderGeometry(0.035, 0.045, 0.06, 10), M.white, cx, CT + 0.04, cz);
+              PL(new THREE.CylinderGeometry(0.055, 0.055, 0.01, 12), M.white, cx, CT + 0.005, cz);
+              PL(new THREE.CylinderGeometry(0.035, 0.045, 0.06, 10), M.white, cx, CT + 0.04, cz);
             }
-            for (let k = 0; k < 2; k++) P(new THREE.CylinderGeometry(0.055, 0.055, 0.12, 12), M.white, -0.55 + k * 0.13, CT + 0.06, -0.4);
+            for (let k = 0; k < 2; k++) PL(new THREE.CylinderGeometry(0.055, 0.055, 0.12, 12), M.white, -0.55 + k * 0.13, CT + 0.06, -0.4);
             fridge(SLOT_W / 2 - 0.45, -1.4);
             addPuffs(local, -0.25, -2.5, 1.55, 1);
             break;
@@ -1010,19 +1088,19 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
           case 'sugarcane':
           case 'coconut': {
             if (pk === 'sugarcane') {
-              P(new THREE.BoxGeometry(0.5, 0.42, 0.38), M.paintGreen, 0.35, CT + 0.21, -0.45);
-              for (let k = 0; k < 2; k++) P(new THREE.CylinderGeometry(0.06, 0.06, 0.4, 12), M.alu, 0.35, CT + 0.34 + k * 0.13, -0.45, 0, 0, Math.PI / 2);
-              P(new THREE.TorusGeometry(0.16, 0.025, 6, 16), M.alu, 0.62, CT + 0.3, -0.45, 0, Math.PI / 2);
-              for (let k = 0; k < 9; k++) P(new THREE.CylinderGeometry(0.022, 0.022, 1.7, 6), k % 2 ? M.canePale : M.caneGreen, -1.18 + (k % 3) * 0.05, 0.85, -0.95 - Math.floor(k / 3) * 0.05, 0.08, 0, -0.12);
-              for (let k = 0; k < 2; k++) P(new THREE.CylinderGeometry(0.045, 0.035, 0.3, 10), M.plastic, -0.4 + k * 0.12, CT + 0.15, -0.4);
+              PL(new THREE.BoxGeometry(0.5, 0.42, 0.38), M.paintGreen, 0.35, CT + 0.21, -0.45);
+              for (let k = 0; k < 2; k++) PL(new THREE.CylinderGeometry(0.06, 0.06, 0.4, 12), M.alu, 0.35, CT + 0.34 + k * 0.13, -0.45, 0, 0, Math.PI / 2);
+              PL(new THREE.TorusGeometry(0.16, 0.025, 6, 16), M.alu, 0.62, CT + 0.3, -0.45, 0, Math.PI / 2);
+              for (let k = 0; k < 9; k++) PL(new THREE.CylinderGeometry(0.022, 0.022, 1.7, 6), k % 2 ? M.canePale : M.caneGreen, -1.18 + (k % 3) * 0.05, 0.85, -0.95 - Math.floor(k / 3) * 0.05, 0.08, 0, -0.12);
+              for (let k = 0; k < 2; k++) PL(new THREE.CylinderGeometry(0.045, 0.035, 0.3, 10), M.plastic, -0.4 + k * 0.12, CT + 0.15, -0.4);
             } else {
               for (let k = 0; k < 11; k++) {
                 const co = new THREE.SphereGeometry(0.1, 10, 8);
                 co.scale(1, 1.15, 1);
-                P(co, M.coconut, -0.9 + (k % 5) * 0.2 + (k > 4 ? 0.1 : 0), CT + 0.1 + (k > 4 ? 0.14 : 0), -0.5 + (k % 2) * 0.08);
+                PL(co, M.coconut, -0.9 + (k % 5) * 0.2 + (k > 4 ? 0.1 : 0), CT + 0.1 + (k > 4 ? 0.14 : 0), -0.5 + (k % 2) * 0.08);
               }
-              P(new THREE.BoxGeometry(0.4, 0.06, 0.3), M.wood, 0.55, CT + 0.03, -0.45);
-              P(new THREE.BoxGeometry(0.3, 0.01, 0.06), stainless, 0.55, CT + 0.07, -0.45);
+              PL(new THREE.BoxGeometry(0.4, 0.06, 0.3), M.wood, 0.55, CT + 0.03, -0.45);
+              PL(new THREE.BoxGeometry(0.3, 0.01, 0.06), stainless, 0.55, CT + 0.07, -0.45);
             }
             fridge(SLOT_W / 2 - 0.45, -1.4);
             break;
@@ -1031,34 +1109,34 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
             fridge(-0.7, -2.55);
             fridge(0.0, -2.55);
             fridge(0.7, -2.55);
-            for (let k = 0; k < 8; k++) P(new THREE.CylinderGeometry(0.033, 0.033, 0.12, 10), canCols[k % canCols.length], -0.5 + (k % 4) * 0.1, CT + 0.06, -0.62 + Math.floor(k / 4) * 0.1);
+            for (let k = 0; k < 8; k++) PL(new THREE.CylinderGeometry(0.033, 0.033, 0.12, 10), canCols[k % canCols.length], -0.5 + (k % 4) * 0.1, CT + 0.06, -0.62 + Math.floor(k / 4) * 0.1);
             break;
           }
           case 'shaved_ice': {
-            P(new THREE.BoxGeometry(0.34, 0.32, 0.32), stainless, 0.45, CT + 0.16, -0.45);
-            P(new THREE.BoxGeometry(0.36, 0.14, 0.34), M.paintRed, 0.45, CT + 0.55, -0.45);
-            P(new THREE.CylinderGeometry(0.015, 0.015, 0.1, 6), stainless, 0.45, CT + 0.43, -0.45);
-            P(new THREE.BoxGeometry(0.2, 0.14, 0.2), M.ice, 0.45, CT + 0.4, -0.45);
-            P(new THREE.TorusGeometry(0.12, 0.015, 6, 16), stainless, 0.65, CT + 0.45, -0.45, 0, Math.PI / 2);
-            P(new THREE.CylinderGeometry(0.1, 0.07, 0.08, 14), M.white, 0.45, CT + 0.04, -0.3);
+            PL(new THREE.BoxGeometry(0.34, 0.32, 0.32), stainless, 0.45, CT + 0.16, -0.45);
+            PL(new THREE.BoxGeometry(0.36, 0.14, 0.34), M.paintRed, 0.45, CT + 0.55, -0.45);
+            PL(new THREE.CylinderGeometry(0.015, 0.015, 0.1, 6), stainless, 0.45, CT + 0.43, -0.45);
+            PL(new THREE.BoxGeometry(0.2, 0.14, 0.2), M.ice, 0.45, CT + 0.4, -0.45);
+            PL(new THREE.TorusGeometry(0.12, 0.015, 6, 16), stainless, 0.65, CT + 0.45, -0.45, 0, Math.PI / 2);
+            PL(new THREE.CylinderGeometry(0.1, 0.07, 0.08, 14), M.white, 0.45, CT + 0.04, -0.3);
             const heap = new THREE.SphereGeometry(0.09, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-            P(heap, M.ice, 0.45, CT + 0.08, -0.3);
-            [M.syrupRed, M.syrupGreen, M.syrupBrown, M.syrupRed].forEach((mm, k) => P(new THREE.CylinderGeometry(0.035, 0.035, 0.24, 8), mm, -0.1 + k * 0.08, CT + 0.12, -0.62));
+            PL(heap, M.ice, 0.45, CT + 0.08, -0.3);
+            [M.syrupRed, M.syrupGreen, M.syrupBrown, M.syrupRed].forEach((mm, k) => PL(new THREE.CylinderGeometry(0.035, 0.035, 0.24, 8), mm, -0.1 + k * 0.08, CT + 0.12, -0.62));
             [M.brownMeat, M.yellowNoodle, M.syrupGreen, M.dough, M.syrupRed, M.white].forEach((mm, k) => {
-              P(new THREE.CylinderGeometry(0.08, 0.07, 0.1, 12), M.plastic, -0.95 + (k % 3) * 0.18, CT + 0.05, -0.52 + Math.floor(k / 3) * 0.17);
-              P(new THREE.CylinderGeometry(0.07, 0.07, 0.01, 12), mm, -0.95 + (k % 3) * 0.18, CT + 0.09, -0.52 + Math.floor(k / 3) * 0.17);
+              PL(new THREE.CylinderGeometry(0.08, 0.07, 0.1, 12), M.plastic, -0.95 + (k % 3) * 0.18, CT + 0.05, -0.52 + Math.floor(k / 3) * 0.17);
+              PL(new THREE.CylinderGeometry(0.07, 0.07, 0.01, 12), mm, -0.95 + (k % 3) * 0.18, CT + 0.09, -0.52 + Math.floor(k / 3) * 0.17);
             });
-            P(new THREE.BoxGeometry(0.6, 0.5, 0.45), fridgeMat, 0.3, BT + 0.25, -2.45); // ice chest
+            PL(new THREE.BoxGeometry(0.6, 0.5, 0.45), fridgeMat, 0.3, BT + 0.25, -2.45); // ice chest
             fridge(SLOT_W / 2 - 0.45, -1.4);
             break;
           }
           case 'grill': {
-            P(new THREE.BoxGeometry(0.95, 0.05, 0.5), M.blackPlate, 0.35, BT + 0.025, -2.45);
-            for (let k = 0; k < 3; k++) P(new THREE.BoxGeometry(0.2, 0.025, 0.14), M.brownMeat, 0.1 + k * 0.24, BT + 0.06, -2.45 + (k % 2) * 0.1);
-            P(new THREE.BoxGeometry(0.4, 0.3, 0.4), stainless, -0.55, BT + 0.15, -2.45);
-            P(new THREE.BoxGeometry(0.32, 0.01, 0.32), M.oil, -0.55, BT + 0.305, -2.45);
-            P(new THREE.BoxGeometry(0.2, 0.12, 0.15), stainless, -0.55, BT + 0.38, -2.35, -0.5);
-            [M.red, M.brownSoup, M.yellowSoup].forEach((mm, k) => P(new THREE.CylinderGeometry(0.03, 0.035, 0.2, 8), mm, 0.6 + k * 0.08, CT + 0.1, -0.62));
+            PL(new THREE.BoxGeometry(0.95, 0.05, 0.5), M.blackPlate, 0.35, BT + 0.025, -2.45);
+            for (let k = 0; k < 3; k++) PL(new THREE.BoxGeometry(0.2, 0.025, 0.14), M.brownMeat, 0.1 + k * 0.24, BT + 0.06, -2.45 + (k % 2) * 0.1);
+            PL(new THREE.BoxGeometry(0.4, 0.3, 0.4), stainless, -0.55, BT + 0.15, -2.45);
+            PL(new THREE.BoxGeometry(0.32, 0.01, 0.32), M.oil, -0.55, BT + 0.305, -2.45);
+            PL(new THREE.BoxGeometry(0.2, 0.12, 0.15), stainless, -0.55, BT + 0.38, -2.35, -0.5);
+            [M.red, M.brownSoup, M.yellowSoup].forEach((mm, k) => PL(new THREE.CylinderGeometry(0.03, 0.035, 0.2, 8), mm, 0.6 + k * 0.08, CT + 0.1, -0.62));
             addPuffs(local, 0.35, -2.45, 1.2, 2, '#d0ccc6');
             break;
           }
@@ -1074,7 +1152,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
         }
         if (pk !== 'fridge_drinks' && pk !== 'kopi' && pk !== 'toast' && pk !== 'sugarcane' && pk !== 'coconut' && pk !== 'shaved_ice' && (seed % 5) < 3) fridge(SLOT_W / 2 - 0.45, -1.4);
         for (let k = 0; k < 3; k++) {
-          P(new THREE.BoxGeometry(0.4, 0.28, 0.3), crateCols[Math.floor(rnd() * crateCols.length)], -SLOT_W / 2 + 0.4, 0.14 + k * 0.29, -1.9);
+          PL(new THREE.BoxGeometry(0.4, 0.28, 0.3), crateCols[Math.floor(rnd() * crateCols.length)], -SLOT_W / 2 + 0.4, 0.14 + k * 0.29, -1.9);
         }
 
         if (hero) {
@@ -1092,7 +1170,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
           const qDir = lz >= 0 ? 1 : -1;
           for (let q = 0; q < qLen; q++) {
             const qx = row.frontX + row.facing * 0.85;
-            const qz = lz + qDir * q * 0.72;
+            const qz = lz + qDir * q * 0.82; // a real queue's spacing: room for a phone held in front
             const qw = maxwellLocalToWorldXZ(qx, qz);
             out.hawkerStanding.push({
               x: qw.x,
@@ -1233,40 +1311,40 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     let y = T;
     if (r() < 0.55) {
       const tm = meal.halal ? trayMats.halal : trayMats.other[Math.floor(r() * 3)];
-      B.add(tm, new THREE.BoxGeometry(0.4, 0.018, 0.3), mat4(x, T + 0.009, z, 0, face, 0));
-      B.add(tm, new THREE.BoxGeometry(0.4, 0.03, 0.012), mat4(x + Math.sin(face) * 0.0, T + 0.02, z, 0, face, 0).multiply(mat4(0, 0, 0.144)));
-      B.add(tm, new THREE.BoxGeometry(0.4, 0.03, 0.012), mat4(x, T + 0.02, z, 0, face, 0).multiply(mat4(0, 0, -0.144)));
+      BL.add(tm, new THREE.BoxGeometry(0.4, 0.018, 0.3), mat4(x, T + 0.009, z, 0, face, 0));
+      BL.add(tm, new THREE.BoxGeometry(0.4, 0.03, 0.012), mat4(x + Math.sin(face) * 0.0, T + 0.02, z, 0, face, 0).multiply(mat4(0, 0, 0.144)));
+      BL.add(tm, new THREE.BoxGeometry(0.4, 0.03, 0.012), mat4(x, T + 0.02, z, 0, face, 0).multiply(mat4(0, 0, -0.144)));
       y += 0.018;
     }
     if (meal.v === 'plate') {
-      B.add(plateMats[Math.floor(r() * 2)], new THREE.CylinderGeometry(0.125, 0.1, 0.022, 22), mat4(x, y + 0.011, z));
-      B.add(atlasMat, foodDisc(meal.k, 0.125), mat4(x, y + 0.0225, z, 0, spin, 0));
+      BL.add(plateMats[Math.floor(r() * 2)], new THREE.CylinderGeometry(0.125, 0.1, 0.022, 22), mat4(x, y + 0.011, z));
+      BL.add(atlasMat, foodDisc(meal.k, 0.125), mat4(x, y + 0.0225, z, 0, spin, 0));
       // spoon and fork resting on the rim (chopsticks for noodles)
       const side = mat4(x, y + 0.026, z, 0, face, 0);
       if (meal.chop) {
-        for (const o of [-0.012, 0.012]) B.add(chopMat, new THREE.CylinderGeometry(0.004, 0.003, 0.23, 4), side.clone().multiply(mat4(0.15 + o, 0, 0, Math.PI / 2, 0, 0)));
+        for (const o of [-0.012, 0.012]) BL.add(chopMat, new THREE.CylinderGeometry(0.004, 0.003, 0.23, 4), side.clone().multiply(mat4(0.15 + o, 0, 0, Math.PI / 2, 0, 0)));
       } else {
-        B.add(cutlery, new THREE.BoxGeometry(0.018, 0.004, 0.17), side.clone().multiply(mat4(0.04, 0, 0.02, 0, 0.2, 0)));
-        B.add(cutlery, new THREE.BoxGeometry(0.016, 0.004, 0.16), side.clone().multiply(mat4(-0.04, 0, 0.02, 0, -0.2, 0)));
+        BL.add(cutlery, new THREE.BoxGeometry(0.018, 0.004, 0.17), side.clone().multiply(mat4(0.04, 0, 0.02, 0, 0.2, 0)));
+        BL.add(cutlery, new THREE.BoxGeometry(0.016, 0.004, 0.16), side.clone().multiply(mat4(-0.04, 0, 0.02, 0, -0.2, 0)));
       }
     } else {
-      B.add(bowlMats[Math.floor(r() * 3)], bowlGeo(), mat4(x, y, z));
-      B.add(atlasMat, foodDisc(meal.k, 0.094), mat4(x, y + 0.066, z, 0, spin, 0));
+      BL.add(bowlMats[Math.floor(r() * 3)], bowlGeo(), mat4(x, y, z));
+      BL.add(atlasMat, foodDisc(meal.k, 0.094), mat4(x, y + 0.066, z, 0, spin, 0));
       if (meal.v === 'mound') {
         const heap = new THREE.SphereGeometry(0.088, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
         heap.scale(1, 1.15, 1);
-        B.add(atlasMat, atlasUV(heap, meal.k, 0.088), mat4(x, y + 0.066, z, 0, spin, 0));
+        BL.add(atlasMat, atlasUV(heap, meal.k, 0.088), mat4(x, y + 0.066, z, 0, spin, 0));
       }
       // soup spoon
-      B.add(meal.halal || meal.k === 'ice_kachang' ? cutlery : plateMat, new THREE.BoxGeometry(0.03, 0.012, 0.12), mat4(x, y + 0.075, z, 0, face + 0.5, 0).multiply(mat4(0.04, 0.0, 0.03, -0.3, 0, 0)));
-      if (meal.chop) for (const o of [-0.012, 0.012]) B.add(chopMat, new THREE.CylinderGeometry(0.004, 0.003, 0.23, 4), mat4(x, y + 0.08, z, 0, face, 0).multiply(mat4(o, 0, 0, Math.PI / 2, 0, 0)));
+      BL.add(meal.halal || meal.k === 'ice_kachang' ? cutlery : plateMat, new THREE.BoxGeometry(0.03, 0.012, 0.12), mat4(x, y + 0.075, z, 0, face + 0.5, 0).multiply(mat4(0.04, 0.0, 0.03, -0.3, 0, 0)));
+      if (meal.chop) for (const o of [-0.012, 0.012]) BL.add(chopMat, new THREE.CylinderGeometry(0.004, 0.003, 0.23, 4), mat4(x, y + 0.08, z, 0, face, 0).multiply(mat4(o, 0, 0, Math.PI / 2, 0, 0)));
     }
     if (meal.curry) {
       const cx = x + Math.cos(face) * 0.17;
       const cz = z - Math.sin(face) * 0.17;
       const bg = bowlGeo().scale(0.5, 0.6, 0.5);
-      B.add(stainless, bg, mat4(cx, y, cz));
-      B.add(atlasMat, foodDisc('curry_noodle', 0.047), mat4(cx, y + 0.042, cz));
+      BL.add(stainless, bg, mat4(cx, y, cz));
+      BL.add(atlasMat, foodDisc('curry_noodle', 0.047), mat4(cx, y + 0.042, cz));
     }
   };
   const placeDrink = (x: number, z: number, hseed: number) => {
@@ -1274,25 +1352,25 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     const d = pick(DRINKS, r());
     const y = T;
     if (d.k === 'kopi' || (d.k === 'teh_tarik' && r() < 0.6)) {
-      B.add(plateMat, new THREE.CylinderGeometry(0.065, 0.058, 0.01, 18), mat4(x, y + 0.005, z));
-      B.add(plateMat, new THREE.CylinderGeometry(0.043, 0.034, 0.068, 16), mat4(x, y + 0.044, z));
-      B.add(drinkMat[d.k]!, new THREE.CircleGeometry(0.039, 16).rotateX(-Math.PI / 2), mat4(x, y + 0.074, z));
-      B.add(plateMat, new THREE.TorusGeometry(0.018, 0.005, 5, 10), mat4(x + 0.048, y + 0.048, z));
-      B.add(cutlery, new THREE.BoxGeometry(0.009, 0.003, 0.08), mat4(x - 0.02, y + 0.012, z + 0.045, 0, 0.9, 0));
+      BL.add(plateMat, new THREE.CylinderGeometry(0.065, 0.058, 0.01, 18), mat4(x, y + 0.005, z));
+      BL.add(plateMat, new THREE.CylinderGeometry(0.043, 0.034, 0.068, 16), mat4(x, y + 0.044, z));
+      BL.add(drinkMat[d.k]!, new THREE.CircleGeometry(0.039, 16).rotateX(-Math.PI / 2), mat4(x, y + 0.074, z));
+      BL.add(plateMat, new THREE.TorusGeometry(0.018, 0.005, 5, 10), mat4(x + 0.048, y + 0.048, z));
+      BL.add(cutlery, new THREE.BoxGeometry(0.009, 0.003, 0.08), mat4(x - 0.02, y + 0.012, z + 0.045, 0, 0.9, 0));
     } else if (d.k === 'coconut') {
       const co = new THREE.SphereGeometry(0.075, 12, 10);
       co.scale(1, 1.1, 1);
-      B.add(M.coconut, co, mat4(x, y + 0.08, z));
-      B.add(plateMat, new THREE.CircleGeometry(0.03, 12).rotateX(-Math.PI / 2), mat4(x, y + 0.163, z));
-      B.add(strawMats[0], new THREE.CylinderGeometry(0.004, 0.004, 0.18, 5), mat4(x + 0.02, y + 0.2, z, 0, 0, -0.3));
+      BL.add(M.coconut, co, mat4(x, y + 0.08, z));
+      BL.add(plateMat, new THREE.CircleGeometry(0.03, 12).rotateX(-Math.PI / 2), mat4(x, y + 0.163, z));
+      BL.add(strawMats[0], new THREE.CylinderGeometry(0.004, 0.004, 0.18, 5), mat4(x + 0.02, y + 0.2, z, 0, 0, -0.3));
     } else if (d.k === 'cans') {
-      B.add(canCols[Math.floor(r() * canCols.length)], new THREE.CylinderGeometry(0.033, 0.033, 0.12, 14), mat4(x, y + 0.06, z));
-      B.add(M.alu, new THREE.CylinderGeometry(0.03, 0.033, 0.006, 14), mat4(x, y + 0.123, z));
+      BL.add(canCols[Math.floor(r() * canCols.length)], new THREE.CylinderGeometry(0.033, 0.033, 0.12, 14), mat4(x, y + 0.06, z));
+      BL.add(M.alu, new THREE.CylinderGeometry(0.03, 0.033, 0.006, 14), mat4(x, y + 0.123, z));
     } else {
       // tall glass: iced teh, sugarcane, bandung (pink), lime, barley
-      B.add(drinkMat[d.k]!, new THREE.CylinderGeometry(0.033, 0.028, 0.11, 14), mat4(x, y + 0.057, z));
-      B.add(glassCup, new THREE.CylinderGeometry(0.038, 0.032, 0.13, 14, 1, true), mat4(x, y + 0.065, z));
-      B.add(strawMats[Math.floor(r() * 3)], new THREE.CylinderGeometry(0.004, 0.004, 0.19, 5), mat4(x + 0.012, y + 0.15, z, 0, 0, -0.18));
+      BL.add(drinkMat[d.k]!, new THREE.CylinderGeometry(0.033, 0.028, 0.11, 14), mat4(x, y + 0.057, z));
+      BL.add(glassCup, new THREE.CylinderGeometry(0.038, 0.032, 0.13, 14, 1, true), mat4(x, y + 0.065, z));
+      BL.add(strawMats[Math.floor(r() * 3)], new THREE.CylinderGeometry(0.004, 0.004, 0.19, 5), mat4(x + 0.012, y + 0.15, z, 0, 0, -0.18));
     }
   };
 
@@ -1312,19 +1390,20 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
           const tx = ac + col;
           const tz = half * (k0 + k * 2.5);
           out.maxwellTables.push({ lx: tx, lz: tz });
-          B.add(tableMat, new THREE.CylinderGeometry(0.47, 0.47, 0.04, 24), mat4(tx, F + 0.745, tz));
-          B.add(tableEdge, new THREE.CylinderGeometry(0.485, 0.485, 0.035, 24, 1, true), mat4(tx, F + 0.745, tz));
-          B.add(blackIron, new THREE.CylinderGeometry(0.05, 0.05, 0.72, 8), mat4(tx, F + 0.37, tz));
-          B.add(blackIron, new THREE.BoxGeometry(0.9, 0.04, 0.07), mat4(tx, F + 0.02, tz, 0, Math.PI / 4, 0));
-          B.add(blackIron, new THREE.BoxGeometry(0.9, 0.04, 0.07), mat4(tx, F + 0.02, tz, 0, -Math.PI / 4, 0));
-          const stoolMat = ac > 0 && Math.abs(tz) < 12 ? stoolBlue : k === 11 && half < 0 ? stoolRed : stoolYellow;
+          const tableMat = tableMats[mxTableColour(tx, tz)];
+          BL.add(tableMat, new THREE.CylinderGeometry(0.47, 0.47, 0.04, 24), mat4(tx, F + 0.745, tz));
+          BL.add(tableMat, new THREE.CylinderGeometry(0.485, 0.485, 0.035, 24, 1, true), mat4(tx, F + 0.745, tz));
+          BL.add(blackIron, new THREE.CylinderGeometry(0.05, 0.05, 0.72, 8), mat4(tx, F + 0.37, tz));
+          BL.add(blackIron, new THREE.BoxGeometry(0.9, 0.04, 0.07), mat4(tx, F + 0.02, tz, 0, Math.PI / 4, 0));
+          BL.add(blackIron, new THREE.BoxGeometry(0.9, 0.04, 0.07), mat4(tx, F + 0.02, tz, 0, -Math.PI / 4, 0));
+          const stoolMat = stoolYellow;
           let occupied = false;
           for (let s = 0; s < 4; s++) {
             const a = Math.PI / 4 + (s * Math.PI) / 2;
             const sx = Math.cos(a) * 0.86;
             const sz = Math.sin(a) * 0.86;
-            B.add(stoolMat, new THREE.CylinderGeometry(0.19, 0.19, 0.06, 18), mat4(tx + sx, F + 0.46, tz + sz));
-            B.add(blackIron, new THREE.CylinderGeometry(0.035, 0.035, 0.46, 6), mat4(tx + sx, F + 0.23, tz + sz));
+            BL.add(stoolMat, new THREE.CylinderGeometry(0.19, 0.19, 0.06, 18), mat4(tx + sx, F + 0.46, tz + sz));
+            BL.add(blackIron, new THREE.CylinderGeometry(0.035, 0.035, 0.46, 6), mat4(tx + sx, F + 0.23, tz + sz));
             const h = Math.abs(Math.sin(tx * 12.9898 + tz * 78.233 + s * 37.719) * 43758.5453) % 1;
             // direction from the seat toward the table centre, as a y-rotation
             const face = Math.atan2(-sx, -sz) + Math.PI / 2;
@@ -1355,7 +1434,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
               const onStool = h < 0.4;
               const cx = onStool ? tx + sx : tx + sx * 0.55;
               const cz = onStool ? tz + sz : tz + sz * 0.55;
-              B.add(tissueMats[Math.floor(h * 400) % tissueMats.length], new THREE.BoxGeometry(0.1, 0.028, 0.072), mat4(cx, onStool ? F + 0.504 : T + 0.014, cz, 0, h * 20, 0));
+              BL.add(tissueMats[Math.floor(h * 400) % tissueMats.length], new THREE.BoxGeometry(0.1, 0.028, 0.072), mat4(cx, onStool ? F + 0.504 : T + 0.014, cz, 0, h * 20, 0));
             }
           }
           if (!occupied) {
@@ -1365,7 +1444,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
               placeMeal(tx + 0.18, tz - 0.12, hh * 6, hh);
               placeDrink(tx - 0.2, tz + 0.15, hh + 0.5);
             } else if (hh < 0.45) {
-              B.add(tissueMats[0], new THREE.BoxGeometry(0.1, 0.028, 0.072), mat4(tx + 0.1, T + 0.014, tz + 0.05, 0, hh * 9, 0));
+              BL.add(tissueMats[0], new THREE.BoxGeometry(0.1, 0.028, 0.072), mat4(tx + 0.1, T + 0.014, tz + 0.05, 0, hh * 9, 0));
             }
           }
         }
@@ -1413,6 +1492,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   }
 
   B.flush(mg);
+  BL.flush(lod, false);
 }
 
 // Stainless stair railings and platform-edge guard rails at the Maxwell entrance.

@@ -24,6 +24,8 @@ export const IGNORE = [
   /^\/textures\/(asphalt|sidewalk|sidewalk_v1|cbd_tower|fullerton_facade|jamae_mosque|maxwell_stalls|old_hill_st|peoples_park|shophouse_boatquay|shophouse_coral|shophouse_mint|temple_facade)\.jpg$/,
   // PBR sets no builder uses (take a set off this list when you start using it)
   /^\/textures\/pbr\/(roof_tile_|asphalt_diffuse|asphalt_nor_gl|asphalt_rough|asphalt_sg_)/,
+  // recolour masks of the crowd bodies: small, read as exact data (peopleLook.ts loads them itself)
+  /\.mask\.webp$/,
   /\.hdr$/,
 ];
 
@@ -36,14 +38,25 @@ export const RULES = [
   { test: /^\/models\/rbhd\/.*_body_c\.webp$/, kind: 'color', mode: 'etc1s', quality: 255, scale: LOW_HALF, floor: 512, flipY: false },
   // images inside the crowd GLBs (tools/optimize-assets.mjs order: 0 body, 1 body normal, 2 head,
   // 3 head normal, 4 hair with alpha): what people wear beyond the close-up range
-  { test: /^\/models\/rb\/.*\.glb#2$/, kind: 'color', mode: 'uastc', rdo: 2, scale: LOW_HALF, floor: 256, flipY: false },
-  { test: /^\/models\/rb\/.*\.glb#4$/, kind: 'color', mode: 'uastc', rdo: 2, scale: LOW_HALF, floor: 256, flipY: false },
+  { test: /^\/models\/rb\/[^/]*\.glb#2$/, kind: 'color', mode: 'uastc', rdo: 2, scale: LOW_HALF, floor: 256, flipY: false },
+  { test: /^\/models\/rb\/[^/]*\.glb#4$/, kind: 'color', mode: 'uastc', rdo: 2, scale: LOW_HALF, floor: 256, flipY: false },
   { test: /^\/models\/rb\/.*\.glb#/, slot: 'normal', kind: 'normal', mode: 'etc1s', quality: 255, scale: LOW_HALF, floor: 256, flipY: false },
   { test: /^\/models\/rb\/.*\.glb#/, slot: 'color', kind: 'color', mode: 'etc1s', quality: 255, scale: LOW_HALF, floor: 256, flipY: false },
   // other GLBs (the player and legacy rigs)
   { test: /^\/models\/.*\.glb#/, slot: 'normal', kind: 'normal', mode: 'uastc', rdo: 2, scale: LOW_HALF, floor: 256, flipY: false, wrap: true },
   { test: /^\/models\/.*\.glb#/, slot: 'color', kind: 'color', mode: 'etc1s', quality: 255, scale: LOW_HALF, floor: 256, flipY: false, wrap: true },
   { test: /^\/models\/.*\.glb#/, kind: 'data', mode: 'etc1s', quality: 200, scale: LOW_HALF, floor: 256, flipY: false, wrap: true },
+
+  // ---- sculpted landmarks (tools/landmarks): painted statuary seen from the street -----------
+  // the _lo files are the low tier's own copies (the code picks them): never shrunk again
+  { test: /^\/textures\/landmarks\/.*_normal_lo\.jpg$/, kind: 'normal', mode: 'uastc', rdo: 2, scale: SAME, floor: 256, wrap: true },
+  { test: /^\/textures\/landmarks\/.*_normal\.jpg$/, kind: 'normal', mode: 'uastc', rdo: 2, scale: SAME, floor: 256, wrap: true },
+  { test: /^\/textures\/landmarks\/.*\.jpg$/, kind: 'color', mode: 'etc1s', quality: 255, scale: SAME, floor: 256, wrap: true },
+  // hawker dish photos: two sizes picked by the code
+  { test: /^\/textures\/props\/dishes_\d+\.jpg$/, kind: 'color', mode: 'etc1s', quality: 255, scale: SAME, floor: 256 },
+  // scanned paving atlas: colour, and normal XY with roughness in blue (data: not renormalised)
+  { test: /^\/textures\/pbr\/pave_atlas_nr\.jpg$/, kind: 'data', mode: 'uastc', rdo: 2, scale: LOW_HALF, floor: 512, wrap: true },
+  { test: /^\/textures\/pbr\/pave_atlas_diff\.jpg$/, kind: 'color', mode: 'uastc', rdo: 2, scale: LOW_HALF, floor: 512, wrap: true },
 
   // ---- sky ----------------------------------------------------------------------------------
   // smooth gradients band in ETC1S; sampled without mips (renderPipeline.ts)

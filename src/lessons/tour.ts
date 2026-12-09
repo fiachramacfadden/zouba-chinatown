@@ -15,7 +15,7 @@ export const TOUR: TourDef = {
   cn: '牛车水散步',
   py: 'niú chē shuǐ sàn bù',
   title: 'A walk through Chinatown',
-  blurb: 'Six stops with 黄老师, from Pagoda Street past three places of worship to kopi at Maxwell: a short story, a few words you can see right there, and one small task at each.',
+  blurb: 'Six stops with 黄老师, from Pagoda Street to kopi at Maxwell. Past three places of worship: a short story, a few words and one small task at each.',
   after: ['greetings'],
   stops: [
     {
@@ -62,7 +62,7 @@ export const TOUR: TourDef = {
       ],
       background: "Built in the 1820s and 1830s by Chulia Muslims from South India's Coromandel coast, it is one of Singapore's oldest mosques. A Hindu temple, a mosque and, a few minutes on, a Buddhist temple: South Bridge Road in one walk.",
       teach: ['huijiaotang', 'qingzhensi'],
-      ask: () => mk('tour-3', '牛车水散步 · Jamae Mosque', 'In Singapore, a mosque is usually called:', opt('回教堂', 'huí jiào táng', 'mosque (the usual Singapore word)'), [opt('庙', 'miào', 'temple'), opt('店屋', 'diàn wū', 'shophouse')], { tests: ['回教堂'], hint: '回教堂 in Singapore; you will also see 清真寺, the usual word in China.', optionLang: 'both' }),
+      ask: () => mk('tour-3', '牛车水散步 · Jamae Mosque', 'In Singapore, a mosque is usually called:', opt('回教堂', 'huí jiào táng', 'mosque (the usual Singapore word)'), [opt('庙', 'miào', 'temple'), opt('店屋', 'diàn wū', 'shophouse')], { tests: ['回教堂'], hint: '回教堂 in Singapore; in China, usually 清真寺.', optionLang: 'both' }),
     },
     {
       id: 'smith-street',

@@ -27,6 +27,7 @@ All third-party textures and HDRIs in this project are CC0 (public domain). Libr
   - `tpl_tile_glaze_*`: ambientCG `RoofingTiles013A` (normal map only), https://ambientcg.com/view?id=RoofingTiles013A (glazed roof tile surface)
 - `public/textures/pbr/civ_*` (civic landmarks): ambientCG 1K-JPG sets, CC0; AO baked into the colour map, roughness downsampled.
   - `civ_brick_*`: ambientCG `Bricks059`, https://ambientcg.com/view?id=Bricks059 (Jinrikisha Station brick)
+  - `pave_atlas_diff.jpg`, `pave_atlas_nr.jpg`: ambientCG `PavingStones110` (https://ambientcg.com/view?id=PavingStones110) and `PavingStones114` (https://ambientcg.com/view?id=PavingStones114), both CC0, packed side by side. They give grey concrete herringbone (Pagoda St and the footpaths) and terracotta clay herringbone (Trengganu St). AO is baked into the colour, and moss is removed from the clay joints. Normal XY and roughness are packed into one map.
   - `civ_render_*`: ambientCG `PaintedPlaster017`, https://ambientcg.com/view?id=PaintedPlaster017 (white, cream, mint and pink render)
   - `civ_concrete_*`: ambientCG `Concrete034`, https://ambientcg.com/view?id=Concrete034 (precast concrete, plinths)
   - `civ_metal_*`: ambientCG `Metal009`, https://ambientcg.com/view?id=Metal009 (brushed aluminium cladding, MRT exits)
@@ -35,6 +36,7 @@ All third-party textures and HDRIs in this project are CC0 (public domain). Libr
 - `public/textures/pbr/asphalt_fine.jpg`, `asphalt_fine_nor.jpg`: Poly Haven `asphalt_pit_lane` by Dimitrios Savva (1K JPG diff / nor_gl / rough / disp), CC0. https://polyhaven.com/a/asphalt_pit_lane. Repacked by `tools/gen_road_maps.py`: R = aggregate tone with the low-frequency blotches removed, G = roughness, B = height.
 - `public/textures/pbr/road_damage.webp`: crack, sealed-crack and patch-repair distance fields, generated procedurally by `tools/gen_road_maps.py` (no third-party content).
 - `public/textures/foliage/*`: leaf-cluster atlases composited from ambientCG leaf scans, CC0. https://ambientcg.com
+- `public/textures/gen/*`: generated with Google Gemini image models (text prompts only, no reference images), post-processed in-house (made tileable, converted to masks). Usable commercially under Google's Gemini API terms; prompts and processing are logged in `public/data/open/SOURCES.md` (Generated textures).
 
 ## HDRI / sky
 
@@ -50,16 +52,14 @@ All third-party textures and HDRIs in this project are CC0 (public domain). Libr
 - **N8AO** (screen-space ambient occlusion) by N8python, ISC. https://github.com/N8python/n8ao
 - **postprocessing** (peer dependency of N8AO) by Raoul van Rüschen, Zlib. https://github.com/pmndrs/postprocessing
 
-## People (public/models/casual_*.glb, public/models/anims/*)
+## People
 
-| Asset | Source | Licence |
-|---|---|---|
-| casual_male.glb, casual_male_2.glb, casual_female.glb | [Ready Player Me](https://readyplayer.me) avatars | Ready Player Me terms of use (avatars may be used in apps and games) |
-| anims/m_*.glb, anims/f_*.glb | Ready Player Me animation library (Mixamo-compatible rig) | Ready Player Me terms of use |
-
-No extra model files are used for crowd variety. Clothing prints (floral, batik, stripes, checks, jersey),
-hairstyles (bob, bun, ponytail, perm, tudung), glasses and props (phones, totes, plastic bags, umbrellas,
-backpacks, lanyards, market trolleys) are generated in code in `src/game/peopleLook.ts`.
+Every person in the game is a Microsoft Rocketbox avatar (see "Singaporean crowd and player" below): street
+crowds, shop staff, hawkers, diners, bus captains and passengers, police, and the people seen through shop
+windows, which are cut-outs of the same avatars rendered in the browser at load (`src/game/peopleSprites.ts`).
+The earlier Ready Player Me avatars and animations (casual_*.glb, anims/*.glb) are no longer shipped.
+Aprons, caps and uniform colours (`src/game/rbAttire.ts`) and props (phones, totes, plastic bags,
+umbrellas, backpacks, lanyards, market trolleys, `src/game/peopleLook.ts`) are generated in code.
 
 ## Street trees and shrubs (public/textures/foliage/*)
 
@@ -87,6 +87,12 @@ The atlases were later re-composited (scratchpad generator, pinnate and shrub sp
 - Converted from FBX to glTF (bones renamed to the Mixamo convention, textures resized) and compressed with gltfpack (meshoptimizer, MIT).
 - Close-up 2048 px colour maps and smaller normal maps (`public/models/rbhd/`) converted from the original Rocketbox textures, same licence.
 
+## The wider crowd (public/models/rb/x/*, public/models/rbhd/x/*)
+- 44 more people from **Microsoft Rocketbox** (https://github.com/microsoft/Microsoft-Rocketbox), MIT License, Copyright (c) Microsoft Corporation, fetched 2026-12-08: adults from `Assets/Avatars/Adults` and `Assets/Avatars/Professions`, and the four children in `Assets/Avatars/Children`.
+- Bodies used: Female_Adult_01, 02, 09, 10, 12, 13, 14, 15; Male_Adult_01, 03, 06, 08, 12, 14, 20; Business_Female_02, 04; Business_Male_01, 05, 07; Construction_Male_07, 08; Medical_Female_01; Medical_Male_01; Sports_Female_02; Sports_Male_04; Wood_Male_01; Female_Child_01, 02; Male_Child_01, 02. Face textures worn on other bodies (the heads share one UV layout): Business_Male_02, Business_Male_06, Male_Adult_09, Male_Adult_10, Male_Adult_15, Male_Adult_17, Police_Male_01, Female_Adult_03, Female_Adult_05, Female_Adult_12, Business_Female_01, Business_Female_03, Business_Female_04, Chef_Female_01, Medical_Female_01, Medical_Female_02, Sports_Female_02.
+- Built by `tools/rocketbox-crowd.py` and `tools/rocketbox-crowd.mjs`: a borrowed face's skin tone carried onto the body's arms and legs; three faces re-toned darker (Indian Singaporeans); recolour masks for clothes, hair and headscarves (`*.mask.webp`); FBX converted to glTF as for the first sixteen, compressed with gltfpack (meshoptimizer, MIT) and WebP. Close-up maps from the original textures, same licence. One mask (`Female_Adult_06.mask.webp`) is for one of the first sixteen bodies.
+- Generic people only: no real person's likeness. Garment colours, the school uniform (white shirt, dark shorts or skirt) and the delivery riders' tees and boxes are generic, with no school crest or company mark.
+
 ## Open map data (public/data/open/*)
 
 Per-layer sources, dataset links, feature counts and fetch dates are listed in `public/data/open/SOURCES.md`. All layers were fetched on 2026-12-06.
@@ -97,6 +103,14 @@ Per-layer sources, dataset links, feature counts and fetch dates are listed in `
 - **Housing & Development Board (HDB)**: contains information from HDB Existing Building and HDB Property Information, accessed on 2026-12-06 from data.gov.sg and made available under the terms of the Singapore Open Data Licence version 1.0.
 - **National Parks Board (NParks)**: street, park and heritage tree inventory from NParks Trees.SG (https://treessg.nparks.gov.sg), (c) National Parks Board. Every street and park tree in the play area is planted at its surveyed position, as its species' crown type and at its surveyed height and girth (`trees.json`, `src/game/surveyTrees.ts`). Also contains information from NParks Heritage Trees and NParks Park Facilities, accessed on 2026-12-06 from data.gov.sg and made available under the terms of the Singapore Open Data Licence version 1.0.
 - **National Library Board (NLB)**: contains information from Street and Places, accessed on 2026-12-06 from data.gov.sg and made available under the terms of the Singapore Open Data Licence version 1.0.
+- **Second batch, accessed on 2026-12-08** from data.gov.sg and LTA DataMall and made available under the terms of the Singapore Open Data Licence version 1.0 (https://data.gov.sg/open-data-licence): contains information from the Singapore Department of Statistics (Census of Population 2020 resident population by subzone; monthly air temperature, sunshine, humidity and rainfall), URA (Master Plan 2019 Subzone Boundary; Master Plan 2025 Historic District Core Area), National Environment Agency (Hawker Centres; Market and Food Centre; List of Government Markets Hawker Centres; List of Licensed Eating Establishments; real-time weather readings and 2-hour forecast, used live by the server), National Heritage Board (Monuments; Historic Sites), Singapore Tourism Board (Tourist Attractions), Hotels Licensing Board (Hotels), Singapore Police Force (Establishments), People's Association (Community Clubs), IMDA (Wireless Hotspots), SLA (National Map Line, contours) and LTA (Cycling Path, ERP Gantry and Detector Loop static geospatial data; Train Station Chinese Names; Bus Stop Chinese Names). Files: `census2020_chinatown.json`, `climate_normals.json`, `historic_district_core.json`, `hawker_centres.json`, `eating_establishments.json`, `heritage_sites.json`, `civic_points.json`, `cycling_paths.json`, `erp_gantries.json`, `detector_loops.json`, `street_names_zh.json`, `terrain_gedtm30.json` (contours), and `/api/weather/live`.
+- **GEDTM30 v1.2** (`terrain_gedtm30.json`): global bare-earth elevation, (c) OpenGeoHub Foundation, CC BY 4.0. Ho, Y.-F. et al. (2025), "Global Ensemble Digital Terrain Model 30 m (GEDTM30)", PeerJ, https://doi.org/10.7717/peerj.19673; data https://zenodo.org/records/18887460. Re-referenced to the street at the game origin and resampled into the game frame.
+- **OpenStreetMap (second batch)**: street `name:zh` tags (`street_names_zh.json`) and building addresses used to place the eating establishments (`eating_establishments.json`), (c) OpenStreetMap contributors, ODbL 1.0.
+- **Skyline blocks, accessed on 2026-12-06** (`skyline_blocks.json`): contains information from HDB Existing Building and HDB Property Information accessed on 2026-12-06 from data.gov.sg, made available under the terms of the Singapore Open Data Licence version 1.0. Building heights for Cecil Court, 158 Cecil Street, MND Building Annexe B, Hong Lim Market and Food Centre and People's Park Complex (podium and slab outline): (c) OpenStreetMap contributors, ODbL 1.0.
+
+## The teacher's class set (src/game/props/schoolDesk.ts)
+
+- The school desk with its attached chair, the mobile whiteboard, the board's doodles, the desk carving and the crumpled test paper are modelled and drawn procedurally in three.js (tubes, extrusions and canvas textures drawn in code). No external models, textures or fonts are bundled. Their dimensions follow common Singapore secondary-school combo desks (about 600 × 450 mm laminate top, 730 mm high) and a standard 1200 × 900 mm mobile whiteboard.
 
 ## The 红乐 storyline (fiction notice)
 
@@ -109,6 +123,22 @@ Shown full-screen and read aloud before the storyline's first chapter, and repea
 > 本故事纯属虚构，是一部讽刺喜剧。人物、公司和事件都是编的。
 
 红乐 is an original character (body: the Rocketbox `Female_Adult_11` avatar wearing `Female_Adult_03`'s face texture, both MIT, its dress repainted plain red and its sleeves and boots as bare arms, calves and flats, by `tools/hongle-dress.py`; hair is the game's own procedural piece). Swee Tower, Swee DC1 and Megaswee Pte Ltd are fictional, with generic signs drawn in code.
+
+## Landmark statuary and mouldings (Sri Mariamman Temple, Masjid Jamae, Buddha Tooth Relic Temple)
+
+Original work, made for this project: `public/models/landmarks/mariamman.bin` and the atlases in
+`public/textures/landmarks/` are generated by the scripts in `tools/landmarks/` (figures sculpted in code as
+signed-distance fields, meshed, reduced to three levels of detail, with paint, relief and occlusion baked from the
+sculpt). No third-party model, scan or photograph is included. The buildings follow dated Wikimedia Commons
+photographs, listed with their licences in `docs/realism/LANDMARK_REFS.md`; those are references only.
+
+## Hawker props (public/textures/props/*)
+- Dish photo atlas: generated with Google Gemini image models from text prompts (see public/data/open/SOURCES.md).
+- Everything else at the stalls and tables (geometry, labels, posters, textures) is procedural and original to ZǒuBa; all brands shown are invented.
+
+## Shop rooms (src/game/shopRooms/*)
+- Room geometry, furniture, equipment, floor textures, menu boards and all printed matter are procedural and original to ZǒuBa; all brands shown are invented.
+- Reference photos (Wikimedia Commons, studied only, nothing shipped): see "Shop rooms behind the shophouse shopfronts" in public/data/open/SOURCES.md.
 
 ## Texture compression tools
 

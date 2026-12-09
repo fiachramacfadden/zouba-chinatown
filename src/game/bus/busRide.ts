@@ -822,10 +822,11 @@ export class BusSystem {
     const want = new Set<RideBus>();
     const sorted = buses
       .map((b) => ({ b, d: Math.hypot(b.group.position.x - cam.x, b.group.position.z - cam.z) }))
-      .filter((x) => x.d < 40 || x.b === ridden)
+      .filter((x) => x.d < 90 || x.b === ridden)
       .sort((a, c) => a.d - c.d);
-    // captains in the two nearest buses; riders only in the nearest one close up (or the one you are on)
-    for (const { b } of sorted.slice(0, 2)) want.add(b);
+    // captains in the four nearest buses (past 90 m the cab is too small to read through the tinted glass);
+    // riders only in the nearest one close up (or the one you are on)
+    for (const { b } of sorted.slice(0, 4)) want.add(b);
     if (ridden) want.add(ridden);
     for (const c of [...this.crews.values()]) if (!want.has(c.bus)) this.dropCrew(c);
     const first = sorted[0];

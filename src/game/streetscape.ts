@@ -1,8 +1,8 @@
 import * as THREE from 'three';
+import { loadTexture } from './ktx';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { queueStaticCollider } from './busStop';
 import { buildStreetFurniture } from './streetFurniture';
-import { buildFoodStreetFurniture } from './foodStreet';
 import { buildParkedCars, type ParkingBay } from './parkedCars';
 import { makeAsphaltMaterial, weatherKerb, ZB_NOISE } from './roadSurface';
 import { buildLtaPaint, type LtaRoadData } from './ltaRoadPaint';
@@ -62,63 +62,6 @@ function speckle(ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
     const sy = y + hash(seed + i * 3.07) * h;
     ctx.fillRect(sx, sy, 1 + hash(seed + i) * 1.6, 1 + hash(seed + i * 5.3) * 1.6);
   }
-}
-
-/** 100 x 200 mm interlocking concrete pavers laid in 90° herringbone, 12 units (1.2 m) per repeat. */
-function herringboneCanvas(tones: string[], joint: string, seed: number, accent?: string) {
-  const UNITS = 12;
-  const PX = 576;
-  const s = PX / UNITS;
-  const { c, ctx } = canvas(PX, PX);
-  ctx.fillStyle = joint;
-  ctx.fillRect(0, 0, PX, PX);
-  const g = 1.6;
-  for (let y = -3; y < UNITS + 3; y++) {
-    for (let x = -3; x < UNITS + 3; x++) {
-      const k = (((x - y) % 4) + 4) % 4;
-      let rx: number, ry: number, rw: number, rh: number;
-      if (k === 0) { rx = x; ry = y; rw = 2; rh = 1; }
-      else if (k === 2) { rx = x; ry = y - 1; rw = 1; rh = 2; }
-      else continue;
-      const mx = ((x % UNITS) + UNITS) % UNITS, my = ((y % UNITS) + UNITS) % UNITS;
-      const id = mx * 31 + my * 17 + seed;
-      const r = hash(id);
-      let tone = tones[Math.floor(r * tones.length)];
-      if (accent && hash(id * 1.9) < 0.06) tone = accent;
-      const px = rx * s + g, py = ry * s + g, pw = rw * s - 2 * g, ph = rh * s - 2 * g;
-      ctx.fillStyle = tone;
-      ctx.fillRect(px, py, pw, ph);
-      // worn arris: light top-left, dark bottom-right
-      ctx.fillStyle = 'rgba(255,255,255,0.10)';
-      ctx.fillRect(px, py, pw, 1.5);
-      ctx.fillRect(px, py, 1.5, ph);
-      ctx.fillStyle = 'rgba(0,0,0,0.16)';
-      ctx.fillRect(px, py + ph - 1.5, pw, 1.5);
-      ctx.fillRect(px + pw - 1.5, py, 1.5, ph);
-      speckle(ctx, px, py, pw, ph, id * 7, 26, 0.18);
-      if (hash(id * 3.3) < 0.12) {
-        ctx.fillStyle = 'rgba(40,30,20,0.10)';
-        ctx.fillRect(px, py, pw, ph);
-      }
-    }
-  }
-  // tropical grime: faint dark blotches and gum spots
-  for (let i = 0; i < 40; i++) {
-    const x = hash(seed + i * 9.1) * PX, y = hash(seed + i * 4.7) * PX;
-    const rad = 6 + hash(seed + i) * 26;
-    const gr = ctx.createRadialGradient(x, y, 0, x, y, rad);
-    gr.addColorStop(0, 'rgba(30,25,20,0.10)');
-    gr.addColorStop(1, 'rgba(30,25,20,0)');
-    ctx.fillStyle = gr;
-    ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-  }
-  for (let i = 0; i < 6; i++) {
-    ctx.fillStyle = 'rgba(60,60,60,0.35)';
-    ctx.beginPath();
-    ctx.arc(hash(seed + i * 13.3) * PX, hash(seed + i * 17.9) * PX, 2 + hash(i) * 2, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  return c;
 }
 
 /** 600 x 300 mm flamed granite slabs in stretcher bond, 2.4 m per repeat. */
@@ -300,15 +243,29 @@ export interface StreetGround {
   setPlaza: (i: number, cx: number, cz: number, hx: number, hz: number, rotY: number) => void;
 }
 
+type Seg = [[number, number], [number, number]];
+const segs = (p: [number, number][]): Seg[] => p.slice(1).map((q, i) => [p[i], q]);
+/** Pagoda St centre line (OSM, chinatown_real.json): grey pavers within 9 m of it. */
+const PAGODA_GREY = segs([[-116.2, 190.3], [-109.4, 194.7], [-11.4, 250.8], [12.8, 264.7], [19.2, 268.2], [47.1, 283.6], [70.8, 297.2], [106.2, 318.9]]);
+/** Trengganu St centre line: granite medallions every 9 m. */
+const TRENGGANU_INLAY = segs([[12.8, 264.7], [17.1, 257.4], [29.5, 236.5], [43.6, 211.2], [69.6, 164.6]]);
+
 /** The paved ground everywhere off the carriageway. Call before the road data loads. */
 export function createStreetGround(scene: THREE.Scene): StreetGround {
-  const side = repTex(
-    herringboneCanvas(['#968f86', '#9f978c', '#8c857c', '#a39a8e', '#92897d', '#9a938a'], '#5c5650', 11, '#8d7262')
-  );
-  const ped = repTex(
-    // muted brown-red clay pavers as on Pagoda / Trengganu St (Street View)
-    herringboneCanvas(['#80594a', '#755043', '#8a6454', '#6d4b3e', '#8f6a5a', '#7c5a4b'], '#4a382f', 23)
-  );
+  // Scanned concrete and clay herringbone pavers (ambientCG PavingStones110 and PavingStones114, CC0; AO baked
+  // into the colour, moss taken out of the clay joints). Grey 100 x 200 mm units for Pagoda St and the general
+  // footpaths (Commons 2019-11-04 / 2025-02-24); weathered terracotta for Trengganu St (Commons 2025-02-24).
+  const scan = (f: string, srgb: boolean) => {
+    const t = loadTexture('/textures/pbr/' + f);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  // one atlas pair for both sets (2048 x 1024: grey left, 3.5 m square; terracotta right, 1.6 m square), so the
+  // ground stays within the sampler budget next to the shadow, AO and GI textures: colour, and normal XY with
+  // roughness in blue
+  const paveC = scan('pave_atlas_diff.jpg', true), paveNR = scan('pave_atlas_nr.jpg', false);
   const plaza = repTex(graniteSlabCanvas());
   // placeholder mask: everything is footpath until the roads load
   const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
@@ -317,14 +274,16 @@ export function createStreetGround(scene: THREE.Scene): StreetGround {
   const uniforms = {
     uMask: { value: blank as THREE.Texture },
     uMB: { value: new THREE.Vector3(MASK_MIN, MASK_MIN, MASK_SIZE) },
-    uSide: { value: side },
-    uPed: { value: ped },
+    uPaveC: { value: paveC },
+    uPaveNR: { value: paveNR },
+    uGreySeg: { value: PAGODA_GREY.map(([a, b]) => new THREE.Vector4(a[0], a[1], b[0], b[1])) },
+    uInlaySeg: { value: TRENGGANU_INLAY.map(([a, b]) => new THREE.Vector4(a[0], a[1], b[0], b[1])) },
     uPlaza: { value: plaza },
     // up to 4 oriented forecourt rectangles laid in granite slabs: (cx, cz, halfX, halfZ) + angle
     uPlazaRect: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },
     uPlazaAng: { value: [0, 0, 0, 0] },
   };
-  const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.86, metalness: 0 });
+  const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0 });
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
@@ -336,7 +295,20 @@ export function createStreetGround(scene: THREE.Scene): StreetGround {
         `#include <common>
 varying vec3 vPaveW;
 uniform sampler2D uMask; uniform vec3 uMB;
-uniform sampler2D uSide; uniform sampler2D uPed; uniform sampler2D uPlaza;
+uniform sampler2D uPlaza;
+uniform sampler2D uPaveC; uniform sampler2D uPaveNR;
+/** sample one half of a paver atlas with its own wrap (set 0 grey, 1 terracotta); explicit gradients keep the
+ * wrap seams out of the mip selection */
+vec4 paveAt(sampler2D t, vec2 uv, float set) {
+  vec2 g = vec2(0.5, 1.0);
+  return textureGrad(t, vec2((fract(uv.x) + set) * 0.5, fract(uv.y)), dFdx(uv) * g, dFdy(uv) * g);
+}
+uniform vec4 uGreySeg[${PAGODA_GREY.length}]; uniform vec4 uInlaySeg[${TRENGGANU_INLAY.length}];
+float paveSegD(vec2 p, vec4 s, out float t) {
+  vec2 a = s.xy, d = s.zw - s.xy;
+  t = clamp(dot(p - a, d) / max(dot(d, d), 1e-4), 0.0, 1.0);
+  return length(p - a - d * t);
+}
 uniform vec4 uPlazaRect[4]; uniform float uPlazaAng[4];
 ${ZB_NOISE}
 vec3 paveBump(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float fd) {
@@ -356,9 +328,60 @@ vec2 muv = (pw - uMB.xy) / uMB.z;
 vec4 mk = texture2D(uMask, muv);
 if (mk.r > 0.5) discard;
 float dd = (1.0 - mk.g) * ${RAMP.toFixed(1)};
-vec3 cSide = texture2D(uSide, pw / 1.2).rgb;
+// scanned pavers: grey on the general footpaths (axis aligned) and Pagoda St; terracotta on the other pedestrian
+// streets, both laid at 45 degrees to the street grid there
+const vec2 GREY_SZ = vec2(3.5, 3.5);
+vec2 uvSide = pw / GREY_SZ;
+vec3 cSide = paveAt(uPaveC, uvSide, 0.0).rgb * vec3(1.12, 1.1, 1.06);
 vec2 pr = vec2(pw.x + pw.y, pw.y - pw.x) * 0.70710678;
-vec3 cPed = texture2D(uPed, pr / 1.2).rgb;
+vec2 uvPedG = pr / GREY_SZ + vec2(0.37, 0.21);
+vec2 uvPedT = pr / 1.6;
+vec3 cPed = paveAt(uPaveC, uvPedT, 1.0).rgb;
+// weathered terracotta in the photos is a muted brown-red, not the scan's fresh orange
+cPed = mix(vec3(dot(cPed, vec3(0.3, 0.59, 0.11))), cPed, 0.7) * vec3(0.86, 0.8, 0.8);
+int pedK = 2;
+bool inlay = false;
+{
+  // Pagoda St is grey; Trengganu St terracotta with granite medallion inserts on its centre line (Commons,
+  // Trengganu Street 2025-02-24): a dark granite border ring, a ring of alternating light and red granite
+  // segments, and a grey granite centre, all with sunk joints
+  float tq, dmin = 1e3;
+  for (int i = 0; i < ${PAGODA_GREY.length}; i++) dmin = min(dmin, paveSegD(pw, uGreySeg[i], tq));
+  if (dmin < 9.0) { cPed = paveAt(uPaveC, uvPedG, 0.0).rgb * vec3(1.12, 1.1, 1.06); pedK = 1; }
+  float acc = 0.0;
+  for (int i = 0; i < ${TRENGGANU_INLAY.length}; i++) {
+    vec4 sg = uInlaySeg[i];
+    float d = paveSegD(pw, sg, tq);
+    vec2 dv = sg.zw - sg.xy;
+    float L = length(dv);
+    vec2 rel = pw - (sg.xy + dv * tq);
+    vec2 dn = dv / max(L, 1e-4);
+    float across = dn.x * rel.y - dn.y * rel.x;
+    float u = tq * L + acc;
+    acc += L;
+    vec2 lp = vec2(mod(u, 9.0) - 4.5, across);
+    float r = length(lp);
+    if (r < 0.75 && d < 0.8) {
+      inlay = true;
+      vec3 g = texture2D(uPlaza, pw / 1.1).rgb;
+      float ang = atan(lp.y, lp.x);
+      float seg = floor((ang + 3.14159265) / 6.2831853 * 16.0);
+      float segF = fract((ang + 3.14159265) / 6.2831853 * 16.0);
+      vec3 c;
+      if (r > 0.66) c = g * vec3(0.55, 0.55, 0.56);
+      else if (r > 0.36) c = mod(seg, 2.0) < 1.0 ? g * vec3(1.05, 1.03, 1.0) : g * vec3(0.78, 0.5, 0.44);
+      else if (r > 0.3) c = g * vec3(0.5, 0.5, 0.52);
+      else c = g * 0.9;
+      // joints: ring borders and the segment edges
+      float jw = 0.008;
+      float jr = min(min(abs(r - 0.66), abs(r - 0.36)), min(abs(r - 0.3), abs(r - 0.745)));
+      float js = r > 0.36 && r < 0.66 ? min(segF, 1.0 - segF) * 6.2831853 / 16.0 * r : 1.0;
+      float jc = r < 0.3 ? min(abs(lp.x), abs(lp.y)) : 1.0;
+      if (min(min(jr, js), jc) < jw) c = vec3(0.16, 0.155, 0.15);
+      cPed = c;
+    }
+  }
+}
 vec3 cPlaza = texture2D(uPlaza, pw / 2.4).rgb;
 // precast concrete drain covers just behind the kerb, 1 m joints running along the kerb line
 float e = 1.2 / uMB.z;
@@ -381,18 +404,64 @@ for (int i = 0; i < 4; i++) {
   if (ex.x > 0.0 && ex.y > 0.0) { inPlaza = 1.0; plazaEdge = max(plazaEdge, 1.0 - step(0.25, min(ex.x, ex.y))); }
 }
 vec3 pc;
+int pk = 3; // 0 grey footpath, 1 Pagoda grey, 2 terracotta, 3 not a scanned paver
 float onRamp = step(0.001, mk.g);
-if (mk.b > 0.5) pc = cPed;
+if (mk.b > 0.5) { pc = cPed; pk = inlay ? 3 : pedK; }
 else if (onRamp > 0.5 && dd < 0.8) pc = cDrain;
 else if (inPlaza > 0.5) pc = plazaEdge > 0.5 ? vec3(0.36, 0.35, 0.33) * (0.85 + 0.3 * cPlaza.g) : cPlaza;
-else pc = cSide;
+else { pc = cSide; pk = 0; }
+// Upper Cross St / New Bridge Rd junction: dark blue-grey stone tiles (about 600 x 300 mm) in a running bond laid
+// diagonally, with the odd light beige tile set in (owner's photo of the Upp Cross St corner, Mid-Autumn 2023).
+// Only the corners around the junction; the extent past the photo is not confirmed.
+bool slab = false;
+float slabR = 1.0, slabH = 1.0;
+if (pk == 0 && length(pw - vec2(24.0, 424.0)) < 42.0) {
+  slab = true;
+  vec2 q = pr / vec2(0.6, 0.3);
+  float row = floor(q.y);
+  q.x += mod(row, 2.0) * 0.5;
+  vec2 id = vec2(floor(q.x), row);
+  vec2 f = fract(q);
+  float h = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5453);
+  float h2 = fract(sin(dot(id, vec2(269.5, 183.3))) * 43758.5453);
+  float detail = dot(cSide, vec3(0.3, 0.59, 0.11)) / 0.55;
+  // per-tile tone (cut from different blocks), a faint mottle within each tile from the scan
+  vec3 tile = vec3(0.058, 0.064, 0.078) * (0.8 + 0.4 * h) * mix(1.0, detail, 0.5);
+  // the inset tiles are a pale grey-beige only a few shades lighter, and dulled by foot traffic
+  if (h2 < 0.03) tile = vec3(0.13, 0.122, 0.105) * (0.92 + 0.1 * h) * mix(1.0, detail, 0.4);
+  // 5 mm grout joints with chamfered tile edges
+  vec2 jd = min(f, 1.0 - f) * vec2(0.6, 0.3);
+  float j = min(jd.x, jd.y);
+  float aa = fwidth(j);
+  float edge = smoothstep(0.0025, 0.009 + aa, j);
+  pc = mix(vec3(0.028, 0.029, 0.031), tile * (0.85 + 0.15 * edge), smoothstep(0.0022 - aa * 0.5, 0.0034 + aa, j));
+  // honed stone: smoother than the concrete pavers, varying tile to tile, rougher in the joints; with
+  // the shared wet pass this gives the photo's sheen
+  slabR = mix(1.0, 0.5 + 0.25 * h, smoothstep(0.002, 0.004 + aa, j));
+  slabH = smoothstep(0.0, 0.009, j);
+  pk = 3;
+}
 // Kreta Ayer Square: one uniform field of clay pavers (the pedestrian-way strokes left wavy
 // red/grey seams across the plaza)
-if (!(onRamp > 0.5 && dd < 0.8) && inPlaza < 0.5 && pw.x > 45.0 && pw.x < 125.0 && pw.y > 45.0 && pw.y < 125.0) pc = cPed;
+if (!(onRamp > 0.5 && dd < 0.8) && inPlaza < 0.5 && pw.x > 45.0 && pw.x < 125.0 && pw.y > 45.0 && pw.y < 125.0) { pc = cPed; pk = inlay ? 3 : pedK; }
 // Telok Ayer St by Thian Hock Keng: plain grey granite-concrete slabs, not brick (Street View)
 if (mk.b < 0.5 && !(onRamp > 0.5 && dd < 0.8) && inPlaza < 0.5 && pw.x > -385.0 && pw.x < -285.0 && pw.y > -60.0 && pw.y < 60.0)
-  pc = vec3(0.30, 0.297, 0.285) * (0.8 + 0.3 * texture2D(uPlaza, pw / 1.2).g);
-float paveH = dot(pc, vec3(0.3, 0.55, 0.15));
+  { pc = vec3(0.30, 0.297, 0.285) * (0.8 + 0.3 * texture2D(uPlaza, pw / 1.2).g); pk = 3; }
+// scanned normal and roughness for the paver sets; the rest keeps the colour-derived bump
+float zbPaveR = slab ? slabR : 0.86;
+vec3 zbPaveN = vec3(0.0, 1.0, 0.0);
+if (pk < 3) {
+  vec2 puv = pk == 0 ? uvSide : pk == 1 ? uvPedG : uvPedT;
+  vec4 nr = paveAt(uPaveNR, puv, pk == 2 ? 1.0 : 0.0);
+  vec2 nxy = nr.xy * 2.0 - 1.0;
+  vec3 nm = vec3(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.0)));
+  float rr = nr.b;
+  vec3 T = pk == 0 ? vec3(1.0, 0.0, 0.0) : vec3(0.70710678, 0.0, 0.70710678);
+  vec3 Bv = pk == 0 ? vec3(0.0, 0.0, 1.0) : vec3(-0.70710678, 0.0, 0.70710678);
+  zbPaveN = normalize(T * nm.x + Bv * nm.y + vec3(0.0, 1.0, 0.0) * max(nm.z, 0.2));
+  zbPaveR = clamp(0.45 + 0.6 * rr, 0.45, 1.0);
+}
+float paveH = slab ? slabH * 0.06 : dot(pc, vec3(0.3, 0.55, 0.15));
 // weathering: tonal drift between laying batches, rain-dried water stains, gum and drips,
 // and road grit blown up against the kerb
 {
@@ -410,7 +479,17 @@ diffuseColor.rgb *= pc;`
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
-normal = paveBump(-vViewPosition, normal, vec2(dFdx(paveH), dFdy(paveH)) * 1.1, faceDirection);`
+if (pk < 3) normal = normalize((viewMatrix * vec4(zbPaveN, 0.0)).xyz);
+else normal = paveBump(-vViewPosition, normal, vec2(dFdx(paveH), dFdy(paveH)) * 1.1, faceDirection);`
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        // the scanned roughness feeds the base value; the shared chunk (and the wet-weather pass appended to it
+        // in worldAO.ts) then works from there
+        `float zbRoughV = roughness * zbPaveR;
+#define roughness zbRoughV
+#include <roughnessmap_fragment>
+#undef roughness`
       );
   };
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(MASK_SIZE, MASK_SIZE), mat);
@@ -1790,7 +1869,10 @@ float zbPH;`
   };
 
   // ---- 9. Chinatown Food Street canopy over Smith Street (South Bridge Rd -> Trengganu St) ----
-  // Glass roof on white steel frames, held up by tall white columns with raking struts.
+  // Glass roof on white steel frames, held up by one row of tall white columns down the middle of the
+  // street, each branching into four raking struts under a beige inverted-pyramid soffit panel
+  // (Commons photos of 2026-02-17). The food street's timber deck, hazard strips, picnic tables and
+  // fans have gone since it closed in October 2021: the street is open paving under the canopy.
   {
     const smith = pedRoads.find((r) => r.n === 'Smith Street' && r.p.some(([x, z]) => Math.hypot(x + 47, z - 98) < 4));
     if (smith) {
@@ -1825,6 +1907,7 @@ float zbPH;`
       };
       let acc = 0;
       let col = 0;
+      const soffits: THREE.BufferGeometry[] = [];
       for (let i = 0; i < pts.length - 1; i++) {
         const [x0, z0] = pts[i];
         const [x1, z1] = pts[i + 1];
@@ -1850,8 +1933,8 @@ float zbPH;`
         acc += L;
         if (acc >= 15 || i === 0) {
           acc = 0;
-          const sd = col++ % 2 ? 1 : -1;
-          const cx = x0 + nx * 3.4 * sd, cz = z0 + nz * 3.4 * sd;
+          col++;
+          const cx = x0, cz = z0;
           const cg = new THREE.BoxGeometry(1.0, 8.6, 1.0);
           cg.translate(cx, PAVE_Y + 4.3, cz);
           frame.push(cg);
@@ -1865,43 +1948,27 @@ float zbPH;`
             const ey = b === 0 ? yR - 0.1 : yE + 0.1;
             bar(top[0], top[1], top[2], ex, ey, ez, 0.16);
           }
+          // inverted-pyramid soffit panel over the column head
+          {
+            const ax = -tz, az = tx; // along the street
+            const c = (a: number, b: number): number[] => [x0 + ax * a + nx * b, (b === 0 ? yR : yE) - 0.15 - (b === 0 ? 0 : 0), z0 + az * a + nz * b];
+            const corners = [c(-2.6, -hw * 0.85), c(2.6, -hw * 0.85), c(2.6, hw * 0.85), c(-2.6, hw * 0.85)];
+            for (const k of corners) k[1] = yE - 0.05;
+            const apex = [top[0], top[1] + 0.2, top[2]];
+            const v: number[] = [];
+            const uvs: number[] = [];
+            const cuv = [[0, 0], [1, 0], [1, 1], [0, 1]];
+            for (let q = 0; q < 4; q++) {
+              v.push(...apex, ...corners[q], ...corners[(q + 1) % 4]);
+              uvs.push(0.5, 0.5, ...cuv[q], ...cuv[(q + 1) % 4]);
+            }
+            const pg = new THREE.BufferGeometry();
+            pg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+            pg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+            pg.computeVertexNormals();
+            soffits.push(pg);
+          }
         }
-      }
-      // dark-grey composite decking laid over the covered stretch
-      {
-        const dc = canvas(128, 256);
-        dc.ctx.fillStyle = '#2b2c2e';
-        dc.ctx.fillRect(0, 0, 128, 256);
-        for (let i = 0; i < 8; i++) {
-          const v = 52 + Math.round(hash(i * 7.3) * 14);
-          dc.ctx.fillStyle = `rgb(${v},${v + 1},${v + 3})`;
-          dc.ctx.fillRect(i * 16 + 1, 0, 14, 256);
-        }
-        const dt = repTex(dc.c);
-        const vs: number[] = [];
-        const uvs: number[] = [];
-        const dw = 3.6;
-        let run = 0;
-        for (let i = 0; i < pts.length - 1; i++) {
-          const [x0, z0] = pts[i];
-          const [x1, z1] = pts[i + 1];
-          const L = Math.hypot(x1 - x0, z1 - z0);
-          const nx = -(z1 - z0) / L, nz = (x1 - x0) / L;
-          const y = PAVE_Y + 0.012;
-          const a0 = [x0 - nx * dw, y, z0 - nz * dw], b0 = [x0 + nx * dw, y, z0 + nz * dw];
-          const a1 = [x1 - nx * dw, y, z1 - nz * dw], b1 = [x1 + nx * dw, y, z1 + nz * dw];
-          vs.push(...a0, ...b0, ...b1, ...a0, ...b1, ...a1);
-          const u0 = run / 2, u1 = (run + L) / 2;
-          uvs.push(0, u0, (dw * 2) / 2, u0, (dw * 2) / 2, u1, 0, u0, (dw * 2) / 2, u1, 0, u1);
-          run += L;
-        }
-        const dg = new THREE.BufferGeometry();
-        dg.setAttribute('position', new THREE.Float32BufferAttribute(vs, 3));
-        dg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-        dg.computeVertexNormals();
-        const dm = new THREE.Mesh(dg, new THREE.MeshStandardMaterial({ map: dt, roughness: 0.75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
-        dm.receiveShadow = true;
-        scene.add(dm);
       }
       const fm = new THREE.Mesh(mergeGeometries(frame, false), new THREE.MeshStandardMaterial({ color: '#f1f2f0', roughness: 0.5, metalness: 0.2 }));
       fm.castShadow = true;
@@ -1911,7 +1978,12 @@ float zbPH;`
         new THREE.MeshStandardMaterial({ color: '#dceef2', roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false })
       );
       scene.add(gm);
-      buildFoodStreetFurniture(scene, pts, PAVE_Y + 0.012, 3.6, yR); // tables, fans, edge strips (foodStreet.ts)
+      if (soffits.length) {
+        const sm = new THREE.Mesh(mergeGeometries(soffits, false), new THREE.MeshStandardMaterial({ map: soffitTexture(), roughness: 0.55, metalness: 0.35, side: THREE.DoubleSide }));
+        sm.castShadow = true;
+        scene.add(sm);
+      }
+      void col;
     }
   }
 
@@ -1944,4 +2016,54 @@ export function worldUvBox(w: number, h: number, d: number, repeat = 2.4) {
       uv.setXY(i, (uv.getX(i) * dims[f][0]) / repeat, (uv.getY(i) * dims[f][1]) / repeat);
     }
   return g;
+}
+
+/** Smith St canopy soffit (2026-02-17 photos): taupe powder-coated metal panels in concentric square
+ *  courses round the column head, with joints, fixings and rain staining towards the edges. */
+function soffitTexture(): THREE.Texture {
+  const W = 512;
+  const c = document.createElement('canvas');
+  c.width = c.height = W;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#8f7f6d';
+  g.fillRect(0, 0, W, W);
+  let seed = 7;
+  const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 7; k++) {
+    const m = (k * W) / 14;
+    const sh = 0.94 + r() * 0.12;
+    g.fillStyle = `rgb(${Math.round(143 * sh)},${Math.round(127 * sh)},${Math.round(109 * sh)})`;
+    g.fillRect(m, m, W - 2 * m, W - 2 * m);
+    g.strokeStyle = 'rgba(40,32,26,0.55)';
+    g.lineWidth = 2;
+    g.strokeRect(m, m, W - 2 * m, W - 2 * m);
+    g.fillStyle = 'rgba(60,50,40,0.5)';
+    for (let t = m + 18; t < W - m; t += 36) {
+      g.fillRect(t, m + 4, 2, 2);
+      g.fillRect(t, W - m - 6, 2, 2);
+      g.fillRect(m + 4, t, 2, 2);
+      g.fillRect(W - m - 6, t, 2, 2);
+    }
+  }
+  // diagonal hip seams to the corners
+  g.strokeStyle = 'rgba(40,32,26,0.6)';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(0, 0); g.lineTo(W, W); g.moveTo(W, 0); g.lineTo(0, W);
+  g.stroke();
+  // rain staining and dust near the outer edge
+  const gr = g.createRadialGradient(W / 2, W / 2, W * 0.2, W / 2, W / 2, W * 0.72);
+  gr.addColorStop(0, 'rgba(0,0,0,0)');
+  gr.addColorStop(1, 'rgba(45,38,30,0.35)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, W, W);
+  for (let i = 0; i < 160; i++) {
+    g.fillStyle = `rgba(${r() < 0.5 ? '40,34,28' : '200,190,175'},${0.04 + r() * 0.06})`;
+    const x = r() * W, y = r() * W;
+    g.fillRect(x, y, 2 + r() * 20, 1 + r() * 3);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
 }

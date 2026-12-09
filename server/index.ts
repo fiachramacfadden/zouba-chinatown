@@ -6,6 +6,7 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 import { gradeTranscript, parsePinyin, toMarked } from './pinyinTones.js';
+import { registerWeatherRoutes } from './weather.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -13,6 +14,8 @@ const __dirname = path.dirname(__filename);
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: '12mb' }));
+// Live Singapore weather (cached NEA proxy, server/weather.ts)
+registerWeatherRoutes(app);
 
 const PORT = Number(process.env.PORT) || 8080;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
@@ -57,11 +60,62 @@ function getAI(apiVersion?: string) {
   });
 }
 
+/**
+ * Circuit breaker for Gemini. When the key is out of credit (402), rate-limited (429) or rejected
+ * (400 API_KEY_INVALID, 401, 403), every Gemini route answers { unavailable: true } at once for
+ * five minutes instead of hammering the API, and the client hides or softens AI features.
+ */
+const AI_COOLDOWN_MS = 5 * 60 * 1000;
+const aiBreaker = { downUntil: 0, reason: '', lastProbe: 0 };
+function aiDown() {
+  return !GEMINI_API_KEY || Date.now() < aiBreaker.downUntil;
+}
+/** True for errors that mean "the AI is not available to us right now" (billing, quota, key). */
+function isAiAccessError(err: unknown) {
+  const e = err as { status?: number; code?: number; message?: string } | null;
+  const status = Number(e?.status ?? e?.code ?? 0);
+  const msg = String(e?.message ?? err ?? '');
+  return (
+    [401, 402, 403, 429].includes(status) ||
+    /RESOURCE_EXHAUSTED|API_KEY_INVALID|API key not valid|PERMISSION_DENIED|billing|prepayment|credit|quota|"code":\s*(401|402|403|429)/i.test(msg)
+  );
+}
+/** Trip the breaker if `err` is an access error; returns true when it did. */
+function tripOn(err: unknown) {
+  if (!isAiAccessError(err)) return false;
+  aiBreaker.downUntil = Date.now() + AI_COOLDOWN_MS;
+  aiBreaker.reason = String((err as { message?: string })?.message ?? err).slice(0, 160);
+  console.warn(`[ai] unavailable for ${AI_COOLDOWN_MS / 60000} min: ${aiBreaker.reason}`);
+  return true;
+}
+function unavailable(res: express.Response, extra: Record<string, unknown> = {}) {
+  res.json({ unavailable: true, retryInSec: Math.max(0, Math.round((aiBreaker.downUntil - Date.now()) / 1000)), ...extra });
+}
+/** One tiny call (at most every 5 minutes, only when status is asked) to learn whether the key works. */
+async function probeAi() {
+  if (!GEMINI_API_KEY || Date.now() < aiBreaker.downUntil || Date.now() - aiBreaker.lastProbe < AI_COOLDOWN_MS) return;
+  aiBreaker.lastProbe = Date.now();
+  const ai = getAI();
+  if (!ai) return;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 4000);
+  try {
+    await ai.models.generateContent({ model: GEMINI_TEXT_MODELS[0], contents: 'ok', config: { maxOutputTokens: 1, abortSignal: ctrl.signal } });
+  } catch (err) {
+    tripOn(err);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Health + active model info (never exposes GEMINI_API_KEY!) */
-app.get('/api/status', (_req, res) => {
+app.get('/api/status', async (_req, res) => {
+  await probeAi();
   res.json({
     ok: true,
     hasApiKey: Boolean(GEMINI_API_KEY),
+    aiAvailable: !aiDown(),
+    aiRetryInSec: aiDown() && GEMINI_API_KEY ? Math.round((aiBreaker.downUntil - Date.now()) / 1000) : undefined,
     hasMapsKey: Boolean(GOOGLE_MAPS_API_KEY),
     app: 'ZǒuBa (走吧) — Chinatown, Singapore',
     textModels: GEMINI_TEXT_MODELS,
@@ -236,8 +290,8 @@ app.post('/api/clientlog', (req, res) => {
 
 app.post('/api/live-token', async (req, res) => {
   const ai = getAI('v1alpha');
-  if (!ai) {
-    res.status(400).json({ error: 'GEMINI_API_KEY not configured on server yet.' });
+  if (!ai || aiDown()) {
+    unavailable(res);
     return;
   }
 
@@ -287,6 +341,7 @@ Rules:
       return;
     } catch (err) {
       lastErr = err;
+      if (tripOn(err)) return unavailable(res);
     }
   }
 
@@ -301,23 +356,26 @@ Rules:
  * Returns raw PCM (24kHz) or wav base64, cached in memory.
  */
 app.post('/api/tts', async (req, res) => {
-  // Local test servers set ZB_NO_TTS=1 so automated runs don't spend the daily TTS quota
-  // (the client falls back to the browser voice).
-  if (process.env.ZB_NO_TTS === '1') {
-    res.status(503).json({ error: 'TTS disabled on this server' });
-    return;
-  }
-  const ai = getAI();
   const { text, pinyin } = req.body || {};
-  if (!ai || !text) {
-    res.status(400).json({ error: 'Missing API key or text' });
+  if (!text) {
+    res.status(400).json({ error: 'Missing text' });
     return;
   }
-
+  // a line already voiced plays even while the AI is down
   const cacheKey = `${text}::${pinyin || ''}`;
   const cached = ttsCache.get(cacheKey);
   if (cached) {
     res.json({ ...cached, cached: true });
+    return;
+  }
+  // local test servers set ZB_NO_TTS=1 so automated runs don't spend the TTS quota
+  if (process.env.ZB_NO_TTS === '1') {
+    unavailable(res, { ttsOnly: true });
+    return;
+  }
+  const ai = getAI();
+  if (!ai || aiDown()) {
+    unavailable(res);
     return;
   }
 
@@ -348,7 +406,8 @@ app.post('/api/tts', async (req, res) => {
         res.json(result);
         return;
       }
-    } catch {
+    } catch (err) {
+      if (tripOn(err)) return unavailable(res);
       // try next TTS model
     }
   }
@@ -380,8 +439,8 @@ const SPEECH_ATTEMPT_TIMEOUT_MS = 6000;
 
 app.post('/api/evaluate-speech', async (req, res) => {
   const ai = getAI();
-  if (!ai) {
-    res.status(400).json({ error: 'GEMINI_API_KEY not configured' });
+  if (!ai || aiDown()) {
+    unavailable(res);
     return;
   }
 
@@ -496,6 +555,7 @@ JSON only: {"pinyin":"space-separated syllables with tone numbers 1-5, e.g. ni3 
       return;
     } catch (err) {
       lastErr = err;
+      if (tripOn(err)) return unavailable(res);
     } finally {
       clearTimeout(timer);
     }
@@ -510,15 +570,12 @@ JSON only: {"pinyin":"space-separated syllables with tone numbers 1-5, e.g. ni3 
 /**
  * Gemini 4 Contextual NPC Banter — strictly grounded in taught words!
  */
+const NPC_OFFLINE_LINE = { cn: '你好！欢迎来到牛车水！', pinyin: 'Nǐ hǎo! Huānyíng lái dào Niúchēshuǐ!', en: 'Hello! Welcome to Chinatown!' };
 app.post('/api/npc-chat', async (req, res) => {
   const ai = getAI();
-  if (!ai) {
-    res.json({
-      cn: '你好！欢迎来到麦士威熟食中心！',
-      pinyin: 'Nǐ hǎo! Huānyíng lái dào Màishìwēi!',
-      en: 'Hello! Welcome to Maxwell Food Centre!',
-      modelUsed: 'offline-fallback',
-    });
+  if (!ai || aiDown()) {
+    // one friendly line, never an error
+    unavailable(res, { ...NPC_OFFLINE_LINE, modelUsed: 'offline-fallback' });
     return;
   }
 
@@ -546,7 +603,8 @@ Return strict JSON:
       const parsed = JSON.parse(response.text || '{}');
       res.json({ ...parsed, modelUsed: model });
       return;
-    } catch {
+    } catch (err) {
+      if (tripOn(err)) return unavailable(res, { ...NPC_OFFLINE_LINE, modelUsed: 'offline-fallback' });
       // try next model
     }
   }
@@ -564,8 +622,8 @@ Return strict JSON:
  */
 app.post('/api/generate-postcard', async (req, res) => {
   const ai = getAI();
-  if (!ai) {
-    res.status(400).json({ error: 'GEMINI_API_KEY not configured' });
+  if (!ai || aiDown()) {
+    unavailable(res);
     return;
   }
 
@@ -605,6 +663,7 @@ Composition: heroic wide cinematic game loading screen art, vibrant rich colors,
       }
     } catch (err) {
       lastErr = err;
+      if (tripOn(err)) return unavailable(res);
     }
   }
 
@@ -621,8 +680,12 @@ Composition: heroic wide cinematic game loading screen art, vibrant rich colors,
 app.post('/api/imagine-word', async (req, res) => {
   const ai = getAI();
   const { query, zoneName } = req.body || {};
-  if (!ai || !query) {
-    res.status(400).json({ error: 'Missing query or API key' });
+  if (!query) {
+    res.status(400).json({ error: 'Missing query' });
+    return;
+  }
+  if (!ai || aiDown()) {
+    unavailable(res);
     return;
   }
 
@@ -646,7 +709,8 @@ Return strict JSON:
       lesson = JSON.parse(resp.text || '{}');
       lesson.modelUsed = model;
       break;
-    } catch {
+    } catch (err) {
+      if (tripOn(err)) return unavailable(res);
       // try next
     }
   }
@@ -674,7 +738,8 @@ Return strict JSON:
         imageMime = part.inlineData.mimeType || 'image/png';
         break;
       }
-    } catch {
+    } catch (err) {
+      if (tripOn(err)) break; // the lesson stands without a picture
       // try next
     }
   }

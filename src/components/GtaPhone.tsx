@@ -1,26 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useAiAvailable } from '../services/aiStatus';
 import { PhrasebookApp } from './learn/PhrasebookApp';
 import { TeacherApp } from './lessons/TeacherApp';
 import { learnBus } from '../learn/bus';
 import { RadioSettings } from './RadioLayer';
-import {
-  BookOpen,
-  ChevronLeft,
-  Compass,
-  Eye,
-  GraduationCap,
-  Lock,
-  Mic,
-  Moon,
-  Phone,
-  PhoneOff,
-  Settings,
-  Sun,
-  Unlock,
-  X,
-} from 'lucide-react';
+import { ChevronLeft, Mic, PhoneOff, RotateCcw, RotateCw, X } from 'lucide-react';
+import { K } from '../ui/kit';
 import { MasteryState, VOCAB_LIST } from '../data/vocab';
-import { playMandarinPronunciation } from '../services/geminiClient';
 import { CameraMode, TimeOfDay } from '../game/GameEngine';
 import { FAST_TRAVEL_DESTINATIONS } from '../game/chinatownGps';
 
@@ -47,10 +33,63 @@ interface GtaPhoneProps {
 }
 
 type PhoneApp = 'home' | 'call' | 'streetview' | 'passport' | 'gps' | 'settings' | 'teacher';
+type AppId = Exclude<PhoneApp, 'home'>;
+
+/** What each page is called: the hanzi (it is also the app's icon), then a quiet gloss. */
+const TITLES: Record<AppId, [string, string]> = {
+  teacher: ['老师', 'Teacher'],
+  passport: ['词典', 'Words'],
+  gps: ['地图', 'Map'],
+  streetview: ['街景', 'Street View'],
+  call: ['通话', 'Live call'],
+  settings: ['设置', 'Settings'],
+};
+
+const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+
+/** The game's own clock, as the HUD shows it (one source: the phone reads what the corner says). */
+function useHudClock(on: boolean): string {
+  const read = () => document.querySelector('#hud-top-right .zb-num')?.textContent ?? '';
+  const [t, setT] = useState('');
+  useEffect(() => {
+    if (!on) return;
+    setT(read());
+    const iv = setInterval(() => setT(read()), 1000);
+    return () => clearInterval(iv);
+  }, [on]);
+  return t;
+}
+
+/** Street View where you stand. No photo (offline, or none taken here): say so, plainly. */
+const StreetView: React.FC<{ lat: number; lng: number; heading: number; zoneName: string; turn: (d: number) => void }> = ({ lat, lng, heading, zoneName, turn }) => {
+  const src = `/api/streetview?lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}&heading=${Math.round(heading)}`;
+  const [state, setState] = useState<{ src: string; s: 'load' | 'ok' | 'none' }>({ src, s: 'load' });
+  const s = state.src === src ? state.s : 'load';
+  return (
+    <div className="pn-sv" data-state={s}>
+      <img key={src} src={src} alt={`Street View at ${zoneName}`} onLoad={() => setState({ src, s: 'ok' })} onError={() => setState({ src, s: 'none' })} />
+      {s === 'none' && (
+        <div className="pn-empty" id="streetview-empty">
+          <span className="zb-hz" lang="zh-Hans">没有照片</span>
+          <span>No photo here right now.</span>
+        </div>
+      )}
+      <div className="pn-sv-turn">
+        <button type="button" className="zb-tool" aria-label="Look left" onClick={() => turn(-90)}>
+          <RotateCcw size={19} strokeWidth={1.75} />
+        </button>
+        <button type="button" className="zb-tool" aria-label="Look right" onClick={() => turn(90)}>
+          <RotateCw size={19} strokeWidth={1.75} />
+        </button>
+      </div>
+    </div>
+  );
+};
 
 /**
- * Pure Rockstar GTA In-Game Smartphone — ZERO typing boxes!
- * Call Gemini 4 Live Coach, browse Mandarin Passport, inspect 2025 Street View, or Fast-Travel GPS.
+ * The phone (Tab): a handset that rises in the bottom right (a bottom sheet on a narrow screen).
+ * Home is the place you are standing in and a grid of apps whose icons are their own names in hanzi;
+ * each app has a back arrow and a close button, and nothing else in its bar.
  */
 export const GtaPhone: React.FC<GtaPhoneProps> = ({
   isOpen,
@@ -71,348 +110,146 @@ export const GtaPhone: React.FC<GtaPhoneProps> = ({
   onToggleCamera,
   onToggleProgression,
   onFastTravel,
-  onPracticeWord,
+  onPracticeWord: _onPracticeWord,
 }) => {
+  const aiOn = useAiAvailable();
   const [app, setApp] = useState<PhoneApp>('home');
   const [svHeadingOffset, setSvHeadingOffset] = useState(0);
+  const clock = useHudClock(isOpen);
 
   if (!isOpen) return null;
 
-  const learnedCount = VOCAB_LIST.filter(
-    (v) => mastery[v.id] && mastery[v.id] !== 'unseen'
-  ).length;
-  const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const learnedCount = VOCAB_LIST.filter((v) => mastery[v.id] && mastery[v.id] !== 'unseen').length;
   const headingDeg = (((-yaw * 180) / Math.PI + 180 + svHeadingOffset) % 360 + 360) % 360;
+  const live = liveStatus === 'live';
+  const apps: { id: AppId; fig?: string }[] = [
+    { id: 'teacher' },
+    { id: 'passport', fig: `${learnedCount}/${VOCAB_LIST.length}` },
+    { id: 'gps' },
+    { id: 'streetview' },
+    // the live voice call needs the AI service: hidden while it is down
+    ...(aiOn || live ? [{ id: 'call' as const, fig: live ? 'On' : undefined }] : []),
+    { id: 'settings' },
+  ];
 
   return (
-    <div
-      className="fixed bottom-4 right-4 z-40 w-[300px] select-none"
-      style={{ filter: 'drop-shadow(0 20px 40px rgba(0,0,0,0.85))' }}
-    >
-      <div className="rounded-[38px] p-[9px] bg-gradient-to-b from-[#52525b] via-[#27272a] to-[#18181b] border border-white/20 shadow-[inset_0_1px_2px_rgba(255,255,255,0.4)]">
-        <div className="rounded-[30px] overflow-hidden bg-[#09090b] border border-black flex flex-col h-[515px] relative">
-          {/* Status bar */}
-          <div className="px-5 pt-2.5 pb-1.5 flex items-center justify-between text-[10px] font-bold text-white/90 bg-black/60 z-10">
-            <span>{timeStr}</span>
-            <div className="w-20 h-4 rounded-full bg-black border border-white/10 flex items-center justify-center">
-              <div className="w-8 h-1 rounded-full bg-zinc-800" />
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-[9px] text-emerald-400">5G</span>
-              <button
-                onClick={onClose}
-                className="p-0.5 rounded-full hover:bg-white/20 text-zinc-400 hover:text-white cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
+    <div id="phone" data-app={app} className="zb-phone zb-panel" role="dialog" aria-label="Phone">
+      {app === 'home' ? (
+        <>
+          <div className="pn-status">
+            <span className="zb-num">{clock}</span>
+            <button type="button" className="zb-tool" aria-label="Close (Tab)" onClick={onClose}>
+              <X size={19} strokeWidth={1.75} />
+            </button>
           </div>
-
-          {app !== 'home' && (
-            <div className="px-3 py-2 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between">
-              <button
-                onClick={() => setApp('home')}
-                className="inline-flex items-center gap-1 text-xs font-bold text-amber-400 cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" /> Home
-              </button>
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-zinc-200">
-                {app === 'call'
-                  ? 'Gemini 4 Live'
-                  : app === 'streetview'
-                    ? 'Street View 360'
-                    : app === 'passport'
-                      ? '词典 Words'
-                      : app === 'teacher'
-                        ? '老师 Teacher'
-                      : app === 'gps'
-                        ? 'Chinatown GPS'
-                        : 'Settings'}
-              </span>
-              <span className="w-10" />
-            </div>
-          )}
-
-          {/* HOME */}
-          {app === 'home' && (
-            <div
-              className="flex-1 p-4 flex flex-col justify-between"
-              style={{
-                background:
-                  'linear-gradient(160deg, #450a0a 0%, #18181b 50%, #0c192c 100%)',
-              }}
-            >
-              <div className="rounded-2xl p-3 bg-black/50 border border-white/15">
-                <div className="text-[10px] uppercase tracking-widest text-amber-400 font-extrabold">
-                  Chinatown · Singapore
-                </div>
-                <div className="text-sm font-black text-white mt-0.5 truncate">{zoneName}</div>
-                <div className="text-xs font-cn text-amber-200/80">{zoneCn}</div>
-                <div className="mt-2 flex items-center justify-between text-[10px] text-zinc-300">
-                  <span>Mandarin Fluency</span>
-                  <span className="font-bold text-emerald-400">
-                    {learnedCount} / {VOCAB_LIST.length}
-                  </span>
-                </div>
-                <div className="h-1.5 bg-zinc-800 rounded-full overflow-hidden mt-1">
-                  <div
-                    className="h-full bg-gradient-to-r from-emerald-500 to-amber-400"
-                    style={{ width: `${Math.round((learnedCount / VOCAB_LIST.length) * 100)}%` }}
-                  />
-                </div>
-              </div>
-
-              {/* Clean 5-app grid — ZERO typing apps! */}
-              <div className="grid grid-cols-3 gap-3 my-auto">
-                {[
-                  {
-                    id: 'teacher' as PhoneApp,
-                    label: '老师 Teacher',
-                    icon: GraduationCap,
-                    bg: 'from-emerald-600 to-teal-900',
-                  },
-                  {
-                    id: 'call' as PhoneApp,
-                    label: liveStatus === 'live' ? 'LIVE ON' : 'Live Call',
-                    icon: Phone,
-                    bg:
-                      liveStatus === 'live'
-                        ? 'from-red-500 to-red-700 ring-2 ring-red-300 animate-pulse'
-                        : 'from-emerald-400 to-emerald-700',
-                  },
-                  {
-                    id: 'gps' as PhoneApp,
-                    label: 'Fast GPS',
-                    icon: Compass,
-                    bg: 'from-sky-400 to-blue-700',
-                  },
-                  {
-                    id: 'streetview' as PhoneApp,
-                    label: 'Street View',
-                    icon: Eye,
-                    bg: 'from-amber-400 to-orange-600',
-                  },
-                  {
-                    id: 'passport' as PhoneApp,
-                    label: 'Words',
-                    icon: BookOpen,
-                    bg: 'from-rose-600 to-red-900',
-                  },
-                  {
-                    id: 'settings' as PhoneApp,
-                    label: 'World',
-                    icon: Settings,
-                    bg: 'from-zinc-500 to-zinc-800',
-                  },
-                ].map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => setApp(item.id)}
-                      className="flex flex-col items-center gap-1.5 group cursor-pointer"
-                    >
-                      <div
-                        className={`w-14 h-14 rounded-2xl bg-gradient-to-b ${item.bg} shadow-[0_6px_14px_rgba(0,0,0,0.5),inset_0_1px_1px_rgba(255,255,255,0.45)] flex items-center justify-center text-white group-hover:scale-105 active:scale-95 transition`}
-                      >
-                        <Icon className="w-6 h-6" />
-                      </div>
-                      <span className="text-[10px] font-bold text-white/90">{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="rounded-2xl bg-white/10 border border-white/15 p-2 flex items-center justify-around">
-                <button
-                  onClick={onToggleTimeOfDay}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-black/45 text-[10px] font-bold text-amber-200 cursor-pointer"
-                >
-                  {timeOfDay === 'day' ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
-                  {timeOfDay === 'day' ? 'Night' : 'Day'}
-                </button>
-                <button
-                  onClick={onToggleProgression}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-black/45 text-[10px] font-bold text-emerald-300 cursor-pointer"
-                >
-                  {progressionMode === 'speak-unlock' ? (
-                    <Lock className="w-3.5 h-3.5" />
-                  ) : (
-                    <Unlock className="w-3.5 h-3.5" />
-                  )}
-                  {progressionMode === 'speak-unlock' ? 'Unlock Mode' : 'Free Roam'}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* 黄老师: lessons, the walking tour, errands, the course map (src/lessons) */}
-          {app === 'teacher' && <TeacherApp onClose={onClose} />}
-
-          {/* LIVE VOICE CALL */}
-          {app === 'call' && (
-            <div className="flex-1 bg-gradient-to-b from-zinc-900 to-black p-5 flex flex-col items-center justify-between text-center">
-              <div className="mt-2">
-                <div className="w-20 h-20 mx-auto rounded-full bg-gradient-to-br from-amber-500 to-red-700 border-2 border-amber-300 flex items-center justify-center font-cn font-black text-3xl text-white">
-                  走
-                </div>
-                <h3 className="text-base font-extrabold text-white mt-3">ZǒuBa Live Coach</h3>
-                <p className="text-xs text-emerald-400 font-semibold mt-0.5">
-                  {liveStatus === 'live'
-                    ? 'Connected · Gemini 4 Live Audio'
-                    : liveStatus === 'connecting'
-                      ? 'Dialing Gemini 4 Live...'
-                      : 'Speak Mandarin live as you explore'}
-                </p>
-              </div>
-
-              <div className="flex items-center justify-center gap-1.5 h-16">
-                {[0.4, 0.7, 1.0, 0.85, 0.55, 0.9, 0.5].map((m, i) => (
-                  <div
-                    key={i}
-                    className={`w-2 rounded-full transition-all duration-75 ${
-                      liveStatus === 'live' ? 'bg-emerald-400' : 'bg-zinc-700'
-                    }`}
-                    style={{
-                      height:
-                        liveStatus === 'live'
-                          ? `${Math.max(14, Math.min(60, micVolume * m * 85))}px`
-                          : '12px',
-                    }}
-                  />
-                ))}
-              </div>
-
-              <p className="text-[11px] text-zinc-400 leading-relaxed">
-                Say <strong className="text-amber-300">走 (zǒu)</strong>,{' '}
-                <strong className="text-amber-300">跑 (pǎo)</strong>,{' '}
-                <strong className="text-amber-300">车 (chē)</strong>, or{' '}
-                <strong className="text-amber-300">你好</strong> — Gemini 4 Live hears your tones and moves your character live!
-              </p>
-
-              <button
-                onClick={onToggleLive}
-                className={`w-16 h-16 rounded-full flex items-center justify-center shadow-2xl transition cursor-pointer ${
-                  liveStatus === 'live'
-                    ? 'bg-red-600 hover:bg-red-500 text-white'
-                    : 'bg-emerald-500 hover:bg-emerald-400 text-stone-950'
-                }`}
-              >
-                {liveStatus === 'live' ? <PhoneOff className="w-7 h-7" /> : <Mic className="w-7 h-7" />}
-              </button>
-            </div>
-          )}
-
-          {/* REAL 2025 GOOGLE STREET VIEW AT YOUR EXACT GPS POSITION! */}
-          {app === 'streetview' && (
-            <div className="flex-1 bg-zinc-950 p-3 flex flex-col gap-2.5">
-              <div className="text-[11px] text-zinc-300">
-                Real Street View at <strong className="text-amber-300">{zoneName}</strong>
-              </div>
-              <div className="rounded-xl overflow-hidden border border-zinc-700 bg-black flex-1 relative">
-                <img
-                  src={`/api/streetview?lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}&heading=${Math.round(headingDeg)}`}
-                  alt="Real Street View"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => setSvHeadingOffset((h) => h - 90)}
-                  className="py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-white cursor-pointer"
-                >
-                  ↺ Look Left
-                </button>
-                <button
-                  onClick={() => setSvHeadingOffset((h) => h + 90)}
-                  className="py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-white cursor-pointer"
-                >
-                  Look Right ↻
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* 我的词典: every word met in the world, with spaced review */}
-          {app === 'passport' && (
-            <PhrasebookApp
-              onReview={() => {
-                onClose();
-                setTimeout(() => learnBus.startReview(), 200);
-              }}
-            />
-          )}
-
-          {/* CHINATOWN GPS FAST TRAVEL */}
-          {app === 'gps' && (
-            <div className="flex-1 bg-zinc-950 p-3 space-y-2 overflow-y-auto">
-              {FAST_TRAVEL_DESTINATIONS.map((loc) => (
-                <button
-                  key={loc.name}
-                  onClick={() => {
-                    onFastTravel(loc.lat, loc.lng, loc.name.toUpperCase(), loc.yaw);
-                    onClose();
-                  }}
-                  className="w-full p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-amber-400/60 flex items-center justify-between text-left cursor-pointer"
-                >
-                  <div>
-                    <div className="text-xs font-bold text-white">{loc.name}</div>
-                    <div className="text-[11px] font-cn text-amber-300">{loc.cn}</div>
-                  </div>
-                  <Compass className="w-4 h-4 text-sky-400 shrink-0" />
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* SETTINGS */}
-          {app === 'settings' && (
-            <div className="flex-1 bg-zinc-950 p-3.5 space-y-3">
-              <button
-                onClick={onToggleTimeOfDay}
-                className="w-full p-3 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between cursor-pointer"
-              >
-                <div className="text-left">
-                  <div className="text-xs font-bold text-white">Atmosphere (N)</div>
-                  <div className="text-[10px] text-zinc-400">Golden Day / Night</div>
-                </div>
-                <span className="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 text-xs font-bold">
-                  {timeOfDay === 'day' ? 'Day' : 'Night'}
-                </span>
-              </button>
-              <button
-                onClick={onToggleProgression}
-                className="w-full p-3 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between cursor-pointer"
-              >
-                <div className="text-left">
-                  <div className="text-xs font-bold text-white">Progression Mode</div>
-                  <div className="text-[10px] text-zinc-400">Lock movement until spoken</div>
-                </div>
-                <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold">
-                  {progressionMode === 'free-roam' ? 'Free Roam' : 'Speak-Unlock'}
-                </span>
-              </button>
-              <button
-                onClick={onToggleCamera}
-                className="w-full p-3 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between cursor-pointer"
-              >
-                <div className="text-left">
-                  <div className="text-xs font-bold text-white">Camera (V)</div>
-                  <div className="text-[10px] text-zinc-400">Street / Aerial Singapore</div>
-                </div>
-                <span className="px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-300 text-xs font-bold">
-                  {cameraMode === 'third-person' ? 'Street' : 'Aerial'}
-                </span>
-              </button>
-              <RadioSettings />
-            </div>
-          )}
-
-          <div className="py-1.5 bg-black flex justify-center">
-            <div className="w-24 h-1 rounded-full bg-white/30" />
+          {/* where you are: the wallpaper is the street's name */}
+          <div className="pn-here">
+            <span className="zb-hz" lang="zh-Hans">{zoneCn.split(/\s*·\s*/).pop()}</span>
+            <span className="zb-en">{title(zoneName)}</span>
           </div>
+          <div className="pn-apps">
+            {apps.map((a, i) => (
+              <button key={a.id} type="button" className="pn-app" data-app={a.id} data-tone={a.id === 'teacher' ? 'acc' : undefined} data-live={a.id === 'call' && live ? '' : undefined} style={{ ['--i' as string]: i }} onClick={() => setApp(a.id)}>
+                <span className="pn-app-icon zb-hz" lang="zh-Hans">{TITLES[a.id][0]}</span>
+                <span className="pn-app-name">{TITLES[a.id][1]}</span>
+                {a.fig && <span className="pn-app-fig zb-num">{a.fig}</span>}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <div className="zb-bar">
+          <button type="button" className="zb-tool" aria-label="Back" onClick={() => setApp('home')}>
+            <ChevronLeft size={20} strokeWidth={1.75} />
+          </button>
+          <div className="zb-bar-title">
+            <span className="zb-hz" lang="zh-Hans">{TITLES[app][0]}</span>
+            <span className="zb-en">{TITLES[app][1]}</span>
+          </div>
+          <button type="button" className="zb-tool" aria-label="Close (Tab)" onClick={onClose}>
+            <X size={19} strokeWidth={1.75} />
+          </button>
         </div>
-      </div>
+      )}
+
+      {/* 黄老师: lessons, the walking tour, errands, the course map (src/lessons) */}
+      {app === 'teacher' && <TeacherApp onClose={onClose} />}
+
+      {/* LIVE VOICE CALL */}
+      {app === 'call' && (
+        <div className="zb-call">
+          <div className="zb-level" data-live={live ? '' : undefined} aria-hidden>
+            {[0.4, 0.7, 1.0, 0.85, 0.55, 0.9, 0.5].map((m, i) => (
+              <i key={i} style={{ transform: `scaleY(${live ? Math.max(0.2, Math.min(1, micVolume * m * 1.5)).toFixed(2) : 0.2})` }} />
+            ))}
+          </div>
+          <div>
+            <div className="zb-hz" lang="zh-Hans" style={{ fontSize: 28, fontWeight: 700 }}>走 · 跑 · 车</div>
+            <div className="zb-en" style={{ fontSize: 13, marginTop: 6 }}>{live ? 'Say one. You move.' : liveStatus === 'connecting' ? 'Connecting…' : 'Say a word to move'}</div>
+          </div>
+          {!aiOn && !live ? (
+            <p className="zb-py" style={{ fontSize: 13 }}>Voice is offline. Try again later.</p>
+          ) : (
+            <button type="button" className="zb-icon pn-call-btn" data-state={live ? 'on' : undefined} aria-label={live ? 'End the call' : 'Start the call'} onClick={onToggleLive}>
+              {live ? <PhoneOff size={24} strokeWidth={1.75} /> : <Mic size={24} strokeWidth={1.75} />}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Street View at your position */}
+      {app === 'streetview' && <StreetView lat={lat} lng={lng} heading={headingDeg} zoneName={zoneName} turn={(d) => setSvHeadingOffset((h) => h + d)} />}
+
+      {/* 我的词典: every word met in the world, with spaced review */}
+      {app === 'passport' && (
+        <PhrasebookApp
+          onReview={() => {
+            onClose();
+            setTimeout(() => learnBus.startReview(), 200);
+          }}
+        />
+      )}
+
+      {/* Fast travel: tap a place, you are there */}
+      {app === 'gps' && (
+        <div className="zb-panel-body pn-places">
+          {FAST_TRAVEL_DESTINATIONS.map((loc) => (
+              <button
+                key={loc.name}
+                type="button"
+                className="zb-item"
+                onClick={() => {
+                  onFastTravel(loc.lat, loc.lng, loc.name.toUpperCase(), loc.yaw);
+                  onClose();
+                }}
+              >
+                <span className="zb-item-text">
+                  <span className="zb-item-hz" lang="zh-Hans">{loc.cn}</span>
+                  <span className="zb-item-sub">{loc.name}</span>
+                </span>
+              </button>
+          ))}
+        </div>
+      )}
+
+      {/* SETTINGS */}
+      {app === 'settings' && (
+        <div className="zb-panel-body">
+          <button type="button" className="zb-row-ctl" onClick={onToggleTimeOfDay}>
+            <span>Time <K>N</K></span>
+            <span className="zb-row-val">{timeOfDay === 'day' ? 'Day' : 'Night'}</span>
+          </button>
+          <button type="button" className="zb-row-ctl" onClick={onToggleCamera}>
+            <span>Camera <K>V</K></span>
+            <span className="zb-row-val">{cameraMode === 'third-person' ? 'Street' : 'Aerial'}</span>
+          </button>
+          <button type="button" className="zb-row-ctl" onClick={onToggleProgression}>
+            <span>Speak to unlock</span>
+            <span className="zb-row-val">{progressionMode === 'free-roam' ? 'Off' : 'On'}</span>
+          </button>
+          <RadioSettings />
+        </div>
+      )}
     </div>
   );
 };

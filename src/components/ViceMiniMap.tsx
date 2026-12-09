@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-/** ~270 px at 1280x800, ~340 px at 1920x1080. */
+/** ~170 px at 1280x800, up to 220 px on a big screen; smaller on a phone so it leaves the bottom centre free. */
 function autoSize() {
   const s = Math.min(window.innerWidth / 1280, window.innerHeight / 800);
-  return Math.round(Math.max(150, Math.min(220, 172 * Math.pow(s, 0.6))));
+  const small = Math.min(window.innerWidth, window.innerHeight) < 500;
+  return Math.round(Math.max(small ? 104 : 150, Math.min(220, 172 * Math.pow(s, 0.6))));
 }
 import { HudTelemetry } from '../game/GameEngine';
 import { CHINATOWN_SPOTS, MAXWELL_CENTER_X, MAXWELL_CENTER_Z, gpsToLocalXZ } from '../game/chinatownGps';
@@ -47,17 +48,75 @@ interface Baked {
   eMin: number;
   nMax: number;
 }
-let bakedPromise: Promise<Baked> | null = null;
 
-const PASTELS = ['#f3e6c8', '#f6d6c9', '#e8dcf0', '#d8ecdc', '#f4ecd2', '#f7d9de'];
+// A quiet map: ground, roads, buildings one step off the ground. The only colour is the accent, on
+// landmarks and on where you are going. Three palettes while the look is being chosen:
+//   dark   the current one
+//   a      the same, roads a step lighter (and lanes with them), so streets read at a glance
+//   b      a light map: pale ground, darker roads, buildings lighter than the ground; ink for you
+// Pick with ?map=a|b|dark (remembered in localStorage 'zb.map'), or window.__map.set('a') live.
+const ACC = '#f2b33d';
+const INK = '#151413';
+interface Palette {
+  ground: string;
+  park: string;
+  block: string;
+  road: string;
+  lane: string;
+  hero: string;
+  /** the player arrow, and blips that are neither the goal nor done */
+  mark: string;
+  /** small dots for stalls */
+  dot: string;
+  done: string;
+  rim: string;
+  /** the dot on the goal carries its label in this */
+  onAcc: string;
+}
+const PALETTES: Record<MapVariant, Palette> = {
+  dark: { ground: '#1f1e1c', park: '#2a2f26', block: '#34322f', road: '#6b6862', lane: '#4a4844', hero: 'rgba(242,179,61,0.45)', mark: '#ffffff', dot: 'rgba(255,255,255,0.7)', done: '#8d8a84', rim: INK, onAcc: INK },
+  a: { ground: '#1c1b19', park: '#263023', block: '#2f2d2a', road: '#a8a49c', lane: '#6e6b65', hero: 'rgba(242,179,61,0.6)', mark: '#ffffff', dot: 'rgba(255,255,255,0.8)', done: '#8d8a84', rim: INK, onAcc: INK },
+  b: { ground: '#e6e2d8', park: '#cbd6bd', block: '#f4f1ea', road: '#8e897f', lane: '#b4afa5', hero: 'rgba(226,150,20,0.7)', mark: INK, dot: 'rgba(21,20,19,0.55)', done: '#9a958b', rim: INK, onAcc: INK },
+};
+export type MapVariant = 'dark' | 'a' | 'b';
+const isVariant = (v: unknown): v is MapVariant => v === 'dark' || v === 'a' || v === 'b';
+let variant: MapVariant = 'dark';
+if (typeof window !== 'undefined') {
+  try {
+    const q = new URLSearchParams(location.search).get('map');
+    if (isVariant(q)) localStorage.setItem('zb.map', q);
+    const saved = localStorage.getItem('zb.map');
+    if (isVariant(saved)) variant = saved;
+  } catch {
+    /* private mode: the default map */
+  }
+  (window as unknown as { __map: unknown }).__map = {
+    get: () => variant,
+    set: (v: string) => {
+      if (isVariant(v)) variant = v;
+      return variant;
+    },
+  };
+}
+const bakedFor = new Map<MapVariant, Promise<Baked>>();
+const MAP_FONT = "'Plus Jakarta Sans', 'Noto Sans SC', 'PingFang SC', sans-serif";
 
-function bake(): Promise<Baked> {
-  if (bakedPromise) return bakedPromise;
-  bakedPromise = fetch('/data/chinatown_real.json')
+let dataPromise: Promise<MapData> | null = null;
+const mapData = () =>
+  (dataPromise ??= fetch('/data/chinatown_real.json')
     .then((r) => r.json())
     .then((d: MapData) => {
       // the same street-front corrections the 3D world applies, so the map outlines match the buildings
       correctBuildingLines(d.buildings);
+      return d;
+    }));
+
+function bake(v: MapVariant): Promise<Baked> {
+  const have = bakedFor.get(v);
+  if (have) return have;
+  const P = PALETTES[v];
+  const made = mapData()
+    .then((d: MapData) => {
       let eMin = Infinity, eMax = -Infinity, nMin = Infinity, nMax = -Infinity;
       const grow = (p: Pt) => {
         const e = -p[0];
@@ -94,52 +153,39 @@ function bake(): Promise<Baked> {
       };
 
       // ground
-      ctx.fillStyle = '#b9c7a4';
+      ctx.fillStyle = P.ground;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       // parks
-      ctx.fillStyle = '#7fbf6a';
+      ctx.fillStyle = P.park;
       (d.parks || []).forEach((p) => {
         poly(p);
         ctx.fill();
       });
-      // roads: light edge then dark core
+      // buildings first, then the streets on top of them
+      d.buildings.forEach((b) => {
+        poly(b.p);
+        ctx.fillStyle = P.block;
+        ctx.fill();
+      });
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       const roadW = (r: { w: number; k: string }) => Math.max(r.w || 6, r.k === 'pedestrian' ? 3 : 5) * S;
       d.roads.forEach((r) => {
-        ctx.strokeStyle = r.k === 'pedestrian' ? '#e9e2cf' : '#d9d6cc';
-        ctx.lineWidth = roadW(r) + 3 * S;
-        line(r.p);
-        ctx.stroke();
-      });
-      d.roads.forEach((r) => {
-        if (r.k === 'pedestrian') return;
-        ctx.strokeStyle = r.k === 'service' ? '#6b6e73' : '#4a4d52';
+        ctx.strokeStyle = r.k === 'pedestrian' || r.k === 'service' ? P.lane : P.road;
         ctx.lineWidth = roadW(r);
         line(r.p);
         ctx.stroke();
       });
-      // buildings
-      ctx.strokeStyle = 'rgba(60,50,40,0.55)';
-      ctx.lineWidth = 1;
-      d.buildings.forEach((b, i) => {
-        poly(b.p);
-        ctx.fillStyle = PASTELS[i % PASTELS.length];
-        ctx.fill();
-        ctx.stroke();
-      });
-      // hero landmarks in warm accent
+      // landmarks, in the accent
       Object.values(d.heroes || {}).forEach((h) => {
         poly(h.p);
-        ctx.fillStyle = '#f2b880';
+        ctx.fillStyle = P.hero;
         ctx.fill();
-        ctx.strokeStyle = 'rgba(80,40,20,0.8)';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
       });
       return { canvas, eMin, nMax };
     });
-  return bakedPromise;
+  bakedFor.set(v, made);
+  return made;
 }
 
 const STALLS = CHINATOWN_SPOTS.filter((s) => s.kind === 'stall').map((s) => ({
@@ -178,12 +224,19 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, blips, size
   useEffect(() => {
     let raf = 0;
     let baked: Baked | null = null;
+    let bakedAs: MapVariant | null = null;
     let alive = true;
-    bake().then((b) => {
-      if (alive) baked = b;
-    }).catch(() => undefined);
     const draw = () => {
       raf = requestAnimationFrame(draw);
+      if (bakedAs !== variant) {
+        const want = (bakedAs = variant);
+        bake(want)
+          .then((b) => {
+            if (alive && variant === want) baked = b;
+          })
+          .catch(() => undefined);
+      }
+      const P = PALETTES[variant];
       const cv = canvasRef.current;
       if (!cv) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -202,7 +255,7 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, blips, size
       ctx.beginPath();
       ctx.arc(r, r, r, 0, Math.PI * 2);
       ctx.clip();
-      ctx.fillStyle = '#b9c7a4';
+      ctx.fillStyle = P.ground;
       ctx.fillRect(0, 0, size, size);
 
       // world -> rotated display frame
@@ -249,37 +302,38 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, blips, size
         } else ctx.arc(bx, by, rad, 0, Math.PI * 2);
         ctx.fillStyle = fill;
         ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = '#111';
-        ctx.stroke();
         if (caption) {
-          ctx.font = `bold 12px 'PingFang SC', 'Noto Sans SC', sans-serif`;
-          const w = ctx.measureText(caption).width + 8;
-          const cy = by + rad + 10;
-          ctx.fillStyle = 'rgba(0,0,0,0.78)';
-          ctx.fillRect(bx - w / 2, cy - 8, w, 16);
+          ctx.font = `600 12px ${MAP_FONT}`;
+          const w = ctx.measureText(caption).width + 10;
+          const cy = by + rad + 11;
+          ctx.fillStyle = 'rgba(17,16,15,0.9)';
+          ctx.beginPath();
+          ctx.roundRect(bx - w / 2, cy - 9, w, 18, 6);
+          ctx.fill();
           ctx.fillStyle = '#ffffff';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(caption, bx, cy + 0.5);
         }
         if (label) {
-          ctx.fillStyle = '#111';
-          ctx.font = `bold ${Math.round(rad * 1.2)}px 'Arial Black', 'PingFang SC', 'Noto Sans SC', sans-serif`;
+          ctx.fillStyle = fill === P.mark && P.mark === INK ? '#ffffff' : P.onAcc;
+          ctx.font = `700 ${Math.round(rad * 1.2)}px ${MAP_FONT}`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(label, bx, by + 0.5);
         }
       };
-      STALLS.forEach((s) => blip(s.x, s.z, '#ffd166', 4));
-      blip(MAXWELL_CENTER_X, MAXWELL_CENTER_Z, '#ff8c42', 7, true, 'M');
+      // One accent: where you are going is amber, everything else you could do is white, done things grey.
+      // Police keep the red and blue they flash in the street.
+      const tone = (b: MapBlip) => (b.label === '警' ? b.color : b.big ? ACC : /^#(a3a3a3|9a9a9a)$/i.test(b.color) ? P.done : P.mark);
+      STALLS.forEach((s) => blip(s.x, s.z, P.dot, 3));
       const extra = blipsRef.current;
       if (extra) {
-        extra.filter((b) => !b.big).forEach((b) => blip(b.x, b.z, b.color, 7, b.diamond, b.label, b.caption, b.diamond));
-        extra.filter((b) => b.big).forEach((b) => blip(b.x, b.z, b.color, 10, true, b.label, b.caption, b.diamond));
+        extra.filter((b) => !b.big).forEach((b) => blip(b.x, b.z, tone(b), 7, b.diamond, b.label, b.caption, b.diamond));
+        extra.filter((b) => b.big).forEach((b) => blip(b.x, b.z, tone(b), 10, true, b.label, b.caption, b.diamond));
       } else {
         const obj = objectiveTarget();
-        if (obj) blip(obj.x, obj.z, '#ff5fa2', 7, true, '!');
+        if (obj) blip(obj.x, obj.z, ACC, 7, true);
       }
 
       // player arrow, fixed pointing up
@@ -291,34 +345,30 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, blips, size
       ctx.lineTo(0, 3);
       ctx.lineTo(-7, 7);
       ctx.closePath();
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = P.mark;
       ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = '#111';
-      ctx.stroke();
       ctx.restore();
       ctx.restore();
 
-      // ring
+      // a thin rim, and north as a small letter on it
       ctx.beginPath();
-      ctx.arc(r, r, r - 4, 0, Math.PI * 2);
-      ctx.lineWidth = 8;
-      ctx.strokeStyle = '#0b0b0b';
+      ctx.arc(r, r, r - 1.5, 0, Math.PI * 2);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = P.rim;
       ctx.stroke();
-      // N marker on the ring (north direction in display frame)
       const [nx, ny] = toDisp(t.x, t.z + 1000);
       const na = Math.atan2(ny - r, nx - r);
-      const mx = r + Math.cos(na) * (r - 4);
-      const my = r + Math.sin(na) * (r - 4);
+      const mx = r + Math.cos(na) * (r - 11);
+      const my = r + Math.sin(na) * (r - 11);
       ctx.beginPath();
-      ctx.arc(mx, my, 10, 0, Math.PI * 2);
-      ctx.fillStyle = '#0b0b0b';
+      ctx.arc(mx, my, 8, 0, Math.PI * 2);
+      ctx.fillStyle = INK;
       ctx.fill();
       ctx.fillStyle = '#fff';
-      ctx.font = "bold 13px 'Arial Black', Impact, sans-serif";
+      ctx.font = `600 10px ${MAP_FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('N', mx, my + 1);
+      ctx.fillText('N', mx, my + 0.5);
     };
     raf = requestAnimationFrame(draw);
     return () => {
@@ -331,7 +381,7 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, blips, size
     <canvas
       ref={canvasRef}
       className="select-none pointer-events-none block"
-      style={{ width: size, height: size, borderRadius: '50%', boxShadow: '0 6px 16px rgba(0,0,0,0.55)' }}
+      style={{ width: size, height: size, borderRadius: '50%' }}
     />
   );
 };

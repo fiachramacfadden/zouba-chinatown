@@ -1089,7 +1089,9 @@ function mulberry(a: number) {
 // ---------------------------------------------------------------------------------------------
 // Dravidian gopuram (Sri Mariamman): stepped tiers crowded with painted deity sculptures
 // ---------------------------------------------------------------------------------------------
-const PASTELS = ['#7cc2b8', '#e9a2b0', '#efcb7a', '#94b4e0', '#e48a5c', '#a8cf8e', '#f1e9da', '#cf7a68', '#bfa2d8', '#6fa3c4', '#eeb070', '#e4d67a', '#5f9c8a', '#d9b48c'];
+// densely packed, saturated figures: emerald, royal blue, scarlet, gold, flesh tones (Commons, Sri Mariamman
+// panoramio 2013; reconsecrated and repainted 2023), not a pastel cake
+const PASTELS = ['#1f8a4c', '#2a4fa8', '#c42a22', '#d9a432', '#d79a72', '#b8754e', '#c8467a', '#e07a26', '#1f9aa8', '#efe9dc', '#5e3a92', '#6f9e3a', '#3f86cc', '#8e2430'];
 /** Gopuram in local coords: front +z, frontage along x, ground at y=0. */
 export function gopuram(hi: Kit, lo: Kit, both: Kit, o: { w: number; d: number; baseH: number; tiers: number; tierH: number; text?: string }) {
   const rnd = mulberry(42);
@@ -1104,20 +1106,21 @@ export function gopuram(hi: Kit, lo: Kit, both: Kit, o: { w: number; d: number; 
     g.translate(0, y + h / 2, 0);
     return both.add(key, g, opts);
   };
-  // blue-grey granite gateway storey with pilasters, moulded plinth and a carved timber door
-  both.box('granite', o.w, baseH, o.d, 0, 0, 0, { tint: '#767b82', ao: (p) => 0.72 + 0.28 * Math.min(1, p.y / baseH) });
+  // gateway storey: cream plaster with pilasters, a moulded plinth and a carved timber door (the base is
+  // cream/white render, not granite: Commons, Sri Mariamman 2013 and Pagoda St 2019-11-04)
+  both.box('render', o.w, baseH, o.d, 0, 0, 0, { tint: '#e6dcc4', ao: (p) => 0.72 + 0.28 * Math.min(1, p.y / baseH) });
   for (const z of [o.d / 2, -o.d / 2]) {
     const sz = Math.sign(z);
-    for (const x of [-o.w / 2 + 0.45, -3.1, -1.9, 1.9, 3.1, o.w / 2 - 0.45]) both.box('granite', 0.5, baseH - 0.5, 0.22, x, 0.45, z + sz * 0.1, { tint: '#838890' });
-    both.box('granite', o.w + 0.3, 0.45, 0.35, 0, 0, z + sz * 0.12, { tint: '#62666d' });
-    both.box('granite', o.w + 0.3, 0.3, 0.35, 0, baseH - 0.3, z + sz * 0.12, { tint: '#6a6e75' });
+    for (const x of [-o.w / 2 + 0.45, -3.1, -1.9, 1.9, 3.1, o.w / 2 - 0.45]) both.box('render', 0.5, baseH - 0.5, 0.22, x, 0.45, z + sz * 0.1, { tint: '#ece4d0' });
+    both.box('granite', o.w + 0.3, 0.45, 0.35, 0, 0, z + sz * 0.12, { tint: '#8a8780' });
+    both.box('render', o.w + 0.3, 0.3, 0.35, 0, baseH - 0.3, z + sz * 0.12, { tint: '#d8ccb0' });
     // door reveal and the two closed leaves: dark red-brown timber, carved raised panels, brass studs
     both.box('void', 3.0, 4.4, 0.5, 0, 0, z - sz * 0.2, { tint: '#1a120c' });
     for (const sx of [-1, 1]) {
       const lx = sx * 0.7;
       both.box('timber', 1.36, 4.1, 0.14, lx, 0.1, z + sz * 0.02, { tint: '#6a2c1a', ao: (p) => 0.7 + 0.3 * Math.min(1, p.y / 3) });
       for (let r = 0; r < 4; r++) hi.box('timber', 1.0, 0.75, 0.06, lx, 0.35 + r * 0.95, z + sz * 0.1, { tint: '#7a3420', ao: 0.9 });
-      for (let r = 0; r < 8; r++) for (let c = 0; c < 4; c++) hi.add('gold', new THREE.SphereGeometry(0.04, 5, 3).translate(lx - 0.48 + c * 0.32, 0.3 + r * 0.5, z + sz * 0.11), { tint: '#d8a840' });
+      for (let r = 0; r < 8; r++) for (let c = 0; c < 4; c++) hi.add('gold', new THREE.SphereGeometry(0.055, 6, 4).translate(lx - 0.48 + c * 0.32, 0.3 + r * 0.5, z + sz * 0.11), { tint: '#d8a840' });
     }
     // gilt lintel and the red name board
     both.box('gold', 3.4, 0.28, 0.25, 0, 4.4, z + sz * 0.1, { tint: '#c89a40' });

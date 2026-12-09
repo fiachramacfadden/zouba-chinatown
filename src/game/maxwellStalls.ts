@@ -11,7 +11,9 @@ export const MX_OUTER_BACK = 14.5;
 export const MX_INNER_FRONT = 3.5; // central back-to-back block: |lx| < 3.5
 export const MX_ROW_START = 1.6; // cross aisle |lz| < 1.6
 export const MX_ROW_END = 33.0;
-export const MX_SLOT_W = 2.9;
+// 13 units per half-row x 2 halves x 4 rows = 104 units (NEA lists 103 stalls at Maxwell,
+// public/data/open/hawker_centres.json); each unit about 2.4 m wide, the same rows as before
+export const MX_SLOT_W = (MX_ROW_END - MX_ROW_START) / 13;
 
 export function maxwellStallSlotCenters(): number[] {
   const out: number[] = [];
@@ -423,26 +425,30 @@ export function maxwellStallLayout(heroes: MaxwellStallConfig[] = MAXWELL_HERO_S
   let openIdx = 0;
   let closedIdx = 0;
   let unitNo = 1;
+  const heroUnits = new Set(heroes.map((h) => h.unit));
   const out: MaxwellUnit[] = [];
   for (const row of MAXWELL_ROWS)
     for (const half of [-1, 1])
       for (const c of slots) {
         const lz = half * c;
         const hero = row.heroSide !== undefined ? heroAt.get(`${row.heroSide}:${lz.toFixed(2)}`) : undefined;
+        // generic units are numbered in build order, skipping the numbers the named stalls hold
+        while (!hero && heroUnits.has(`#01-${String(unitNo).padStart(2, '0')}`)) unitNo++;
         const unit = hero ? hero.unit : `#01-${String(unitNo).padStart(2, '0')}`;
-        unitNo++;
+        if (!hero) unitNo++;
         const spare = !hero && closedKeys.has(`${row.frontX}:${lz.toFixed(2)}`);
         const def: StallDef = hero ? heroStallDef(hero) : spare ? CLOSED_STALLS[closedIdx++ % CLOSED_STALLS.length] : OPEN_STALLS[openIdx++ % OPEN_STALLS.length];
-        // Street View at lunch: nearly every unit trades; of the spare units ~1 in 6 is shuttered
-        // and some are provision shops, the rest open with their own menu
+        // at lunch nearly every unit trades: the spare units open with their own lightbox and menu
+        // (CLOSED_STALLS), about one in eight shuttered under its sign; no provision shops (round 2:
+        // their stacked boxes and blank fascias read as empty units)
         out.push({
           row,
           lz,
           unit,
           def,
           hero,
-          closed: spare && closedIdx % 6 === 3,
-          provision: spare && (closedIdx % 6 === 1 || closedIdx % 6 === 5),
+          closed: spare && closedIdx % 8 === 3,
+          provision: false,
           seed: unitNo * 13 + (row.frontX > 0 ? 7 : 0),
         });
       }

@@ -26,6 +26,30 @@ export function releaseAfterUpload(t: THREE.Texture | null | undefined) {
   };
 }
 
+/**
+ * The same for a DataTexture whose array is written once (car body bakes): after its first upload at
+ * the current version, keep only the size and a 16 px thumbnail (photo mode averages it).
+ */
+export function releaseDataAfterUpload(t: THREE.Texture) {
+  const prev = t.onUpdate as ((tex?: THREE.Texture) => void) | null;
+  t.onUpdate = () => {
+    prev?.(t);
+    t.onUpdate = prev as any;
+    const d: any = t.source.data;
+    if (!d || d.zbReleased || !d.data) return;
+    const w = d.width, h = d.height, a = d.data as ArrayLike<number>;
+    const th = new Uint8ClampedArray(THUMB * THUMB * 4);
+    for (let y = 0; y < THUMB; y++)
+      for (let x = 0; x < THUMB; x++) {
+        const i = ((Math.floor(((y + 0.5) * h) / THUMB) * w + Math.floor(((x + 0.5) * w) / THUMB)) * 4) | 0;
+        for (let k = 0; k < 4; k++) th[(y * THUMB + x) * 4 + k] = a[i + k];
+      }
+    textureBytesReleased += (a as any).byteLength ?? w * h * 4;
+    t.source.data = { width: w, height: h, zbReleased: true, zbThumb: { data: th, width: THUMB, height: THUMB } };
+    t.source.dataReady = false;
+  };
+}
+
 /** Bytes of page memory freed so far (debug: window.__zb.textureBytesReleased). */
 export let textureBytesReleased = 0;
 
