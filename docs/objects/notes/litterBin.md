@@ -59,8 +59,10 @@ Not wired in. `streetFurniture.ts` still draws the old merged mesh `litterBins`.
 
 Unchanged this pass: there is still no photograph of the green public street bin. The new
 look-only folder `set3/litter_bin_sg/` holds four photographs and none is this bin
-(`litter_bin_sg_01.jpg` a street view with no public bin close up, `_02.jpg` blue recycling bins
-of July 2026, `_04.jpg` and `_05.jpg` blue recycling wheelie bins of 2014), so the bin is left as
+(`litter_bin_sg_01.jpg` four coloured two-wheel wheelie bins beside a
+planter, `_02.jpg` two blue four-wheel recycling containers of July 2026, `_04.jpg` a dark blue
+four-wheel recycling container with a yellow hatch, `_05.jpg` a blue and a green household
+wheelie bin on a verge), so the bin is left as
 it was and remains unverified against a photograph.
 
 - Replaces: the private `litterBin()` geometry in `src/game/streetFurniture.ts` (line 35 on
