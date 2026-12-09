@@ -66,7 +66,7 @@ function addAerialHaze(m: THREE.Material) {
     sh.uniforms.uZbHaze = HAZE;
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uZbHaze;')
-      .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, uZbHaze, (1.0 - exp(-length(vViewPosition) / 700.0)) * step(0.001, dot(uZbHaze, vec3(1.0))));\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, uZbHaze, (1.0 - exp(-length(vViewPosition) / 1300.0)) * step(0.001, dot(uZbHaze, vec3(1.0))));\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'zb-skyline-haze';
 }
