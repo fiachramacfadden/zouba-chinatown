@@ -1,0 +1,213 @@
+{
+ "title": "12a. Maxwell Food Centre: the hall floor",
+ "baseRef": "origin/am-integrate3",
+ "baseNote": "am-integrate3",
+ "shots": {
+  "eye": {
+   "pos": [
+    7.5,
+    2.48,
+    16.2
+   ],
+   "target": [
+    7.9,
+    0.88,
+    11.5
+   ],
+   "fov": 58
+  },
+  "plan": {
+   "pos": [
+    7.5,
+    8.38,
+    13.001
+   ],
+   "target": [
+    7.5,
+    0.88,
+    13
+   ],
+   "fov": 62
+  },
+  "front": {
+   "pos": [
+    9.0,
+    2.38,
+    20.6
+   ],
+   "target": [
+    11.3,
+    0.88,
+    18.6
+   ],
+   "fov": 55
+  },
+  "close": {
+   "pos": [
+    6.9,
+    1.4300000000000002,
+    13.4
+   ],
+   "target": [
+    7.5,
+    0.88,
+    12.4
+   ],
+   "fov": 50
+  },
+  "cross": {
+   "pos": [
+    7.5,
+    2.48,
+    5.2
+   ],
+   "target": [
+    7.2,
+    0.88,
+    0.2
+   ],
+   "fov": 62
+  },
+  "rake": {
+   "pos": [
+    7.5,
+    1.78,
+    21.0
+   ],
+   "target": [
+    7.5,
+    0.88,
+    15.5
+   ],
+   "fov": 50,
+   "sun": {
+    "az": 2.6,
+    "el": 0.2
+   }
+  }
+ },
+ "refs": [
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(05).jpg",
+   "date": "2024-05-14",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "ochre 30 cm tiles with dark joints and a sheen down the aisle; a red-brown band at the right-hand stall fronts"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(09).jpg",
+   "date": "2024-05-14",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "ochre field, pale grey-cream band two tiles wide, red-brown band, recessed tile-infill access cover, drain grating at the stall front"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(04).jpg",
+   "date": "2024-05-14",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "end bay: red-brown tiles with cream bands"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(07).jpg",
+   "date": "2024-05-14",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "slotted steel drain cover along the foot of the stall front, wet at its edge"
+  }
+ ],
+ "numbers": [
+  "the counts above are the WHOLE hall (floor, roof, 104 stalls, 144 tables) as the workshop draws it; the floor's own share follows",
+  "floor before: 5 planes (10 triangles), 2 materials, two 1024 tile maps = 11.2 MB with mipmaps; plain repeat, no wear",
+  "floor after: 7,938 triangles in 3 draw calls at every level (tiles 1 mesh; dry marks and covers 1; wet patches 1); 1024 albedo + 512 normal + 512 roughness + 512 decal atlas = 9.8 MB with mipmaps; 3 samplers on the tile material, 1 on each mark material",
+  "the same floor is drawn at all three levels of detail (it is one mesh); the dressing's old per-stall grate and wet quads are gone (104 instances)",
+  "whole-hall far level after this item: 238,737 triangles / 1,082 draw calls / 146.9 MB of texture (before: 230,813 / 1,085 / 148.6 MB); the 7.9k extra triangles are repaid by the stall rebuild in item 2"
+ ],
+ "checked": [
+  "2024 (05), (06): tile size against a 31 cm stool seat -> 30 cm, straight-laid, joints about 6 mm, dark",
+  "2024 (05), (06), (08): field colour a warm tan (ochre), paler and glossier away from the walking lanes -> albedo about rgb(178,153,108), roughness 0.30 at the tile rims and duller in the middle of each tile, darker and browner down the lanes (per-vertex wear)",
+  "2024 (09): cream band two tiles wide across the field, then a red-brown band, cream again at the stall front -> one cream row, three red-brown rows, one cream row along the outer stall fronts; one cream row at the inner fronts; cream bands across the field every fourth roof bay",
+  "2024 (04): the end bay is red-brown with cream bands -> both end bays and the cross aisle red-brown with cream borders",
+  "2024 (07), (08), (10): a slotted grating about one tile wide at the foot of the stall front -> 30 cm grating, four variants, on the tile grid",
+  "2024 (09): one recessed access cover with tile infill in the middle of the field -> one 90 cm cover per quarter of the hall"
+ ],
+ "fallsShort": [
+  "Seen only in the workshop under open daylight (software WebGL), not under the hall's own lighting: the sheen in the photographs comes from the skylights and stall lights reflecting in the glaze, and the floor here has only the sky to reflect. The lighting agent's probe will decide how glossy it reads.",
+  "The band layout is measured from three photographs of two aisles. Which stall fronts have the red-brown band and exactly where the cream cross bands fall along the 73 m hall is not known; the pattern is repeated symmetrically.",
+  "The ochre in the photographs varies from tan (2024 (05)) to a paler cream-yellow (2024 (11), the aisle with blue stools); one colour is used for the whole field, varied tile to tile and by wear.",
+  "The tile blocks repeat every 1.2 m (16 tiles per colour); wear and decals break the repeat, but a plan view from above shows it.",
+  "Wet patches darken and gloss the tile but do not show a true mirror reflection of the lamps; puddle edges are soft discs up close.",
+  "Stains are authored by stall trade (fry stalls heaviest) and by table, not copied from any one photograph.",
+  "The floor inside the stalls (cream kitchen tile) and in the perimeter corridors is not visible in any of the eight photographs; both are assumptions."
+ ],
+ "sheetRows": [
+  [
+   "BEFORE (am-integrate3): eye height down the aisle, plan from 7.5 m, the stall front, close",
+   [
+    [
+     "before-lod0-eye",
+     "eye height"
+    ],
+    [
+     "before-lod0-plan",
+     "plan"
+    ],
+    [
+     "before-lod0-front",
+     "stall front"
+    ],
+    [
+     "before-lod0-close",
+     "close, 0.55 m"
+    ]
+   ]
+  ],
+  [
+   "AFTER, same cameras",
+   [
+    [
+     "after-lod0-eye",
+     "eye height"
+    ],
+    [
+     "after-lod0-plan",
+     "plan"
+    ],
+    [
+     "after-lod0-front",
+     "stall front"
+    ],
+    [
+     "after-lod0-close",
+     "close, 0.55 m"
+    ]
+   ]
+  ],
+  [
+   "AFTER, larger: the field with a cream band and an access cover; the red-brown band, cream rows and drain at the outer stall fronts",
+   [
+    [
+     "after-lod0-eye",
+     "30 cm ochre tiles, wear lanes, spills under the tables"
+    ],
+    [
+     "after-lod0-front",
+     "cream, red-brown, cream, drain grating; grease at the fry stalls"
+    ]
+   ]
+  ],
+  [
+   "AFTER: the cross aisle (red-brown with cream borders) and low raking light on the tile relief; BEFORE at the same raking light",
+   [
+    [
+     "after-lod0-cross",
+     "cross aisle"
+    ],
+    [
+     "after-lod0-rake",
+     "raking light"
+    ],
+    [
+     "before-lod0-rake",
+     "before, raking light"
+    ]
+   ]
+  ]
+ ]
+}

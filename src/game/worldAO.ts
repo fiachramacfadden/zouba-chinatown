@@ -117,6 +117,8 @@ export const roomAmbient = new SharedVec4(0, 0, 0, 0.1);
 export const hallFrame = new SharedVec4(0, 0, 1, 0);
 export const hallSize = new SharedVec4(0, 0, 0, 0);
 export const hallAmbient = new SharedVec4(0, 0, 0, 1);
+/** Stall light for people and loose props in the hall (HALL below): x = ceiling tube inside a unit, y = lightbox in front. */
+export const hallStall = new SharedVec4(0, 0, 0, 0);
 const HALL = /* glsl */ `
 #if defined( STANDARD )
 if ( zbHallS.x > 0.0 ) {
@@ -131,6 +133,30 @@ if ( zbHallS.x > 0.0 ) {
   if ( zbHin > 0.0 ) {
     vec3 zbHn = normalize( zbHi * nonPerturbedNormal );
     reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * mix( 1.0, zbHallA.w, zbHin ) + zbHin * zbHallA.rgb * ( 0.6 + 0.4 * zbHn.y ) * material.diffuseColor * RECIPROCAL_PI;
+    #ifndef ZB_HALL_OWN
+    // The stalls, for what the hall's own shader does not reach (people, the close-up dressing): inside a unit its
+    // ceiling tube (1.2 m in from the front, 2.88 m over the floor), in front of it the lightbox (0.29 m out,
+    // 3.91 m up), one source each. Hall-local: x = zbHx - 17, |z| = |zbHz - 37.6|, floor 0.88 = zbHy 0.38.
+    if ( zbHallK.x + zbHallK.y > 0.0 ) {
+      float zbSx = zbHx - zbHallS.x * 0.5;
+      float zbSa = abs( zbSx );
+      float zbSz = abs( zbHz - zbHallS.y * 0.5 );
+      bool zbSo = zbSa > 7.5;
+      float zbSd = zbSo ? 11.5 - zbSa : zbSa - 3.5; // + toward the aisle
+      if ( zbSd > -3.0 && zbSd < 3.0 && zbSz > 1.6 && zbSz < 33.0 && zbHy < 3.0 ) {
+        bool zbSin = zbSd < 0.0;
+        vec2 zbSl = zbSin ? vec2( -1.2 - zbSd, 3.26 - zbHy ) : vec2( 0.29 - zbSd, 4.29 - zbHy );
+        float zbSr = length( zbSl );
+        float zbSdir = ( zbSo ? -1.0 : 1.0 ) * sign( zbSx ); // hall x of the aisle side
+        vec3 zbSL = normalize( vec3( zbHallF.z * zbSl.x * zbSdir, zbSl.y, zbHallF.w * zbSl.x * zbSdir ) );
+        IncidentLight zbSh;
+        zbSh.color = vec3( 0.97, 0.98, 1.0 ) * ( zbSin ? zbHallK.x : zbHallK.y * smoothstep( 3.0, 1.5, zbSd ) ) * zbHin / ( zbSr * zbSr + 0.9 );
+        zbSh.direction = normalize( ( viewMatrix * vec4( zbSL, 0.0 ) ).xyz );
+        zbSh.visible = true;
+        RE_Direct( zbSh, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+      }
+    }
+    #endif
   }
 }
 #endif
@@ -168,7 +194,7 @@ uniform vec4 zbNightP;
 uniform sampler2D zbGlow;
 uniform vec4 zbSunBox;
 uniform vec4 zbRoomF; uniform vec4 zbRoomS; uniform vec4 zbRoomZ; uniform vec4 zbRoomA;
-uniform vec4 zbHallF; uniform vec4 zbHallS; uniform vec4 zbHallA;
+uniform vec4 zbHallF; uniform vec4 zbHallS; uniform vec4 zbHallA; uniform vec4 zbHallK;
 float zbRoomOcc = 1.0;
 float zbRoomOwn = 0.0;
 vec3 zbRoomTint = vec3( 1.0 );
@@ -321,6 +347,7 @@ export function installWorldAO() {
     u.zbHallF = { value: hallFrame };
     u.zbHallS = { value: hallSize };
     u.zbHallA = { value: hallAmbient };
+    u.zbHallK = { value: hallStall };
     giUniforms(u);
   }
 }
@@ -460,6 +487,17 @@ export function bakeWorldAO(renderer: THREE.WebGLRenderer, scene: THREE.Scene, o
     (window as unknown as { __waoPng: string }).__waoPng = cv.toDataURL('image/png');
   }
 
+  // A small page copy of the roof heights (1024 px, 1 MB) for the camera's eye adaptation: is there a roof overhead?
+  try {
+    const px = new Uint8Array(N * N * 4);
+    renderer.readRenderTargetPixels(outRT, 0, 0, N, N, px);
+    const M = COVER_N, k = N / M;
+    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) coverField[j * M + i] = px[(Math.floor(j * k) * N + Math.floor(i * k)) * 4];
+    coverReady = true;
+  } catch {
+    coverReady = false;
+  }
+
   // 4. Copy into the texture every material already samples (same object, so no recompiles).
   if (waoTexture.image.width !== N) {
     waoTexture.dispose();
@@ -474,6 +512,21 @@ export function bakeWorldAO(renderer: THREE.WebGLRenderer, scene: THREE.Scene, o
   renderer.autoClear = prevAutoClear;
   renderer.shadowMap.autoUpdate = prevShadow;
   return performance.now() - t0;
+}
+
+const COVER_N = 1024;
+const coverField = new Uint8Array(COVER_N * COVER_N);
+let coverReady = false;
+/** 0..1: how much of the spot round (x, z) has a roof at least 0.6 m above height y (five-foot ways, halls, canopies). */
+export function roofOverhead(x: number, y: number, z: number): number {
+  if (!coverReady) return 0;
+  let c = 0;
+  for (const [dx, dz] of [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]]) {
+    const i = Math.floor(((x + dx - BOX_X0) / BOX_SIZE) * COVER_N), j = Math.floor(((z + dz - BOX_Z0) / BOX_SIZE) * COVER_N);
+    if (i < 0 || j < 0 || i >= COVER_N || j >= COVER_N) continue;
+    if ((coverField[j * COVER_N + i] / 255) * HMAX > y + 0.6) c += 0.2;
+  }
+  return c;
 }
 
 export interface NightLight {

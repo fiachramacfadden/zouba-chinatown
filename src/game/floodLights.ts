@@ -42,6 +42,10 @@ export interface EaveWash {
   color: [number, number, number];
   intensity: number;
   rise: number;
+  /** weight of walls and of downward faces (eave soffits, bracket sets), and how far up the soffits still catch it (m) */
+  wall?: number;
+  under?: number;
+  underRise?: number;
 }
 
 /** Patch every MeshStandardMaterial under `root` with the given floods (and optional eave wash), night only. */
@@ -66,6 +70,7 @@ export function applyFloodlights(root: THREE.Object3D, floods: Flood[], key: str
     ['uWsH' + k]: { value: H },
     ['uWsC' + k]: { value: new THREE.Vector3(...(wash?.color ?? [0, 0, 0])).multiplyScalar(wash?.intensity ?? 0) },
     ['uWsA' + k]: { value: new THREE.Vector4(wash?.center[0] ?? 0, wash?.center[1] ?? 0, wash?.radius ?? 0, wash?.rise ?? 1) },
+    ['uWsW' + k]: { value: new THREE.Vector3(wash?.wall ?? 1, wash?.under ?? 0.4, wash?.underRise ?? wash?.rise ?? 1) },
   };
   (window as unknown as Record<string, unknown>)['__flood_' + key] = uniforms;
   const nF = fl.length, nW = wash ? Math.min(wash.heights.length, MAX) : 0;
@@ -103,7 +108,7 @@ export function applyFloodlights(root: THREE.Object3D, floods: Flood[], key: str
             '#include <common>',
             `#include <common>
 uniform vec3 uFlP${k}[${MAX}]; uniform vec3 uFlD${k}[${MAX}]; uniform vec3 uFlC${k}[${MAX}]; uniform vec3 uFlK${k}[${MAX}];
-uniform float uFlAmt${k}; uniform float uWsH${k}[${MAX}]; uniform vec3 uWsC${k}; uniform vec4 uWsA${k};`
+uniform float uFlAmt${k}; uniform float uWsH${k}[${MAX}]; uniform vec3 uWsC${k}; uniform vec4 uWsA${k}; uniform vec3 uWsW${k};`
           )
           .replace(
             '#include <lights_fragment_end>',
@@ -126,12 +131,15 @@ uniform float uFlAmt${k}; uniform float uWsH${k}[${MAX}]; uniform vec3 uWsC${k};
     vec3 nW = (vec4(geometryNormal, 0.0) * viewMatrix).xyz;
     float wall = 1.0 - abs(nW.y);
     float under = max(-nW.y, 0.0);
-    float w = 0.0;
+    // a lamp on each ledge throws its light up: the wall above it within a couple of metres, the soffit and
+    // bracket sets of the eave above it (facing down, so they take it head-on) over a longer reach
+    float w = 0.0, u = 0.0;
     for (int i = 0; i < ${nW}; i++) {
       float dy = vFlW.y - uWsH${k}[i];
       w += dy > 0.0 ? exp(-dy / uWsA${k}.w) : 0.0;
+      u += dy > 0.0 ? exp(-dy / uWsW${k}.z) : 0.0;
     }
-    reflectedLight.directDiffuse += BRDF_Lambert(material.diffuseColor) * uWsC${k} * (w * (wall + 0.4 * under) * uFlAmt${k});
+    reflectedLight.directDiffuse += BRDF_Lambert(material.diffuseColor) * uWsC${k} * ((w * wall * uWsW${k}.x + u * under * uWsW${k}.y) * uFlAmt${k});
   }` : ''}
 }
 #include <lights_fragment_end>`

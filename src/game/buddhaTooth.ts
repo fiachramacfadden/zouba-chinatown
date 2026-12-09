@@ -398,7 +398,9 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
       group,
       [-3, 3].map((x) => ({ p: w(x, porchY, pz), aim: w(x, 0, pz + 0.4), color: K3000, intensity: 2.4, inner: 40, outer: 75, reach: 4 })),
       'buddhaTooth',
-      { center: [cx, cz], radius: Math.max(D, W) / 2 + 4, heights: [5.6, 10.2, 15.2, 18.3, 23], color: K3000, intensity: 2.2, rise: 2.4 }
+      // night photographs (Commons, 2023-01-02 20:58 and 2024-01-21 20:00): every eave soffit and bracket set
+      // glows orange from lamps on the ledge below it, the red walls are washed warm, the ground hall too
+      { center: [cx, cz], radius: Math.max(D, W) / 2 + 4, heights: [0.5, 5.6, 10.2, 15.2, 18.3, 23], color: K3000, intensity: 4, rise: 3, wall: 0.8, under: 3.5, underRise: 5 }
     );
   }
   return group;

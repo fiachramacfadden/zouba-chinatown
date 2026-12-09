@@ -1048,8 +1048,9 @@ const fontCn = (f: StallDef['font']) => (f === 'kai' ? KAI_FONT : f === 'song' ?
 export const SIGN_W = 640;
 export const SIGN_H = 214;
 
-export function paintStallSign(def: StallDef, unit: string, seed: number): THREE.CanvasTexture {
-  return photoCanvasTex(SIGN_W, SIGN_H, (g) => {
+/** The lightbox artwork of a stall, drawn into a SIGN_W x SIGN_H box at the origin of `g` (scale the context to fit a cell). */
+export function drawStallSign(g: G, def: StallDef, unit: string, seed: number) {
+  {
     const W = SIGN_W;
     const H = SIGN_H;
     const latin = def.latin ?? '"Arial Black","Helvetica Neue",Arial,sans-serif';
@@ -1283,7 +1284,10 @@ export function paintStallSign(def: StallDef, unit: string, seed: number): THREE
         break;
       }
     }
-  });
+  }
+}
+export function paintStallSign(def: StallDef, unit: string, seed: number): THREE.CanvasTexture {
+  return photoCanvasTex(SIGN_W, SIGN_H, (g) => drawStallSign(g, def, unit, seed));
 }
 
 // ------------------------------------------------------------------

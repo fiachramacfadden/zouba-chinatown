@@ -6,6 +6,12 @@ import { addPalms, leafCardMaterial, shrubClump } from './foliage';
 import { graniteSlabTexture } from './streetscape';
 import { queueStaticCollider } from './busStop';
 import { MEALS, MX_STOOL_COLOURS, MX_TABLE_COLOURS, layoutTable, mxStoolColour, mxTableSpec } from './hawker/tableLayout';
+import { bakeHallDecals, bakeHallFloor, floorMarkGeometry, floorMarkMaterial, floorWetMaterial, hallFloorGeometry, hallFloorMarks, hallFloorMaterial, type HallPlan } from './hawker/hallFloor';
+import { baySpill, emitBayFarExtras, emitBaySide, emitBayShell, emitBayShutter, makeBayShell, tint, type EmissiveHook, type ShellAdd } from './hawker/stallBay';
+import { emitSpillFar } from './hawker/stallSpill';
+import { emitBayFarKit, FAR_GLASS, type FarPL } from './hawker/stallFar';
+import { fanGeo, hallSignTex, lanternGeo, ledDiscGeo, oldFanGeo, pendantGeo, roofPlan, signGeo, SIGN_SIZE, wallFanGeo, type RoofPlan } from './hawker/hallRoof';
+import { emitFixturesFar, fixturePlan, type FixturePlan } from './hawker/hallFixtures';
 import { farFurniture, farSetting, farTint, type FarAdd } from './hawker/tableFar';
 import {
   canvasTex,
@@ -24,6 +30,7 @@ import {
 } from './hawkerArt';
 import {
   maxwellStallLayout,
+  MAXWELL_HERO_STALLS,
   maxwellStallSlotCenters,
   MX_FLOOR,
   MX_INNER_FRONT,
@@ -32,8 +39,10 @@ import {
   MX_ROW_END,
   MX_ROW_START,
   MX_SLOT_W,
+  shutsInEvening,
   snapMaxwellStallLz,
   type MaxwellStallConfig,
+  type MaxwellUnit,
 } from './maxwellStalls';
 export { MX_FLOOR, MX_INNER_FRONT, MX_OUTER_BACK, MX_OUTER_FRONT, MX_ROW_END, MX_ROW_START, maxwellStallSlotCenters, snapMaxwellStallLz, type MaxwellStallConfig };
 
@@ -77,6 +86,10 @@ export interface MaxwellHallOutputs {
   maxwellTables: { lx: number; lz: number }[];
   /** the stalls' simple counters and props and the tables' food (hidden while the close-up dressing is up) */
   stallLod?: THREE.Group;
+  /** hall-local positions of every lit tube of the open stalls (three a stall), for whoever places real lights */
+  stallTubes?: { lx: number; y: number; lz: number }[];
+  /** every emissive material of the hall with its daytime value and a suggested night value */
+  emissive?: EmissiveHook[];
 }
 
 // ---- Layout constants (Maxwell-local metres; +lz = front entrance): see maxwellStalls.ts ----
@@ -92,6 +105,7 @@ export function isBlockedInMaxwellHall(lx: number, lz: number, pad: number, tabl
   const inRow = alz > MX_ROW_START - pad && alz < MX_ROW_END + pad;
   if (inRow && alx > MX_OUTER_FRONT - pad && alx < MX_OUTER_BACK + pad) return true;
   if (inRow && alx < MX_INNER_FRONT + pad) return true;
+  for (const [bx, bz, br] of maxwellFixturePlan().blocks) if ((lx - bx) ** 2 + (lz - bz) ** 2 < (br + pad) * (br + pad)) return true;
   for (const t of tables) {
     const dx = lx - t.lx;
     const dz = lz - t.lz;
@@ -119,57 +133,41 @@ function corrugatedTex(): THREE.CanvasTexture {
   });
 }
 
-function floorTileTex(base: [number, number, number], grout: string, seed: number): THREE.CanvasTexture {
-  return canvasTex(1024, 1024, (g) => {
-    g.fillStyle = grout;
-    g.fillRect(0, 0, 1024, 1024);
-    const r = rand(seed);
-    const n = 4;
-    const s = 1024 / n;
-    for (let i = 0; i < n; i++)
-      for (let j = 0; j < n; j++) {
-        const d = (r() - 0.5) * 22;
-        const x0 = i * s + 5, y0 = j * s + 5, w = s - 10;
-        g.fillStyle = `rgb(${base[0] + d},${base[1] + d},${base[2] + d})`;
-        g.fillRect(x0, y0, w, w);
-        // homogeneous porcelain: fine mineral speckle
-        for (let k = 0; k < 900; k++) {
-          const v = (r() - 0.5) * 40;
-          g.fillStyle = `rgba(${base[0] + v},${base[1] + v},${base[2] + v},0.55)`;
-          g.fillRect(x0 + r() * w, y0 + r() * w, 1 + r() * 2, 1 + r() * 2);
-        }
-        // decades of foot traffic: soft grey scuffs, dull patches, the odd chip at a corner
-        for (let k = 0; k < 4; k++) {
-          const cx = x0 + r() * w, cy = y0 + r() * w, rr = 20 + r() * 70;
-          const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rr);
-          gr.addColorStop(0, `rgba(60,50,40,${0.05 + r() * 0.08})`);
-          gr.addColorStop(1, 'rgba(60,50,40,0)');
-          g.fillStyle = gr;
-          g.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
-        }
-        g.strokeStyle = 'rgba(40,30,25,0.18)';
-        g.lineWidth = 1;
-        for (let k = 0; k < 6; k++) {
-          const sx = x0 + r() * w, sy = y0 + r() * w, a = r() * Math.PI;
-          g.beginPath();
-          g.moveTo(sx, sy);
-          g.lineTo(sx + Math.cos(a) * (8 + r() * 30), sy + Math.sin(a) * (8 + r() * 30));
-          g.stroke();
-        }
-        if (r() < 0.25) {
-          g.fillStyle = grout;
-          const cx = r() < 0.5 ? x0 : x0 + w - 10, cy = r() < 0.5 ? y0 : y0 + w - 10;
-          g.beginPath();
-          g.moveTo(cx, cy);
-          g.lineTo(cx + 6 + r() * 8, cy);
-          g.lineTo(cx, cy + 6 + r() * 8);
-          g.fill();
-        }
-        // grime settles in the grout
-        g.fillStyle = 'rgba(50,40,30,0.25)';
-        g.fillRect(x0 - 5, y0 - 5, w + 10, 3);
-        g.fillRect(x0 - 5, y0 - 5, 3, w + 10);
+/**
+ * Painted roof steel as the 2024 photographs show it under the roof: a red-oxide orange gone dull and
+ * uneven (touch-ups of a fresher coat, chalky patches, dust lying on the upper faces, rust weeping at
+ * the joints). Near white, so the material colour sets the hue; tiles every metre (see tiledSteel).
+ */
+function steelPaintTex(): THREE.CanvasTexture {
+  return canvasTex(256, 256, (g) => {
+    g.fillStyle = '#e4e0dc';
+    g.fillRect(0, 0, 256, 256);
+    const r = rand(311);
+    // broad mottling: older and newer coats
+    for (let i = 0; i < 70; i++) {
+      const cx = r() * 256, cy = r() * 256, rr = 16 + r() * 60;
+      const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rr);
+      const fresh = r() < 0.35;
+      gr.addColorStop(0, fresh ? `rgba(255,236,222,${0.12 + r() * 0.15})` : `rgba(120,100,92,${0.08 + r() * 0.12})`);
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr;
+      g.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
+    }
+    // dust and soot, streaky along the member (u runs along its length)
+    for (let i = 0; i < 260; i++) {
+      g.fillStyle = `rgba(70,58,50,${r() * 0.16})`;
+      g.fillRect(r() * 256, r() * 256, 12 + r() * 70, 1 + r() * 4);
+    }
+    // rust specks and short weeps
+    for (let i = 0; i < 90; i++) {
+      const x = r() * 256, y = r() * 256;
+      g.fillStyle = `rgba(95,45,20,${0.2 + r() * 0.35})`;
+      g.fillRect(x, y, 1 + r() * 3, 1 + r() * 3);
+      if (r() < 0.25) {
+        g.fillStyle = `rgba(105,55,30,${0.1 + r() * 0.15})`;
+        g.fillRect(x, y, 1.5, 6 + r() * 18);
       }
+    }
   });
 }
 
@@ -370,6 +368,18 @@ class ZonedBatch {
   }
 }
 
+/** a box whose texture repeats every metre along its length (x) and wraps around its section */
+function tiledSteel(l: number, h: number, d: number): THREE.BoxGeometry {
+  const g = new THREE.BoxGeometry(l, h, d);
+  const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+  // face order +x, -x, +y, -y, +z, -z: the long faces carry u along the length
+  const dims: [number, number][] = [[d, h], [d, h], [l, d], [l, d], [l, h], [l, h]];
+  for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) uv.setXY(f * 4 + k, uv.getX(f * 4 + k) * dims[f][0], (uv.getY(f * 4 + k) * dims[f][1]) / Math.max(0.25, dims[f][1]) * 0.25 + f * 0.17);
+  // no end caps: the ends of a member are buried in its joints (8 triangles, not 12)
+  g.setIndex(Array.from(g.index!.array).slice(12));
+  g.clearGroups();
+  return g;
+}
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
@@ -380,6 +390,48 @@ function mat4(x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): THREE.Ma
   _q.setFromEuler(_e);
   _p.set(x, y, z);
   return new THREE.Matrix4().compose(_p, _q, _s);
+}
+
+/** Where everything hangs under the roof (hawker/hallRoof.ts), for the hall and the close-up dressing alike. */
+export function maxwellRoofPlan(heroes: MaxwellStallConfig[] = MAXWELL_HERO_STALLS): RoofPlan {
+  return roofPlan({
+    floor: MX_FLOOR,
+    eave: EAVE,
+    halfLen: HALL_HALF_LEN,
+    aisle: AISLE_CENTER,
+    trussStep: 3.05,
+    rowStart: MX_ROW_START,
+    rowEnd: MX_ROW_END,
+    stalls: maxwellStallLayout(heroes).map((L) => ({ x: L.row.frontX, z: L.lz, facing: L.row.facing, slotW: SLOT_W })),
+  });
+}
+
+/** Centres of the hall's tables (hall-local): two columns down each aisle, one down each side corridor. */
+const TABLE_RUNS: [number, number[], number, number][] = [
+  [-AISLE_CENTER, [-1.6, 1.6], 13, 2.6],
+  [AISLE_CENTER, [-1.6, 1.6], 13, 2.6],
+  [-17.45, [0], 10, 7.4],
+  [17.45, [0], 10, 7.4],
+];
+export function maxwellTableSpots(): { x: number; z: number }[] {
+  const out: { x: number; z: number }[] = [];
+  for (const [ac, cols, kN, k0] of TABLE_RUNS) for (const col of cols) for (let k = 0; k < kN; k++) for (const half of [-1, 1]) out.push({ x: ac + col, z: half * (k0 + k * 2.5) });
+  return out;
+}
+let fixtureCache: FixturePlan | null = null;
+/** Where the loose fixtures and left-about things stand (hawker/hallFixtures.ts). */
+export function maxwellFixturePlan(): FixturePlan {
+  return (fixtureCache ??= fixturePlan({ floor: MX_FLOOR, aisle: AISLE_CENTER, rowEnd: MX_ROW_END, units: maxwellStallLayout(MAXWELL_HERO_STALLS), tables: maxwellTableSpots() }));
+}
+
+let nightHook: ((on: boolean) => void) | null = null;
+/**
+ * Evening state of the hall's stalls: the stalls that shut for the evening (maxwellStalls
+ * shutsInEvening, 45% of the unnamed open ones) get their shutters down and their lightboxes off.
+ * Nothing else changes; light levels are the lighting system's business.
+ */
+export function setMaxwellNight(on: boolean) {
+  nightHook?.(on);
 }
 
 export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConfig[], out: MaxwellHallOutputs) {
@@ -393,16 +445,26 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   const F = MX_FLOOR;
 
   // ---------------- Materials ----------------
-  const orangeSteel = new THREE.MeshStandardMaterial({ color: '#c4581f', roughness: 0.62, metalness: 0.25 });
+  // Red-oxide orange, sampled under the roof in 2024 (02), (05), (06), (08): median about (106, 55, 20) in
+  // shade, a duller and yellower orange than the saturated #c4581f this was; paint, so not metallic
+  const steelTex = steelPaintTex();
+  steelTex.wrapS = steelTex.wrapT = THREE.RepeatWrapping;
+  const orangeSteel = new THREE.MeshStandardMaterial({ color: '#bc7040', map: steelTex, roughness: 0.74, metalness: 0.0 });
+  orangeSteel.name = 'mxRoofSteel';
+  // the purlins carry a later coat: a little lighter and cleaner
+  const purlinSteel = new THREE.MeshStandardMaterial({ color: '#c67a48', map: steelTex, roughness: 0.7, metalness: 0.0 });
   const corrTex = corrugatedTex();
   corrTex.repeat.set(10, 1);
   const zincMat = new THREE.MeshStandardMaterial({ map: corrTex, color: '#eceae4', roughness: 0.62, metalness: 0.05, side: THREE.DoubleSide });
+  // the underside as the hall sees it: the same corrugation in shade, a mid grey that never outshines the trusses
+  const zincUnder = new THREE.MeshStandardMaterial({ map: corrTex, color: '#8f9190', roughness: 0.75, metalness: 0.05 });
+  const zincFaces = [zincMat, zincMat, zincMat, zincUnder, zincMat, zincMat];
   // exterior dressing: cream plaster fascias/gables, dark-grey column plinths
   const creamMat = new THREE.MeshStandardMaterial({ color: '#efe3c6', roughness: 0.78 });
   const plinthMat = new THREE.MeshStandardMaterial({ color: '#4b4a48', roughness: 0.7 });
-  const skylightMat = new THREE.MeshStandardMaterial({ color: '#f4fbff', emissive: '#dff1ff', emissiveIntensity: 0.9, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+  const skylightMat = new THREE.MeshStandardMaterial({ color: '#dfe9ee', emissive: '#dff1ff', emissiveIntensity: 0.3, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+  skylightMat.name = 'mxSkylight';
   const lampBodyMat = new THREE.MeshStandardMaterial({ color: '#ece4cf', roughness: 0.5 });
-  const lampGlowMat = new THREE.MeshBasicMaterial({ color: '#fff6dc' });
   const fanWhite = new THREE.MeshStandardMaterial({ color: '#f2f2f0', roughness: 0.45 });
   const blackIron = new THREE.MeshStandardMaterial({ color: '#1c1c1e', roughness: 0.5, metalness: 0.5 });
   // stall fronts: brushed stainless pilasters and fascias (was timber-brown)
@@ -450,6 +512,8 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   const fridgeGlass = new THREE.MeshStandardMaterial({ color: '#9fd8ff', emissive: '#bfe7ff', emissiveIntensity: 0.35, roughness: 0.1 });
   const crateCols = ['#d63031', '#0984e3', '#fdcb6e', '#00b894'].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }));
   const signFrameMat = new THREE.MeshStandardMaterial({ color: '#2b2b2e', roughness: 0.4, metalness: 0.4 });
+  // each open stall's ceiling tube (the close-up dressing has the same tube at the same spot); its light is
+  // evaluated in maxwellLight.ts
   const shTex = shutterTex();
   const shutterMat = new THREE.MeshStandardMaterial({ map: shTex, roughness: 0.55, metalness: 0.45 });
   // Commons photos 2024 (05) and 2025-09-12: glossy green or orange moulded table tops with the
@@ -472,37 +536,37 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   const duckMat = new THREE.MeshStandardMaterial({ color: '#7e2a12', roughness: 0.35 });
   const wokMat = new THREE.MeshStandardMaterial({ color: '#1a1714', metalness: 0.7, roughness: 0.4 });
 
-  const beige = floorTileTex([186, 150, 112], '#6e5640', 3);
-  beige.repeat.set(39.2 / 1.2, (HALL_HALF_LEN * 2) / 1.2);
-  // terracotta quarry tiles under the table zones, beige aisles (accuracy AUDIT, Maxwell floor; Commons photos 2019-2025)
-  const terra = floorTileTex([160, 92, 64], '#5a3626', 5);
-  terra.repeat.set(5.0 / 1.2, 64 / 1.2);
-
   // ---------------- Floors ----------------
+  // 30 cm tiles on one atlas, cut on the tile grid; wear per vertex; stains, wet patches, covers
+  // and floor traps as decals (hawker/hallFloor.ts). The stalls and tables are known further down,
+  // so the marks are placed at the end of the build (floorMarks).
+  const floorPlan: HallPlan = { hx: 19.5, hz: HALL_HALF_LEN, inner: MX_INNER_FRONT, outer: MX_OUTER_FRONT, outerBack: MX_OUTER_BACK, rowStart: MX_ROW_START, rowEnd: MX_ROW_END, aisle: AISLE_CENTER };
   {
-    const fm = new THREE.MeshStandardMaterial({ map: beige, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(39.2, HALL_HALF_LEN * 2), fm);
-    f.rotation.x = -Math.PI / 2;
-    f.position.set(0, F + 0.006, 0);
+    const f = new THREE.Mesh(hallFloorGeometry(floorPlan), hallFloorMaterial(bakeHallFloor()));
+    f.position.y = F + 0.006;
     f.receiveShadow = true;
+    f.name = 'mxFloor';
     mg.add(f);
-    const tm = new THREE.MeshStandardMaterial({ map: terra, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-    for (const ac of [-AISLE_CENTER, AISLE_CENTER]) {
-      for (const half of [-1, 1]) {
-        const t = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 31.0), tm);
-        t.rotation.x = -Math.PI / 2;
-        t.position.set(ac, F + 0.01, half * (MX_ROW_START + 15.7));
-        t.receiveShadow = true;
-        mg.add(t);
-      }
-    }
   }
 
   // ---------------- Roof structure ----------------
+  // Truss members are rolled angles (photographs: light L sections, chords as two angles back to back),
+  // not solid square bars: a leg in the truss plane and one across it. t is the leg width.
   const seg = (mat: THREE.Material, x1: number, y1: number, x2: number, y2: number, z: number, t = 0.16) => {
     const L = Math.hypot(x2 - x1, y2 - y1);
     const a = Math.atan2(y2 - y1, x2 - x1);
-    B.add(mat, new THREE.BoxGeometry(L + t * 0.5, t, t), mat4((x1 + x2) / 2, (y1 + y2) / 2, z, 0, 0, a));
+    const leg = Math.max(0.06, t * 0.62), th = 0.012, len = L + leg * 0.4;
+    const m = mat4((x1 + x2) / 2, (y1 + y2) / 2, z, 0, 0, a);
+    const double = t >= 0.16;
+    // the web leg (two back to back with the gusset gap read as one thicker plate) and the flange
+    // legs across the plane as one plate at the lower edge: two boxes a member
+    if (t <= 0.11) {
+      // the light web members: from the floor an angle this small reads as a bar (one box keeps the far level in budget)
+      B.add(mat, tiledSteel(len, leg, leg * 0.7), m);
+      return;
+    }
+    B.add(mat, tiledSteel(len, leg, double ? th * 3 : th), m);
+    B.add(mat, tiledSteel(len, th, double ? leg * 1.8 + th * 3 : leg * 0.9), m.clone().multiply(mat4(0, -leg / 2 + th / 2, double ? 0 : leg * 0.45)));
   };
   const bays = [-7.75, 7.75];
   const halfSpan = 7.95;
@@ -522,7 +586,8 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
         seg(orangeSteel, bx + s * 5.3, yb, bx + s * 2.65, rafterY(2.65), tz, 0.1);
         seg(orangeSteel, bx + s * 2.65, yb, bx, yr, tz, 0.1);
         seg(orangeSteel, bx + s * 7.6, yb, bx + s * 5.3, rafterY(5.3), tz, 0.1);
-        for (const d of [0, 2.65, 5.3]) B.add(orangeSteel, new THREE.BoxGeometry(0.42, 0.42, 0.03), mat4(bx + s * d, yb, tz + 0.1));
+        // gusset plates: a face each side of the truss (the 10 mm edge is never seen)
+        for (const d of [0, 2.65, 5.3]) for (const f of [0, Math.PI]) B.add(orangeSteel, new THREE.PlaneGeometry(0.42, 0.42), mat4(bx + s * d, yb, tz + (f ? -0.02 : 0.02), 0, f, 0));
       }
       // columns under each truss end
       if (Math.abs(tz) < HALL_HALF_LEN - 0.5 || true) {
@@ -534,11 +599,14 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     // purlins + roof sheets + ridge skylight
     for (const s of [-1, 1]) {
       for (const d of [0.9, 2.0, 3.3, 4.6, 5.9, 7.2]) {
-        B.add(orangeSteel, new THREE.BoxGeometry(0.1, 0.14, HALL_HALF_LEN * 2), mat4(bx + s * d, rafterY(d) + 0.17, 0));
+        // a lipped channel purlin on cleats: web and two flanges
+        const pz = HALL_HALF_LEN * 2;
+        B.add(purlinSteel, tiledSteel(pz, 0.14, 0.006).rotateY(Math.PI / 2), mat4(bx + s * d, rafterY(d) + 0.17, 0));
+        for (const fy of [-0.07, 0.07]) B.add(purlinSteel, tiledSteel(pz, 0.006, 0.06).rotateY(Math.PI / 2), mat4(bx + s * d + 0.03 * s, rafterY(d) + 0.17 + fy, 0));
       }
       const slope = Math.atan2(RISE, halfSpan);
       const len = Math.hypot(halfSpan + 0.6, RISE);
-      const sheet = new THREE.Mesh(new THREE.BoxGeometry(len, 0.04, HALL_HALF_LEN * 2 + 1.2), zincMat);
+      const sheet = new THREE.Mesh(new THREE.BoxGeometry(len, 0.04, HALL_HALF_LEN * 2 + 1.2), zincFaces);
       sheet.position.set(bx + s * (halfSpan + 0.6) * 0.5, yb + RISE * 0.5 + 0.27, 0);
       sheet.rotation.z = -s * slope;
       sheet.castShadow = true;
@@ -584,7 +652,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
       B.add(plinthMat, new THREE.BoxGeometry(0.5, 1.05, 0.5), mat4(s * 20.1, F + 0.52, tz));
     }
     const len = Math.hypot(x1 - x0, 0.7) + 0.4;
-    const sheet = new THREE.Mesh(new THREE.BoxGeometry(len, 0.04, HALL_HALF_LEN * 2 + 1.2), zincMat);
+    const sheet = new THREE.Mesh(new THREE.BoxGeometry(len, 0.04, HALL_HALF_LEN * 2 + 1.2), zincFaces);
     sheet.position.set((x0 + x1) / 2, yb - 0.35 + 0.15, 0);
     sheet.rotation.z = s * Math.atan2(0.7, Math.abs(x1 - x0)) * -1 * -1;
     sheet.rotation.z = -s * -Math.atan2(0.7, 4.7);
@@ -599,127 +667,26 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   }
   buildMaxwellExterior(mg, B, { orangeSteel, creamMat, plinthMat, F, yb, halfLen: HALL_HALF_LEN });
 
-  // pendant lamps + fans
-  for (const bx of bays) {
-    for (let lz = -HALL_HALF_LEN + 1.5; lz < HALL_HALF_LEN - 1; lz += 3.05) {
-      for (const dx of [-2.0, 2.0]) {
-        const y = yb - 0.5;
-        B.add(blackIron, new THREE.CylinderGeometry(0.012, 0.012, 0.6, 4), mat4(bx + dx, yb - 0.2, lz));
-        B.add(lampBodyMat, new THREE.CylinderGeometry(0.17, 0.19, 0.34, 14, 1, true), mat4(bx + dx, y, lz));
-        B.add(lampBodyMat, new THREE.CylinderGeometry(0.05, 0.17, 0.08, 14), mat4(bx + dx, y + 0.21, lz));
-        B.add(lampGlowMat, new THREE.CircleGeometry(0.17, 14), mat4(bx + dx, y - 0.16, lz, Math.PI / 2));
-      }
-    }
-    for (let fz = -HALL_HALF_LEN + 3; fz < HALL_HALF_LEN - 2; fz += 6.1) {
-      // Street View: the white fans hang over the seating aisles, two abreast
-      for (const dx of [-1.4, 1.4]) {
-        const fx = Math.sign(bx) * AISLE_CENTER + dx;
-        const fzz = fz + (dx > 0 ? 3.05 : 0);
-        B.add(fanWhite, new THREE.CylinderGeometry(0.025, 0.025, 1.5, 6), mat4(fx, yb - 0.75, fzz));
-        const hub = new THREE.Group();
-        hub.position.set(fx, yb - 1.52, fzz);
-        hub.add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.12, 12), fanWhite));
-        for (let b = 0; b < 3; b++) {
-          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.016, 0.16), fanWhite);
-          const a = (b * Math.PI * 2) / 3;
-          blade.position.set(Math.cos(a) * 0.5, 0, -Math.sin(a) * 0.5);
-          blade.rotation.y = a;
-          blade.rotation.x = 0.12;
-          hub.add(blade);
-        }
-        mg.add(hub);
-        out.ceilingFans.push(hub);
-      }
-    }
-    // (the hall is lit by one analytic field in its own materials, maxwellLight.ts: no point lights here)
-  }
+  // (the hall is lit by one analytic field in its own materials, maxwellLight.ts: no point lights here)
 
   // ---------------- Stalls ----------------
-  const menuCache = new Map<StallDef, THREE.MeshBasicMaterial>();
+  const menuCache = new Map<StallDef, THREE.MeshStandardMaterial>();
   const menuMat = (d: StallDef, seed: number) => {
     let m = menuCache.get(d);
     if (!m) {
-      m = new THREE.MeshBasicMaterial({ map: paintMenuBoard(d, seed), color: '#e8e8e8' });
+      const t = paintMenuBoard(d, seed);
+      m = new THREE.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.5, roughness: 0.4 });
+      m.name = 'mxEndPoster';
       menuCache.set(d, m);
     }
     return m;
   };
 
-  const signShape = (w: number, h: number) => {
-    const s = new THREE.Shape();
-    s.moveTo(-w / 2, 0);
-    s.lineTo(w / 2, 0);
-    s.lineTo(w / 2, h * 0.5);
-    s.quadraticCurveTo(w / 2, h, 0, h);
-    s.quadraticCurveTo(-w / 2, h, -w / 2, h * 0.5);
-    s.closePath();
-    return s;
-  };
-  const signFaceGeo = (() => {
-    const w = 2.45;
-    const h = 0.82;
-    const g = new THREE.ShapeGeometry(signShape(w, h), 16);
-    const pos = g.attributes.position;
-    const uv = g.attributes.uv;
-    for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + w / 2) / w, pos.getY(i) / h);
-    return g;
-  })();
-  const signBodyGeo = (() => {
-    const g = new THREE.ExtrudeGeometry(signShape(2.58, 0.92), { depth: 0.26, bevelEnabled: false, curveSegments: 16 });
-    g.translate(0, -0.05, -0.27);
-    return g;
-  })();
-  // flat rectangular lightboxes for the more modern signs
-  const rectFaceGeo = new THREE.PlaneGeometry(2.45, 0.82).translate(0, 0.41, 0);
-  const rectBodyGeo = new THREE.BoxGeometry(2.58, 0.92, 0.26).translate(0, 0.41, -0.14);
-  const ARCH: SignStyle[] = ['cn_classic', 'cn_red_gold', 'side_photo', 'halal_green', 'dessert', 'indian_veg'];
-
   // ---- prop materials ----
   const pm = (color: string, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, ...o });
-  const M = {
-    white: pm('#f7f6f2', { roughness: 0.3 }),
-    alu: pm('#c3c7cc', { metalness: 0.85, roughness: 0.3 }),
-    wood: pm('#a0703f', { roughness: 0.7 }),
-    darkWood: pm('#5a3a20', { roughness: 0.7 }),
-    golden: pm('#d99a3a', { roughness: 0.6 }),
-    brownMeat: pm('#7a3a16', { roughness: 0.55 }),
-    yellowNoodle: pm('#e8c25a', { roughness: 0.7 }),
-    whiteNoodle: pm('#efe8d4', { roughness: 0.7 }),
-    green: pm('#3f8f2d', { roughness: 0.7 }),
-    red: pm('#c0301c', { roughness: 0.5 }),
-    orangeSoup: pm('#c8601e', { roughness: 0.25 }),
-    brownSoup: pm('#8a4a1e', { roughness: 0.25 }),
-    yellowSoup: pm('#d8a83a', { roughness: 0.25 }),
-    paleSoup: pm('#ece4cc', { roughness: 0.25 }),
-    darkSoup: pm('#4a2810', { roughness: 0.25 }),
-    congee: pm('#f2ecdc', { roughness: 0.4 }),
-    dough: pm('#f2e6c8', { roughness: 0.6 }),
-    prataMat: pm('#e0a850', { roughness: 0.6 }),
-    yellowRice: pm('#e8b440', { roughness: 0.7 }),
-    canePale: pm('#b8b86a', { roughness: 0.6 }),
-    caneGreen: pm('#5a7a2a', { roughness: 0.6 }),
-    coconut: pm('#6aa83a', { roughness: 0.6 }),
-    paintGreen: pm('#2e7d4f', { roughness: 0.45, metalness: 0.3 }),
-    paintRed: pm('#b3261e', { roughness: 0.45, metalness: 0.3 }),
-    ice: new THREE.MeshStandardMaterial({ color: '#eef8ff', roughness: 0.1, transparent: true, opacity: 0.8 }),
-    copper: pm('#8a4a2a', { metalness: 0.7, roughness: 0.4 }),
-    cloth: pm('#b71c1c', { roughness: 0.9 }),
-    blackPlate: pm('#202020', { metalness: 0.6, roughness: 0.45 }),
-    ember: new THREE.MeshStandardMaterial({ color: '#ff6a1a', emissive: '#ff4a0a', emissiveIntensity: 1.6 }),
-    flame: new THREE.MeshStandardMaterial({ color: '#6aa8ff', emissive: '#ff8a2a', emissiveIntensity: 1.2 }),
-    oil: pm('#d9a030', { roughness: 0.1, metalness: 0.2 }),
-    bamboo: pm('#c9a46a', { roughness: 0.8 }),
-    plastic: pm('#e8eef2', { roughness: 0.3, transparent: true, opacity: 0.75 }),
-    syrupRed: pm('#c81e3a', { roughness: 0.15 }),
-    syrupGreen: pm('#2aa05a', { roughness: 0.15 }),
-    syrupBrown: pm('#5a2a10', { roughness: 0.15 }),
-  };
-  const trayFoodMats = ['#5a2a10', '#d8a83a', '#3f8f2d', '#c0301c', '#e8c46a', '#b8661f', '#f2ead2', '#8a5a24', '#d8502a', '#7a8a2a'].map((c) => pm(c, { roughness: 0.6 }));
-  const canCols = ['#d8202a', '#f2c418', '#2a6ad8', '#1a9a4a', '#f07a1a', '#ffffff'].map((c) => pm(c, { metalness: 0.5, roughness: 0.3 }));
 
   // Glass-front drinks fridge interior (rows of cans and bottles), painted once
-  const fridgeInteriorMat = new THREE.MeshBasicMaterial({
-    map: canvasTex(128, 256, (g) => {
+  const fridgeInteriorTex = canvasTex(128, 256, (g) => {
       g.fillStyle = '#dfefff';
       g.fillRect(0, 0, 128, 256);
       const cols = ['#d8202a', '#f2c418', '#2a6ad8', '#1a9a4a', '#f07a1a', '#ffffff', '#7a2ad8', '#202020'];
@@ -743,8 +710,9 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
       g.font = 'bold 15px Arial';
       g.textAlign = 'center';
       g.fillText('ICE COLD', 64, 16);
-    }),
-  });
+    });
+  const fridgeInteriorMat = new THREE.MeshStandardMaterial({ map: fridgeInteriorTex, emissive: '#ffffff', emissiveMap: fridgeInteriorTex, emissiveIntensity: 0.45, roughness: 0.3 });
+  fridgeInteriorMat.name = 'mxFridgeFront';
   const halalStickerMat = new THREE.MeshBasicMaterial({
     map: canvasTex(128, 128, (g) => drawHalalBadge(g, 64, 64, 60)),
     transparent: true,
@@ -769,9 +737,13 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   };
 
   const rnd = rand(2024);
+  const stallFlat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 });
+  const stallTubes: { lx: number; y: number; lz: number }[] = [];
+  const NS = new Batch(); // shutters of the stalls that close for the evening
   // Which unit sells what (heroes, the open mix, spare units) is decided in maxwellStalls.ts, so
   // the ordering layer (src/food) sees exactly the stalls built here.
   const layout = maxwellStallLayout(stallConfigs);
+  const bayKit = makeBayShell(layout);
   let workerCount = 0;
 
   const HEADSCARVES = ['#1f3f6e', '#6a1b4d', '#2e6b45', '#4e342e', '#111111', '#7b5ea7', '#a33b3b'];
@@ -795,8 +767,11 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
         const P = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) =>
           B.add(mat, geo, base.clone().multiply(mat4(x, y, z, rx, ry, rz)));
         // the stall's counter and props: far LOD, hidden while the close-up dressing is built (hawker/maxwellDressing.ts)
-        const PL = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) =>
-          BL.add(mat, geo, base.clone().multiply(mat4(x, y, z, rx, ry, rz)));
+        const PL: FarPL = (geo, col, x, y, z, rx = 0, ry = 0, rz = 0) => {
+          // every far prop is its colour per vertex in ONE material (a zone of stalls is one draw call); glass is left out
+          if (col === FAR_GLASS) return;
+          BL.add(stallFlat, tint(geo, col.color), base.clone().multiply(mat4(x, y, z, rx, ry, rz)));
+        };
         const local = (x: number, z: number) => {
           // stall-local (x along width, z toward aisle) -> Maxwell-local
           const lx2 = row.frontX + Math.sin(theta) * z + Math.cos(theta) * x;
@@ -809,12 +784,17 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
         const provision = L.provision;
         const seed = L.seed;
 
-        // shell: pilasters, side + back walls, ceiling
-        P(new THREE.BoxGeometry(0.32, 3.4, 0.36), pilasterMat, -SLOT_W / 2, 1.7, -0.1);
-        P(new THREE.BoxGeometry(0.32, 3.4, 0.36), pilasterMat, SLOT_W / 2, 1.7, -0.1);
-        P(new THREE.BoxGeometry(0.08, 3.0, 3.0), stallWallMat, -SLOT_W / 2 + 0.05, 1.5, -1.5);
-        P(new THREE.BoxGeometry(0.08, 3.0, 3.0), stallWallMat, SLOT_W / 2 - 0.05, 1.5, -1.5);
-        P(new THREE.BoxGeometry(SLOT_W, 3.0, 0.08), stallWallMat, 0, 1.5, -2.95);
+        // the bay's always-drawn layer: cubicle, pilasters, fascia lightbox, menu boards, tubes or
+        // the shutter (hawker/stallBay.ts)
+        const shellAdd: ShellAdd = (mat, geo, m) => B.add(mat, geo, base.clone().multiply(m));
+        const evening = shutsInEvening(L);
+        const shell = emitBayShell(shellAdd, bayKit, L, { evening });
+        // its shutter, drawn only at night (setMaxwellNight)
+        if (evening) emitBayShutter((mat, geo, m) => NS.add(mat, geo, base.clone().multiply(m)), bayKit);
+        for (const [tx, ty, tz] of shell.tubes) {
+          const q = local(tx, tz);
+          stallTubes.push({ lx: q.lx, y: F + ty, lz: q.lz });
+        }
         if (Math.abs(row.frontX) > 10) {
           // back of the outer stalls, facing the perimeter corridor (Street View): beige tiles,
           // grime at the base, a water pipe and taps
@@ -824,337 +804,27 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
           P(new THREE.CylinderGeometry(0.025, 0.025, SLOT_W, 6).rotateZ(Math.PI / 2), pipeMat, 0, 1.15, -3.05);
           P(new THREE.CylinderGeometry(0.02, 0.02, 0.18, 6), pipeMat, 0.4, 1.05, -3.06);
         }
-        P(new THREE.BoxGeometry(SLOT_W, 0.12, 3.0), stallCeilMat, 0, 3.0, -1.5);
-        P(new THREE.BoxGeometry(SLOT_W + 0.3, 0.5, 0.2), pilasterMat, 0, 3.25, -0.05);
+        // crates, coconuts, cartons, trolleys out in the aisle (open and shut stalls alike)
+        emitSpillFar((geo, colour, m) => BL.add(stallFlat, tint(geo, colour), base.clone().multiply(m)), baySpill(L));
+        if (closed) continue;
+        void provision;
+        void unit;
 
-        // lightbox signboard, tilted slightly toward the aisle
-        const arch = def.arch ?? ARCH.includes(def.style);
-        const tex = paintStallSign(def, unit, seed);
-        const signM = base.clone().multiply(mat4(0, 3.5, 0.28, -0.1, 0, 0));
-        const body = new THREE.Mesh(arch ? signBodyGeo : rectBodyGeo, signFrameMat);
-        body.applyMatrix4(signM);
-        mg.add(body);
-        const face = new THREE.Mesh(arch ? signFaceGeo : rectFaceGeo, new THREE.MeshBasicMaterial({ map: tex }));
-        face.applyMatrix4(signM.clone().multiply(mat4(0, 0, 0.005)));
-        mg.add(face);
-
-        if (provision) {
-          // provision / biscuit shop (Street View: Hock Kee Biscuit): the shutter is up and the
-          // front is crowded with wire racks of bagged biscuits, plastic jars and cartons
-          P(new THREE.BoxGeometry(SLOT_W - 0.4, 0.8, 0.7), provTable, 0, 0.4, 0.05);
-          P(new THREE.BoxGeometry(SLOT_W - 0.3, 0.05, 0.78), provBlue, 0, 0.82, 0.05);
-          const rr = rand(seed * 7 + 3);
-          for (let i = 0; i < 7; i++) {
-            const x = -1.1 + i * 0.37;
-            P(new THREE.BoxGeometry(0.3, 0.24 + rr() * 0.1, 0.22), provBag, x, 0.97, 0.05 + (rr() - 0.5) * 0.2, 0, (rr() - 0.5) * 0.4, 0);
-          }
-          for (let i = 0; i < 6; i++) {
-            const x = -1.15 + i * 0.46 + rr() * 0.1;
-            const h = 0.3 + rr() * 0.3;
-            P(new THREE.BoxGeometry(0.42, h, 0.4), rr() < 0.5 ? provCarton : provCartonW, x, h / 2, 0.62 + rr() * 0.15, 0, (rr() - 0.5) * 0.3, 0);
-          }
-          // tiered wire rack of plastic jars behind the table
-          for (let t = 0; t < 4; t++) {
-            const y = 1.0 + t * 0.38;
-            const z = -0.45 - t * 0.12;
-            P(new THREE.BoxGeometry(SLOT_W - 0.6, 0.02, 0.32), stainless, 0, y, z);
-            for (let j = 0; j < 7; j++) {
-              const x = -1.05 + j * 0.35;
-              P(new THREE.CylinderGeometry(0.1, 0.1, 0.24, 10), provJar, x, y + 0.13, z);
-              P(new THREE.CylinderGeometry(0.105, 0.105, 0.04, 10), j % 3 === 0 ? provLidG : provLidR, x, y + 0.27, z);
-            }
-          }
-          // bagged goods hanging from a rail under the signboard
-          P(new THREE.CylinderGeometry(0.015, 0.015, SLOT_W - 0.4, 6).rotateZ(Math.PI / 2), stainless, 0, 2.75, 0.0);
-          for (let j = 0; j < 8; j++) P(new THREE.BoxGeometry(0.22, 0.4 + rr() * 0.15, 0.06), provBag, -1.15 + j * 0.33, 2.45, 0.0, 0, (rr() - 0.5) * 0.5, 0);
-          P(new THREE.BoxGeometry(SLOT_W - 0.4, 2.0, 0.05), provBack, 0, 1.4, -2.4);
-          for (let t = 0; t < 4; t++) P(new THREE.BoxGeometry(SLOT_W - 0.5, 0.3, 0.4), t % 2 ? provCarton : provBag, 0, 0.6 + t * 0.5, -2.15);
-          continue;
-        }
-        if (closed) {
-          const sh = new THREE.Mesh(new THREE.PlaneGeometry(SLOT_W - 0.3, 3.0), shutterMat);
-          sh.applyMatrix4(base.clone().multiply(mat4(0, 1.5, -0.12)));
-          sh.receiveShadow = true;
-          mg.add(sh);
-          continue;
-        }
-
-        // counter + menu board + back counter
-        PL(new THREE.BoxGeometry(SLOT_W - 0.4, 0.95, 0.6), stainless, 0, 0.475, -0.45);
-        PL(new THREE.BoxGeometry(SLOT_W - 0.3, 0.04, 0.7), stainless, 0, 0.97, -0.42);
-        const menu = new THREE.Mesh(new THREE.PlaneGeometry(SLOT_W - 0.45, (SLOT_W - 0.45) * (MENU_H / MENU_W)), menuMat(def, seed));
-        menu.applyMatrix4(base.clone().multiply(mat4(0, 2.55, -0.25)));
-        mg.add(menu);
-        const pk = def.props;
-        if (pk !== 'fridge_drinks') PL(new THREE.BoxGeometry(2.0, 0.9, 0.7), stainless, 0.2, 0.45, -2.5);
-        const CT = 0.99; // counter top
-        const BT = 0.9; // back counter top
-        const wideDisplay = pk === 'padang' || pk === 'trays' || pk === 'rojak' || pk === 'oyster';
-        const smallDisplay = !wideDisplay && pk !== 'satay' && pk !== 'prata' && pk !== 'thosai' && pk !== 'shaved_ice' && pk !== 'sugarcane';
-        // glass display case: clear panes in a thin stainless frame (corner posts and a rim)
-        const glassCase = (w: number, h: number, d: number, x: number, y0: number, z: number) => {
-          PL(new THREE.BoxGeometry(w, h, d), glassMat, x, y0 + h / 2, z);
-          for (const sx of [-1, 1]) for (const sz of [-1, 1]) PL(new THREE.BoxGeometry(0.014, h, 0.014), stainless, x + sx * (w / 2 - 0.007), y0 + h / 2, z + sz * (d / 2 - 0.007));
-          for (const sz of [-1, 1]) PL(new THREE.BoxGeometry(w, 0.014, 0.014), stainless, x, y0 + h - 0.007, z + sz * (d / 2 - 0.007));
-          for (const sx of [-1, 1]) PL(new THREE.BoxGeometry(0.014, 0.014, d), stainless, x + sx * (w / 2 - 0.007), y0 + h - 0.007, z);
-        };
-        if (wideDisplay) {
-          glassCase(2.3, 0.5, 0.48, 0, CT, -0.45);
-          PL(new THREE.BoxGeometry(2.3, 0.03, 0.48), stainless, 0, CT + 0.51, -0.45);
-          for (let i = 0; i < 10; i++) {
-            const tx = -0.92 + (i % 5) * 0.46;
-            const tz = -0.56 + Math.floor(i / 5) * 0.22;
-            PL(new THREE.BoxGeometry(0.42, 0.05, 0.2), stainless, tx, CT + 0.03, tz);
-            const fm = pk === 'rojak' || pk === 'oyster' ? [M.golden, M.brownMeat, M.golden, M.prataMat, M.green][i % 5] : trayFoodMats[(i * 3 + seed) % trayFoodMats.length];
-            PL(new THREE.BoxGeometry(0.38, 0.045, 0.17), fm, tx, CT + 0.06, tz);
-          }
-        } else if (smallDisplay) {
-          glassCase(1.2, 0.45, 0.45, -0.55, CT - 0.005, -0.45);
-        }
-        const stackBowls = (x: number, z: number, n = 2) => {
-          for (let k = 0; k < n; k++) PL(new THREE.CylinderGeometry(0.09, 0.06, 0.2, 12), M.white, x + k * 0.2, CT + 0.1, z);
-        };
-        const fridge = (x: number, z: number, ry = 0) => {
-          PL(new THREE.BoxGeometry(0.62, 1.85, 0.6), fridgeMat, x, 0.925, z, 0, ry);
-          const fp = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.4), fridgeInteriorMat);
-          fp.applyMatrix4(base.clone().multiply(mat4(x, 1.05, z, 0, ry)).multiply(mat4(0, 0, 0.305)));
-          lod.add(fp);
-          PL(new THREE.BoxGeometry(0.03, 0.6, 0.03), stainless, x + 0.22, 1.05, z + 0.32, 0, ry);
-        };
-
-        switch (pk) {
-          case 'wok':
-          case 'oyster': {
-            PL(new THREE.CylinderGeometry(0.34, 0.2, 0.2, 16), wokMat, 0.5, BT + 0.12, -2.45);
-            PL(new THREE.TorusGeometry(0.16, 0.025, 6, 16), M.flame, 0.5, BT + 0.01, -2.45, Math.PI / 2);
-            if (pk === 'oyster') PL(new THREE.CylinderGeometry(0.3, 0.3, 0.01, 16), M.oil, 0.5, BT + 0.19, -2.45);
-            PL(new THREE.CylinderGeometry(0.012, 0.012, 0.6, 5), blackIron, 0.75, BT + 0.35, -2.35, 0.4, 0, -0.6);
-            PL(new THREE.CylinderGeometry(0.22, 0.22, 0.4, 14), stainless, -0.4, BT + 0.2, -2.45);
-            if (smallDisplay) {
-              PL(new THREE.BoxGeometry(0.35, 0.08, 0.3), M.yellowNoodle, -0.85, CT + 0.05, -0.45);
-              PL(new THREE.BoxGeometry(0.35, 0.08, 0.3), M.whiteNoodle, -0.45, CT + 0.05, -0.45);
-            }
-            for (let k = 0; k < 6; k++) PL(new THREE.CylinderGeometry(0.12, 0.1, 0.015, 14), M.white, 0.65, CT + 0.01 + k * 0.016, -0.45);
-            addPuffs(local, 0.5, -2.45, 1.25, 2);
-            break;
-          }
-          case 'noodle': {
-            PL(new THREE.BoxGeometry(0.85, 0.3, 0.55), stainless, 0.35, BT + 0.15, -2.5);
-            for (let k = 0; k < 3; k++) PL(new THREE.CylinderGeometry(0.012, 0.012, 0.5, 5), blackIron, 0.12 + k * 0.22, BT + 0.4, -2.35, 0.6);
-            PL(new THREE.CylinderGeometry(0.2, 0.2, 0.36, 14), stainless, -0.5, BT + 0.18, -2.45);
-            PL(new THREE.BoxGeometry(0.4, 0.1, 0.3), M.yellowNoodle, -0.85, CT + 0.05, -0.45);
-            for (let k = 0; k < 8; k++) PL(new THREE.SphereGeometry(0.035, 8, 6), M.white, -0.45 + (k % 4) * 0.07, CT + 0.04, -0.5 + Math.floor(k / 4) * 0.08);
-            stackBowls(0.45, -0.45);
-            addPuffs(local, 0.35, -2.45, 1.2, 3);
-            break;
-          }
-          case 'chicken': {
-            const duck = /duck|roast|烧|鸭/i.test(def.en + (def.cn ?? ''));
-            const m = duck ? duckMat : chickenMat;
-            for (let k = 0; k < 4; k++) {
-              PL(new THREE.SphereGeometry(0.11, 10, 8), m, -0.95 + k * 0.27, CT + 0.63, -0.45, 0, 0, 0.2);
-              PL(new THREE.CylinderGeometry(0.004, 0.004, 0.3, 4), blackIron, -0.95 + k * 0.27, CT + 0.86, -0.45);
-            }
-            PL(new THREE.BoxGeometry(1.25, 0.04, 0.04), stainless, -0.55, CT + 1.01, -0.45);
-            PL(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 16), M.wood, 0.55, CT + 0.04, -0.45);
-            PL(new THREE.BoxGeometry(0.2, 0.01, 0.09), stainless, 0.6, CT + 0.09, -0.42);
-            PL(new THREE.CylinderGeometry(0.28, 0.28, 0.42, 14), stainless, 0.4, BT + 0.21, -2.45);
-            addPuffs(local, 0.4, -2.45, 1.4, 1);
-            break;
-          }
-          case 'porridge':
-          case 'soup_pot':
-          case 'dessert_pots': {
-            const top = pk === 'porridge' ? M.congee : def.dishes[0][0] === 'mee_rebus' ? M.brownSoup : def.dishes[0][0] === 'mee_soto' ? M.yellowSoup : def.dishes[0][0] === 'sup_kambing' || def.dishes[0][0] === 'kway_chap' ? M.darkSoup : def.dishes[0][0] === 'curry_noodle' ? M.orangeSoup : def.dishes[0][0] === 'tau_suan' ? M.yellowSoup : M.paleSoup;
-            for (const px of [-0.45, 0.45]) {
-              const wooden = pk === 'dessert_pots' && px > 0;
-              PL(new THREE.CylinderGeometry(0.3, 0.28, 0.5, 16), wooden ? M.darkWood : stainless, px, BT + 0.25, -2.45);
-              PL(new THREE.CylinderGeometry(0.27, 0.27, 0.01, 16), wooden ? M.congee : top, px, BT + 0.47, -2.45);
-            }
-            if (smallDisplay) PL(new THREE.BoxGeometry(0.4, 0.1, 0.3), pk === 'porridge' ? M.golden : M.yellowNoodle, -0.85, CT + 0.05, -0.45);
-            stackBowls(0.4, -0.45);
-            addPuffs(local, 0, -2.45, 1.45, 3);
-            break;
-          }
-          case 'popiah': {
-            for (let k = 0; k < 2; k++) PL(new THREE.CylinderGeometry(0.17, 0.17, 0.07, 16), M.dough, 0.35 + k * 0.4, CT + 0.035, -0.4);
-            [M.brownMeat, M.green, M.yellowNoodle, M.red].forEach((mm, k) => PL(new THREE.BoxGeometry(0.26, 0.06, 0.18), mm, -0.98 + k * 0.29, CT + 0.03, -0.45));
-            PL(new THREE.CylinderGeometry(0.2, 0.2, 0.3, 14), stainless, 0.3, BT + 0.15, -2.45);
-            break;
-          }
-          case 'rojak': {
-            PL(new THREE.CylinderGeometry(0.3, 0.2, 0.14, 18), M.darkWood, 0.5, BT + 0.07, -2.4);
-            PL(new THREE.CylinderGeometry(0.018, 0.018, 0.4, 6), M.wood, 0.45, BT + 0.25, -2.4, 0.3);
-            PL(new THREE.BoxGeometry(0.3, 0.3, 0.3), M.darkWood, -0.4, BT + 0.15, -2.5);
-            break;
-          }
-          case 'trays':
-          case 'padang': {
-            stackBowls(-0.3, -2.4, 3);
-            PL(new THREE.CylinderGeometry(0.28, 0.28, 0.4, 14), stainless, 0.5, BT + 0.2, -2.45);
-            PL(new THREE.BoxGeometry(0.5, 0.25, 0.35), M.white, -0.6, BT + 0.125, -2.5); // rice warmer
-            addPuffs(local, 0.5, -2.45, 1.4, 1);
-            break;
-          }
-          case 'steamer': {
-            for (let k = 0; k < 4; k++) PL(new THREE.CylinderGeometry(0.26, 0.26, 0.1, 16), M.bamboo, 0.4, BT + 0.05 + k * 0.105, -2.45);
-            PL(new THREE.CylinderGeometry(0.26, 0.2, 0.06, 16), M.bamboo, 0.4, BT + 0.47, -2.45);
-            for (let k = 0; k < 8; k++) PL(new THREE.CylinderGeometry(0.045, 0.04, 0.03, 10), M.white, -0.95 + (k % 4) * 0.13, CT + 0.03, -0.52 + Math.floor(k / 4) * 0.13);
-            addPuffs(local, 0.4, -2.45, 1.55, 2);
-            break;
-          }
-          case 'satay': {
-            // long charcoal trough on the counter, skewers fanned across it, smoke billowing
-            PL(new THREE.BoxGeometry(1.7, 0.16, 0.34), blackIron, -0.2, CT + 0.08, -0.45);
-            PL(new THREE.BoxGeometry(1.6, 0.02, 0.26), M.ember, -0.2, CT + 0.15, -0.45);
-            for (let k = 0; k < 18; k++) {
-              const sx = -0.98 + k * 0.092;
-              PL(new THREE.BoxGeometry(0.006, 0.006, 0.42), M.bamboo, sx, CT + 0.19, -0.45);
-              PL(new THREE.BoxGeometry(0.035, 0.03, 0.16), M.brownMeat, sx, CT + 0.2, -0.47);
-            }
-            PL(new THREE.BoxGeometry(0.03, 0.25, 0.22), M.wood, 0.85, CT + 0.2, -0.45, 0, 0, 0.5); // hand fan
-            PL(new THREE.BoxGeometry(0.5, 0.08, 0.35), M.white, 0.9, CT + 0.04, -2.45);
-            PL(new THREE.CylinderGeometry(0.22, 0.22, 0.3, 14), stainless, 0.3, BT + 0.15, -2.45);
-            addPuffs(local, -0.2, -0.45, 1.25, 4, '#b9b4ad', 1.25);
-            break;
-          }
-          case 'prata':
-          case 'thosai': {
-            const tr = pk === 'thosai' ? 0.42 : 0.36;
-            PL(new THREE.CylinderGeometry(0.3, 0.32, 0.08, 16), stainless, 0.35, CT + 0.04, -0.45);
-            PL(new THREE.CylinderGeometry(tr, tr, 0.025, 28), blackIron, 0.35, CT + 0.095, -0.45);
-            if (pk === 'prata') {
-              for (let k = 0; k < 2; k++) PL(new THREE.CylinderGeometry(0.12, 0.12, 0.012, 16), M.prataMat, 0.22 + k * 0.25, CT + 0.114, -0.45 + (k - 0.5) * 0.1);
-              PL(new THREE.BoxGeometry(0.5, 0.04, 0.34), stainless, -0.7, CT + 0.02, -0.45);
-              for (let k = 0; k < 10; k++) PL(new THREE.SphereGeometry(0.045, 8, 6), M.dough, -0.88 + (k % 5) * 0.09, CT + 0.07, -0.52 + Math.floor(k / 5) * 0.12);
-            } else {
-              PL(new THREE.CylinderGeometry(0.035, 0.035, 0.5, 10), M.golden, 0.35, CT + 0.14, -0.45, 0, 0, Math.PI / 2);
-              [M.white, M.orangeSoup, M.red].forEach((mm, k) => {
-                PL(new THREE.CylinderGeometry(0.09, 0.08, 0.14, 12), stainless, -0.95 + k * 0.22, CT + 0.07, -0.45);
-                PL(new THREE.CylinderGeometry(0.08, 0.08, 0.01, 12), mm, -0.95 + k * 0.22, CT + 0.14, -0.45);
-              });
-            }
-            // curry pots and teh tarik mugs
-            for (const px of [-0.4, 0.3]) {
-              PL(new THREE.CylinderGeometry(0.22, 0.2, 0.32, 14), stainless, px, BT + 0.16, -2.45);
-              PL(new THREE.CylinderGeometry(0.2, 0.2, 0.01, 14), M.orangeSoup, px, BT + 0.31, -2.45);
-            }
-            PL(new THREE.CylinderGeometry(0.05, 0.045, 0.13, 10), stainless, 0.95, CT + 0.065, -0.3);
-            PL(new THREE.CylinderGeometry(0.05, 0.045, 0.13, 10), stainless, 1.05, CT + 0.065, -0.5);
-            addPuffs(local, 0, -2.45, 1.3, 2);
-            break;
-          }
-          case 'biryani': {
-            PL(new THREE.CylinderGeometry(0.4, 0.34, 0.45, 18), M.copper, 0.35, BT + 0.225, -2.45);
-            PL(new THREE.TorusGeometry(0.38, 0.05, 6, 18), M.cloth, 0.35, BT + 0.45, -2.45, Math.PI / 2);
-            PL(new THREE.CylinderGeometry(0.36, 0.36, 0.03, 18), M.copper, 0.35, BT + 0.47, -2.45);
-            const heap = new THREE.SphereGeometry(0.2, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-            heap.scale(1.4, 0.5, 0.8);
-            PL(heap, M.yellowRice, -0.65, CT + 0.02, -0.45);
-            for (let k = 0; k < 5; k++) PL(new THREE.SphereGeometry(0.05, 8, 6), M.brownMeat, -0.3 + k * 0.05, CT + 0.04, -0.4 - (k % 2) * 0.08);
-            addPuffs(local, 0.35, -2.45, 1.5, 1);
-            break;
-          }
-          case 'kopi':
-          case 'toast': {
-            for (const px of [-0.5, 0.0]) {
-              PL(new THREE.CylinderGeometry(0.2, 0.2, 0.55, 16), stainless, px, BT + 0.275, -2.5);
-              PL(new THREE.BoxGeometry(0.04, 0.04, 0.1), blackIron, px, BT + 0.1, -2.28);
-            }
-            if (pk === 'toast') {
-              PL(new THREE.BoxGeometry(0.5, 0.2, 0.3), blackIron, 0.6, BT + 0.1, -2.45);
-              PL(new THREE.BoxGeometry(0.44, 0.02, 0.26), M.ember, 0.6, BT + 0.21, -2.45);
-              for (let k = 0; k < 4; k++) PL(new THREE.BoxGeometry(0.1, 0.012, 0.1), M.golden, 0.45 + k * 0.1, BT + 0.23, -2.45);
-              for (let k = 0; k < 4; k++) PL(new THREE.CylinderGeometry(0.04, 0.04, 0.08, 10), M.caneGreen, -1.0 + k * 0.1, CT + 0.04, -0.6);
-            }
-            // aluminium kopi pots with long spouts
-            for (let k = 0; k < 3; k++) {
-              const kx = 0.25 + k * 0.22;
-              PL(new THREE.CylinderGeometry(0.06, 0.075, 0.26, 12), M.alu, kx, CT + 0.13, -0.5);
-              PL(new THREE.CylinderGeometry(0.008, 0.014, 0.22, 6), M.alu, kx + 0.07, CT + 0.17, -0.5, 0, 0, -0.9);
-              PL(new THREE.TorusGeometry(0.05, 0.008, 4, 10, Math.PI), blackIron, kx - 0.07, CT + 0.17, -0.5, 0, Math.PI / 2, Math.PI / 2);
-            }
-            // upturned cups on saucers, stacked
-            for (let k = 0; k < 9; k++) {
-              const cx = -1.0 + (k % 3) * 0.12;
-              const cz = -0.58 + Math.floor(k / 3) * 0.12;
-              PL(new THREE.CylinderGeometry(0.055, 0.055, 0.01, 12), M.white, cx, CT + 0.005, cz);
-              PL(new THREE.CylinderGeometry(0.035, 0.045, 0.06, 10), M.white, cx, CT + 0.04, cz);
-            }
-            for (let k = 0; k < 2; k++) PL(new THREE.CylinderGeometry(0.055, 0.055, 0.12, 12), M.white, -0.55 + k * 0.13, CT + 0.06, -0.4);
-            fridge(SLOT_W / 2 - 0.45, -1.4);
-            addPuffs(local, -0.25, -2.5, 1.55, 1);
-            break;
-          }
-          case 'sugarcane':
-          case 'coconut': {
-            if (pk === 'sugarcane') {
-              PL(new THREE.BoxGeometry(0.5, 0.42, 0.38), M.paintGreen, 0.35, CT + 0.21, -0.45);
-              for (let k = 0; k < 2; k++) PL(new THREE.CylinderGeometry(0.06, 0.06, 0.4, 12), M.alu, 0.35, CT + 0.34 + k * 0.13, -0.45, 0, 0, Math.PI / 2);
-              PL(new THREE.TorusGeometry(0.16, 0.025, 6, 16), M.alu, 0.62, CT + 0.3, -0.45, 0, Math.PI / 2);
-              for (let k = 0; k < 9; k++) PL(new THREE.CylinderGeometry(0.022, 0.022, 1.7, 6), k % 2 ? M.canePale : M.caneGreen, -1.18 + (k % 3) * 0.05, 0.85, -0.95 - Math.floor(k / 3) * 0.05, 0.08, 0, -0.12);
-              for (let k = 0; k < 2; k++) PL(new THREE.CylinderGeometry(0.045, 0.035, 0.3, 10), M.plastic, -0.4 + k * 0.12, CT + 0.15, -0.4);
-            } else {
-              for (let k = 0; k < 11; k++) {
-                const co = new THREE.SphereGeometry(0.1, 10, 8);
-                co.scale(1, 1.15, 1);
-                PL(co, M.coconut, -0.9 + (k % 5) * 0.2 + (k > 4 ? 0.1 : 0), CT + 0.1 + (k > 4 ? 0.14 : 0), -0.5 + (k % 2) * 0.08);
-              }
-              PL(new THREE.BoxGeometry(0.4, 0.06, 0.3), M.wood, 0.55, CT + 0.03, -0.45);
-              PL(new THREE.BoxGeometry(0.3, 0.01, 0.06), stainless, 0.55, CT + 0.07, -0.45);
-            }
-            fridge(SLOT_W / 2 - 0.45, -1.4);
-            break;
-          }
-          case 'fridge_drinks': {
-            fridge(-0.7, -2.55);
-            fridge(0.0, -2.55);
-            fridge(0.7, -2.55);
-            for (let k = 0; k < 8; k++) PL(new THREE.CylinderGeometry(0.033, 0.033, 0.12, 10), canCols[k % canCols.length], -0.5 + (k % 4) * 0.1, CT + 0.06, -0.62 + Math.floor(k / 4) * 0.1);
-            break;
-          }
-          case 'shaved_ice': {
-            PL(new THREE.BoxGeometry(0.34, 0.32, 0.32), stainless, 0.45, CT + 0.16, -0.45);
-            PL(new THREE.BoxGeometry(0.36, 0.14, 0.34), M.paintRed, 0.45, CT + 0.55, -0.45);
-            PL(new THREE.CylinderGeometry(0.015, 0.015, 0.1, 6), stainless, 0.45, CT + 0.43, -0.45);
-            PL(new THREE.BoxGeometry(0.2, 0.14, 0.2), M.ice, 0.45, CT + 0.4, -0.45);
-            PL(new THREE.TorusGeometry(0.12, 0.015, 6, 16), stainless, 0.65, CT + 0.45, -0.45, 0, Math.PI / 2);
-            PL(new THREE.CylinderGeometry(0.1, 0.07, 0.08, 14), M.white, 0.45, CT + 0.04, -0.3);
-            const heap = new THREE.SphereGeometry(0.09, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-            PL(heap, M.ice, 0.45, CT + 0.08, -0.3);
-            [M.syrupRed, M.syrupGreen, M.syrupBrown, M.syrupRed].forEach((mm, k) => PL(new THREE.CylinderGeometry(0.035, 0.035, 0.24, 8), mm, -0.1 + k * 0.08, CT + 0.12, -0.62));
-            [M.brownMeat, M.yellowNoodle, M.syrupGreen, M.dough, M.syrupRed, M.white].forEach((mm, k) => {
-              PL(new THREE.CylinderGeometry(0.08, 0.07, 0.1, 12), M.plastic, -0.95 + (k % 3) * 0.18, CT + 0.05, -0.52 + Math.floor(k / 3) * 0.17);
-              PL(new THREE.CylinderGeometry(0.07, 0.07, 0.01, 12), mm, -0.95 + (k % 3) * 0.18, CT + 0.09, -0.52 + Math.floor(k / 3) * 0.17);
-            });
-            PL(new THREE.BoxGeometry(0.6, 0.5, 0.45), fridgeMat, 0.3, BT + 0.25, -2.45); // ice chest
-            fridge(SLOT_W / 2 - 0.45, -1.4);
-            break;
-          }
-          case 'grill': {
-            PL(new THREE.BoxGeometry(0.95, 0.05, 0.5), M.blackPlate, 0.35, BT + 0.025, -2.45);
-            for (let k = 0; k < 3; k++) PL(new THREE.BoxGeometry(0.2, 0.025, 0.14), M.brownMeat, 0.1 + k * 0.24, BT + 0.06, -2.45 + (k % 2) * 0.1);
-            PL(new THREE.BoxGeometry(0.4, 0.3, 0.4), stainless, -0.55, BT + 0.15, -2.45);
-            PL(new THREE.BoxGeometry(0.32, 0.01, 0.32), M.oil, -0.55, BT + 0.305, -2.45);
-            PL(new THREE.BoxGeometry(0.2, 0.12, 0.15), stainless, -0.55, BT + 0.38, -2.35, -0.5);
-            [M.red, M.brownSoup, M.yellowSoup].forEach((mm, k) => PL(new THREE.CylinderGeometry(0.03, 0.035, 0.2, 8), mm, 0.6 + k * 0.08, CT + 0.1, -0.62));
-            addPuffs(local, 0.35, -2.45, 1.2, 2, '#d0ccc6');
-            break;
-          }
-        }
-        if (def.halal) {
-          // green halal certificate sticker on the glass / counter front
-          const st = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2), halalStickerMat);
-          st.applyMatrix4(base.clone().multiply(mat4(-0.95, 0.72, -0.145)));
-          mg.add(st);
-          const st2 = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.17), halalStickerMat);
-          st2.applyMatrix4(base.clone().multiply(mat4(-SLOT_W / 2 + 0.17, 2.0, -0.08)));
-          mg.add(st2);
-        }
-        if (pk !== 'fridge_drinks' && pk !== 'kopi' && pk !== 'toast' && pk !== 'sugarcane' && pk !== 'coconut' && pk !== 'shaved_ice' && (seed % 5) < 3) fridge(SLOT_W / 2 - 0.45, -1.4);
-        for (let k = 0; k < 3; k++) {
-          PL(new THREE.BoxGeometry(0.4, 0.28, 0.3), crateCols[Math.floor(rnd() * crateCols.length)], -SLOT_W / 2 + 0.4, 0.14 + k * 0.29, -1.9);
-        }
+        emitBayFarKit(PL, L, {
+          puffs: (x, z, y, n, c, sc) => addPuffs(local, x, z, y, n, c, sc),
+          fridgeFront: (m) => {
+            const fp = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.4), fridgeInteriorMat);
+            fp.applyMatrix4(base.clone().multiply(m));
+            lod.add(fp);
+          },
+          sticker: (m, size) => {
+            const st = new THREE.Mesh(new THREE.PlaneGeometry(size, size), halalStickerMat);
+            st.applyMatrix4(base.clone().multiply(m));
+            mg.add(st);
+          },
+          rnd,
+        });
+        emitBayFarExtras((geo, colour, m) => BL.add(stallFlat, tint(geo, colour), base.clone().multiply(m)), L);
 
         if (hero) {
           // cook behind the counter
@@ -1198,37 +868,35 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
       }
     }
   }
-  const menuVariants = [...menuCache.values()].filter((_, i) => i % 5 === 0);
-  // row-end cladding with framed food posters (faces the cross aisles and entrances)
+  const menuVariants = layout.filter((L, i) => !L.closed && i % 17 === 3).slice(0, 6).map((L) => menuMat(L.def, L.seed));
+  // row ends (they face the cross aisle and the hall's ends): the corner unit opens on its side as
+  // well, under a second lightbox with its own name (hawker/stallBay.ts emitBaySide)
   {
-    const endZ = MX_ROW_START + maxwellStallSlotCenters().length * SLOT_W + 0.05;
-    const ends: [number, number][] = [
-      [-(MX_OUTER_FRONT + MX_OUTER_BACK) / 2, MX_OUTER_BACK - MX_OUTER_FRONT],
-      [(MX_OUTER_FRONT + MX_OUTER_BACK) / 2, MX_OUTER_BACK - MX_OUTER_FRONT],
-      [0, MX_INNER_FRONT * 2],
-    ];
-    let pi = 0;
-    for (const [cx, w] of ends) {
-      const endMat = endTile(w);
+    const rows = new Map<number, MaxwellUnit[]>();
+    for (const U of layout) {
+      const k = U.row.frontX;
+      if (!rows.has(k)) rows.set(k, []);
+      rows.get(k)!.push(U);
+    }
+    const endZ = MX_ROW_START + maxwellStallSlotCenters().length * SLOT_W;
+    for (const [fx, list] of rows) {
+      const facing = list[0].row.facing;
+      const depth = Math.abs(fx) > 7.5 ? MX_OUTER_BACK - MX_OUTER_FRONT : MX_INNER_FRONT - 0.1;
+      const cxh = fx - facing * depth / 2; // the middle of the unit's depth, hall x
       for (const zs of [-1, 1]) {
-        for (const z of [zs * endZ, zs * (MX_ROW_START - 0.05)]) {
-          const facing = Math.sign(z) || 1;
-          // Street View: block ends read as stall fronts, not bare tile: stainless counter with
-          // a glass display, warm beige tile above carrying the menu photo panels
-          B.add(endMat, new THREE.BoxGeometry(w + 0.1, 2.3, 0.12), mat4(cx, F + 2.25, z));
-          B.add(pilasterMat, new THREE.BoxGeometry(w + 0.1, 1.1, 0.5), mat4(cx, F + 0.55, z + facing * 0.2));
-          B.add(glassMat, new THREE.BoxGeometry(w - 0.6, 0.42, 0.4), mat4(cx, F + 1.32, z + facing * 0.22));
-          B.add(pilasterMat, new THREE.BoxGeometry(w - 0.5, 0.03, 0.44), mat4(cx, F + 1.54, z + facing * 0.22));
-          const nPosters = w > 4 ? 3 : 1;
-          for (let k = 0; k < nPosters; k++) {
-            const px = cx + (nPosters === 3 ? (k - 1) * Math.min(2.4, (w - 0.2) / 3) : 0);
-            const pw = nPosters === 3 ? Math.min(2.3, (w - 0.2) / 3 - 0.1) : 2.3;
-            B.add(blackIron, new THREE.BoxGeometry(pw, pw * 0.43, 0.05), mat4(px, F + 2.35, z + facing * 0.08));
-            const poster = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.1, pw * 0.43 - 0.1), menuVariants[pi++ % menuVariants.length]);
-            poster.position.set(px, F + 2.35, z + facing * 0.115);
-            poster.rotation.y = facing > 0 ? 0 : Math.PI;
-            mg.add(poster);
-          }
+        const side = list.filter((U) => Math.sign(U.lz) === zs);
+        if (!side.length) continue;
+        const byZ = side.slice().sort((a, b) => Math.abs(a.lz) - Math.abs(b.lz));
+        for (const [U, zFace, out] of [[byZ[byZ.length - 1], zs * endZ, zs], [byZ[0], zs * MX_ROW_START, -zs]] as [MaxwellUnit, number, number][]) {
+          // local x along hall x (flipped when the face looks along -z), local z = out of the block
+          const ry = out > 0 ? 0 : Math.PI;
+          const m = mat4(cxh, F, zFace, 0, ry, 0);
+          // which end of the face is the stall front: hall +x maps to local +x when ry = 0
+          const away = Math.sign(facing) * (out > 0 ? 1 : -1);
+          const evening = shutsInEvening(U);
+          emitBaySide((mat, geo, l) => B.add(mat, geo, m.clone().multiply(l)), bayKit, U, depth, away, { evening });
+          // in front of the side counter, down only at night (setMaxwellNight)
+          if (evening && !U.closed) emitBaySide((mat, geo, l) => NS.add(mat, geo, m.clone().multiply(l)), bayKit, U, depth, away, { shutterOnly: true });
         }
       }
     }
@@ -1255,18 +923,13 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     return geo;
   };
   // one plain material carries every colour per vertex: a zone of tables is two draw calls
-  const farFlat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 });
+  const farFlat = stallFlat;
   const farAdd: FarAdd = (mat, geo, m) => (mat === 'food' ? BL.add(atlasMat, geo, m) : BL.add(farFlat, farTint(mat, geo), m));
 
   let dinerCount = 0;
   // main aisles (two columns each) plus one row along each perimeter corridor under the eave,
   // where Street View shows green tables and diners right behind the orange columns
-  const tableRuns: [number, number[], number, number][] = [
-    [-AISLE_CENTER, [-1.6, 1.6], 13, 2.6],
-    [AISLE_CENTER, [-1.6, 1.6], 13, 2.6],
-    [-17.45, [0], 10, 7.4],
-    [17.45, [0], 10, 7.4],
-  ];
+  const tableRuns = TABLE_RUNS;
   for (const [ac, cols, kN, k0] of tableRuns) {
     for (const col of cols) {
       for (let k = 0; k < kN; k++) {
@@ -1329,6 +992,184 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
       mg.add(s);
     }
   }
+
+  // ---------------- Under the roof ----------------
+  // lanterns, pendants, fans, corridor battens, conduit, hanging signs (hawker/hallRoof.ts)
+  const pendantGlow = new THREE.MeshStandardMaterial({ color: '#fff6dc', emissive: '#ffe9b8', emissiveIntensity: 0.9, roughness: 0.5 });
+  pendantGlow.name = 'mxPendant';
+  {
+    const RP = maxwellRoofPlan(stallConfigs);
+    const flatAt = (geo: THREE.BufferGeometry, colour: string, m: THREE.Matrix4, zoned = false) => (zoned ? BL : B).add(stallFlat, tint(geo.index ? geo.toNonIndexed() : geo, colour), m);
+    // lanterns, far level: red ball, gold collars and cord, yellow tassel, in the zone's one mesh
+    const farLantern = (h: { x: number; y: number; z: number; drop: number; ry?: number }, scale: number) => {
+      const g = lanternGeo(scale, false, h.drop);
+      const m = mat4(h.x, h.y, h.z, 0, h.ry ?? 0, 0);
+      flatAt(g.paper, '#c2161a', m, true);
+      flatAt(g.trim, '#b8922e', m.clone(), true);
+      flatAt(g.tassel, '#dcae1a', m.clone(), true);
+    };
+    for (const h of RP.lanterns) farLantern(h, 1);
+    for (const h of RP.stallLanterns) farLantern(h, 0.5);
+    for (const h of RP.pendants) {
+      if (h.kind === 1) {
+        // the newer flat LED discs
+        B.add(fanWhite, ledDiscGeo(h.drop), mat4(h.x, h.y, h.z));
+        B.add(pendantGlow, new THREE.CircleGeometry(0.165, 14).rotateX(Math.PI / 2).translate(0, -0.032, 0), mat4(h.x, h.y, h.z));
+        continue;
+      }
+      const g = pendantGeo(h.drop);
+      B.add(lampBodyMat, g.shade, mat4(h.x, h.y, h.z));
+      B.add(pendantGlow, g.glow, mat4(h.x, h.y, h.z));
+    }
+    // two generations of fan, each at its own drop (one mesh each: the engine turns them)
+    const fanCream = new THREE.MeshStandardMaterial({ color: '#e6dfcc', roughness: 0.55 });
+    const fanGeos = new Map<string, THREE.BufferGeometry>();
+    for (const h of RP.fans) {
+      const key = `${h.kind ?? 0}:${h.drop.toFixed(2)}`;
+      let fan = fanGeos.get(key);
+      if (!fan) fanGeos.set(key, (fan = h.kind === 1 ? oldFanGeo(h.drop) : fanGeo(h.drop)));
+      const hub = new THREE.Mesh(fan, h.kind === 1 ? fanCream : fanWhite);
+      hub.position.set(h.x, h.y, h.z);
+      hub.rotation.y = h.ry ?? 0;
+      hub.name = 'mxFan';
+      mg.add(hub);
+      out.ceilingFans.push(hub);
+    }
+    for (const h of RP.battens) {
+      flatAt(new THREE.BoxGeometry(0.12, 0.05, 1.26), '#e6e6e0', mat4(h.x, h.y, h.z));
+      for (const dx of [-0.035, 0.035]) B.add(bayKit.tube, new THREE.BoxGeometry(0.026, 0.026, 1.2), mat4(h.x + dx, h.y - 0.04, h.z));
+      for (const dz of [-0.5, 0.5]) flatAt(new THREE.BoxGeometry(0.008, h.drop, 0.008), '#7d7f7c', mat4(h.x, h.y + h.drop / 2, h.z + dz));
+    }
+    for (const [i, c] of RP.conduit.entries()) flatAt(new THREE.BoxGeometry(0.028, 0.028, c.z1 - c.z0), i % 2 ? '#c46a3c' : '#9a9c98', mat4(c.x, c.y, (c.z0 + c.z1) / 2));
+    // wall fans on their brackets: body and guard in grey or cream, the spinning blades as a soft disc
+    {
+      const wf = wallFanGeo(0.6);
+      const blur = new THREE.MeshStandardMaterial({ color: '#d8d8d4', transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, roughness: 0.6 });
+      for (const h of RP.wallFans) {
+        const m = mat4(h.x, h.y, h.z, 0.35, h.ry ?? 0, 0);
+        const col = h.kind ? '#e7e2d4' : '#8e9396';
+        flatAt(wf.body, col, m);
+        flatAt(wf.guard, col, m.clone());
+        B.add(blur, wf.blur, m.clone());
+      }
+    }
+    // the supply duct (galvanised, on rod hangers) and its square diffusers
+    for (const d of RP.ducts) {
+      const L = d.z1 - d.z0;
+      flatAt(new THREE.BoxGeometry(0.6, 0.36, L), '#a7aaa6', mat4(d.x, d.y, (d.z0 + d.z1) / 2));
+      for (let z = d.z0; z <= d.z1 + 0.01; z += 2.4) flatAt(new THREE.BoxGeometry(0.64, 0.4, 0.03), '#8f928e', mat4(d.x, d.y, z));
+      for (let z = d.z0 + 0.6; z < d.z1; z += 6.1) for (const dx of [-0.32, 0.32]) flatAt(new THREE.BoxGeometry(0.01, 0.42, 0.01), '#6f716e', mat4(d.x + dx, d.y + 0.21, z));
+    }
+    for (const h of RP.diffusers) {
+      flatAt(new THREE.BoxGeometry(0.4, 0.2, 0.4), '#b3b5b1', mat4(h.x, h.y + 0.1, h.z));
+      flatAt(new THREE.BoxGeometry(0.5, 0.03, 0.5), '#ecebe6', mat4(h.x, h.y - 0.01, h.z));
+      flatAt(new THREE.PlaneGeometry(0.36, 0.36).rotateX(Math.PI / 2), '#3c3e3d', mat4(h.x, h.y - 0.026, h.z));
+    }
+    // speakers (a horn or a small box, tilted down) and cameras (domes, bullets on short arms)
+    for (const h of RP.speakers) {
+      const m = mat4(h.x, h.y, h.z, 0, h.ry ?? 0, 0);
+      flatAt(new THREE.BoxGeometry(0.04, h.drop, 0.04).translate(0, h.drop / 2 - 0.05, 0), '#3a3b3d', m);
+      if (h.kind === 0) flatAt(new THREE.CylinderGeometry(0.05, 0.17, 0.3, 8, 1, true).rotateX(Math.PI / 2 + 0.5).translate(0, -0.12, 0.05), '#e4e2dc', m.clone());
+      else flatAt(new THREE.BoxGeometry(0.2, 0.3, 0.16).rotateX(0.35).translate(0, -0.16, 0.03), '#1d1e20', m.clone());
+    }
+    for (const h of RP.cameras) {
+      const m = mat4(h.x, h.y, h.z, 0, h.ry ?? 0, 0);
+      if (h.kind === 0) {
+        flatAt(new THREE.CylinderGeometry(0.075, 0.075, 0.03, 12).translate(0, -0.015, 0), '#ecebe6', m);
+        flatAt(new THREE.SphereGeometry(0.06, 10, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).translate(0, -0.03, 0), '#2a2c30', m.clone());
+      } else {
+        flatAt(new THREE.BoxGeometry(0.03, 0.1, 0.03).translate(0, -0.05, 0), '#ecebe6', m);
+        flatAt(new THREE.BoxGeometry(0.08, 0.08, 0.24).rotateX(0.35).translate(0, -0.12, 0.06), '#ecebe6', m.clone());
+        flatAt(new THREE.BoxGeometry(0.06, 0.06, 0.01).rotateX(0.35).translate(0, -0.16, 0.18), '#1a1b1e', m.clone());
+      }
+    }
+    // cable trays: a perforated galvanised channel with a bundle of black and grey cables in it, and
+    // each stall's own cables looping down to its lightbox
+    for (const t of RP.trays) {
+      const L = t.z1 - t.z0, mz = (t.z0 + t.z1) / 2;
+      flatAt(new THREE.BoxGeometry(0.3, 0.008, L), '#9fa29f', mat4(t.x, t.y - 0.05, mz));
+      for (const dx of [-0.15, 0.15]) flatAt(new THREE.BoxGeometry(0.008, 0.06, L), '#a9aca8', mat4(t.x + dx, t.y - 0.02, mz));
+      for (const [dx, c] of [[-0.05, '#151515'], [0.05, '#6c6e6a']] as [number, string][]) flatAt(new THREE.BoxGeometry(0.06, 0.03, L), c, mat4(t.x + dx, t.y - 0.03, mz));
+      for (let z = t.z0 + 0.8; z < t.z1; z += 9.15) flatAt(new THREE.BoxGeometry(0.34, 0.012, 0.03), '#6f716e', mat4(t.x, t.y - 0.055, z));
+    }
+    for (const h of RP.drops) {
+      // one cable (a thin card turned to the aisle, 2 triangles), black or grey
+      flatAt(new THREE.PlaneGeometry(0.014, h.drop).rotateY(Math.PI / 2), h.kind ? '#5a5c5a' : '#141414', mat4(h.x, h.y + h.drop / 2, h.z));
+    }
+    for (const h of RP.boxes) flatAt(new THREE.BoxGeometry(0.1, 0.07, 0.1), '#a3a5a1', mat4(h.x, h.y, h.z));
+    const signMat = new THREE.MeshStandardMaterial({ map: hallSignTex(), alphaTest: 0.5, roughness: 0.55 });
+    signMat.name = 'mxHallSigns';
+    for (const h of RP.signs) {
+      const k = h.kind ?? 0;
+      const [w, hh] = SIGN_SIZE[k];
+      B.add(signMat, signGeo(k), mat4(h.x, h.y, h.z, 0, h.ry ?? 0, 0));
+      const along = (h.ry ?? 0) !== 0;
+      for (const d of [-w * 0.38, w * 0.38]) flatAt(new THREE.BoxGeometry(0.012, h.drop, 0.012), '#8b8d8a', mat4(h.x + (along ? 0 : d), h.y + h.drop / 2, h.z + (along ? d : 0)));
+      if (k >= 4) for (const yy of [0, -hh]) flatAt(new THREE.BoxGeometry(along ? 0.02 : w + 0.04, 0.02, along ? w + 0.04 : 0.02), '#6f706c', mat4(h.x, h.y + yy, h.z));
+    }
+  }
+
+  // ---------------- Fixtures ----------------
+  // tray-return stations, trolleys, bins, basins, chairs, extinguishers, hose reels: far shapes
+  // (hawker/hallFixtures.ts; the close-up dressing draws the detailed ones), and the queue lines
+  // taped on the floor at the named stalls
+  {
+    const FP = maxwellFixturePlan();
+    emitFixturesFar((geo, colour, m) => BL.add(stallFlat, tint(geo.index ? geo.toNonIndexed() : geo, colour), m), FP, F);
+    const tape = new THREE.MeshStandardMaterial({ color: '#d9b51c', roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 });
+    tape.name = 'mxQueueTape';
+    for (const q of FP.queues) {
+      const strip = (w: number, d: number, x: number, z: number) => B.add(tape, new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), mat4(x, F + 0.0075, z));
+      // two worn tape lines 60 cm apart running along the stall fronts, a tick every metre
+      for (const dx of [-0.3, 0.3]) for (let t = 0; t < q.len; t += 0.8) strip(0.045, 0.62, q.x + dx, q.z + q.dir * (t + 0.31));
+      for (let t = 0; t <= q.len; t += 1.2) strip(0.3, 0.045, q.x - 0.15, q.z + q.dir * t);
+    }
+  }
+
+  // ---------------- Floor marks ----------------
+  {
+    const fry = new Set(['wok', 'oyster', 'grill', 'satay', 'prata', 'thosai']);
+    const wetK = new Set(['kopi', 'toast', 'sugarcane', 'coconut', 'fridge_drinks', 'shaved_ice', 'soup_pot', 'noodle']);
+    const marks = hallFloorMarks(
+      floorPlan,
+      layout.map((L) => ({ x: L.row.frontX, z: L.lz, facing: L.row.facing, fry: fry.has(L.def.props), wet: wetK.has(L.def.props), open: !L.closed })),
+      out.maxwellTables.map((t) => ({ x: t.lx, z: t.lz })),
+      maxwellFixturePlan().queues
+    );
+    const decals = bakeHallDecals();
+    for (const wet of [false, true]) {
+      const m = new THREE.Mesh(floorMarkGeometry(marks, wet), wet ? floorWetMaterial(decals) : floorMarkMaterial(decals));
+      m.position.y = F + 0.007;
+      m.renderOrder = wet ? 2 : 1;
+      m.name = wet ? 'mxFloorWet' : 'mxFloorMarks';
+      m.userData.noShadow = true;
+      mg.add(m);
+    }
+  }
+
+  {
+    const night = new THREE.Group();
+    night.name = 'mxNightShutters';
+    night.visible = false;
+    mg.add(night);
+    NS.flush(night, false);
+    nightHook = (on) => {
+      night.visible = on;
+      for (const m of bayKit.signEve) m.emissiveIntensity = on ? 0 : 0.62;
+      // translucent roof sheets pass daylight; none at night
+      skylightMat.emissiveIntensity = on ? 0 : 0.3;
+    };
+  }
+  out.stallTubes = stallTubes;
+  out.emissive = [
+    ...bayKit.emissive,
+    { name: 'mxFridgeFront', material: fridgeInteriorMat, day: 0.45, night: 0.8 },
+    { name: 'mxPendant', material: pendantGlow, day: 0.9, night: 2.0 },
+    { name: 'mxSkylight', material: skylightMat, day: 0.3, night: 0 },
+    ...[...menuCache.values()].map((m) => ({ name: 'mxEndPoster', material: m, day: 0.5, night: 0.9 })),
+  ];
+  mg.userData.mxEmissive = out.emissive;
+  mg.userData.mxStallTubes = stallTubes;
 
   B.flush(mg);
   BL.flush(lod, false);
@@ -1420,32 +1261,6 @@ function buildMaxwellExterior(
         g.rotateZ(s * 0.3);
         B.add(awnMat, g, mat4(s * 20.62, top + 0.05, (z0 + z1) / 2));
       }
-    }
-  }
-
-  // ---- terracotta walkway tiles in the perimeter corridors ----
-  {
-    const terra = canvasTex(256, 256, (g) => {
-      g.fillStyle = '#7a3a28';
-      g.fillRect(0, 0, 256, 256);
-      const rr = rand(91);
-      for (let y = 0; y < 4; y++)
-        for (let x = 0; x < 4; x++) {
-          const v = rr() * 18 - 9;
-          g.fillStyle = `rgb(${172 + v},${82 + v * 0.6},${58 + v * 0.4})`;
-          g.fillRect(x * 64 + 2, y * 64 + 2, 60, 60);
-        }
-    });
-    terra.repeat.set(1, 1);
-    const tm = new THREE.MeshStandardMaterial({ map: terra, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
-    for (const s of [-1, 1]) {
-      const w = 3.7;
-      const L = halfLen * 2;
-      const g = new THREE.PlaneGeometry(w, L);
-      const uv = g.attributes.uv as THREE.BufferAttribute;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (w / 1.2), uv.getY(i) * (L / 1.2));
-      g.rotateX(-Math.PI / 2);
-      B.add(tm, g, mat4(s * 17.75, F + 0.012, 0));
     }
   }
 

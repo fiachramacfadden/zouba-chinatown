@@ -976,27 +976,38 @@ export function bakeFurnAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canva
       });
     }
     // dried cup rings: kopi brown, some just a ghost in the sheen
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 24; i++) {
       const a0 = r() * 6.28, d = (0.15 + r() * 0.75) * R, x = cx + Math.cos(a0) * d, y = cy + Math.sin(a0) * d;
-      const rad = (w / 1000) * (30 + r() * 12), ghost = r() < 0.5;
+      const rad = (w / 1000) * (30 + r() * 12), ghost = r() < 0.4;
       const from = r() * 6.28, sweep = 2.5 + r() * 3.8;
-      ink([[c, ghost ? 'rgba(255,248,236,0.12)' : `rgba(70,40,16,${0.2 + r() * 0.22})`], [ro, grey(ghost ? 190 : 40, 0.8)]], (g) => {
+      ink([[c, ghost ? 'rgba(255,248,236,0.12)' : `rgba(70,40,16,${0.14 + r() * 0.16})`], [ro, grey(ghost ? 190 : 40, 0.8)]], (g) => {
         g.lineWidth = 1.5 + r() * 1.6;
         g.beginPath();
         g.arc(x, y, rad, from, from + sweep);
         g.stroke();
       });
     }
-    // old stains and sticky patches
-    for (let i = 0; i < 22; i++) {
+    // old stains and sticky patches (stronger since the owner's review beside the 2024 photographs:
+    // the real tops are visibly stained, chilli and soy and kopi, under the gloss)
+    for (let i = 0; i < 40; i++) {
       const a0 = r() * 6.28, d = Math.sqrt(r()) * R * 0.92, x = cx + Math.cos(a0) * d, y = cy + Math.sin(a0) * d;
-      const rad = 3 + r() * r() * 22;
-      const col = ['rgba(120,70,30,0.10)', 'rgba(150,40,20,0.09)', 'rgba(40,30,20,0.08)'][Math.floor(r() * 3)];
+      const rad = 3 + r() * r() * 26;
+      const col = ['rgba(120,70,30,0.15)', 'rgba(160,45,18,0.12)', 'rgba(40,30,20,0.12)', 'rgba(95,60,25,0.17)'][Math.floor(r() * 4)];
       for (const g of [c, ro]) blob(g, x, y, rad, lcg(i * 13 + 5), 7, 0.4);
       c.fillStyle = col;
       c.fill();
       ro.fillStyle = grey(r() < 0.5 ? 40 : 190, 0.5);
       ro.fill();
+    }
+    // dried wipe marks: arcs where a damp cloth swept the top, a faint grey film with a sharper edge
+    for (let i = 0; i < 7; i++) {
+      const x = cx + (r() - 0.5) * R, y = cy + (r() - 0.5) * R, rad = R * (0.35 + r() * 0.4), from = r() * 6.28;
+      ink([[c, `rgba(80,70,60,${0.025 + r() * 0.03})`], [ro, grey(150, 0.3)]], (g) => {
+        g.lineWidth = 10 + r() * 16;
+        g.beginPath();
+        g.arc(x, y, rad, from, from + 0.8 + r() * 1.2);
+        g.stroke();
+      });
     }
     // chips in the laminate near the rim, showing the pale core
     for (let i = 0; i < 9; i++) {

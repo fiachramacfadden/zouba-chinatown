@@ -345,6 +345,13 @@ export class RenderPipeline {
   quality: GfxQuality = 'medium';
   tone: ToneCurve = 'neutral';
   private baseExposure = DAY_EXPOSURE;
+  /** Eye adaptation: exposure multiplier while the camera is under a roof by day (1 in the open and at night). */
+  private adapt = 1;
+  setAdapt(a: number) {
+    if (Math.abs(a - this.adapt) < 0.002) return;
+    this.adapt = a;
+    this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[this.tone] * this.adapt;
+  }
   /** Set when the adaptive-resolution system is under pressure: AO is dropped until it recovers. */
   private aoSuspended = false;
   private night = false;
@@ -408,7 +415,7 @@ export class RenderPipeline {
     delete fm.defines.AGX_TONE_MAPPING;
     fm.defines[t === 'neutral' ? 'NEUTRAL_TONE_MAPPING' : t === 'agx' ? 'AGX_TONE_MAPPING' : 'ACES_FILMIC_TONE_MAPPING'] = '';
     fm.needsUpdate = true;
-    this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[t];
+    this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[t] * this.adapt;
   }
 
   setQuality(q: GfxQuality) {
@@ -493,7 +500,7 @@ export class RenderPipeline {
     f.uSat.value = u.uSat.value;
     f.uContrast.value = u.uContrast.value;
     this.baseExposure = night ? 1.0 : DAY_EXPOSURE;
-    this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[this.tone];
+    this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[this.tone] * this.adapt;
     this.aoPass.configuration.intensity = night ? 2.4 : 3.2;
     if (this.skyMesh) this.skyMesh.visible = !night;
     this.applyPassToggles();
