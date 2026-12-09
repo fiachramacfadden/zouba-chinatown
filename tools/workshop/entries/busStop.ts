@@ -6,16 +6,31 @@ import type { BuildOpts } from '../registry';
 // kerb line are workshop scenery.
 export default async function build(o: BuildOpts): Promise<THREE.Object3D> {
   const K = await import('../../../src/game/objects/busStopKit');
+  const F = await import('../../../src/game/ltaSignFaces');
+  const { triCount } = await import('../../../src/game/objects/kit');
+  // the faces are lettered in the bundled sign typeface: wait for it, as the game does
+  const fontOk = await F.loadSignFonts();
   const g = new THREE.Group();
-  const lod = Math.min(2, Math.max(0, o.lod));
-  const info = { code: '05013', name: 'Chinatown Stn Exit C', services: ['2', '12', '33', '54', '143', '190'] };
-  g.add(K.buildBusShelter().lods[lod].toGroup());
+  const lod = Math.min(2, Math.max(0, o.lod)) as 0 | 1 | 2;
+  const info = { code: '05013', name: 'Chinatown Stn Exit C', services: ['2', '12', '33', '54', '143', '190'], road: 'New Bridge Rd' };
+  const shelter = K.buildBusShelter();
+  shelter.setNight(o.night);
+  g.add(shelter.lods[lod].toGroup());
   const sign = K.buildBusPoleSign(info.services.length).lods[lod].toGroup();
   sign.position.set(K.BUSSTOP.pole.x, 0, K.BUSSTOP.pole.z);
   g.add(sign);
   const faces = K.buildBusStopFaces(info);
   faces.setNight(o.night);
   g.add(faces.group);
+  const lights = K.buildBusStopLights();
+  lights.setNight(o.night);
+  g.add(lights.group);
+  const t = (part: Parameters<typeof K.busStopGeometry>[0]) => [0, 1, 2].map((q) => triCount(K.busStopGeometry(part, q as 0 | 1 | 2))).join(' / ');
+  g.userData.stats = {
+    fontLoaded: fontOk && F.nameFontReady(),
+    pieces: { shelter: t('shelter'), roof: t('roof'), lamps: t('lamps'), glass: t('glass'), sign: t('sign'), signGlass: String(triCount(K.busStopGeometry('signGlass', 0))) },
+    routes: info.services.map((s) => { const r = K.busRoute(s, info.code); return `${s} to ${r.to}`; }).join('; '),
+  };
   // scenery: paving slabs 600 x 600 under the shelter, a kerb edge and a strip of road
   const c = document.createElement('canvas');
   c.width = c.height = 512;
