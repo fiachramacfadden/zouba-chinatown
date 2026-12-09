@@ -20,12 +20,7 @@ export interface WeatherOpts {
   maxDist?: number;
 }
 
-function occluder(bufs: Buf[]): MeshBVH {
-  let n = 0;
-  for (const b of bufs) n += b.pos.length;
-  const pos = new Float32Array(n);
-  let o = 0;
-  for (const b of bufs) { pos.set(b.pos, o); o += b.pos.length; }
+function occluder(pos: Float32Array): MeshBVH {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   return new MeshBVH(g, { maxLeafTris: 8 });
@@ -42,9 +37,15 @@ function hemi(n: number): [number, number, number][] {
   return out;
 }
 
-export function weatherBufs(targets: Buf[], occluders: Buf[], o: WeatherOpts, aoOnly: Buf[] = []): { ms: number; unique: number } {
+/** one surface to weather, as plain arrays (so the pass can run in a worker) */
+export interface WeatherTarget { name: string; pos: Float32Array; nor: Float32Array; aoOnly: boolean }
+/** per target: occlusion per vertex, and (unless aoOnly) what to add to aw, four per vertex */
+export interface WeatherResult { ao: Float32Array[]; aw: Float32Array[]; ms: number; unique: number }
+
+/** The ray-cast pass itself, on plain arrays: no Buf, no scene, safe to run off the main thread. */
+export function weatherCore(targets: WeatherTarget[], occPos: Float32Array, o: WeatherOpts): WeatherResult {
   const t0 = performance.now();
-  const bvh = occluder(occluders);
+  const bvh = occluder(occPos);
   const dirs = hemi(o.rays);
   const maxD = o.maxDist ?? 1.8;
   const ray = new THREE.Ray();
@@ -55,12 +56,14 @@ export function weatherBufs(targets: Buf[], occluders: Buf[], o: WeatherOpts, ao
     const h = bvh.raycastFirst(ray, THREE.DoubleSide, 0.004, far);
     return h ? h.distance : Infinity;
   };
-  for (const b of [...targets, ...aoOnly]) {
-    const only = aoOnly.includes(b);
+  const outAo: Float32Array[] = [], outAw: Float32Array[] = [];
+  for (const b of targets) {
+    const only = b.aoOnly;
     // painted joinery and metal are wiped by rain and hands: they hold far less dirt than plaster
     const dirtK = b.name === 'plaster' ? 1 : b.name === 'clay' ? 0.8 : 0.3;
     const nv = b.pos.length / 3;
-    b.ao.length = 0;
+    const aoA = new Float32Array(nv), awA = new Float32Array(only ? 0 : nv * 4);
+    outAo.push(aoA); outAw.push(awA);
     for (let i = 0; i < nv; i++) {
       const px = b.pos[i * 3], py = b.pos[i * 3 + 1], pz = b.pos[i * 3 + 2];
       const nx = b.nor[i * 3], ny = b.nor[i * 3 + 1], nz = b.nor[i * 3 + 2];
@@ -111,13 +114,94 @@ export function weatherBufs(targets: Buf[], occluders: Buf[], o: WeatherOpts, ao
       }
       // the builder's own bias (b.aw as written) is added on top
       // thin joinery shades itself heavily at ray scale; keep some sky on it so blades do not go black
-      b.ao.push(b.name === 'timber' ? 0.4 + 0.6 * w[4] : w[4]);
+      aoA[i] = b.name === 'timber' ? 0.4 + 0.6 * w[4] : w[4];
       if (only) continue;
-      b.aw[i * 4] = Math.min(1, Math.max(0, b.aw[i * 4] + w[0]));
-      b.aw[i * 4 + 1] = Math.min(1, Math.max(0, b.aw[i * 4 + 1] + w[1] * dirtK));
-      b.aw[i * 4 + 2] = Math.min(1, Math.max(0, b.aw[i * 4 + 2] + w[2]));
-      b.aw[i * 4 + 3] = Math.min(1, Math.max(0, b.aw[i * 4 + 3] + w[3]));
+      awA[i * 4] = w[0];
+      awA[i * 4 + 1] = w[1] * dirtK;
+      awA[i * 4 + 2] = w[2];
+      awA[i * 4 + 3] = w[3];
     }
   }
-  return { ms: Math.round(performance.now() - t0), unique };
+  return { ao: outAo, aw: outAw, ms: Math.round(performance.now() - t0), unique };
+}
+
+function pack(targets: Buf[], occluders: Buf[], aoOnly: Buf[]) {
+  let n = 0;
+  for (const b of occluders) n += b.pos.length;
+  const occ = new Float32Array(n);
+  let k = 0;
+  for (const b of occluders) { occ.set(b.pos, k); k += b.pos.length; }
+  const all = [...targets, ...aoOnly];
+  const t: WeatherTarget[] = all.map((b) => ({ name: b.name, pos: new Float32Array(b.pos), nor: new Float32Array(b.nor), aoOnly: aoOnly.includes(b) && !targets.includes(b) }));
+  return { all, t, occ };
+}
+
+// the builder's own bias (b.aw as written) stays, the pass adds on top
+function apply(all: Buf[], r: WeatherResult) {
+  all.forEach((b, j) => {
+    b.ao = Array.from(r.ao[j]);
+    const add = r.aw[j];
+    for (let i = 0; i < add.length; i++) b.aw[i] = Math.min(1, Math.max(0, b.aw[i] + add[i]));
+  });
+}
+
+/** weathers the bufs in place, here and now (tools and tests; the game uses weatherBufsAsync) */
+export function weatherBufs(targets: Buf[], occluders: Buf[], o: WeatherOpts, aoOnly: Buf[] = []): { ms: number; unique: number } {
+  const { all, t, occ } = pack(targets, occluders, aoOnly);
+  const r = weatherCore(t, occ, o);
+  apply(all, r);
+  return { ms: r.ms, unique: r.unique };
+}
+
+// One worker for the game: the pass casts tens of thousands of rays per unit and level, seconds of work
+// that must never sit on the main thread while the street is being played.
+let worker: Worker | null = null;
+let workerBroken = false;
+let nextId = 1;
+const waiting = new Map<number, { res: (r: WeatherResult) => void; rej: (e: unknown) => void }>();
+function getWorker(): Worker | null {
+  if (workerBroken || typeof Worker === 'undefined') return null;
+  if (worker) return worker;
+  try {
+    worker = new Worker(new URL('./weatherWorker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = (e: MessageEvent<{ id: number; r?: WeatherResult; err?: string }>) => {
+      const w = waiting.get(e.data.id);
+      if (!w) return;
+      waiting.delete(e.data.id);
+      if (e.data.r) w.res(e.data.r);
+      else w.rej(new Error(e.data.err ?? 'weather worker failed'));
+    };
+    worker.onerror = (e) => {
+      // a worker that cannot start fails every job: from now on the pass runs here
+      workerBroken = true;
+      worker = null;
+      for (const w of waiting.values()) w.rej(e);
+      waiting.clear();
+    };
+  } catch {
+    workerBroken = true;
+    worker = null;
+  }
+  return worker;
+}
+
+/** the same pass in the worker; falls back to running here if workers are not available */
+export async function weatherBufsAsync(targets: Buf[], occluders: Buf[], o: WeatherOpts, aoOnly: Buf[] = []): Promise<{ ms: number; unique: number }> {
+  const { all, t, occ } = pack(targets, occluders, aoOnly);
+  const w = getWorker();
+  let r: WeatherResult | null = null;
+  if (w) {
+    const id = nextId++;
+    r = await new Promise<WeatherResult>((res, rej) => {
+      waiting.set(id, { res, rej });
+      w.postMessage({ id, t, occ, o }, [occ.buffer, ...t.flatMap((x) => [x.pos.buffer, x.nor.buffer])]);
+    }).catch(() => null);
+    if (!r) {
+      // the arrays went to the worker: pack again for the fallback
+      const again = pack(targets, occluders, aoOnly);
+      r = weatherCore(again.t, again.occ, o);
+    }
+  } else r = weatherCore(t, occ, o);
+  apply(all, r);
+  return { ms: r.ms, unique: r.unique };
 }

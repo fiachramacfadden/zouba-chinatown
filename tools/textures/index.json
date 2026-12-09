@@ -4069,6 +4069,128 @@
   "psnr": 43.3,
   "levels": 9
  },
+ "textures/hero/asphalt_a.1024.ffaf849dc7.ktx2": {
+  "alpha": true,
+  "psnr": 33.9,
+  "levels": 11
+ },
+ "textures/hero/asphalt_a.512.5b242574b0.ktx2": {
+  "alpha": true,
+  "psnr": 29.2,
+  "levels": 10
+ },
+ "textures/hero/asphalt_n.1024.dcd54a4dd8.ktx2": {
+  "alpha": true,
+  "psnr": 26.5,
+  "levels": 11
+ },
+ "textures/hero/asphalt_n.512.434f370ace.ktx2": {
+  "alpha": true,
+  "psnr": 24.6,
+  "levels": 10
+ },
+ "textures/hero/auntie_blouse_normal.2048.8e4ab76116.ktx2": {},
+ "textures/hero/auntie_blouse_normal.1024.7212430500.ktx2": {},
+ "textures/hero/auntie_blouse_normal_1k.1024.1ce760181b.ktx2": {},
+ "textures/hero/auntie_blouse_normal_1k.512.a88a3e6b95.ktx2": {},
+ "textures/hero/auntie_blouse_normal_lod1.1024.2b2274ade8.ktx2": {},
+ "textures/hero/auntie_blouse_normal_lod1.512.32efb9a73e.ktx2": {},
+ "textures/hero/auntie_blouse_normal_lod2.512.0f92350f5e.ktx2": {},
+ "textures/hero/auntie_blouse_normal_lod2.256.bf429b210a.ktx2": {},
+ "textures/hero/auntie_blouse_packed.2048.51e779fbc3.ktx2": {},
+ "textures/hero/auntie_blouse_packed.1024.7b14a7ba59.ktx2": {},
+ "textures/hero/auntie_blouse_packed_1k.1024.801b9b0734.ktx2": {},
+ "textures/hero/auntie_blouse_packed_1k.512.bb0c64ad1f.ktx2": {},
+ "textures/hero/auntie_blouse_packed_lod1.1024.801b9b0734.ktx2": {},
+ "textures/hero/auntie_blouse_packed_lod1.512.bb0c64ad1f.ktx2": {},
+ "textures/hero/auntie_blouse_packed_lod2.512.0e60a54ca7.ktx2": {},
+ "textures/hero/auntie_blouse_packed_lod2.256.25cab7baff.ktx2": {},
+ "textures/hero/auntie_blouse_print.2048.7021a2ada6.ktx2": {},
+ "textures/hero/auntie_blouse_print.1024.18934dac3e.ktx2": {},
+ "textures/hero/auntie_blouse_print_1k.1024.b031d10d36.ktx2": {},
+ "textures/hero/auntie_blouse_print_1k.512.72020feeaa.ktx2": {},
+ "textures/hero/auntie_body_albedo.2048.f23f94871e.ktx2": {},
+ "textures/hero/auntie_body_albedo.1024.6a8c2ded28.ktx2": {},
+ "textures/hero/auntie_body_albedo_lod1.1024.b834be6de1.ktx2": {},
+ "textures/hero/auntie_body_albedo_lod1.512.c5bd8ab714.ktx2": {},
+ "textures/hero/auntie_body_albedo_lod2.512.cfa7755639.ktx2": {},
+ "textures/hero/auntie_body_albedo_lod2.256.a162a82145.ktx2": {},
+ "textures/hero/auntie_body_normal.2048.f7674e6a84.ktx2": {},
+ "textures/hero/auntie_body_normal.1024.dd8c35aeae.ktx2": {},
+ "textures/hero/auntie_body_normal_lod1.1024.ad1d49605f.ktx2": {},
+ "textures/hero/auntie_body_normal_lod1.512.df89c11665.ktx2": {},
+ "textures/hero/auntie_body_normal_lod2.512.702381126d.ktx2": {},
+ "textures/hero/auntie_body_normal_lod2.256.07e1c439e0.ktx2": {},
+ "textures/hero/auntie_body_packed.2048.05c0a3c7b2.ktx2": {},
+ "textures/hero/auntie_body_packed.1024.87abc34c4f.ktx2": {},
+ "textures/hero/auntie_body_packed_lod1.1024.a6f89a9678.ktx2": {},
+ "textures/hero/auntie_body_packed_lod1.512.e6ab9c9654.ktx2": {},
+ "textures/hero/auntie_body_packed_lod2.512.19ef08f222.ktx2": {},
+ "textures/hero/auntie_body_packed_lod2.256.8b26e02ab5.ktx2": {},
+ "textures/hero/auntie_eye.2048.e2113e1af9.ktx2": {},
+ "textures/hero/auntie_eye.1024.21ed9dce54.ktx2": {},
+ "textures/hero/auntie_hair.1024.6ca8c22b52.ktx2": {},
+ "textures/hero/auntie_hair.512.08072e78f6.ktx2": {},
+ "textures/hero/auntie_head_albedo.1024.78f28bf8ad.ktx2": {},
+ "textures/hero/auntie_head_albedo_lod1.1024.593e1a71b9.ktx2": {},
+ "textures/hero/auntie_head_albedo_lod1.512.257386ea43.ktx2": {},
+ "textures/hero/auntie_head_albedo_lod2.512.a3c23418eb.ktx2": {},
+ "textures/hero/auntie_head_albedo_lod2.256.2b354dfa54.ktx2": {},
+ "textures/hero/auntie_head_normal.1024.e5adc756b7.ktx2": {},
+ "textures/hero/auntie_head_normal_lod1.1024.8cbc4b695e.ktx2": {},
+ "textures/hero/auntie_head_normal_lod1.512.bc188f8fba.ktx2": {},
+ "textures/hero/auntie_head_normal_lod2.512.8305d77270.ktx2": {},
+ "textures/hero/auntie_head_normal_lod2.256.c5525a8b06.ktx2": {},
+ "textures/hero/auntie_head_packed.1024.8a385bfb00.ktx2": {},
+ "textures/hero/auntie_head_packed.512.047ada7b2e.ktx2": {},
+ "textures/hero/auntie_head_packed_lod1.512.93aafa6461.ktx2": {},
+ "textures/hero/auntie_head_packed_lod1.256.cba0259dc8.ktx2": {},
+ "textures/hero/auntie_head_packed_lod2.256.18784f1b9c.ktx2": {},
+ "textures/hero/auntie_head_packed_lod2.128.8eafed99da.ktx2": {},
+ "textures/hero/auntie_impostor.2048.f206517e02.ktx2": {},
+ "textures/hero/auntie_impostor.1024.13de7f9feb.ktx2": {},
+ "textures/hero/auntie_slacks_normal.2048.12a25c5936.ktx2": {},
+ "textures/hero/auntie_slacks_normal.1024.feedd8f2cc.ktx2": {},
+ "textures/hero/auntie_slacks_normal_1k.1024.f10a2addc4.ktx2": {},
+ "textures/hero/auntie_slacks_normal_1k.512.bc3d254063.ktx2": {},
+ "textures/hero/auntie_slacks_normal_lod1.1024.89ef2f6161.ktx2": {},
+ "textures/hero/auntie_slacks_normal_lod1.512.7bb9391d43.ktx2": {},
+ "textures/hero/auntie_slacks_normal_lod2.512.486614b458.ktx2": {},
+ "textures/hero/auntie_slacks_normal_lod2.256.26091f7cf1.ktx2": {},
+ "textures/hero/auntie_slacks_packed.2048.655da5792b.ktx2": {},
+ "textures/hero/auntie_slacks_packed.1024.a4100bb1cb.ktx2": {},
+ "textures/hero/auntie_slacks_packed_1k.1024.ccc438b77b.ktx2": {},
+ "textures/hero/auntie_slacks_packed_1k.512.14831aac18.ktx2": {},
+ "textures/hero/auntie_slacks_packed_lod1.1024.ccc438b77b.ktx2": {},
+ "textures/hero/auntie_slacks_packed_lod1.512.14831aac18.ktx2": {},
+ "textures/hero/auntie_slacks_packed_lod2.512.89fd3d4ae7.ktx2": {},
+ "textures/hero/auntie_slacks_packed_lod2.256.7c5c1c4f00.ktx2": {},
+ "textures/hero/cloth_plain.512.8e2a2e267b.ktx2": {},
+ "textures/hero/cloth_plain.256.d43f980fe6.ktx2": {},
+ "textures/hero/cloth_trim_normal.1024.ab285bb7a2.ktx2": {},
+ "textures/hero/cloth_trim_normal.512.a2991054ea.ktx2": {},
+ "textures/hero/cloth_trim_packed.1024.38031e647f.ktx2": {},
+ "textures/hero/cloth_trim_packed.512.271a6d3d5a.ktx2": {},
+ "textures/hero/cloth_twill.512.b4237b4157.ktx2": {},
+ "textures/hero/cloth_twill.256.de5c84e2eb.ktx2": {},
+ "textures/hero/micro.1024.3e4273d802.ktx2": {
+  "alpha": true,
+  "psnr": 29.3,
+  "levels": 11
+ },
+ "textures/hero/micro.512.d2d960bb38.ktx2": {
+  "alpha": true,
+  "psnr": 27.7,
+  "levels": 10
+ },
+ "textures/hero/prop_leaf.256.f7da8c0964.ktx2": {},
+ "textures/hero/prop_leaf.128.9c05e082d5.ktx2": {},
+ "textures/hero/prop_news.512.6bdf42c4d5.ktx2": {},
+ "textures/hero/prop_news.256.2473e49564.ktx2": {},
+ "textures/hero/prop_wear.1024.6c8aa012e3.ktx2": {},
+ "textures/hero/prop_wear.512.d07b233459.ktx2": {},
+ "textures/hero/skin_detail.512.4b12b9624b.ktx2": {},
+ "textures/hero/skin_detail.256.458fd77985.ktx2": {},
  "textures/interior/marble_diff.1024.fd5131a153.ktx2": {
   "alpha": false,
   "psnr": 33.1,
@@ -4252,6 +4374,652 @@
  "textures/landmarks/smtrim_normal_lo.512.2871ab899e.ktx2": {
   "alpha": false,
   "psnr": 32.9,
+  "levels": 10
+ },
+ "textures/objects/busroof_a.1024.f9d4ecf9d8.ktx2": {
+  "alpha": false,
+  "psnr": 49.8,
+  "levels": 11
+ },
+ "textures/objects/busroof_a.512.70bf366c8d.ktx2": {
+  "alpha": false,
+  "psnr": 47.3,
+  "levels": 10
+ },
+ "textures/objects/busroof_n.1024.b266a4e307.ktx2": {
+  "alpha": false,
+  "psnr": 79.7,
+  "levels": 11
+ },
+ "textures/objects/busroof_n.512.566675deba.ktx2": {
+  "alpha": false,
+  "psnr": 73.7,
+  "levels": 10
+ },
+ "textures/objects/busroof_o.1024.0f8d2e64c8.ktx2": {
+  "alpha": false,
+  "psnr": 44.7,
+  "levels": 11
+ },
+ "textures/objects/busroof_o.512.aca5160307.ktx2": {
+  "alpha": false,
+  "psnr": 42.6,
+  "levels": 10
+ },
+ "textures/objects/busstop_a.1024.cffe7f7de0.ktx2": {
+  "alpha": false,
+  "psnr": 48.7,
+  "levels": 11
+ },
+ "textures/objects/busstop_a.512.efbdf34c13.ktx2": {
+  "alpha": false,
+  "psnr": 45.7,
+  "levels": 10
+ },
+ "textures/objects/busstop_n.1024.207af6f1fa.ktx2": {
+  "alpha": false,
+  "psnr": 62,
+  "levels": 11
+ },
+ "textures/objects/busstop_n.512.084beae8ee.ktx2": {
+  "alpha": false,
+  "psnr": 57.5,
+  "levels": 10
+ },
+ "textures/objects/busstop_o.1024.067226b923.ktx2": {
+  "alpha": false,
+  "psnr": 41.7,
+  "levels": 11
+ },
+ "textures/objects/busstop_o.512.6195f0ff19.ktx2": {
+  "alpha": false,
+  "psnr": 39.3,
+  "levels": 10
+ },
+ "textures/objects/detail_castpaint.256.97ad838502.ktx2": {
+  "alpha": false,
+  "psnr": 44.6,
+  "levels": 9
+ },
+ "textures/objects/detail_cloth.256.36b6eed32b.ktx2": {
+  "alpha": false,
+  "psnr": 38.4,
+  "levels": 9
+ },
+ "textures/objects/detail_concrete.256.d30272628c.ktx2": {
+  "alpha": false,
+  "psnr": 42.8,
+  "levels": 9
+ },
+ "textures/objects/detail_fur.256.db355703ed.ktx2": {
+  "alpha": false,
+  "psnr": 35.7,
+  "levels": 9
+ },
+ "textures/objects/detail_galv.256.3720b0ab1b.ktx2": {
+  "alpha": false,
+  "psnr": 42.7,
+  "levels": 9
+ },
+ "textures/objects/detail_plastic.256.ec90a26474.ktx2": {
+  "alpha": false,
+  "psnr": 40.6,
+  "levels": 9
+ },
+ "textures/objects/detail_powder.256.8195f146b9.ktx2": {
+  "alpha": false,
+  "psnr": 48.6,
+  "levels": 9
+ },
+ "textures/objects/ground_a.1024.6981630fbd.ktx2": {
+  "alpha": false,
+  "psnr": 43.3,
+  "levels": 11
+ },
+ "textures/objects/ground_a.512.5c3eea47d4.ktx2": {
+  "alpha": false,
+  "psnr": 42.2,
+  "levels": 10
+ },
+ "textures/objects/ground_n.1024.e427693c45.ktx2": {
+  "alpha": false,
+  "psnr": 44,
+  "levels": 11
+ },
+ "textures/objects/ground_n.512.500ad5b671.ktx2": {
+  "alpha": false,
+  "psnr": 42.7,
+  "levels": 10
+ },
+ "textures/objects/ground_o.1024.749ac63689.ktx2": {
+  "alpha": false,
+  "psnr": 41.6,
+  "levels": 11
+ },
+ "textures/objects/ground_o.512.c8de663964.ktx2": {
+  "alpha": false,
+  "psnr": 40.2,
+  "levels": 10
+ },
+ "textures/objects/hero_glaze_a.lo.512.36f6b8e524.ktx2": {},
+ "textures/objects/hero_glaze_a.lo.256.9cb654db9f.ktx2": {},
+ "textures/objects/hero_glaze_a.1024.4c8cfcda96.ktx2": {},
+ "textures/objects/hero_glaze_a.512.338bf59c26.ktx2": {},
+ "textures/objects/hero_glaze_n.lo.512.97c489955d.ktx2": {},
+ "textures/objects/hero_glaze_n.lo.256.28a3e361ed.ktx2": {},
+ "textures/objects/hero_glaze_n.1024.defe42914e.ktx2": {},
+ "textures/objects/hero_glaze_n.512.51a896ce8e.ktx2": {},
+ "textures/objects/hero_glaze_o.lo.512.f731f569f8.ktx2": {},
+ "textures/objects/hero_glaze_o.lo.256.3cb3015b4d.ktx2": {},
+ "textures/objects/hero_glaze_o.1024.23bd27616a.ktx2": {},
+ "textures/objects/hero_glaze_o.512.db9cd2a4ae.ktx2": {},
+ "textures/objects/hero_gold_a.lo.256.30fc25b282.ktx2": {},
+ "textures/objects/hero_gold_a.512.dab3d7ceed.ktx2": {},
+ "textures/objects/hero_gold_a.256.a20e642966.ktx2": {},
+ "textures/objects/hero_gold_n.lo.256.68f4d5cbae.ktx2": {},
+ "textures/objects/hero_gold_n.512.b5487ee72f.ktx2": {},
+ "textures/objects/hero_gold_n.256.f04f9cfd05.ktx2": {},
+ "textures/objects/hero_gold_o.lo.256.c490d09b1f.ktx2": {},
+ "textures/objects/hero_gold_o.512.728428966b.ktx2": {},
+ "textures/objects/hero_gold_o.256.65c8b79307.ktx2": {},
+ "textures/objects/hero_paint_a.lo.512.da252f4223.ktx2": {},
+ "textures/objects/hero_paint_a.lo.256.930b16305b.ktx2": {},
+ "textures/objects/hero_paint_a.1024.a584b3beb1.ktx2": {},
+ "textures/objects/hero_paint_a.512.1a5faa498c.ktx2": {},
+ "textures/objects/hero_paint_n.lo.512.6c56c51d64.ktx2": {},
+ "textures/objects/hero_paint_n.lo.256.b63ba6ed4c.ktx2": {},
+ "textures/objects/hero_paint_n.1024.dba24e0f3e.ktx2": {},
+ "textures/objects/hero_paint_n.512.8e48269547.ktx2": {},
+ "textures/objects/hero_paint_o.lo.512.bad3f7ae45.ktx2": {},
+ "textures/objects/hero_paint_o.lo.256.548c9f3102.ktx2": {},
+ "textures/objects/hero_paint_o.1024.f2cb955171.ktx2": {},
+ "textures/objects/hero_paint_o.512.568e9e56b4.ktx2": {},
+ "textures/objects/hero_stone_a.lo.512.41b473e538.ktx2": {},
+ "textures/objects/hero_stone_a.lo.256.e9346e3e73.ktx2": {},
+ "textures/objects/hero_stone_a.1024.1ee62eecc8.ktx2": {},
+ "textures/objects/hero_stone_a.512.86db5869f1.ktx2": {},
+ "textures/objects/hero_stone_n.lo.512.4dc7b4e8ff.ktx2": {},
+ "textures/objects/hero_stone_n.lo.256.e030df4053.ktx2": {},
+ "textures/objects/hero_stone_n.1024.8f10f04d8d.ktx2": {},
+ "textures/objects/hero_stone_n.512.e3eae13546.ktx2": {},
+ "textures/objects/hero_stone_o.lo.512.17a3dee1ae.ktx2": {},
+ "textures/objects/hero_stone_o.lo.256.99466a76ff.ktx2": {},
+ "textures/objects/hero_stone_o.1024.0dcbcc930c.ktx2": {},
+ "textures/objects/hero_stone_o.512.94f27bb485.ktx2": {},
+ "textures/objects/hero_weather.512.ad61e2efd9.ktx2": {},
+ "textures/objects/hero_weather.256.ce2fbba6ef.ktx2": {},
+ "textures/objects/hlamp_base_a.1024.23aac8e57e.ktx2": {
+  "alpha": false,
+  "psnr": 53.7,
+  "levels": 11
+ },
+ "textures/objects/hlamp_base_a.512.dfbc1d5595.ktx2": {
+  "alpha": false,
+  "psnr": 50.4,
+  "levels": 10
+ },
+ "textures/objects/hlamp_base_n.1024.b17aa528dc.ktx2": {
+  "alpha": false,
+  "psnr": 49.8,
+  "levels": 11
+ },
+ "textures/objects/hlamp_base_n.512.5c2299a3ec.ktx2": {
+  "alpha": false,
+  "psnr": 48.1,
+  "levels": 10
+ },
+ "textures/objects/hlamp_base_o.1024.0cf189a91a.ktx2": {
+  "alpha": false,
+  "psnr": 48.1,
+  "levels": 11
+ },
+ "textures/objects/hlamp_base_o.512.a2a5a9ab57.ktx2": {
+  "alpha": false,
+  "psnr": 45.4,
+  "levels": 10
+ },
+ "textures/objects/hlamp_digits_a.512.c7100a7ca8.ktx2": {
+  "alpha": true,
+  "psnr": 42.8,
+  "levels": 10
+ },
+ "textures/objects/hlamp_digits_a.256.b44345321f.ktx2": {
+  "alpha": true,
+  "psnr": 39.3,
+  "levels": 9
+ },
+ "textures/objects/hlamp_glass_a.256.8435cd74e8.ktx2": {
+  "alpha": true,
+  "psnr": 42.6,
+  "levels": 9
+ },
+ "textures/objects/hlamp_top_a.1024.871cb3a3a9.ktx2": {
+  "alpha": false,
+  "psnr": 51.1,
+  "levels": 11
+ },
+ "textures/objects/hlamp_top_a.512.871f8e21fa.ktx2": {
+  "alpha": false,
+  "psnr": 48,
+  "levels": 10
+ },
+ "textures/objects/hlamp_top_n.1024.58a67b7cfc.ktx2": {
+  "alpha": false,
+  "psnr": 58.4,
+  "levels": 11
+ },
+ "textures/objects/hlamp_top_n.512.93c82b09ca.ktx2": {
+  "alpha": false,
+  "psnr": 55.1,
+  "levels": 10
+ },
+ "textures/objects/hlamp_top_o.1024.8a7dbf33b1.ktx2": {
+  "alpha": false,
+  "psnr": 44.3,
+  "levels": 11
+ },
+ "textures/objects/hlamp_top_o.512.42980f1cca.ktx2": {
+  "alpha": false,
+  "psnr": 42.2,
+  "levels": 10
+ },
+ "textures/objects/kfit_a.1024.6c4414f495.ktx2": {
+  "alpha": false,
+  "psnr": 46.4,
+  "levels": 11
+ },
+ "textures/objects/kfit_a.512.686640c31b.ktx2": {
+  "alpha": false,
+  "psnr": 44.4,
+  "levels": 10
+ },
+ "textures/objects/kfit_n.1024.4f428bda04.ktx2": {
+  "alpha": false,
+  "psnr": 48.4,
+  "levels": 11
+ },
+ "textures/objects/kfit_n.512.ac6f8536a5.ktx2": {
+  "alpha": false,
+  "psnr": 47.2,
+  "levels": 10
+ },
+ "textures/objects/kfit_o.1024.89f8b9b424.ktx2": {
+  "alpha": false,
+  "psnr": 43.8,
+  "levels": 11
+ },
+ "textures/objects/kfit_o.512.eb2422cf6f.ktx2": {
+  "alpha": false,
+  "psnr": 41.3,
+  "levels": 10
+ },
+ "textures/objects/kgoods_a.1024.8b22a9f383.ktx2": {
+  "alpha": false,
+  "psnr": 37.9,
+  "levels": 11
+ },
+ "textures/objects/kgoods_a.512.2865a0c6af.ktx2": {
+  "alpha": false,
+  "psnr": 36.1,
+  "levels": 10
+ },
+ "textures/objects/kgoods_n.512.ed49bb1746.ktx2": {
+  "alpha": false,
+  "psnr": 32.7,
+  "levels": 10
+ },
+ "textures/objects/kgoods_n.256.38ab01b7f8.ktx2": {
+  "alpha": false,
+  "psnr": 29.6,
+  "levels": 9
+ },
+ "textures/objects/kgoods_o.512.7dc069fda4.ktx2": {
+  "alpha": false,
+  "psnr": 44.1,
+  "levels": 10
+ },
+ "textures/objects/kgoods_o.256.6cfd1ec85f.ktx2": {
+  "alpha": false,
+  "psnr": 42.5,
+  "levels": 9
+ },
+ "textures/objects/kiosk_a.1024.d565a9369a.ktx2": {
+  "alpha": false,
+  "psnr": 46.2,
+  "levels": 11
+ },
+ "textures/objects/kiosk_a.512.8a8456989c.ktx2": {
+  "alpha": false,
+  "psnr": 44.4,
+  "levels": 10
+ },
+ "textures/objects/kiosk_n.1024.8ca4f02e96.ktx2": {
+  "alpha": false,
+  "psnr": 54.5,
+  "levels": 11
+ },
+ "textures/objects/kiosk_n.512.546edcdf62.ktx2": {
+  "alpha": false,
+  "psnr": 53.6,
+  "levels": 10
+ },
+ "textures/objects/kiosk_o.1024.dbceffd243.ktx2": {
+  "alpha": false,
+  "psnr": 45.8,
+  "levels": 11
+ },
+ "textures/objects/kiosk_o.512.980a5014aa.ktx2": {
+  "alpha": false,
+  "psnr": 43.3,
+  "levels": 10
+ },
+ "textures/objects/klod_a.1024.0d3bd56521.ktx2": {
+  "alpha": true,
+  "psnr": 39.9,
+  "levels": 11
+ },
+ "textures/objects/klod_a.512.253d6e7bea.ktx2": {
+  "alpha": true,
+  "psnr": 36.6,
+  "levels": 10
+ },
+ "textures/objects/ksoft_a.1024.4a98c1b3e2.ktx2": {
+  "alpha": false,
+  "psnr": 40.3,
+  "levels": 11
+ },
+ "textures/objects/ksoft_a.512.517668b4a9.ktx2": {
+  "alpha": false,
+  "psnr": 39,
+  "levels": 10
+ },
+ "textures/objects/ksoft_n.512.b439dfc689.ktx2": {
+  "alpha": false,
+  "psnr": 40.2,
+  "levels": 10
+ },
+ "textures/objects/ksoft_n.256.46ad2d7fcb.ktx2": {
+  "alpha": false,
+  "psnr": 39.3,
+  "levels": 9
+ },
+ "textures/objects/ksoft_o.512.733af4543c.ktx2": {
+  "alpha": false,
+  "psnr": 44.5,
+  "levels": 10
+ },
+ "textures/objects/ksoft_o.256.541fcaf8af.ktx2": {
+  "alpha": false,
+  "psnr": 42.6,
+  "levels": 9
+ },
+ "textures/objects/kumquat_a.1024.6238c66808.ktx2": {
+  "alpha": false,
+  "psnr": 44.6,
+  "levels": 11
+ },
+ "textures/objects/kumquat_a.512.a9960436d7.ktx2": {
+  "alpha": false,
+  "psnr": 42.6,
+  "levels": 10
+ },
+ "textures/objects/kumquat_n.1024.484f772b99.ktx2": {
+  "alpha": false,
+  "psnr": 44.4,
+  "levels": 11
+ },
+ "textures/objects/kumquat_n.512.1c6e670631.ktx2": {
+  "alpha": false,
+  "psnr": 42.4,
+  "levels": 10
+ },
+ "textures/objects/kumquat_o.1024.7bd056a89a.ktx2": {
+  "alpha": false,
+  "psnr": 42.3,
+  "levels": 11
+ },
+ "textures/objects/kumquat_o.512.ff8b663eb8.ktx2": {
+  "alpha": false,
+  "psnr": 40.6,
+  "levels": 10
+ },
+ "textures/objects/lbin_a.1024.c9647b0ba9.ktx2": {
+  "alpha": false,
+  "psnr": 49,
+  "levels": 11
+ },
+ "textures/objects/lbin_a.512.7029304a58.ktx2": {
+  "alpha": false,
+  "psnr": 46.2,
+  "levels": 10
+ },
+ "textures/objects/lbin_n.1024.f3f21f3b6f.ktx2": {
+  "alpha": false,
+  "psnr": 51.4,
+  "levels": 11
+ },
+ "textures/objects/lbin_n.512.bc3a37765e.ktx2": {
+  "alpha": false,
+  "psnr": 49.7,
+  "levels": 10
+ },
+ "textures/objects/lbin_o.1024.7060965c41.ktx2": {
+  "alpha": false,
+  "psnr": 45,
+  "levels": 11
+ },
+ "textures/objects/lbin_o.512.f0a4495c12.ktx2": {
+  "alpha": false,
+  "psnr": 43.2,
+  "levels": 10
+ },
+ "textures/objects/rlantern_a.1024.3726a8ac5b.ktx2": {
+  "alpha": false,
+  "psnr": 47.5,
+  "levels": 11
+ },
+ "textures/objects/rlantern_a.512.f60d6b1859.ktx2": {
+  "alpha": false,
+  "psnr": 45.1,
+  "levels": 10
+ },
+ "textures/objects/rlantern_n.1024.20a3b8e4c9.ktx2": {
+  "alpha": false,
+  "psnr": 43.9,
+  "levels": 11
+ },
+ "textures/objects/rlantern_n.512.556c6bc9d3.ktx2": {
+  "alpha": false,
+  "psnr": 41.7,
+  "levels": 10
+ },
+ "textures/objects/rlantern_o.1024.b6a5dede8d.ktx2": {
+  "alpha": false,
+  "psnr": 46.7,
+  "levels": 11
+ },
+ "textures/objects/rlantern_o.512.80a39b1f84.ktx2": {
+  "alpha": false,
+  "psnr": 44.4,
+  "levels": 10
+ },
+ "textures/objects/sfront.lo_a.1024.da75cdacc4.ktx2": {},
+ "textures/objects/sfront.lo_a.512.0304bed219.ktx2": {},
+ "textures/objects/sfront.lo_n.512.1e60f700e0.ktx2": {},
+ "textures/objects/sfront.lo_n.256.b99e3009b3.ktx2": {},
+ "textures/objects/sfront.lo_o.512.16d84ce3a0.ktx2": {},
+ "textures/objects/sfront.lo_o.256.b2504d9002.ktx2": {},
+ "textures/objects/sfront_a.2048.e71018d078.ktx2": {},
+ "textures/objects/sfront_a.1024.e7af8ed722.ktx2": {},
+ "textures/objects/sfront_n.1024.783f71dd04.ktx2": {},
+ "textures/objects/sfront_n.512.93dcc6c45d.ktx2": {},
+ "textures/objects/sfront_o.1024.307f5b1314.ktx2": {},
+ "textures/objects/sfront_o.512.24d3fc50d3.ktx2": {},
+ "textures/objects/sgoods.lo_a.1024.a72c02e4b1.ktx2": {},
+ "textures/objects/sgoods.lo_a.512.bfcab89768.ktx2": {},
+ "textures/objects/sgoods.lo_n.512.2c9820cc6a.ktx2": {},
+ "textures/objects/sgoods.lo_n.256.e12794d326.ktx2": {},
+ "textures/objects/sgoods.lo_o.512.a167e9fb71.ktx2": {},
+ "textures/objects/sgoods.lo_o.256.01ec24abd1.ktx2": {},
+ "textures/objects/sgoods_a.2048.736484a2da.ktx2": {},
+ "textures/objects/sgoods_a.1024.54aaa1b0ed.ktx2": {},
+ "textures/objects/sgoods_n.1024.e6e879e299.ktx2": {},
+ "textures/objects/sgoods_n.512.fb1147e561.ktx2": {},
+ "textures/objects/sgoods_o.1024.663e5786c3.ktx2": {},
+ "textures/objects/sgoods_o.512.b3f968f8a4.ktx2": {},
+ "textures/objects/signal_a.1024.99f9c5ab32.ktx2": {
+  "alpha": false,
+  "psnr": 48.6,
+  "levels": 11
+ },
+ "textures/objects/signal_a.512.ac2640c053.ktx2": {
+  "alpha": false,
+  "psnr": 47.1,
+  "levels": 10
+ },
+ "textures/objects/signal_n.1024.042883605c.ktx2": {
+  "alpha": false,
+  "psnr": 58.3,
+  "levels": 11
+ },
+ "textures/objects/signal_n.512.7f85e8bda5.ktx2": {
+  "alpha": false,
+  "psnr": 59.6,
+  "levels": 10
+ },
+ "textures/objects/signal_o.1024.ec11b80b32.ktx2": {
+  "alpha": false,
+  "psnr": 44,
+  "levels": 11
+ },
+ "textures/objects/signal_o.512.555ef64a32.ktx2": {
+  "alpha": false,
+  "psnr": 42,
+  "levels": 10
+ },
+ "textures/objects/signkit_a.1024.6cd5b16f36.ktx2": {
+  "alpha": false,
+  "psnr": 49.2,
+  "levels": 11
+ },
+ "textures/objects/signkit_a.512.c6f733378a.ktx2": {
+  "alpha": false,
+  "psnr": 45.6,
+  "levels": 10
+ },
+ "textures/objects/signkit_n.1024.dabf5723d1.ktx2": {
+  "alpha": false,
+  "psnr": 54,
+  "levels": 11
+ },
+ "textures/objects/signkit_n.512.453931e4ad.ktx2": {
+  "alpha": false,
+  "psnr": 52.3,
+  "levels": 10
+ },
+ "textures/objects/signkit_o.1024.8b6ff8deb5.ktx2": {
+  "alpha": false,
+  "psnr": 47.2,
+  "levels": 11
+ },
+ "textures/objects/signkit_o.512.091649546f.ktx2": {
+  "alpha": false,
+  "psnr": 44.4,
+  "levels": 10
+ },
+ "textures/objects/slamp_a.1024.19f580e0da.ktx2": {
+  "alpha": false,
+  "psnr": 49.1,
+  "levels": 11
+ },
+ "textures/objects/slamp_a.512.af027852d8.ktx2": {
+  "alpha": false,
+  "psnr": 46,
+  "levels": 10
+ },
+ "textures/objects/slamp_digits_a.256.283e7d9e4d.ktx2": {
+  "alpha": true,
+  "psnr": 43.9,
+  "levels": 9
+ },
+ "textures/objects/slamp_n.1024.4cb82e6faf.ktx2": {
+  "alpha": false,
+  "psnr": 57.2,
+  "levels": 11
+ },
+ "textures/objects/slamp_n.512.6a24f5558d.ktx2": {
+  "alpha": false,
+  "psnr": 56.2,
+  "levels": 10
+ },
+ "textures/objects/slamp_o.1024.8bc10eaa59.ktx2": {
+  "alpha": false,
+  "psnr": 43.9,
+  "levels": 11
+ },
+ "textures/objects/slamp_o.512.3273d83cff.ktx2": {
+  "alpha": false,
+  "psnr": 42.2,
+  "levels": 10
+ },
+ "textures/objects/ssign_a.512.97780a6178.ktx2": {
+  "alpha": false,
+  "psnr": 49.2,
+  "levels": 10
+ },
+ "textures/objects/ssign_a.256.b24e124042.ktx2": {
+  "alpha": false,
+  "psnr": 46.8,
+  "levels": 9
+ },
+ "textures/objects/ssign_n.512.8a9f521a99.ktx2": {
+  "alpha": false,
+  "psnr": 49.3,
+  "levels": 10
+ },
+ "textures/objects/ssign_n.256.ca6f049f5f.ktx2": {
+  "alpha": false,
+  "psnr": 49,
+  "levels": 9
+ },
+ "textures/objects/ssign_o.512.eb976a6799.ktx2": {
+  "alpha": false,
+  "psnr": 49,
+  "levels": 10
+ },
+ "textures/objects/ssign_o.256.aa655efa6a.ktx2": {
+  "alpha": false,
+  "psnr": 47.7,
+  "levels": 9
+ },
+ "textures/objects/ssigns_a.1024.9d49e3fd7d.ktx2": {
+  "alpha": false,
+  "psnr": 46.6,
+  "levels": 11
+ },
+ "textures/objects/ssigns_a.512.b9f7bc57d4.ktx2": {
+  "alpha": false,
+  "psnr": 46.1,
+  "levels": 10
+ },
+ "textures/objects/ssigns_n.1024.6b7c124054.ktx2": {
+  "alpha": false,
+  "psnr": 79.4,
+  "levels": 11
+ },
+ "textures/objects/ssigns_n.512.ae026687e2.ktx2": {
+  "alpha": false,
+  "psnr": 77.2,
+  "levels": 10
+ },
+ "textures/objects/ssigns_o.1024.f0a5c9c788.ktx2": {
+  "alpha": false,
+  "psnr": 46,
+  "levels": 11
+ },
+ "textures/objects/ssigns_o.512.7d1658c6d3.ktx2": {
+  "alpha": false,
+  "psnr": 43.7,
   "levels": 10
  },
  "textures/pbr/asphalt_fine.1024.55c150441d.ktx2": {
@@ -4883,5 +5651,31 @@
   "alpha": false,
   "psnr": 30.9,
   "levels": 10
- }
+ },
+ "textures/trees/hero/angsana_bark_a.2048.44a2f4d359.ktx2": {},
+ "textures/trees/hero/angsana_bark_a.1024.8a07a0bff8.ktx2": {},
+ "textures/trees/hero/angsana_bark_n.2048.a0a8b84e63.ktx2": {},
+ "textures/trees/hero/angsana_bark_n.1024.8e56b931a8.ktx2": {},
+ "textures/trees/hero/angsana_bark_o.2048.836e3761ad.ktx2": {},
+ "textures/trees/hero/angsana_bark_o.1024.f3308c2897.ktx2": {},
+ "textures/trees/hero/angsana_leaf_a.1024.c54001d361.ktx2": {},
+ "textures/trees/hero/angsana_leaf_a.512.cc9988af64.ktx2": {},
+ "textures/trees/hero/angsana_leaf_n.1024.fa885041d1.ktx2": {},
+ "textures/trees/hero/angsana_leaf_n.512.c5c0c0fc13.ktx2": {},
+ "textures/trees/hero/angsana_leaf_x.1024.c0baa60fdc.ktx2": {},
+ "textures/trees/hero/angsana_leaf_x.512.1ac5c3c09b.ktx2": {},
+ "textures/trees/hero/bark_cover.1024.0efa6454ed.ktx2": {},
+ "textures/trees/hero/bark_cover.512.2bc931c9c6.ktx2": {},
+ "textures/trees/hero/yellowFlame_bark_a.2048.c3ce4fd6bc.ktx2": {},
+ "textures/trees/hero/yellowFlame_bark_a.1024.004ca6dbda.ktx2": {},
+ "textures/trees/hero/yellowFlame_bark_n.2048.d924f92b0b.ktx2": {},
+ "textures/trees/hero/yellowFlame_bark_n.1024.49b6c1db98.ktx2": {},
+ "textures/trees/hero/yellowFlame_bark_o.2048.a3f2bb302f.ktx2": {},
+ "textures/trees/hero/yellowFlame_bark_o.1024.7c0ccc1516.ktx2": {},
+ "textures/trees/hero/yellowFlame_leaf_a.1024.0dad937cee.ktx2": {},
+ "textures/trees/hero/yellowFlame_leaf_a.512.a840186936.ktx2": {},
+ "textures/trees/hero/yellowFlame_leaf_n.1024.1152bc8c16.ktx2": {},
+ "textures/trees/hero/yellowFlame_leaf_n.512.d554755a2a.ktx2": {},
+ "textures/trees/hero/yellowFlame_leaf_x.1024.8bfd10d0ac.ktx2": {},
+ "textures/trees/hero/yellowFlame_leaf_x.512.06ebbcd4af.ktx2": {}
 }

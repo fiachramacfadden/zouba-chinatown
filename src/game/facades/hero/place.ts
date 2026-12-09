@@ -84,7 +84,7 @@ export function resetHeroUnits() {
 /** builds every placed unit (all four levels) and adds it to the scene; call once the street is built */
 export async function installHeroUnits(scene: THREE.Object3D, night = false, pause?: () => Promise<void>): Promise<number> {
   if (!heroEnabled() || !placed.length) return 0;
-  const [{ buildHeroUnit }, { dressHeroUnit }, { setHeroNight }] = await Promise.all([import('./build'), import('./dress'), import('./materials')]);
+  const [{ buildHeroUnitAsync }, { dressHeroUnit }, { setHeroNight }] = await Promise.all([import('./build'), import('./dress'), import('./materials')]);
   setHeroNight(night);
   for (const p of placed) {
     const u = await p.site.load();
@@ -99,7 +99,7 @@ export async function installHeroUnits(scene: THREE.Object3D, night = false, pau
     const l: Live = { p, root, levels, shown: -1 };
     // far first, so something stands there at once; the costly levels follow with a breath between them
     for (const lod of [3, 2, 1, 0] as HeroLod[]) {
-      const built: HeroBuilt = buildHeroUnit(u, lod);
+      const built: HeroBuilt = await buildHeroUnitAsync(u, lod);
       await dressHeroUnit(built, u, lod, night);
       built.group.visible = false;
       built.group.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh) { me.castShadow = me.userData.noShadow !== true && lod <= 2; me.receiveShadow = true; } });

@@ -121,14 +121,16 @@ export function plasterize<T extends THREE.MeshStandardMaterial>(mat: T, opts: P
   const dMap = pbr('facade_plaster_diff', true);
   const nMap = pbr('facade_plaster_nor_gl', false);
   const rMap = pbr('facade_plaster_rough', false);
-  const sMap = rainStreaks();
+  // with no streaks the grime mask would only be multiplied by zero: leave it out (one texture unit fewer)
+  const useS = streaks > 0;
+  const sMap = useS ? rainStreaks() : null;
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     prev.call(mat, sh, r);
     sh.uniforms.fkD = { value: dMap };
     sh.uniforms.fkN = { value: nMap };
     sh.uniforms.fkR = { value: rMap };
-    sh.uniforms.fkS = { value: sMap };
+    if (sMap) sh.uniforms.fkS = { value: sMap };
     sh.uniforms.fkNight = FACADE_NIGHT;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vFkW;\nvarying vec3 vFkN;\nvarying vec2 vFkS;')
@@ -158,7 +160,7 @@ varying vec2 vFkS;
 uniform sampler2D fkD;
 uniform sampler2D fkN;
 uniform sampler2D fkR;
-uniform sampler2D fkS;
+${useS ? 'uniform sampler2D fkS;' : ''}
 uniform float fkNight;
 ${NOISE_GLSL}
 vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
@@ -195,10 +197,10 @@ vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.56, 0.52), streak);
   // rain-run grime hanging from each sill and cornice line: the generated streak mask, offset per storey,
   // its strength swelling and fading along the street so neighbouring units weather differently
-  if (hh >= -0.2) {
+  if (${useS ? 'hh >= -0.2' : 'false'}) {
     float k = floor((hh + 0.2) / ${storey.toFixed(2)});
     float dv = (${storey.toFixed(2)} - fl) / 2.7;
-    float sm = texture2D(fkS, vec2(wc.x / 3.6 + k * 0.371 + fkHash(vec2(k, 1.7)), clamp(dv, 0.0, 1.0))).r;
+    float sm = ${useS ? 'texture2D(fkS, vec2(wc.x / 3.6 + k * 0.371 + fkHash(vec2(k, 1.7)), clamp(dv, 0.0, 1.0))).r' : '0.0'};
     float sa = (0.12 + 0.5 * smoothstep(0.3, 0.8, fkNoise(vec2(wc.x * 0.11 + 4.0, k * 2.3)))) * vert * ${(1.0 * streaks).toFixed(3)};
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.51, 0.46), clamp(sm * sa, 0.0, 0.75));
   }

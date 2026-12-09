@@ -4,7 +4,7 @@ import { Buf } from './geo';
 import { decalMaterial, floorMaterial, glassMaterial, glowMaterial, heroTextureBytes, interiorMaterial, paintedMaterial } from './materials';
 import type { HeroLod, HeroUnit } from './types';
 import { buildUpper } from './upper';
-import { weatherBufs } from './weather';
+import { weatherBufs, weatherBufsAsync, type WeatherOpts } from './weather';
 import * as parts from './parts';
 
 // One hero shophouse unit at one level of detail, from its HeroUnit record.
@@ -24,7 +24,30 @@ export interface HeroBuilt {
 
 export interface Bufs { plaster: Buf; timber: Buf; metal: Buf; clay: Buf; glass: Buf; interior: Buf; glow: Buf; floor: Buf; decal: Buf }
 
+interface Stage { t0: number; B: Bufs; group: THREE.Group; lights: HeroLight[]; extra: THREE.Object3D[] }
+
+/** the unit at one level of detail, here and now (tools; the game uses buildHeroUnitAsync) */
 export function buildHeroUnit(u: HeroUnit, lod: HeroLod, opts: { signs?: boolean } = {}): HeroBuilt {
+  const st = geometry(u, lod, opts);
+  const w = weatherArgs(st.B, u, lod);
+  return meshes(st, u, lod, w ? weatherBufs(...w).ms : 0);
+}
+
+/** the same, with the occlusion and weathering pass in a worker so the street keeps running meanwhile */
+export async function buildHeroUnitAsync(u: HeroUnit, lod: HeroLod, opts: { signs?: boolean } = {}): Promise<HeroBuilt> {
+  const st = geometry(u, lod, opts);
+  const w = weatherArgs(st.B, u, lod);
+  return meshes(st, u, lod, w ? (await weatherBufsAsync(...w)).ms : 0);
+}
+
+// occlusion and weathering from the unit's own geometry (levels 0 to 2)
+function weatherArgs(B: Bufs, u: HeroUnit, lod: HeroLod): [Buf[], Buf[], WeatherOpts, Buf[]] | null {
+  if (lod > 2) return null;
+  const occ = [B.plaster, B.timber, B.metal, B.clay, B.floor, B.interior];
+  return [[B.plaster, B.timber, B.metal, B.clay, B.floor], occ, { age: u.age, seed: u.seed, rays: lod === 0 ? 14 : lod === 1 ? 8 : 5 }, [B.interior]];
+}
+
+function geometry(u: HeroUnit, lod: HeroLod, opts: { signs?: boolean }): Stage {
   const t0 = performance.now();
   const B: Bufs = { plaster: new Buf('plaster'), timber: new Buf('timber'), metal: new Buf('metal'), clay: new Buf('clay'), glass: new Buf('glass'), interior: new Buf('interior'), glow: new Buf('glow'), floor: new Buf('floor'), decal: new Buf('decal') };
   const group = new THREE.Group();
@@ -38,13 +61,11 @@ export function buildHeroUnit(u: HeroUnit, lod: HeroLod, opts: { signs?: boolean
     parts.buildAll(B, u, lod, up, lights, extra, opts);
   }
 
-  // occlusion and weathering from the unit's own geometry
-  let weatherMs = 0;
-  if (lod <= 2) {
-    const occ = [B.plaster, B.timber, B.metal, B.clay, B.floor, B.interior];
-    const w = weatherBufs([B.plaster, B.timber, B.metal, B.clay, B.floor], occ, { age: u.age, seed: u.seed, rays: lod === 0 ? 14 : lod === 1 ? 8 : 5 }, [B.interior]);
-    weatherMs = w.ms;
-  }
+  return { t0, B, group, lights, extra };
+}
+
+function meshes(st: Stage, u: HeroUnit, lod: HeroLod, weatherMs: number): HeroBuilt {
+  const { t0, B, group, lights, extra } = st;
 
   const fine = lod <= 1;
   const add = (b: Buf, mat: THREE.Material, shadow = true, order = 0) => {

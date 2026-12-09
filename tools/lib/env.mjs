@@ -14,8 +14,13 @@ export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const raw = process.env.ZB_URL || `http://localhost:${process.env.ZB_PORT || process.env.PORT || 8080}`;
 /** Base URL without a path or query, e.g. http://localhost:8080 */
 export const BASE = new URL(raw).origin;
-/** Page URL with a query string: url('skipTitle') -> http://localhost:8080/?skipTitle */
-export const url = (query = '') => `${BASE}/${query ? '?' + String(query).replace(/^[?&]/, '') : ''}`;
+/** Page URL with a query string: url('skipTitle') -> http://localhost:8080/?skipTitle
+ *  ZB_QS adds switches to every page a gate opens, e.g. ZB_QS='heroTraffic=0&tier=low'. */
+const EXTRA_QS = (process.env.ZB_QS || '').replace(/^[?&]+/, '');
+export const url = (query = '') => {
+  const q = [String(query).replace(/^[?&]/, ''), EXTRA_QS].filter(Boolean).join('&');
+  return `${BASE}/${q ? '?' + q : ''}`;
+};
 
 const OUT_ROOT = path.resolve(process.env.ZB_OUT || path.join(REPO, 'out'));
 /** Output folder for one tool, created on demand: outDir('gates/open') */

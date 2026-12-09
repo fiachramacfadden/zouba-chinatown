@@ -181,7 +181,8 @@ if (TRAY_SIZES.some(([w, d]) => w < 0.35 || w > 0.45 || d < 0.27 || d > 0.33 || 
   for (const f of walk(root)) {
     const lines = fs.readFileSync(f, 'utf8').split('\n');
     lines.forEach((l, i) => {
-      if (/\btrayMat\b|#1f5fa8/.test(l)) fail(`${path.relative(root, f)}:${i + 1}: the old flat tray material`);
+      // (the blue is also ordinary print ink on packaging canvases: only a material or tray use counts)
+      if (/\btrayMat\b/.test(l) || (/#1f5fa8/.test(l) && !/fillStyle|strokeStyle|addColorStop/.test(l))) fail(`${path.relative(root, f)}:${i + 1}: the old flat tray material`);
       // a food tray (not a cable tray, gastronorm or display tray) made from a box
       if (/BoxGeometry/.test(l) && /\b(food|meal|carry|diner)\w*tray|tray\w*(slab|meal)/i.test(l)) fail(`${path.relative(root, f)}:${i + 1}: a food tray built from a box`);
     });
