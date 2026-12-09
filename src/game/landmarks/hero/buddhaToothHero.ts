@@ -470,7 +470,9 @@ export function buildHeroTemple(scene: THREE.Scene, ring: [number, number][]): T
           }
         }
       } else if (hero && d > 260) {
-        lod.levels = lod.levels.filter((l) => l.object !== hero);
+        // three's LOD.levels is a read-only property: take the level out in place
+        const hi = lod.levels.findIndex((l) => l.object === hero);
+        if (hi >= 0) lod.levels.splice(hi, 1);
         lod.remove(hero);
         hero.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g && !g.userData.keep) g.dispose(); });
         hero = null;

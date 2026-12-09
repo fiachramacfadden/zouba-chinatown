@@ -798,6 +798,8 @@ export class MaxwellDressing {
 
   /** Camera in world space. Re-picks near props and animates steam. */
   update(camWorld: THREE.Vector3, t: number) {
+    // the root's own matrix (not its subtree): on the frames right after the build it has not been rendered yet
+    this.root.updateWorldMatrix(true, false);
     this._inv.copy(this.root.matrixWorld).invert();
     this._cam.copy(camWorld).applyMatrix4(this._inv);
     // zones near the camera get the close-up dressing (hysteresis: on inside R, off beyond R + 2)
