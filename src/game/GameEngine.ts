@@ -20,6 +20,8 @@ import { subscribeLiveWeather } from './env/liveWeather';
 import { lampLights } from './ltaFurniture';
 import { ffwLights } from './shophouses';
 import { ccSpillLights } from './chinatownComplex';
+import { updateObjectLods } from './objects/lod';
+import { heroGroundFrame } from './ground/hero/frame';
 import { chunkInstancedMeshes, collectChunkableInstances, type InstanceSnapshot } from './instanceChunks';
 import { installAuditHook } from './props/devHooks';
 import { PropSystem } from './props/propSystem';
@@ -7470,6 +7472,8 @@ export class GameEngine {
     this.rbHd?.update(Math.min(rawDt, 0.1), this.camera, this.renderer);
     this.syncMaterialMirrors();
     this.quality.beginGpu();
+    updateObjectLods(this.camera.position);
+    heroGroundFrame(this.renderer, this.scene, this.camera);
     this.pipeline.render(elapsed);
     this.quality.endGpu();
     this.emitTelemetry(now);

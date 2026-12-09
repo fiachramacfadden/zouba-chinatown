@@ -1,0 +1,447 @@
+{
+ "ground_asphalt": {
+  "title": "Hero ground 1/9: asphalt, South Bridge Road (40 m, LTA kerbs and lanes)",
+  "cols": 2,
+  "rows": [
+   [
+    {
+     "img": "sbr_road-day-w0.png",
+     "cap": "Walking height, 1.65 m, midday (12:30, 8 Dec): wheel paths, sealed transverse crack, trench reinstatement, patches, oil"
+    },
+    {
+     "img": "sbr_lane-day-w0.png",
+     "cap": "Looking down across the lanes: cracks branch, sealant overbands, patch joints"
+    }
+   ],
+   [
+    {
+     "img": "sbr_asph30-day-w0.png",
+     "cap": "30 cm above the road, midday: graded granite aggregate (to 14 mm) in an aged mortar, parallax relief"
+    },
+    {
+     "img": "sbr_asph30rake-day-w0.png",
+     "cap": "Same spot, low raking sun: the stone relief throws its own shadows"
+    }
+   ],
+   [
+    {
+     "img": "sbr_cover-day-w0.png",
+     "cap": "Sewer cover in its square reinstatement, saw-cut joint sealed"
+    },
+    {
+     "img": "sbr_gully-day-w0.png",
+     "cap": "Road gully grating in the channel, silt round its bars, the channel dips 8 mm"
+    }
+   ]
+  ],
+  "numbers": [
+   "South Bridge Road stretch: {sbr_road-day-w0.per.1.triangles} triangles, {sbr_road-day-w0.per.1.drawCalls} draw calls; asphalt grid {sbr_road-day-w0.per.1.asphaltTris} triangles at 0.2 m",
+   "Layout: {sbr_road-day-w0.per.1.openCracks} open cracks, {sbr_road-day-w0.per.1.sealedCracks} sealed, {sbr_road-day-w0.per.1.patches} patches and reinstatements, {sbr_road-day-w0.per.1.covers} covers and gullies; built in {sbr_road-day-w0.per.1.layoutMs} ms",
+   "Textures: asphalt_a + asphalt_n (1024 px = 0.5 m, hex tiled) shared; L1 + L2 layout {sbr_road-day-w0.per.1.layoutMB} MB; 5 own samplers",
+   "Sunlit asphalt reads sRGB lum 109 (photos of South Bridge Rd: 95 to 118)"
+  ],
+  "differs": [
+   "At 30 cm the aggregate still reads a little too even in size and too clean: real wearing course has more fines and dust in the voids, and tyre rubber streaks",
+   "Ruts and the crown are only 3 to 6 mm and 35 mm: the engine's cars ride a flat street, so the real 2.5 % crossfall is not modelled",
+   "Cracks are line fields: no spalled edges or loose stones at their sides",
+   "No tyre skid marks or paint over-spray from earlier markings (ghost lines where lanes were moved)"
+  ]
+ },
+ "ground_markings": {
+  "title": "Hero ground 2/9: thermoplastic road markings (LTA types from the survey)",
+  "cols": 2,
+  "rows": [
+   [
+    {
+     "img": "sbr_mark30-day-w0.png",
+     "cap": "Lane line (LTA type B: 100 mm, 2 m dash, 4 m gap), 30 cm away: 3 mm thick, slumped edges, beads, worn through in the wheel path"
+    },
+    {
+     "img": "sbr_dy30-day-w0.png",
+     "cap": "Double yellow (LTA type I: 2 x 100 mm) at the kerb"
+    }
+   ],
+   [
+    {
+     "img": "sbr_lane-day-w0.png",
+     "cap": "Walking height: dashes follow the crown and ruts"
+    },
+    {
+     "img": "sbr_bay-day-w0.png",
+     "cap": "Yellow box of a loading bay (LTA type G, 150 mm) with the oil of the vehicles that wait in it"
+    }
+   ]
+  ],
+  "numbers": [
+   "Marking length on the stretch: {sbr_road-day-w0.per.1.markingM} m, all from LTA lane_markings (types B, G, I, L) and arrow_markings",
+   "Thermoplastic 3 mm thick (SS 589 / LTA Code of Practice), side skirts to the road; wear holes follow the layout's wheel-path field"
+  ],
+  "differs": [
+   "Glass beads are a hash pattern, not geometry: at 30 cm they read as speckle, not as half-sunk spheres",
+   "No retro-reflection: at night the lines do not light up in headlights (the engine has no headlight-to-bead path)",
+   "Turn arrows and LTA word markings are not drawn yet (the stretch's own arrows lie just outside it)",
+   "Yellow is a guess at the LTA yellow (no BS 381C / RAL code found, REFS.md)"
+  ]
+ },
+ "ground_kerb_drain": {
+  "title": "Hero ground 3/9: kerbs, covered drains, gratings, tactile tiles",
+  "cols": 2,
+  "rows": [
+   [
+    {
+     "img": "sbr_kerb-day-w0.png",
+     "cap": "LTA kerb painted black and white unit by unit, 980 mm units, 20 mm joints; gully grating in the channel"
+    },
+    {
+     "img": "sbr_kerb30-day-w0.png",
+     "cap": "30 cm: 25 mm chamfer, chipped arrises, chipped enamel, tyre scrub at the foot"
+    }
+   ],
+   [
+    {
+     "img": "sbr_drain-day-w0.png",
+     "cap": "Covered drain behind the kerb: 500 mm precast slabs, 10 mm joints, a steel grating"
+    },
+    {
+     "img": "sbr_grate30-day-w0.png",
+     "cap": "Into the grating: bars at 30 mm, the channel, silt and water below"
+    }
+   ],
+   [
+    {
+     "img": "sbr_tactile-day-w0.png",
+     "cap": "Pagoda St mouth: dropped kerb and warning tiles (300 mm, domes 35/25 mm, 5 mm high, 50 mm centres)"
+    }
+   ]
+  ],
+  "numbers": [
+   "Kerb: {sbr_road-day-w0.per.1.kerbTris} triangles (2 cm steps, chips in both arrises); {sbr_road-day-w0.per.1.coverSlabs} cover slabs, {sbr_road-day-w0.per.1.gratings} gratings"
+  ],
+  "differs": [
+   "The kerb upstand is the engine's 150 mm, not LTA K2B's 125 mm (the footway level is shared with the rest of the city)",
+   "The channel under the grating is a box: no outfall pipe, no weep holes, no mosquito larvae film",
+   "Kerb paint has no drips or brush marks at the unit ends",
+   "Tactile tiles are all one batch; real ones are often a mix of faded and replaced tiles"
+  ]
+ },
+ "ground_paving": {
+  "title": "Hero ground 4/9: footway paving and street furniture bases",
+  "cols": 2,
+  "rows": [
+   [
+    {
+     "img": "sbr_foot-day-w0.png",
+     "cap": "South Bridge Rd footway: clay pavers, herringbone, drain slabs at the kerb"
+    },
+    {
+     "img": "sbr_clay30-day-w0.png",
+     "cap": "30 cm: fired clay faces, sand joints, a lifted unit"
+    }
+   ],
+   [
+    {
+     "img": "pag_pave30-day-w0.png",
+     "cap": "Pagoda St, 30 cm: 200 x 100 mm grey concrete pavers, 3 to 4 mm sand joints, parallax relief"
+    },
+    {
+     "img": "pag_tree-day-w0.png",
+     "cap": "Tree grate round a surveyed tree (NParks), roots heaving the paving"
+    }
+   ]
+  ],
+  "numbers": [],
+  "differs": [
+   "Paver faces are one micro tile (hex tiled): no edge spalls or corner breaks on individual units",
+   "Gum, stains and lifted units are rule-based; real distribution clusters at doorways and stall fronts more strongly",
+   "No weeds or moss in joints (Singapore streets are weeded, but older footways show some)"
+  ]
+ },
+ "ground_pagoda": {
+  "title": "Hero ground 5/9: Pagoda Street, pedestrianised, 40 m between the stalls",
+  "cols": 2,
+  "rows": [
+   [
+    {
+     "img": "pag_walk-day-w0.png",
+     "cap": "Walking height down the middle: grey herringbone, drain lines on the old kerb lines, stalls (stand-ins)"
+    },
+    {
+     "img": "pag_down-day-w0.png",
+     "cap": "Looking down: unit-to-unit tone, worn walking line, gum, a cast cover"
+    }
+   ],
+   [
+    {
+     "img": "pag_cover-day-w0.png",
+     "cap": "Square cast cover in the street, as at the Trengganu St corner (Commons 2025-02-24)"
+    },
+    {
+     "img": "pag_pave30-day-w0.png",
+     "cap": "30 cm"
+    }
+   ]
+  ],
+  "numbers": [
+   "Pagoda stretch: {pag_walk-day-w0.per.0.triangles} triangles, {pag_walk-day-w0.per.0.drawCalls} draw calls; no road paint (the survey's old double yellow and zig-zag are dropped: {pag_walk-day-w0.per.0.id})",
+   "Paving albedo 0.39 neutral grey, measured against sunlit paving in the 2025-02-24 photographs (sRGB 186 186 178)"
+  ],
+  "differs": [
+   "Stalls, people and shophouses here are bench stand-ins; the game's own stalls stand on this floor in the game captures",
+   "The pattern's orientation and unit size are from photographs only (no record of the paving specification was found)",
+   "Litter and leaves are light: the street is swept each morning, but by evening there is more"
+  ]
+ },
+ "ground_wet": {
+  "title": "Hero ground 6/9: after a tropical shower",
+  "cols": 2,
+  "rows": [
+   [
+    {
+     "img": "game_g_sbr_wet.png",
+     "cap": "In the game: South Bridge Rd just after a shower, the real shophouses, bus and temple in the water"
+    },
+    {
+     "img": "game_g_pag_wet.png",
+     "cap": "In the game: Pagoda St just after a shower"
+    }
+   ],
+   [
+    {
+     "img": "sbr_road-day-w1.png",
+     "cap": "South Bridge Rd, just after rain: dark, glossy, puddles in the ruts and channel reflecting the shophouses"
+    },
+    {
+     "img": "pag_walk-day-w1.png",
+     "cap": "Pagoda St after rain"
+    }
+   ],
+   [
+    {
+     "img": "sbr_asph30-day-w1.png",
+     "cap": "30 cm: water stands between the stones, tops dry first"
+    },
+    {
+     "img": "sbr_road-day-w0.4.png",
+     "cap": "Drying (wet 0.4): puddles shrink to the low spots"
+    }
+   ],
+   [
+    {
+     "img": "sbr_road-night-w1.png",
+     "cap": "Wet at night: lamp pools and lit facades in the water"
+    },
+    {
+     "img": "pag_down-day-w1.png",
+     "cap": "Pagoda paving wet: joints hold water longest"
+    }
+   ]
+  ],
+  "numbers": [
+   "Reflection: one extra scene draw at a quarter of the pixels, only while wet and within 90 m of a stretch"
+  ],
+  "differs": [
+   "No rain falling, no ripples or splashes (the shower is over in these stills)",
+   "The reflection is planar at 6 cm: puddles on the footway (13.5 cm) show it a few centimetres off",
+   "Puddle edges do not darken in a ring as real drying puddles do"
+  ]
+ },
+ "ground_lighting": {
+  "title": "Hero ground 7/9: the same floor at midday, dusk and night (street lamps from the LTA survey)",
+  "cols": 3,
+  "rows": [
+   [
+    {
+     "img": "sbr_road-day-w0.png",
+     "cap": "Midday"
+    },
+    {
+     "img": "sbr_road-dusk-w0.png",
+     "cap": "Dusk (blue hour)"
+    },
+    {
+     "img": "sbr_road-night-w0.png",
+     "cap": "Night"
+    }
+   ],
+   [
+    {
+     "img": "pag_walk-day-w0.png",
+     "cap": "Midday"
+    },
+    {
+     "img": "pag_walk-dusk-w0.png",
+     "cap": "Dusk"
+    },
+    {
+     "img": "pag_walk-night-w0.png",
+     "cap": "Night"
+    }
+   ],
+   [
+    {
+     "img": "game_g_sbr_dusk.png",
+     "cap": "Game: dusk"
+    },
+    {
+     "img": "game_g_pag_night.png",
+     "cap": "Game: Pagoda St at night (heritage lamps, stall lights)"
+    },
+    {
+     "img": "game_g_sbr_night_wet.png",
+     "cap": "Game: South Bridge Rd at night after rain"
+    }
+   ]
+  ],
+  "numbers": [
+   "Night light: the engine's baked lamp-pool field (worldAO.ts) from the LTA lamp posts of each stretch"
+  ],
+  "differs": [
+   "No headlights or shop signs lighting the street in these bench stills (the game captures have the signs)",
+   "Thermoplastic does not retro-reflect"
+  ]
+ },
+ "ground_beside_photo": {
+  "title": "Hero ground 8/9: beside the photographs (numbers measured from them; photographs not reproduced)",
+  "cols": 2,
+  "rows": [
+   [
+    {
+     "img": "game_g_pag_walk.png",
+     "cap": "In the game, hero ground on: Pagoda St, 1.65 m, 12:30 (stalls, lamps, people are the game's own)"
+    },
+    {
+     "refimg": "lamp_post/lamp_post_1.jpg",
+     "cap": "Commons: Pagoda Street, Singapore, 2025 (01), 2025-02-24 11:23 (look-only, not committed)"
+    }
+   ],
+   [
+    {
+     "img": "game_g_sbr_road.png",
+     "cap": "In the game: South Bridge Rd, 1.65 m, 12:30"
+    },
+    {
+     "refimg": "set4/shop_signs/shop_signs_30.jpg",
+     "cap": "Commons: South Bridge Road, Singapore, 2014 (05) (look-only, not committed)"
+    }
+   ],
+   [
+    {
+     "img": "pag_walk-day-w0.png",
+     "cap": "Bench, same Pagoda viewpoint, stand-in context"
+    },
+    {
+     "img": "sbr_road-day-w0.png",
+     "cap": "Bench, South Bridge Rd"
+    }
+   ]
+  ],
+  "swatches": [
+   {
+    "label": "Pagoda St paving in sun: photo",
+    "rgb": [
+     186,
+     186,
+     178
+    ]
+   },
+   {
+    "label": "Pagoda St paving in sun: game",
+    "rgb": [
+     155,
+     155,
+     156
+    ]
+   },
+   {
+    "label": "Pagoda St paving in sun: bench",
+    "rgb": [
+     187,
+     177,
+     164
+    ]
+   },
+   {
+    "label": "South Bridge Rd asphalt: photo",
+    "rgb": [
+     103,
+     106,
+     102
+    ]
+   },
+   {
+    "label": "South Bridge Rd asphalt: game",
+    "rgb": [
+     119,
+     117,
+     116
+    ]
+   },
+   {
+    "label": "South Bridge Rd asphalt: bench",
+    "rgb": [
+     135,
+     127,
+     117
+    ]
+   },
+   {
+    "label": "Weathered clay pavers in sun: photo",
+    "rgb": [
+     134,
+     122,
+     115
+    ]
+   },
+   {
+    "label": "Weathered clay pavers in sun: bench",
+    "rgb": [
+     46,
+     28,
+     25
+    ]
+   }
+  ],
+  "numbers": [
+   "Pagoda St paving in sun: photo (Commons \"Pagoda Street, Singapore, 2025 (01)\", 2025-02-24 11:23) sRGB 186 186 178, median luminance 186, p90-p10 spread 52; game (game, hero ground on, 12:30) sRGB 155 155 156, median luminance 181, p90-p10 spread 138; bench (bench, 12:30) sRGB 187 177 164, median luminance 184, p90-p10 spread 32",
+   "South Bridge Rd asphalt: photo (Commons \"South Bridge Road, Singapore, 2014 (05)\") sRGB 103 106 102, median luminance 95, p90-p10 spread 87; game (game, hero ground on, 12:30) sRGB 119 117 116, median luminance 117, p90-p10 spread 10; bench (bench, 12:30) sRGB 135 127 117, median luminance 127, p90-p10 spread 11",
+   "Weathered clay pavers in sun: photo (Commons \"Pagoda Street, Singapore, 2025 (03)\" (Trengganu St corner)) sRGB 134 122 115, median luminance 139, p90-p10 spread 113; bench (bench, footway (partly shaded)) sRGB 46 28 25, median luminance 28, p90-p10 spread 28"
+  ],
+  "differs": [
+   "Pagoda paving in the game reads brighter and with more unit-to-unit contrast than in the photograph, where the street is full of shade from awnings, people and banners",
+   "The photographs show a long-used street: more dark staining along the stall fronts and round drains than the layout gives",
+   "Asphalt in the 2014 photograph is darker and more uniform (resurfaced since); the hero stretch shows an older surface with more repair",
+   "Kerbs, drains and covers are measured from LTA standards, not from these photographs: the exact cover positions on this street are invented",
+   "Photograph tone also carries the camera's exposure and white balance; the numbers compare like with like only roughly"
+  ]
+ },
+ "ground_tiling": {
+  "title": "Hero ground 9/9: wide views, no visible repetition",
+  "cols": 2,
+  "rows": [
+   [
+    {
+     "img": "sbr_wide-day-w0.png",
+     "cap": "South Bridge Rd from 9 m: 40 m of asphalt, no repeat in stones, cracks, stains or patches"
+    },
+    {
+     "img": "pag_wide-day-w0.png",
+     "cap": "Pagoda St from 9 m: every paver its own"
+    }
+   ],
+   [
+    {
+     "img": "sbr_top-day-w0.png",
+     "cap": "From 25 m above"
+    },
+    {
+     "img": "pag_top-day-w0.png",
+     "cap": "From 25 m above"
+    }
+   ]
+  ],
+  "numbers": [
+   "Detail textures are hex tiled (three cells, random rotation and offset, height-sharpened blend); the layout (cracks, patches, stains, wear, water) is unique over each 40 m; macro tone is world noise"
+  ],
+  "differs": []
+ }
+}

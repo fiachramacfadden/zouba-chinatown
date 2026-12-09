@@ -1246,7 +1246,19 @@ export function buildStreetscape(
   const carParkOks = SURFACE_CAR_PARKS.map((poly) => carParkOk(poly));
   const carParkAt = (x: number, z: number) => (carParkOks.some((ok) => ok(x, z)) ? PAVE_Y : null);
   const t0Lta = performance.now();
-  const ltaPaint = lta ? buildLtaPaint(lta, { onCarriageway, white, yellow, red, words: wordB, y: PY, carParkAt }) : null;
+  // The LTA survey still carries the markings of streets since pedestrianised (Pagoda St keeps a double
+  // yellow and zig-zag lines from when it was a road): a line that runs mostly within a pedestrian street
+  // is not painted, wherever the carriageway test would let part of it through
+  const onPed = (x: number, z: number) =>
+    pedRoads.some((r) => r.p.some((q, k) => {
+      if (k === r.p.length - 1) return false;
+      const [ax, az] = q, [bx, bz] = r.p[k + 1];
+      const dx = bx - ax, dz = bz - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      return Math.hypot(ax + dx * t - x, az + dz * t - z) < r.w / 2 + 1.5;
+    }));
+  const ltaPed = lta ? { ...lta, lanes: lta.lanes.filter((l) => l.p.filter(([x, z]) => onPed(x, z)).length * 2 <= l.p.length) } : null;
+  const ltaPaint = ltaPed ? buildLtaPaint(ltaPed, { onCarriageway, white, yellow, red, words: wordB, y: PY, carParkAt }) : null;
   const ltaMs = performance.now() - t0Lta;
   const roadIndexOf = new Map<RoadLike, number>();
   carRoads.forEach((r, i) => roadIndexOf.set(r, i));
@@ -1943,7 +1955,9 @@ float zbPH;`
         bar(x0 - nx * hw, yE, z0 - nz * hw, x0, yR, z0, 0.12);
         bar(x0, yR, z0, x0 + nx * hw, yE, z0 + nz * hw, 0.12);
         acc += L;
-        if (acc >= 15 || i === 0) {
+        // columns every 15 m, the first half a bay in: one at the very first point stood alone at the
+        // canopy's open end by the South Bridge Rd kerb (the stray column)
+        if (acc >= 15 || (col === 0 && acc >= 7.5)) {
           acc = 0;
           col++;
           const cx = x0, cz = z0;

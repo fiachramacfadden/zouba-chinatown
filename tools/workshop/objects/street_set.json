@@ -1,0 +1,19 @@
+{
+  "title": "Street set: every object together on 30 m of paved street",
+  "noBefore": true,
+  "shots": {
+    "context": { "pos": [-17.5, 1.72, 5.6], "target": [-3, 1.9, -2.2], "fov": 58 },
+    "threeq": { "pos": [-12.6, 1.72, 4.2], "target": [-7.2, 1.7, -2.4], "fov": 55 },
+    "close": { "pos": [-1.6, 1.72, 1.4], "target": [-3.6, 1.5, -3.6], "fov": 55 },
+    "rake": { "pos": [-15.6, 1.72, -3.2], "target": [-9, 1.5, -1.2], "fov": 55, "sun": { "az": 1.2, "el": 0.35 }, "envScale": 0.6, "sunScale": 1.2 },
+    "east": { "pos": [16.5, 1.72, 4.8], "target": [5, 1.9, -2.2], "fov": 58 },
+    "busstop": { "pos": [1.6, 1.72, 3.6], "target": [8, 1.7, -2], "fov": 55 },
+    "footway": { "pos": [-15.4, 1.72, -2.6], "target": [0, 1.6, -2.4], "fov": 60 },
+    "doorway": { "pos": [1.4, 1.72, -1.2], "target": [-0.6, 1.7, -4.8], "fov": 55 },
+    "across": { "pos": [0, 1.72, 9.5], "target": [0, 2.2, -3], "fov": 75 }
+  },
+  "refs": [],
+  "sheetExtra": ["east", "busstop", "footway", "doorway"],
+  "numbers": [],
+  "fallsShort": []
+}
