@@ -72,7 +72,7 @@
    ],
    "fovH": 46,
    "lens": 1.4,
-   "rig": "kopitiam",
+   "rig": "kopitiamFlash",
    "w": 1200,
    "h": 900,
    "spp": 64
@@ -95,9 +95,9 @@
   "table": {
    "az": 20,
    "el": 32,
-   "fill": 0.44,
+   "fill": 0.46,
    "shift": [
-    0.12,
+    -0.17,
     0.0
    ],
    "fovH": 50,
@@ -105,6 +105,32 @@
    "rig": "kopitiam",
    "w": 1200,
    "h": 800,
+   "spp": 64
+  },
+  "low": {
+   "az": -18,
+   "el": 26,
+   "fill": 1.2,
+   "shift": [
+    0.0,
+    0.03
+   ],
+   "fovH": 40,
+   "lens": 1.8,
+   "rig": "kopitiam",
+   "w": 1200,
+   "h": 900,
+   "spp": 64
+  },
+  "shells": {
+   "az": 25,
+   "el": 28,
+   "fill": 0.8,
+   "fovH": 40,
+   "lens": 1.8,
+   "rig": "kopitiam",
+   "w": 1200,
+   "h": 900,
    "spp": 64
   }
  },
