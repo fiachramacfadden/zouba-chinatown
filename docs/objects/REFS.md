@@ -103,29 +103,89 @@ level (`L0`, `L2` forms new); the lens meshes are unchanged.
 
 ## 3. Street-name sign
 
-Code: `src/game/objects/streetSign.ts`; surfaces: `tools/workshop/bake/recipes/ssign.ts`; workshop
-entry `tools/workshop/entries/streetSign.ts`; sheet: `shots/streetSign.jpg`.
+Code: `src/game/objects/streetSign.ts` (plates, free end, holder) and `streetNameFace()` in
+`src/game/ltaSignFaces.ts` (green, border line, lettering); surfaces:
+`tools/workshop/bake/recipes/ssign.ts`; workshop entry `tools/workshop/entries/streetSign.ts`;
+typeface strip `tools/workshop/fontStrip.py`; sheet: `shots/streetSign.jpg`.
 
 | Page | Date | Licence | Shows |
 | --- | --- | --- | --- |
-| https://commons.wikimedia.org/wiki/File:Singapore_Traffic-signs_Warning-sign-03.jpg | 2015-02-20 | CC BY-SA 3.0 (CEphoto, Uwe Aranas) | the Maxwell Rd blade nearly edge-on (top left, out of focus) and a second blade far behind |
+| the owner's three reference photographs (stock, not copied) and `owner/street_sign_uppcross_2026.jpg` in the look-only branch | 2026 | look-only | plate shape, border, two plates, lettering, mounting |
+| https://commons.wikimedia.org/wiki/File:Singapore_Traffic-signs_Warning-sign-03.jpg | 2015-02-20 | CC BY-SA 3.0 (CEphoto, Uwe Aranas) | a Maxwell Rd sign nearly edge-on (top left, out of focus): pale edge band, border line, fixings |
 
-From the photograph: the blade is a box about 60 mm deep, not a sheet; both faces are dark green
-with a thin pale border line and white lettering gone slightly yellow; the edge all round is a
-plain grey band. That is what was missing from the flat planes of the game. Built: box body and
-half-round free end with arrises, grey band, green faces with rain runs and chalking, galvanised
-angle cleats with bolts at the pole end, for the English plate (0.22 m) and the Chinese plate
-(0.20 m) beneath it. The lettering stays the game's sign faces, now 1 mm off each face of the box.
+### Measured proportions (the owner's measurements; H = plate height)
 
-Numbers (the sheet's sign: two blades and two cleats, with the stand-in post): LOD 0 2,720
-triangles, LOD 1 1,184, LOD 2 952 as captured (these include the workshop's plain post, arm and
-bands, 400-odd triangles). One 512 set `ssign` plus the shared powder-coat tile.
+| What | Real sign | Built (constant) |
+| --- | --- | --- |
+| Plate | flat green plate, constant height, length follows the name; about 4.5 H long for "Pagoda St" | H = 0.22 m; "Pagoda St" comes to 0.978 m = 4.44 H; never shorter than 4.0 H (`NAME_PLATE.minLen`) |
+| End at the post | square (at most a tiny radius) | square, inside the holder |
+| Free end | NOT a half-round: each corner rounded at 0.28 to 0.35 H, a straight vertical edge of 0.3 to 0.45 H between them | radius 0.30 H = 66 mm, straight edge 0.40 H (`SSIGN.corner`, the one number to tune) |
+| Border | thin white line all round, about 0.04 H in from the edge and 0.03 H thick, following the corner radius and the square corners | `NAME_PLATE.borderIn` 0.04, `borderW` 0.03 |
+| Colour | mid, slightly bluish traffic green, about #0f7a5a to #138060 in sun; older plates duller and yellower; lettering and border very slightly off-white | albedo #0a735a (renders about #107752 in the workshop sun), white #f1f3ec |
+| Two plates | English above, Chinese beneath, the same height and length, about 0.15 H apart (an older style has a smaller separate Chinese plate: not built) | both 0.22 m, gap 0.033 m (`SSIGN.gap`) |
+| English lettering | mixed case, road type abbreviated ("Pagoda St", "Upp Cross St", "New Bridge Rd"); a humanist sans at medium weight, letter-spaced 0.10 to 0.15 em, cap height about 0.5 H, centred vertically, clear of both ends | Rosario Medium, tracking 0.12 em, cap height 0.50 H, margins 0.42 H from the free end and 0.27 H from the holder |
+| Chinese lettering | medium Hei face, widely spaced (about one character-width apart on a short name) | 0.50 H characters, up to one character-width apart, tighter on long names |
+| Mount | a white or grey box-section holder the plate end slides into, on the side of a round post (the brown or olive lamp column on heritage streets) | pale sleeve 45 mm long, 6 mm proud, two fixings a side; the arm and bands of the sign system fix it to the post |
+| Finish | thin sheet with a folded or boxed edge (pale band), slight retro-reflective sheen, light weathering | 22 mm folded edge in pale grey, sign-face roughness 0.38, a little dust under the top edge and faint runs |
 
-In the game: `FaceSpec` gains `bladeLens`; `pushFace()` gains an optional thickness; new meshes
-`ltaNameBlade`, `ltaNameBladeCap`, `ltaNameBladeCn`, `ltaNameBladeCnCap`, `ltaNameCleat` (and `L0`,
-`L2` forms), listed in `POLE_ATTACHMENTS`.
+From the look-only Upp Cross St photograph (about 220 px wide at the sign): the free-end corner
+reads 0.29 to 0.35 H with a straight edge of about 0.4 H, so 0.30 stands; the letters are round
+and open (the o is about as wide as the x-height, the x-height about 0.64 of the cap height), which
+is a humanist sans of ordinary to slightly narrow width, wide-spaced, rather than a strongly
+condensed face.
 
-Falls short: see the sheet (one blurred photograph; mounting not rebuilt; lettering unchanged).
+### Typeface
+
+No official statement of the typeface was found. Published accounts attribute the green
+street-name signs introduced in the early 2000s to Rotis (Otl Aicher, 1988; the sans-leaning
+Semi Sans cut matches the photograph); it is proprietary, so it is not used. (Wikipedia notes the
+other road signs use an unnamed face close to Charles Wright; the LTA identity typeface is the
+MRT's, not the street signs'.) Sources: https://remembersingapore.org/old-bus-stops-street-name-signs/ ,
+https://en.wikipedia.org/wiki/Road_signs_in_Singapore ,
+https://en.wikipedia.org/wiki/List_of_public_signage_typefaces .
+
+Openly licensed candidates were set in "Pagoda St", "China St", "Church St", "Pickering St" and
+"Cross St" at one cap height and 0.12 em tracking (the strip in the sheet): Asap Condensed Medium,
+Barlow Semi Condensed Medium, Fira Sans Condensed Medium, PT Sans Narrow, Encode Sans Condensed
+Medium, Saira Semi Condensed Medium, IBM Plex Sans Condensed Medium, Carrois Gothic, Gudea and
+Rosario Medium (Cabin Condensed, Alegreya Sans, Ropa Sans, Scada, Molengo and others were looked
+at and dropped earlier).
+
+**Chosen: Rosario Medium** (Omnibus-Type; SIL Open Font Licence 1.1). Why: it has every letterform
+on the list (double-storey a, single-storey g with an open tail, t with a slanted cut at the top
+of the stem, round dots on i, a narrow S, x-height 0.68 of the cap height against about 0.64
+measured), its strokes have the slight modulation and flared endings of the real lettering, and its
+round C, o and p match the photograph's letter widths, so "Pagoda St" at 0.12 em comes to the
+measured 4.5 H plate without squeezing. The condensed candidates have the right skeleton in places
+but uniform, engineered strokes and letters visibly narrower than the photograph's (Asap and Encode
+Condensed are closest of those; Barlow, Saira and Plex are squarer; Fira is too heavy; PT Sans
+Narrow too light and narrow). Carrois Gothic and Gudea have the width but plainer, more geometric
+forms.
+
+Bundled as `public/fonts/Rosario-Medium-latin.woff2` (the wght 500 instance of the variable font,
+subset to Basic Latin, 7.5 kB) with `public/fonts/Rosario-OFL.txt`. Chinese: the repo bundles no
+Chinese font, so the plates use the device's Hei face (PingFang SC, Noto Sans SC, Heiti SC,
+Microsoft YaHei, WenQuanYi Zen Hei) at weight 500.
+
+Drawn only after the font is in: `loadSignFonts()` is awaited with the furniture data
+(`loadLtaFurnitureData`), `nameFontReady()` is true only when the canvas measures three glyphs to
+the widths in the font's own advance table (a fallback face fails that), plate lengths come from
+that table rather than from the canvas, and `buildSignAtlas()` redraws the name plates if it was
+ever called before the font arrived. The workshop entry refuses to render otherwise and writes the
+measured widths to `stats.json` (printed in the sheet).
+
+Numbers (the sheet's sign: two plates and two holders, with the stand-in post, arm and bands of
+256 triangles): LOD 0 2,276 triangles, LOD 1 828, LOD 2 548. Per plate (body + free end) 374 /
+178 / 38; per holder 636 / 108 / 108. One 512 set `ssign` plus the shared powder-coat tile (4, 3
+and 1 samplers per material).
+
+In the game: names unchanged (`ltaNameBlade`, `ltaNameBladeCap`, `ltaNameBladeCn`,
+`ltaNameBladeCnCap`, `ltaNameCleat`, with `L0` and `L2` forms; `buildStreetSignPart`,
+`streetSignGeometry`, `streetNameFace`, `SSIGN`, `SSIGN_RECTS`); the `cleat` part is now the
+holder. Street names and Chinese names are the game data's own; only the rendering changed.
+
+Falls short: see the sheet (typeface is a near match, not the real one; system Chinese font;
+holder and depth estimated; not yet seen in the running game on a GPU).
 
 ## 6. Pagoda St street-market kiosk with its goods
 
