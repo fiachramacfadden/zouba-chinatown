@@ -18,13 +18,15 @@ await new Promise((r) => setTimeout(r, 16000));
 // slow machines (software GL): wait until the street is built before the first view
 for (let t0 = Date.now(); Date.now() - t0 < 300000; await new Promise((r) => setTimeout(r, 1000)))
   if (await p.evaluate(() => { const m = window.__zb.getLoadState?.().marks; return !m || !!(m.world && m.people && m.cars && m.batched); })) break;
-await p.evaluate(`window.__skipTitle&&window.__skipTitle(); window.__prog&&window.__prog.learn&&window.__prog.learn('zou','che');`);
+await p.evaluate(`window.__skipTitle&&window.__skipTitle();`);
 // close the teacher's opening card: play starts, and with it what is built only in play (the GPU warm-up,
 // Maxwell's close-up dressing)
 for (let t0 = Date.now(); Date.now() - t0 < 30000; await new Promise((r) => setTimeout(r, 500)))
   if (await p.evaluate(() => !!document.getElementById('opening-card'))) { await p.keyboard.press('Enter'); break; }
-for (let t0 = Date.now(); Date.now() - t0 < 60000; await new Promise((r) => setTimeout(r, 500)))
+// (the GPU warm-up compiles every program first: minutes on software GL)
+for (let t0 = Date.now(); Date.now() - t0 < 600000; await new Promise((r) => setTimeout(r, 500)))
   if (await p.evaluate(() => !!window.__zb.gpuReady)) break;
+await p.evaluate(`window.__prog&&window.__prog.learn&&window.__prog.learn('zou','che');`);
 await p.evaluate(() => {
   const r = window.__zb.renderer;
   r.info.autoReset = false;
