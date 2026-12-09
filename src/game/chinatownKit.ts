@@ -348,7 +348,7 @@ export function addHangingMedallion(parent: THREE.Object3D, o: { x: number; y: n
   disc.castShadow = true;
   grp.add(disc);
   const drop = o.drop ?? 1.2;
-  const w = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, drop, 3), once('mat:wire', () => new THREE.MeshStandardMaterial({ color: '#1d1d1d' })));
+  const w = hairMesh(new THREE.CylinderGeometry(0.004, 0.004, drop, 4, 1, true), once('mat:wire4', () => hairline(new THREE.MeshStandardMaterial({ color: '#1d1d1d' }), 0.004)));
   w.position.y = size / 2 + drop / 2;
   grp.add(w);
   grp.position.set(o.x, o.y, o.z);
@@ -361,6 +361,51 @@ export function addHangingMedallion(parent: THREE.Object3D, o: { x: number; y: n
  * A catenary across the street with what hangs from it: 'icicle' (LED curtain strands, warm white, 0.3-0.9 m),
  * 'lantern' (small red silk lanterns) or 'bare'. a and b are the wire's end points [x, y, z].
  */
+
+// ------------------------------------------------------------------ hairline parts (wires, LED drops)
+
+const HAIR_VIEW_H = { value: 853 };
+const _hairSize = new THREE.Vector2();
+/**
+ * Coverage-preserving width for parts thinner than a pixel (a 6 mm wire at 15 m is under one): the vertex shader
+ * widens a tube or thin cylinder of radius r to at least `minPx` pixels on screen and the fragment fades it by
+ * the same ratio, so it reads as the continuous fine line a camera records, not aliased dashes (v04 judges,
+ * 2026-12: "thin, aliased dashes and broken lines").
+ */
+function hairline(m: THREE.MeshStandardMaterial, r: number, minPx = 1.1) {
+  m.transparent = true;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uHairH = HAIR_VIEW_H;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uHairH;\nvarying float vHairA;')
+      .replace(
+        '#include <project_vertex>',
+        `{
+    // the part's own axis point: the vertex less its radial offset (normal is radial on tube and cylinder sides)
+    vec3 hc = transformed - objectNormal * ${r.toFixed(4)};
+    vec4 hv = modelViewMatrix * vec4(hc, 1.0);
+    float px = 2.0 * max(-hv.z, 0.01) / (projectionMatrix[1][1] * uHairH);
+    float R = max(${r.toFixed(4)}, ${(minPx / 2).toFixed(3)} * px);
+    vHairA = ${r.toFixed(4)} / R;
+    transformed = hc + objectNormal * R;
+  }
+  #include <project_vertex>`,
+      );
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vHairA;')
+      .replace('#include <opaque_fragment>', 'diffuseColor.a *= clamp(vHairA, 0.08, 1.0);\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'hair' + r;
+  return m;
+}
+function hairMesh(geo: THREE.BufferGeometry, m: THREE.Material) {
+  const mesh = new THREE.Mesh(geo, m);
+  mesh.onBeforeRender = (r) => {
+    HAIR_VIEW_H.value = r.getDrawingBufferSize(_hairSize).y;
+  };
+  return mesh;
+}
+
 export function addLanternString(parent: THREE.Object3D, o: { a: V3; b: V3; sag?: number; kind?: 'icicle' | 'lantern' | 'bare'; pitch?: number; seed?: number }) {
   const kind = o.kind ?? 'icicle';
   const sag = o.sag ?? 0.5;
@@ -372,9 +417,9 @@ export function addLanternString(parent: THREE.Object3D, o: { a: V3; b: V3; sag?
     const u = i / N;
     pts.push(new THREE.Vector3(o.a[0] + (o.b[0] - o.a[0]) * u, o.a[1] + (o.b[1] - o.a[1]) * u - sag * 4 * u * (1 - u), o.a[2] + (o.b[2] - o.a[2]) * u));
   }
-  const wireMat = once('mat:wire', () => new THREE.MeshStandardMaterial({ color: '#1d1d1d' }));
+  const wireMat = once('mat:wire', () => hairline(new THREE.MeshStandardMaterial({ color: '#1d1d1d' }), 0.006));
   const curve = new THREE.CatmullRomCurve3(pts);
-  grp.add(new THREE.Mesh(new THREE.TubeGeometry(curve, N, 0.006, 3, false), wireMat));
+  grp.add(hairMesh(new THREE.TubeGeometry(curve, N, 0.006, 4, false), wireMat));
   const len = curve.getLength();
   const pitch = o.pitch ?? (kind === 'icicle' ? 0.22 : kind === 'lantern' ? 1.6 : 99);
   const geos: THREE.BufferGeometry[] = [];
@@ -382,7 +427,7 @@ export function addLanternString(parent: THREE.Object3D, o: { a: V3; b: V3; sag?
     const p = curve.getPointAt(s / len);
     if (kind === 'icicle') {
       const l = 0.3 + kitHash((o.seed ?? 1) * 17 + i) * 0.6;
-      const g = new THREE.CylinderGeometry(0.004, 0.004, l, 3);
+      const g = new THREE.CylinderGeometry(0.004, 0.004, l, 4, 1, true);
       g.translate(p.x, p.y - l / 2, p.z);
       geos.push(g);
     } else if (kind === 'lantern') {
@@ -394,9 +439,9 @@ export function addLanternString(parent: THREE.Object3D, o: { a: V3; b: V3; sag?
   }
   if (geos.length) {
     const m = kind === 'icicle'
-      ? once('mat:icicle', () => new THREE.MeshStandardMaterial({ color: '#d9d4c6', emissive: '#fff1cf', emissiveIntensity: 0.15, roughness: 0.4 }))
+      ? once('mat:icicle', () => hairline(new THREE.MeshStandardMaterial({ color: '#d9d4c6', emissive: '#fff1cf', emissiveIntensity: 0.15, roughness: 0.4 }), 0.004))
       : once('mat:lanternSilk', () => new THREE.MeshStandardMaterial({ color: '#c8161d', emissive: '#4a0505', roughness: 0.6 }));
-    grp.add(new THREE.Mesh(mergeSimple(geos), m));
+    grp.add(kind === 'icicle' ? hairMesh(mergeSimple(geos), m) : new THREE.Mesh(mergeSimple(geos), m));
   }
   parent.add(grp);
   return grp;
@@ -670,7 +715,7 @@ export function addHangingMenus(parent: THREE.Object3D, o: { a: V2; b: V2; y: nu
     board.rotation.z = (kitHash(seed * 13 + k) - 0.5) * 0.08;
     grp.add(board);
     for (const sx of [-w * 0.4, w * 0.4]) {
-      const wl = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, drop, 4), wire);
+      const wl = hairMesh(new THREE.CylinderGeometry(0.004, 0.004, drop, 4, 1, true), once('mat:wire4', () => hairline(new THREE.MeshStandardMaterial({ color: '#1d1d1d' }), 0.004)));
       wl.position.set(x + f.nx * sx, o.y - drop / 2, z + f.nz * sx);
       grp.add(wl);
     }
