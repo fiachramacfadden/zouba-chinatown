@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { setStreetSignsNight } from './streetSigns';
 import { setLampHazeNight } from './lampHaze';
 import { bootMark } from './boot';
+// (side effect: faster three.js matrix and skeleton updates, same results)
+import './perf/threeFast';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { initKtx, isBaking, ktxEnabled, ktxGlbUrl, ktxGltfPlugin, ktxIdle, recycleIdleKtxWorkers, releaseUploadedKtx, startTextureUpgrades, swapToBaked } from './ktx';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';

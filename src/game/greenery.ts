@@ -546,6 +546,12 @@ class Planting {
       m.receiveShadow = true;
       m.name = 'shrubBelt';
       scene.add(m);
+      // merged in world space and never moved: no per-frame matrix work
+      if ((scene as THREE.Scene).isScene) {
+        m.updateMatrixWorld(true);
+        m.matrixAutoUpdate = false;
+        m.matrixWorldAutoUpdate = false;
+      }
     }
     this.cells.clear();
     if (this.lawnPos.length) {

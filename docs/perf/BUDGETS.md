@@ -51,7 +51,26 @@ it:
 
 ## How to measure
 
-The scripts live outside the repo, in the session scratchpad's `smoothprobe/` folder. Run them
+`tools/perf/systems.mjs` is the frame profiler in the repo. Against a running server
+(`tools/gates/serve.sh start`), with nothing else rendering:
+
+    ZB_URL=http://localhost:8080 RUNS=high:v04,high:maxwell,medium:v04 node tools/perf/systems.mjs [--out f.json] [--hide] [--cpu] [--startcpu]
+
+For each tier and pose (`v04` is the Pagoda Street view, `maxwell` is Tian Tian's counter, `start` is the
+spawn) it reports:
+
+- fps and p95 frame time with no instruments attached, then the loop's CPU time, the render's CPU time and
+  the GPU time (`EXT_disjoint_timer_query_webgl2`);
+- per system (the scene's top-level groups): draw calls, triangles, shadow draws, materials and programs;
+- programs, shadow casters and visible meshes;
+- GPU-process and page memory (macOS `footprint`);
+- startup: fps for each of the first 30 s of play (from Enter on the opening card) and the seconds under 20.
+
+`--hide` hides the biggest systems one at a time and measures again. `--cpu` adds a CPU profile at the pose
+(self and total time by function), and `--startcpu` adds one over the first 30 s of play. Results are in
+docs/perf/PROFILE.md.
+
+Older scripts live outside the repo, in the session scratchpad's `smoothprobe/` folder. Run them
 headless only, one game browser at a time.
 
 - `memprof.mjs` (ENGINE=webkit|chrome, TIER, DSF, VW/VH, THROTTLE, `--walk`, `--out f.json`) reports:

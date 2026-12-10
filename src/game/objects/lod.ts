@@ -55,6 +55,13 @@ export function addInstancedLods(o: InstancedLodOpts): THREE.InstancedMesh[] {
       im.name = o.name(p.name, lod);
       if (o.onBeforeRender) im.onBeforeRender = o.onBeforeRender;
       o.scene.add(im);
+      // Straight under the scene, the mesh never moves (the instances carry the placement): no per-frame matrix
+      // work for it. (Under a group it keeps the default: a frozen world matrix would not follow the group.)
+      if ((o.scene as THREE.Scene).isScene) {
+        im.updateMatrixWorld(true);
+        im.matrixAutoUpdate = false;
+        im.matrixWorldAutoUpdate = false;
+      }
       all.push(im);
       return im;
     });

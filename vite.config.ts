@@ -41,10 +41,34 @@ function precompress(): Plugin {
   };
 }
 
+/**
+ * three stores uniform values in a per-uniform cache array. Two of its own uniforms (isOrthographic and
+ * receiveShadow) and a few post-processing ones are booleans, and a single boolean stored in one cache
+ * turns V8's allocation site for every cache into generic elements: from then on each number written to
+ * any cache is a separate heap allocation (about 40 MB a second of garbage at the Pagoda view). Scalar
+ * setters store booleans as 0 or 1 instead, so the caches stay plain double arrays. Fails the build if
+ * three's source no longer matches.
+ */
+function threeUniformCaches(): Plugin {
+  return {
+    name: 'zouba-three-uniform-caches',
+    transform(code, id) {
+      if (!/[\\/]three[\\/]build[\\/]three\.module\.js$/.test(id)) return null;
+      let out = code;
+      for (const f of ['setValueV1f', 'setValueV1i', 'setValueV1ui']) {
+        const head = `function ${f}( gl, v ) {`;
+        if (!out.includes(head)) throw new Error(`three uniform patch: ${f} not found`);
+        out = out.replace(head, `${head}\n\n\tif ( typeof v === 'boolean' ) v = v ? 1 : 0;\n`);
+      }
+      return { code: out, map: null };
+    },
+  };
+}
+
 export default defineConfig(({ command }) => ({
   // Baked canvas atlases (src/game/ktx.ts) are used only by the build they were made from; never in dev.
   define: { __ZB_BAKE_KEY__: JSON.stringify(command === 'build' ? bakeKey() : 'dev') },
-  plugins: [react(), tailwindcss(), precompress()],
+  plugins: [threeUniformCaches(), react(), tailwindcss(), precompress()],
   build: {
     chunkSizeWarningLimit: 900,
     rollupOptions: {

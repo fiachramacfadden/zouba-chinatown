@@ -7,6 +7,7 @@
 // Everything is generic and fictional: no real company names or logos.
 import * as THREE from 'three';
 import { localXZToGps } from '../game/chinatownGps';
+import { mergeSameMaterial } from '../game/hawker/hallMerge';
 import { DC1_FACADE, LANTERNS, SATAY, SATAY_OUT, SWEE_FACADE, type LanternId, type P } from './places';
 
 /** The engine calls the storyline needs (GameEngine story* methods, plus teleport). */
@@ -105,6 +106,7 @@ class StoryWorld {
       sign.position.set(0.85, 2.0, 0);
       sign.rotation.y = Math.PI / 2;
       g.add(pole, sign);
+      mergeSameMaterial(g); // one draw per material: 16 parts become 4
       this.root.add(g);
     });
   }
@@ -133,6 +135,7 @@ class StoryWorld {
       tassel.position.set(0, 2.18, 0.55);
       g.add(post, arm, l, capT, capB, tassel);
       g.rotation.y = Math.random() * Math.PI * 2;
+      mergeSameMaterial(g);
       this.root.add(g);
     });
   }

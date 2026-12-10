@@ -82,6 +82,13 @@ export function chunkInstancedMeshes(snaps: InstanceSnapshot[], cell = 120): { s
       }
       c.computeBoundingSphere();
       parent.add(c);
+      // A chunk straight under the scene never moves (its source's instances stayed put, and nothing holds the
+      // chunk): its world matrix is worked out once, and the per-frame matrix pass skips it.
+      if ((parent as THREE.Scene).isScene) {
+        c.updateMatrixWorld(true);
+        c.matrixAutoUpdate = false;
+        c.matrixWorldAutoUpdate = false;
+      }
       chunks++;
     }
     im.removeFromParent();

@@ -1712,4 +1712,51 @@ function deliveryBoxGeo() {
   return DELIVERY_BOX;
 }
 
-const cloneSkinned = (o: THREE.Object3D) => SkeletonUtils.clone(o) as THREE.Object3D;
+const cloneSkinned = (o: THREE.Object3D) => shareSkeletons(SkeletonUtils.clone(o) as THREE.Object3D);
+
+/**
+ * A Rocketbox body is two to four skinned meshes (body, head, hair) on the same bones, and the clone gives each
+ * its own Skeleton: the same 80 bone matrices were multiplied and uploaded as a bone texture once per mesh,
+ * every frame. Meshes whose skeletons have the same bones and the same inverse bind matrices share one
+ * (three updates a skeleton once a frame), which draws exactly the same.
+ */
+export function shareSkeletons(model: THREE.Object3D): THREE.Object3D {
+  const kept: THREE.Skeleton[] = [];
+  const same = (a: THREE.Skeleton, b: THREE.Skeleton) => {
+    if (a.bones.length !== b.bones.length) return false;
+    for (let i = 0; i < a.bones.length; i++) {
+      if (a.bones[i] !== b.bones[i]) return false;
+      const x = a.boneInverses[i].elements, y = b.boneInverses[i].elements;
+      for (let k = 0; k < 16; k++) if (x[k] !== y[k]) return false;
+    }
+    return true;
+  };
+  model.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (!m.isSkinnedMesh) return;
+    const hit = kept.find((k) => same(k, m.skeleton));
+    if (hit) m.skeleton = hit;
+    else kept.push(m.skeleton);
+  });
+  hideBareBones(model);
+  return model;
+}
+
+/**
+ * Bones draw nothing, but the renderer walks every visible node each frame (and again for the shadow map):
+ * ~80 per person, most of the nodes it visits at a busy street view. A bone whose whole subtree is bones is
+ * hidden from that walk (skinning reads the bones' matrices, not their visibility); attaching something under
+ * it later shows the chain again (perf/threeFast.ts).
+ */
+export function hideBareBones(root: THREE.Object3D) {
+  const bare = (o: THREE.Object3D): boolean => {
+    let all = (o as THREE.Bone).isBone === true;
+    for (const c of o.children) if (!bare(c)) all = false;
+    if (all && o.visible) {
+      o.visible = false;
+      o.userData.zbBareBone = true;
+    }
+    return all;
+  };
+  bare(root);
+}
