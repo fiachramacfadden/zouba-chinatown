@@ -64,6 +64,8 @@ const SPEC: Record<Style, { w: number; storeys: number; storey: number; tints: s
 // the scene fog was the cause, so the massing now skips it and this term alone does the falloff)
 // (falloff 500 m -> 1100 m once the real towers came in at 700-1300 m, 2026-12: at 500 m every curtain wall went to the
 // same pale haze and the cluster read as one flat wall; the photo keeps each tower's tone and its window grid)
+// (golden frame, 2026-12-10: the towers' darks read sRGB 110 against the photo's 84-93 and judges called them soft
+// cards: falloff 1100 -> 1500 m, glass a little deeper with more panel-to-panel spread)
 // (haze colour measured at v04 with the fog off: 0.15 0.2 0.29 gave towers 113 133 158 / 127 139 161 against the
 // photo's 116 141 164 / 130 146 163)
 const HAZE_DAY = new THREE.Color(0.16, 0.21, 0.3);
@@ -79,7 +81,7 @@ function addAerialHaze(m: THREE.Material) {
     sh.uniforms.uZbHaze = HAZE;
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uZbHaze;')
-      .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, uZbHaze, (1.0 - exp(-length(vViewPosition) / 1100.0)) * step(0.001, dot(uZbHaze, vec3(1.0))));\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, uZbHaze, (1.0 - exp(-length(vViewPosition) / 1500.0)) * step(0.001, dot(uZbHaze, vec3(1.0))));\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'zb-skyline-haze';
 }
@@ -127,7 +129,7 @@ float cwP(float x, float a, float w) {
   float cwTw = cwH(floor(vCwW.xz / 60.0));
   float cwCell = cwH(vec2(floor(cwFx), floor(cwFy)) + cwTw * 17.0);
   float cwFade = 1.0 - smoothstep(0.35, 1.2, max(cwWx, cwWy));
-  vec3 cwGlass = vColor.rgb * (0.3 + 0.32 * cwTw) * (1.0 + (cwCell - 0.5) * 0.8 * cwFade);
+  vec3 cwGlass = vColor.rgb * (0.26 + 0.32 * cwTw) * (1.0 + (cwCell - 0.5) * 1.1 * cwFade);
   vec3 cwSpandrel = mix(vec3(0.08, 0.09, 0.1), vColor.rgb * 0.5, 0.3 + 0.3 * cwTw);
   vec3 cwMullion = vec3(0.62, 0.65, 0.66);
   vec3 cwCol = mix(mix(cwGlass, cwSpandrel, cwBand), cwMullion, cwMul * (0.5 + 0.4 * cwTw));

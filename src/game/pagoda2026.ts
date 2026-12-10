@@ -14,7 +14,7 @@ import { makeCanvas, tex } from './procTex';
 import { propScan } from './propScan';
 import { drawDishPhoto, onDishPhotos } from './hawker/dishPhotos';
 import { addABoard, addAirconUnit, addCanvasAwning, addTiledStall, addHangingMenus, addDownpipe, addFiveFootClutter, addHangingMedallion, addLanternString, addLedSign, addPavilionBooth, addScaffoldNet, addStandee, addWeatherStain } from './chinatownKit';
-import { KitBatch, addCctv, addCeilingSpot, addDrainGrate, addFloodlight, addGoodsShelves, addGroundGrime, addHornSpeaker, addStallRun, addLedgePlants, addMuralGable, addRoofAerial, addSignBox, addSignStack, addSuitcase, addTimberDeck, addWallFan } from './chinatownKitDetail';
+import { KitBatch, addCctv, addCeilingSpot, addDrainGrate, addFloodlight, addGoodsShelves, addGroundGrime, addGroundMarks, type GroundMark, addGoodsRack, addUmbrella, addHornSpeaker, addStallRun, addGlazedKiosk, addLedgePlants, addMuralGable, addRoofAerial, addSignBox, addSignStack, addSuitcase, addTimberDeck, addWallFan } from './chinatownKitDetail';
 
 export function pagoda2026On(): boolean {
   try {
@@ -75,6 +75,26 @@ export function pagoda2026Trees(): [number, number, number, number | null, strin
   });
 }
 
+/**
+ * LTA lamp PAS10X/7, the twin-lantern post behind the terrace: in the 2026-01-10 photo its pole stands at px 1037 and
+ * its lanterns hang at row 265 (px 965 and 1110) with the arms' casting at row 205. On the kerb line (t -7.6) that puts
+ * the post at s 33.2, 3.4 m on from the survey point, with the lanterns 7.5 m up and 2.7 m apart: a taller column
+ * than the street's standard heritage post (lanterns at 3.9 m), so it is drawn scaled (x 1.94 up, x 2.4 along the arms).
+ */
+export function pagoda2026LampOverride(lampNo: string, code: string): { x: number; z: number; scale: [number, number, number] } | null {
+  if (!pagoda2026On() || code.slice(0, 5) !== 'PAS10' || lampNo !== '7') return null;
+  const [x, z] = W(33.2, -7.6);
+  return { x, z, scale: [1.94, 1.94, 2.4] };
+}
+
+/** LTA control boxes the 2026-01-10 photo does not show: the one at s 11.8, t 3.2 stood where the photo has the massage
+ *  parlour's yellow A-board and the money changer's sign boxes, and hid them */
+export function pagoda2026SkipBox(x: number, z: number): boolean {
+  if (!pagoda2026On()) return false;
+  const [s, t] = ST(x, z);
+  return s > 8 && s < 16 && t > 1.5 && t < 5.5;
+}
+
 /** OSM shophouse units this dressing replaces: the two plots west of the mural gable on the south side, which the
  *  2026-01-10 photo shows as a single-storey shop under the terrace roof, the gable rising clear above it. */
 /**
@@ -122,6 +142,7 @@ export function pagoda2026SkipKiosk(x: number, z: number): boolean {
   // there in the 2026-01-10 photo: its glazed shopfront shows through)
   if (t > 0 && s > -4 && s < 27) return true;
   if (t < 0 && s > -3 && s < 23.5) return true; // the terrace
+  if (t < 0 && s > 26 && s < 66) return true; // the glazed kiosks down the middle (section 11)
   if (TREES.some(([a, b]) => Math.hypot(s - a, t - b) < 2.6)) return true; // a planter tree
   return false;
 }
@@ -300,13 +321,16 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
   // ---- 1. the giant takeaway cup, on a low timber plinth, in front of the north five-foot way
   {
     // (placed against the fitted v04 camera: the photo has it a metre further north than first guessed)
-    const [cx, cz] = W(9.9, 4.0);
+    // (2026-12-10: its foot is at row 805, px 270-385 of the photo: s 8.6, t 3.8, on the paving in front of the timber
+    // deck, not on it; 240 px tall from the lid to the foot band at 11 m)
+    const [cx, cz] = W(8.6, 3.8);
     // about 1.5 m to the lid: in the photo its foot is 230 px under the horizon and it stands 222 px tall at 50 mm
     // equivalent, so 12.4 m from the camera
     const K = 0.72;
     const H = 1.78 * K, rb = 0.44 * K, rt = 0.5 * K;
     const body = new THREE.CylinderGeometry(rt, rb, H, low ? 20 : 40, 1, true);
-    body.translate(0, Y0 + 0.14 + H / 2, 0);
+    const PL = 0.03; // a thin base ring on the paving
+    body.translate(0, Y0 + PL + H / 2, 0);
     // printed fibreglass with scanned scuffs, handling smudges and splash dirt at the foot (judges: 'clean CG cup')
     const cupMat = propScan(new THREE.MeshStandardMaterial({ map: cupTexture(), roughness: 0.42, metalness: 0, side: THREE.DoubleSide }), 'paint', { scale: 0.7, detail: 0.25, bump: 0.35, dirt: 0.8, wear: 0.7, stickers: 0.05 });
     const cup = new THREE.Mesh(body, cupMat);
@@ -322,18 +346,68 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
     ].map(([x, y]) => new THREE.Vector2(x, y));
     const lid = new THREE.Mesh(new THREE.LatheGeometry(lidPts, low ? 20 : 40), white);
     lid.scale.setScalar(K);
-    lid.position.set(cx, Y0 + 0.14 + H, cz);
+    lid.position.set(cx, Y0 + PL + H, cz);
     lid.castShadow = true;
     root.add(lid);
     const foot = new THREE.Mesh(new THREE.CylinderGeometry(rb + 0.015, rb + 0.022, 0.05, 32), white);
-    foot.position.set(cx, Y0 + 0.17, cz);
+    foot.position.set(cx, Y0 + PL + 0.02, cz);
     root.add(foot);
     // plinth: dark stained timber deck
-    const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.14, 1.0), new THREE.MeshStandardMaterial({ color: '#3a2a20', roughness: 0.75 }));
-    plinth.position.set(cx, Y0 + 0.07, cz);
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(rb + 0.04, rb + 0.05, PL, 32), new THREE.MeshStandardMaterial({ color: '#3a2a20', roughness: 0.75 }));
+    plinth.position.set(cx, Y0 + PL / 2, cz);
     plinth.rotation.y = yawOf(1, 0);
     plinth.receiveShadow = plinth.castShadow = true;
     root.add(plinth);
+  }
+
+  // ---- 1b. the bronze figure on the north kerb in the Samsui worker's red headdress (photo px 140-255, rows 705-853:
+  // a crouching figure about 0.9 m to the top of the headdress, at s 6.4, t 4.15, cut by the frame's foot)
+  {
+    const [sx, sz] = W(6.4, 4.15);
+    const g = new THREE.Group();
+    g.name = 'pagoda2026:samsuiFigure';
+    g.position.set(sx, Y0, sz);
+    g.rotation.y = yawOf(0.3, -1);
+    const bronze = propScan(new THREE.MeshStandardMaterial({ color: '#3a2f27', roughness: 0.42, metalness: 0.65 }), 'steel', { detail: 0.7, dirt: 0.5 });
+    const red = propScan(new THREE.MeshStandardMaterial({ color: '#c0241f', roughness: 0.55 }), 'paint', { scale: 0.4, detail: 0.5, dirt: 0.4, wear: 0.5 });
+    const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx2 = 1, sy2 = 1, sz2 = 1) => {
+      const me = new THREE.Mesh(geo, m);
+      me.position.set(x, y, z);
+      me.rotation.set(rx, ry, rz);
+      me.scale.set(sx2, sy2, sz2);
+      me.castShadow = me.receiveShadow = true;
+      g.add(me);
+    };
+    // a low granite base
+    add(new THREE.BoxGeometry(0.62, 0.06, 0.6), new THREE.MeshStandardMaterial({ color: '#8d8a84', roughness: 0.8 }), 0, 0.03, 0);
+    // the body: crouched, wrapped in a loose dark samfu that falls to the ground in folds (a lathe profile, squashed
+    // front to back, hunched forward), knees showing under the cloth in front
+    const prof: [number, number][] = [[0, 0.06], [0.24, 0.06], [0.25, 0.12], [0.235, 0.24], [0.21, 0.36], [0.19, 0.46], [0.17, 0.54], [0.12, 0.6], [0.06, 0.635], [0, 0.64]];
+    const lat = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 18);
+    // folds: ripple the radius round the hem and down the back
+    const pa = lat.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pa.count; i++) {
+      const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i), a = Math.atan2(z, x);
+      const k = 1 + 0.06 * Math.sin(a * 7 + y * 9) * (1 - y / 0.7);
+      pa.setXYZ(i, x * k, y, z * k * 0.82);
+    }
+    lat.computeVertexNormals();
+    add(lat, bronze, 0, 0, -0.05, 0.34, 0, 0, 1, 0.95, 1.25);
+    // a cloth bundle held in the lap
+    add(new THREE.SphereGeometry(0.13, 12, 10), bronze, 0, 0.3, 0.2, 0, 0, 0, 1.1, 0.85, 0.9);
+    for (const sgn of [-1, 1]) add(new THREE.SphereGeometry(0.085, 10, 8), bronze, sgn * 0.1, 0.36, 0.13, 0, 0, 0, 1, 0.9, 1.1);
+    // forearms crossed over the knees
+    add(new THREE.CapsuleGeometry(0.045, 0.24, 4, 8), bronze, 0, 0.45, 0.17, 0, 0, Math.PI / 2);
+    // neck and head, bent forward
+    add(new THREE.CylinderGeometry(0.045, 0.055, 0.07, 8), bronze, 0, 0.64, 0.1, 0.6);
+    add(new THREE.SphereGeometry(0.082, 14, 12), bronze, 0, 0.7, 0.14, 0, 0, 0, 0.9, 1.08, 0.98);
+    // the red headdress: a square of starched cloth folded into a deep box sitting low over the brow, its top a little
+    // peaked and its front brim turned down over the face, a fold standing up at the back
+    add(new THREE.CylinderGeometry(0.16, 0.22, 0.1, 4, 1), red, 0, 0.8, 0.12, 0.3, Math.PI / 4);
+    add(new THREE.CylinderGeometry(0.03, 0.16, 0.05, 4, 1), red, 0, 0.87, 0.14, 0.3, Math.PI / 4);
+    add(new THREE.BoxGeometry(0.3, 0.1, 0.02), red, 0, 0.74, 0.28, 0.5);
+    add(new THREE.BoxGeometry(0.26, 0.08, 0.02), red, 0, 0.79, -0.03, -0.1);
+    root.add(g);
   }
 
   // ---- 2. the restaurant terrace on the south side
@@ -683,10 +757,12 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
       const [x, z] = W(13.5, 3.9);
       addSuitcase(kit, { x, z, y: Y0, yaw: yawOf(1, 0.4), colour: '#1d5683', handle: true });
     }
-    // the timber deck the cup stands on (px 215-430, rows 745-795)
+    // the two-step timber deck behind the cup (px 215-430, rows 745-795; its front edge just behind the cup's foot)
     {
-      const [x, z] = W(9.95, 4.05);
-      addTimberDeck(kit, { x, y: Y0, z, yaw: yawOf(1, 0), w: 1.5, l: 1.7, h: 0.1, seed: 2 });
+      const [x, z] = W(10.05, 3.9);
+      addTimberDeck(kit, { x, y: Y0, z, yaw: yawOf(1, 0), w: 1.6, l: 1.7, h: 0.1, seed: 2 });
+      const [x2, z2] = W(10.45, 4.0);
+      addTimberDeck(kit, { x: x2, y: Y0 + 0.1, z: z2, yaw: yawOf(1, 0), w: 1.4, l: 0.9, h: 0.11, seed: 3 });
     }
     // a pale granite strip laid in the paving along the north side (px 455, rows 790-853) and drain grates
     {
@@ -713,11 +789,71 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
   {
     // grime over the near paving: spills, gum, worn lanes, relaid patches (judges: 'clean, uniform tiled ground')
     addGroundGrime(root, { a: W(-2, -0.4), b: W(84, -0.4), width: 12.6, y: Y0, seed: 5 });
+    // marks on the paving (2026-12-10, golden frame: the photo's ground varies over 20-40 m and has stains under the
+    // stalls, relaid concrete patches with crisp joints, channel covers and dirt banked against the brick edge, where
+    // ours repeated one even herringbone)
+    const marks: GroundMark[] = [];
+    const along = yawOf(1, 0), back = yawOf(-1, 0);
+    const mk = (s: number, t: number, w: number, l: number, kind: GroundMark['kind'], o: Partial<GroundMark> = {}) => {
+      const [x, z] = W(s, t);
+      marks.push({ x, z, w, l, yaw: along, kind, ...o });
+    };
+    // broad clouds, 8-14 m across and 12-30 m long, alternating darker and bleached
+    for (let s = -4, k = 0; s < 92; k++) {
+      const l = 12 + 18 * hash(k * 5.1 + 1), t = -3.5 + 6.5 * hash(k * 2.7 + 3);
+      mk(s + l / 2, t, 8 + 6 * hash(k * 3.9 + 2), l, 'cloud', { pale: k % 3 === 1, a: 0.6 + 0.4 * hash(k * 7.3), yaw: along + (hash(k) - 0.5) * 0.3 });
+      s += l * (0.55 + 0.3 * hash(k * 1.3));
+    }
+    // dirt banked against the brick band on the north side (t 3.4) and the south five-foot way's step
+    for (let s = -2; s < 86; s += 6) {
+      mk(s + 3, 3.1, 0.7, 6.2, 'kerb', { yaw: back, a: 0.55 + 0.35 * hash(s) });
+      if (s > 23) mk(s + 3, PAGODA2026_SOUTH_FRONT_T + 2.6, 0.8, 6.2, 'kerb', { a: 0.6 + 0.3 * hash(s + 9) });
+    }
+    // food and oil stains: along the terrace's fence and its gaps, at the stall fronts, by the cup, the booth and bins
+    const stainAt: [number, number, number][] = [
+      [0.5, -1.3, 1.2], [4.2, -1.2, 0.9], [8.6, -1.25, 1.4], [11.1, -1.5, 1.6], [14.5, -1.2, 1.0], [19.7, -1.4, 1.8], [22.4, -1.3, 1.1],
+      [8.4, 3.4, 1.0], [13.3, 4.2, 1.2], [16.5, 4.4, 1.6], [24.8, 4.0, 1.1], [29.0, 3.3, 1.3],
+      [31, -4.9, 1.4], [35.5, -5.2, 1.2], [41, -5.6, 1.6], [47, -5.3, 1.3], [53, -5.9, 1.5], [60, -5.5, 1.2], [68, -5.6, 1.6],
+      [33, 3.0, 1.4], [38.5, 3.1, 1.2], [44, 3.0, 1.5], [49.5, 3.2, 1.1],
+      [3.0, 0.8, 0.7], [6.8, -0.2, 0.6], [17.5, 1.1, 0.8], [26, 0.4, 0.9], [37, -0.8, 0.7], [57, 0.6, 0.9],
+    ];
+    // and the everyday scatter between: drink spills, mop marks, gum fields, 2 to 4 per 10 m of street
+    for (let i = 0; i < 34; i++) stainAt.push([-1 + 88 * hash(i * 13.7 + 5), -6 + 10.5 * hash(i * 7.9 + 2), 0.5 + 1.3 * hash(i * 3.1 + 8)]);
+    stainAt.forEach(([s, t, r], i) => mk(s, t, r * (0.8 + 0.5 * hash(i * 3.3)), r * (1 + 0.6 * hash(i * 4.4)), 'stain', { yaw: along + hash(i * 9.1) * 3, a: 0.75 + 0.25 * hash(i * 2.2) }));
+    // relaid concrete patches with crisp sawn joints, a little off square, mostly down the middle where the services run
+    const patches: [number, number, number, number][] = [
+      [9.4, 1.4, 1.6, 1.1], [11.2, 0.4, 1.0, 1.9], [12.8, 2.0, 0.9, 0.9], [15.5, -0.6, 1.3, 2.4], [20.5, 1.6, 1.1, 1.4],
+      [27, -0.2, 1.6, 2.8], [33.5, 1.0, 0.9, 1.2], [40, -1.0, 1.4, 2.2], [46, 0.6, 1.2, 1.2], [55, -0.4, 1.6, 3.0], [64, 1.2, 1.0, 1.6], [72, -0.8, 1.5, 2.4],
+    ];
+    patches.forEach(([s, t, w, l], i) => mk(s, t, w, l, 'patch', { yaw: along + (hash(i * 5.7) - 0.5) * 0.06, a: 0.75 + 0.25 * hash(i) }));
+    // slotted channel covers just inside the brick band, in 6 m lengths with a gap at each joint box
+    for (let s = 24; s < 84; s += 6.2) mk(s + 3, 3.25, 0.28, 5.8, 'drain');
+    addGroundMarks(root, marks, Y0);
   }
   // ---- 11. the middle distance, 15-40 m and on (the photo's stalls, awnings, umbrellas and racks crowding both sides past the
   // terrace and the booth, where the street was an open plaza): a stall run along each front, the awnings on the walls
   addStallRun(root, kit, { a: W(39.2, PAGODA2026_SOUTH_FRONT_T + 0.05), b: W(84, PAGODA2026_SOUTH_FRONT_T + 0.05), seed: 3, awningY: 2.7 });
-  addStallRun(root, kit, { a: W(52, 6.4), b: W(27.5, 6.4), seed: 5, awningY: 2.6 });
+  // (2026-12-10: the north run stood on the front at t 6.4, behind the survey trees and the five-foot way's piers; the
+  // photo's stalls stand out on the paving at about t 4.3, either side of the big tree, px 420-560 rows 470-560)
+  addStallRun(root, kit, { a: W(39.6, 4.4), b: W(27.8, 4.4), seed: 5, awningY: 2.6 });
+  addStallRun(root, kit, { a: W(58, 4.3), b: W(44.6, 4.3), seed: 6, awningY: 2.55 });
+  // the glazed kiosks down the middle of the street (photo px 650-910, roofs rows 487-522: t -3.5 at s 30-58, roofs at
+  // 2.9 m), fronts to the north, with a rack and a stand out front, and umbrellas between them
+  {
+    const names = ['CHINESE TEA', 'SOUVENIRS', 'SILK & GIFTS', 'DRIED GOODS', 'HANDICRAFT', 'BAK KWA'];
+    const KS: [number, number, number][] = [[31.6, -3.7, 4.6], [37.2, -3.6, 4.2], [43.4, -3.45, 4.6], [49.6, -3.35, 4.2], [56, -3.2, 4.6], [62.2, -3.1, 4.2]];
+    KS.forEach(([ks, kt, kw], i) => {
+      const [x, z] = W(ks, kt - 1.15);
+      addGlazedKiosk(root, kit, { x, z, y: Y0, yaw: yawOf(0, 1), w: kw, d: 2.3, h: 2.85, name: names[i % names.length], seed: 11 + i });
+      if (i % 2 === 0) {
+        const [ux, uz] = W(ks + kw / 2 + 0.75, kt + 0.2);
+        addUmbrella(kit, { x: ux, y: Y0, z: uz, r: 1.05, seed: 70 + i });
+      } else {
+        const [gx, gz] = W(ks + kw / 2 + 0.7, kt - 0.4);
+        addGoodsRack(kit, { x: gx, y: Y0, z: gz, yaw: yawOf(-1, 0.6), w: 0.9, h: 1.55, seed: 90 + i });
+      }
+    });
+  }
   kit.flush(root);
 
   (window as unknown as { __browseSpots?: typeof browseSpots }).__browseSpots = browseSpots;

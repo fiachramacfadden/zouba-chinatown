@@ -394,7 +394,9 @@ float zbPagX = 0.0; // signed: + towards the north (odd-numbered) shophouses
     // (SC1 against the photo's sunlit middle band: 0.72 luma for its 0.63, and the scan's unit-to-unit contrast
     // 0.11 for its 0.17: darker by an eighth, contrast up by 1.4)
     vec3 pg = texture2D(uPagC, uvPedG).rgb;
-    cPed = max(vec3(0.2) + (pg - vec3(0.2)) * 1.4, vec3(0.01)) * 1.32;
+    // (golden frame, 2026-12-10: per 2 m square the photo's near paving reads luma SD 0.087 at mean 0.69 where ours read
+    // 0.124 at 0.64: the joints and unit-to-unit tone were lifted too far; 1.4 -> 1.05 and a touch lighter)
+    cPed = max(vec3(0.2) + (pg - vec3(0.2)) * 1.05, vec3(0.01)) * 1.34;
     if (zbPagX > 4.1) cPed *= vec3(1.0, 0.79, 0.76);
     else if (zbPagX > 3.98) cPed = mix(cPed, vec3(0.36), 0.35) * 1.12;
     pedK = 1;

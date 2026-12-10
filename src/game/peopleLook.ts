@@ -1718,11 +1718,58 @@ function attachBackpack(model: THREE.Object3D, kind: 'pack' | 'box', colour: str
     m.castShadow = true;
     holder.add(m);
   } else {
-    const box = new THREE.Mesh(deliveryBoxGeo(), cached('delivery-box', () => new THREE.MeshStandardMaterial({ color: colour, roughness: 0.7 })));
+    // (golden frame, 2026-12-10: the box had a plain colour and no map, and read as a flat black slab on a walker's back;
+    // now an insulated bag's fabric, zip, piping and a reflective band, no brand)
+    const box = new THREE.Mesh(deliveryBoxGeo(), cached('delivery-box|' + colour, () => new THREE.MeshStandardMaterial({ map: deliveryBagTex(colour), roughness: 0.78 })));
     box.position.set(0, up * 0.5 - 0.1, -0.31);
     box.castShadow = true;
     holder.add(box);
   }
+}
+
+/** The insulated bag's face: woven nylon in the given colour, a zip round the lid, piping on the edges, a silver
+ *  reflective band and a little street dust. The box's UVs are in metres about its centre (ExtrudeGeometry), so the
+ *  canvas covers 0.4 m and is centred by the repeat and offset. */
+function deliveryBagTex(colour: string): THREE.Texture {
+  const N = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  const g = c.getContext('2d')!;
+  g.fillStyle = colour;
+  g.fillRect(0, 0, N, N);
+  const h = (k: number) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  // weave: fine light and dark threads both ways
+  for (let i = 0; i < N; i += 2) {
+    g.fillStyle = `rgba(255,255,255,${0.03 + 0.04 * h(i)})`;
+    g.fillRect(0, i, N, 1);
+    g.fillStyle = `rgba(0,0,0,${0.05 + 0.05 * h(i + 99)})`;
+    g.fillRect(i, 0, 1, N);
+  }
+  // piping round the edges, the zip line under the lid, a reflective band across the back
+  g.strokeStyle = 'rgba(10,10,12,0.9)';
+  g.lineWidth = 6;
+  g.strokeRect(3, 3, N - 6, N - 6);
+  g.fillStyle = '#121214';
+  g.fillRect(8, 40, N - 16, 5);
+  g.fillStyle = 'rgba(190,190,190,0.8)';
+  for (let x = 10; x < N - 10; x += 4) g.fillRect(x, 41, 2, 3);
+  g.fillStyle = '#b9bcc0';
+  g.fillRect(8, 160, N - 16, 18);
+  g.fillStyle = 'rgba(255,255,255,0.35)';
+  g.fillRect(8, 162, N - 16, 3);
+  // dust and scuffs, heavier low down
+  for (let i = 0; i < 300; i++) {
+    const y = N * Math.sqrt(h(i * 3.7));
+    g.fillStyle = `rgba(170,160,145,${0.04 + 0.1 * h(i * 5.1)})`;
+    g.fillRect(N * h(i * 1.3), y, 2 + 8 * h(i * 2.9), 1 + 3 * h(i * 7.7));
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(2.5, 2.5);
+  t.offset.set(0.5, 0.5);
+  t.anisotropy = 4;
+  return t;
 }
 
 let DELIVERY_BOX: THREE.BufferGeometry | null = null;

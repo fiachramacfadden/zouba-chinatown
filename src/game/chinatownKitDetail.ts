@@ -545,6 +545,67 @@ export function addStallRun(parent: THREE.Object3D, b: KitBatch, o: { a: [number
   }
 }
 
+/**
+ * A glazed retail kiosk of the kind that stands down the middle of Pagoda St (2026-01-10 photo, centre right): a
+ * champagne-gold aluminium frame, full-height glazing on the long front and the ends, a dark fascia band with the
+ * shop's name in light letters, a thin flat roof with a drip edge, shelves of goods behind the glass, a stand of goods
+ * out front. Centre (x, z) on the ground, front (local +z) facing yaw, length w along the front, depth d.
+ */
+export function addGlazedKiosk(parent: THREE.Object3D, b: KitBatch, o: { x: number; z: number; y?: number; yaw: number; w?: number; d?: number; h?: number; name?: string; seed?: number; frame?: string }) {
+  const w = o.w ?? 4.4, d = o.d ?? 2.3, h = o.h ?? 2.85, sd = o.seed ?? 1, y = o.y ?? 0;
+  const frame = o.frame ?? '#a39368';
+  const L: [MatKey, THREE.BufferGeometry][] = [];
+  const fasH = 0.5, glazeTop = h - fasH - 0.06;
+  // plinth kerb, floor, back wall
+  L.push(['dark', part(box(w, 0.12, d, 0, 0.06, 0), '#4a4744')]);
+  L.push(['paint', part(box(w - 0.1, glazeTop, 0.06, 0, glazeTop / 2 + 0.12, -d / 2 + 0.05), '#d9d3c4', 0.05, sd)]);
+  // posts at the corners and every ~1.2 m along the front; mullions on the ends
+  const nb = Math.max(2, Math.round(w / 1.2));
+  for (let i = 0; i <= nb; i++) {
+    const px = -w / 2 + (i * w) / nb;
+    L.push(['steel', part(box(0.07, h - 0.12, 0.07, px, (h - 0.12) / 2 + 0.12, d / 2 - 0.04), frame)]);
+  }
+  for (const ex of [-w / 2, w / 2]) {
+    L.push(['steel', part(box(0.07, h - 0.12, 0.07, ex, (h - 0.12) / 2 + 0.12, -d / 2 + 0.04), frame)]);
+    L.push(['steel', part(box(0.05, 0.05, d, ex, glazeTop + 0.12, 0), frame)]);
+    L.push(['steel', part(box(0.05, 0.05, d, ex, 0.95, 0), frame)]);
+    L.push(['glass', part(box(0.012, glazeTop - 0.1, d - 0.12, ex, glazeTop / 2 + 0.17, 0), '#2e3a3f')]);
+  }
+  // transom and sill rails, the glazing
+  L.push(['steel', part(box(w, 0.06, 0.06, 0, glazeTop + 0.12, d / 2 - 0.04), frame)]);
+  L.push(['steel', part(box(w, 0.06, 0.06, 0, 0.95, d / 2 - 0.04), frame)]);
+  L.push(['glass', part(box(w - 0.08, glazeTop - 0.12, 0.012, 0, glazeTop / 2 + 0.17, d / 2 - 0.05), '#2a3438')]);
+  // the fascia carcass and roof slab with a drip edge
+  L.push(['dark', part(box(w + 0.12, fasH, d + 0.12, 0, h - fasH / 2, 0), '#2b2a28')]);
+  L.push(['white', part(box(w + 0.4, 0.07, d + 0.4, 0, h + 0.035, 0), '#cfcbc2')]);
+  L.push(['steel', part(box(w + 0.42, 0.1, 0.03, 0, h - 0.01, d / 2 + 0.2), frame)]);
+  // a counter inside, lit shelves of goods along the back wall and the ends
+  L.push(['paint', part(box(w * 0.7, 0.9, 0.5, 0, 0.57, d / 2 - 0.45), '#6b5440', 0.1, sd + 1)]);
+  const GOODS = ['#c8322a', '#e8c23a', '#2f6db5', '#f2efe6', '#3f8a4a', '#d0742c', '#8a3f8f', '#1c1c1c', '#e48aa0'];
+  for (let sh = 0; sh < 5; sh++) {
+    const sy = 0.35 + sh * 0.42;
+    L.push(['white', part(box(w - 0.3, 0.025, 0.36, 0, sy, -d / 2 + 0.26), '#e7e3da')]);
+    let gx = -w / 2 + 0.2;
+    let k = 0;
+    while (gx < w / 2 - 0.25) {
+      const gw = 0.08 + 0.16 * kitHash(sd * 31 + sh * 7.7 + k), gh = 0.12 + 0.22 * kitHash(sd * 17 + sh * 3.1 + k * 1.3);
+      L.push(['plastic', part(box(gw, gh, 0.22, gx + gw / 2, sy + 0.015 + gh / 2, -d / 2 + 0.25), GOODS[Math.floor(kitHash(sd * 5 + sh * 11 + k * 2.9) * GOODS.length)], 0.12, k + sh)]);
+      gx += gw + 0.015;
+      k++;
+    }
+  }
+  L.push(['emit', part(box(w - 0.4, 0.03, 0.1, 0, glazeTop + 0.05, -d / 2 + 0.3), '#fff4dc')]);
+  b.put(L, o.x, y, o.z, o.yaw);
+  // the name on the fascia (light letters on the dark band), and a menu or offer board leaning by the door
+  const ca = Math.cos(o.yaw), sa = Math.sin(o.yaw);
+  const fx = o.x + sa * (d / 2 + 0.075), fz = o.z + ca * (d / 2 + 0.075);
+  addSignBox(parent, { x: fx, y: y + h - fasH / 2, z: fz, yaw: o.yaw, w: Math.min(2.6, w * 0.6), h: fasH * 0.8, d: 0.02, bg: '#232220', ink: '#ece6d6', text: o.name ?? 'SOUVENIRS', seed: sd });
+  // goods out front: a rack and a crate stand
+  const lx = (u: number, v: number): [number, number] => [o.x + ca * u + sa * v, o.z - sa * u + ca * v];
+  const [rx, rz] = lx(-w * 0.3, d / 2 + 0.5);
+  addGoodsRack(b, { x: rx, y, z: rz, yaw: o.yaw, w: 1.1, h: 1.6, seed: sd * 7 });
+}
+
 /** a pitched canvas awning out from a front (the kit's full awning is in chinatownKit; this one is batched-free) */
 function addCanvasAwningLite(parent: THREE.Object3D, o: { a: [number, number]; b: [number, number]; y: number; depth: number; seed: number }) {
   const [ax, az] = o.a, [bx, bz] = o.b;
@@ -638,6 +699,184 @@ export function addGroundGrime(parent: THREE.Object3D, o: { a: [number, number];
   mesh.receiveShadow = true;
   mesh.name = 'kitd:groundGrime';
   mesh.renderOrder = 1;
+  parent.add(mesh);
+  return mesh;
+}
+
+/** one ground mark: centre (x, z), size w (across) by l (along yaw), and what it is */
+export interface GroundMark {
+  x: number;
+  z: number;
+  w: number;
+  l: number;
+  yaw: number;
+  /** 'stain' oil and food under a stall or bin; 'patch' a relaid concrete repair with a crisp edge; 'drain' a slotted
+   *  channel cover; 'kerb' dirt banked against a step or front (dark edge at the -w side); 'cloud' the broad, metres-wide
+   *  darkening and bleaching left by years of cleaning in different places */
+  kind: 'stain' | 'patch' | 'drain' | 'kerb' | 'cloud';
+  /** cloud only: pale (bleached) instead of dark */
+  pale?: boolean;
+  /** opacity scale (default 1) */
+  a?: number;
+}
+
+const MARK_CELLS: GroundMark['kind'][] = ['stain', 'patch', 'drain', 'kerb', 'cloud'];
+let markAtlas: THREE.Texture | null = null;
+/** the marks' atlas: five 256 x 256 cells in a row (colour is white-ish detail; the vertex colour tints it) */
+function groundMarkAtlas(): THREE.Texture {
+  if (markAtlas) return markAtlas;
+  const N = 256, { c, g } = makeCanvas(N * MARK_CELLS.length, N);
+  const r = (k: number) => kitHash(k * 1.731 + 0.37);
+  g.clearRect(0, 0, c.width, c.height);
+  // stain: a cluster of overlapping irregular blots, a darker crisp-edged core where oil soaked in, drip trails
+  {
+    const x0 = 0;
+    for (let i = 0; i < 26; i++) {
+      const cx = x0 + N * (0.25 + 0.5 * r(i)), cy = N * (0.22 + 0.56 * r(i + 40)), rr = N * (0.05 + 0.16 * r(i + 80));
+      const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rr);
+      const a = 0.4 + 0.4 * r(i + 120);
+      gr.addColorStop(0, `rgba(255,255,255,${a})`);
+      gr.addColorStop(0.75, `rgba(255,255,255,${a * 0.8})`);
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr;
+      g.beginPath();
+      g.ellipse(cx, cy, rr, rr * (0.5 + 0.5 * r(i + 160)), r(i + 200) * 3, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = 'rgba(255,255,255,0.8)';
+    for (let i = 0; i < 7; i++) {
+      g.beginPath();
+      g.ellipse(x0 + N * (0.35 + 0.3 * r(i + 300)), N * (0.35 + 0.3 * r(i + 330)), N * (0.02 + 0.06 * r(i + 360)), N * (0.015 + 0.04 * r(i + 390)), r(i + 420) * 3, 0, Math.PI * 2);
+      g.fill();
+    }
+    for (let i = 0; i < 1400; i++) {
+      g.fillStyle = `rgba(255,255,255,${0.15 * r(i + 500)})`;
+      g.fillRect(x0 + N * (0.15 + 0.7 * r(i + 600)), N * (0.15 + 0.7 * r(i + 700)), 1 + 2 * r(i + 800), 1 + 2 * r(i + 900));
+    }
+  }
+  // patch: an opaque field of smoother cast concrete with exposed aggregate speckle and a dark sawn joint around it
+  {
+    const x0 = N;
+    g.fillStyle = 'rgba(236,233,226,0.92)';
+    g.fillRect(x0 + 6, 6, N - 12, N - 12);
+    for (let i = 0; i < 2600; i++) {
+      const v = 150 + Math.floor(105 * r(i + 1000));
+      g.fillStyle = `rgba(${v},${v - 3},${v - 8},${0.35 + 0.4 * r(i + 1100)})`;
+      g.fillRect(x0 + 8 + (N - 16) * r(i + 1200), 8 + (N - 16) * r(i + 1300), 1 + 2.5 * r(i + 1400), 1 + 2 * r(i + 1500));
+    }
+    // trowel marks and a few hairline cracks
+    g.strokeStyle = 'rgba(120,115,108,0.35)';
+    g.lineWidth = 1;
+    for (let i = 0; i < 4; i++) {
+      g.beginPath();
+      let px = x0 + N * r(i + 1600), py = N * r(i + 1700);
+      g.moveTo(px, py);
+      for (let k = 0; k < 6; k++) { px += (r(i * 9 + k) - 0.5) * 40; py += (r(i * 7 + k + 50) - 0.5) * 40; g.lineTo(Math.max(x0 + 8, Math.min(x0 + N - 8, px)), Math.max(8, Math.min(N - 8, py))); }
+      g.stroke();
+    }
+    g.strokeStyle = 'rgba(40,36,32,0.95)';
+    g.lineWidth = 5;
+    g.strokeRect(x0 + 6, 6, N - 12, N - 12);
+  }
+  // drain: a galvanised channel cover, transverse slots between two longitudinal frame bars
+  {
+    const x0 = N * 2;
+    g.fillStyle = 'rgba(150,150,146,0.97)';
+    g.fillRect(x0 + 20, 0, N - 40, N);
+    g.fillStyle = 'rgba(20,20,20,0.97)';
+    for (let y = 6; y < N; y += 16) g.fillRect(x0 + 38, y, N - 76, 8);
+    g.fillStyle = 'rgba(95,92,88,0.97)';
+    g.fillRect(x0 + 20, 0, 14, N);
+    g.fillRect(x0 + N - 34, 0, 14, N);
+    g.fillStyle = 'rgba(30,28,26,0.6)';
+    g.fillRect(x0 + 14, 0, 6, N);
+    g.fillRect(x0 + N - 20, 0, 6, N);
+  }
+  // kerb: grit and dirt banked against an edge (left side of the cell), fading out over the cell, with streaks
+  {
+    const x0 = N * 3;
+    const gr = g.createLinearGradient(x0, 0, x0 + N, 0);
+    gr.addColorStop(0, 'rgba(255,255,255,0.85)');
+    gr.addColorStop(0.12, 'rgba(255,255,255,0.55)');
+    gr.addColorStop(0.5, 'rgba(255,255,255,0.15)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr;
+    g.fillRect(x0, 0, N, N);
+    for (let i = 0; i < 900; i++) {
+      const u = Math.pow(r(i + 2000), 2.2);
+      g.fillStyle = `rgba(255,255,255,${0.25 * (1 - u)})`;
+      g.fillRect(x0 + u * N, N * r(i + 2100), 1 + 3 * r(i + 2200), 1 + 6 * r(i + 2300));
+    }
+  }
+  // cloud: a soft, irregular, metres-wide patch (summed blobs, no hard edge anywhere)
+  {
+    const x0 = N * 4;
+    for (let i = 0; i < 18; i++) {
+      const cx = x0 + N * (0.3 + 0.4 * r(i + 3000)), cy = N * (0.3 + 0.4 * r(i + 3100)), rr = N * (0.12 + 0.2 * r(i + 3200));
+      const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rr);
+      gr.addColorStop(0, 'rgba(255,255,255,0.4)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr;
+      g.fillRect(x0, 0, N, N);
+    }
+  }
+  markAtlas = tex(c, true, false);
+  markAtlas.wrapS = markAtlas.wrapT = THREE.ClampToEdgeWrapping;
+  markAtlas.anisotropy = 8;
+  return markAtlas;
+}
+
+/**
+ * Marks on the paving as one transparent mesh a few millimetres over it: stains under the stalls and bins, relaid
+ * concrete patches, slotted drain channels, dirt along kerbs and fronts, and broad clouds of darker and bleached
+ * paving 10-30 m across (the 2026-01-10 Pagoda St photo varies over 20-40 m where the scanned pavers repeat evenly).
+ */
+export function addGroundMarks(parent: THREE.Object3D, marks: GroundMark[], y: number): THREE.Mesh | null {
+  if (!marks.length) return null;
+  const pos: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [];
+  const nc = MARK_CELLS.length;
+  // draw order: clouds first, then kerbs, stains, patches, drains on top
+  const order: GroundMark['kind'][] = ['cloud', 'kerb', 'stain', 'patch', 'drain'];
+  const sorted = [...marks].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+  sorted.forEach((m, i) => {
+    const ci = MARK_CELLS.indexOf(m.kind), u0 = (ci + 0.01) / nc, u1 = (ci + 0.99) / nc;
+    const ca = Math.cos(m.yaw), sa = Math.sin(m.yaw);
+    // local x across (w), local z along (l), turned by yaw about y
+    const corner = (lx: number, lz: number) => [m.x + lx * ca + lz * sa, m.z - lx * sa + lz * ca];
+    const base = pos.length / 3;
+    const lift = 0.004 + 0.0004 * order.indexOf(m.kind);
+    for (const [lx, lz, uu, vv] of [[-m.w / 2, -m.l / 2, u0, 0], [m.w / 2, -m.l / 2, u1, 0], [m.w / 2, m.l / 2, u1, 1], [-m.w / 2, m.l / 2, u0, 1]] as const) {
+      const [x, z] = corner(lx, lz);
+      pos.push(x, y + lift, z);
+      uv.push(uu, m.kind === 'drain' ? vv * Math.max(1, Math.round(m.l / 0.5)) : vv);
+    }
+    const a = m.a ?? 1;
+    const k = kitHash(i * 3.7 + m.x);
+    let c: [number, number, number, number];
+    switch (m.kind) {
+      case 'stain': c = [0.11 + 0.05 * k, 0.09 + 0.04 * k, 0.07 + 0.03 * k, 0.9]; break;
+      case 'patch': c = k < 0.5 ? [0.2 + 0.05 * k, 0.195 + 0.05 * k, 0.185 + 0.045 * k, 0.9] : [0.36 + 0.06 * k, 0.35 + 0.06 * k, 0.335 + 0.055 * k, 0.85]; break; // older darker or fresher paler than the pavers
+      case 'drain': c = [1, 1, 1, 1]; break;
+      case 'kerb': c = [0.16, 0.14, 0.12, 0.9]; break;
+      default: c = m.pale ? [0.95, 0.93, 0.89, 0.5] : [0.12, 0.1, 0.085, 0.8];
+    }
+    for (let q = 0; q < 4; q++) col.push(c[0], c[1], c[2], c[3] * a);
+    idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  // the slotted drain cell repeats along its length: wrap v only for it (the atlas is one row, so v can repeat)
+  const t = groundMarkAtlas();
+  t.wrapT = THREE.RepeatWrapping;
+  const m = new THREE.MeshStandardMaterial({ map: t, vertexColors: true, transparent: true, depthWrite: false, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  const mesh = new THREE.Mesh(g, m);
+  mesh.name = 'kitd:groundMarks';
+  mesh.receiveShadow = true;
+  mesh.renderOrder = 2;
   parent.add(mesh);
   return mesh;
 }
