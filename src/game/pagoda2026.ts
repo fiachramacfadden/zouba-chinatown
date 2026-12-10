@@ -14,7 +14,7 @@ import { makeCanvas, tex } from './procTex';
 import { propScan } from './propScan';
 import { drawDishPhoto, onDishPhotos } from './hawker/dishPhotos';
 import { addABoard, addAirconUnit, addCanvasAwning, addTiledStall, addHangingMenus, addDownpipe, addFiveFootClutter, addHangingMedallion, addLanternString, addLedSign, addPavilionBooth, addScaffoldNet, addStandee, addWeatherStain } from './chinatownKit';
-import { KitBatch, addCctv, addCeilingSpot, addDrainGrate, addFloodlight, addGoodsShelves, addGroundGrime, addHornSpeaker, addLedgePlants, addMuralGable, addRoofAerial, addSignBox, addSignStack, addSuitcase, addTimberDeck, addWallFan } from './chinatownKitDetail';
+import { KitBatch, addCctv, addCeilingSpot, addDrainGrate, addFloodlight, addGoodsShelves, addGroundGrime, addHornSpeaker, addStallRun, addLedgePlants, addMuralGable, addRoofAerial, addSignBox, addSignStack, addSuitcase, addTimberDeck, addWallFan } from './chinatownKitDetail';
 
 export function pagoda2026On(): boolean {
   try {
@@ -77,6 +77,31 @@ export function pagoda2026Trees(): [number, number, number, number | null, strin
 
 /** OSM shophouse units this dressing replaces: the two plots west of the mural gable on the south side, which the
  *  2026-01-10 photo shows as a single-storey shop under the terrace roof, the gable rising clear above it. */
+/**
+ * Pagoda St's south fronts re-laid on the line the 2026-01-10 photo shows (v04 frame match). The OSM plots put s 38.7-48.6
+ * at t -10.2 and s 52.6-86 at t -6.9 with no building between, so the game drew a 3.3 m step and a blank orange flank
+ * where the photo has one straight run of orange arched fronts. Back-projected with the solved camera, the photo's
+ * first orange pier stands against the mural gable at t -9.2 (px 1040 at s 38.3), and the arched window heads, sills
+ * and the cornice's vent band all lie on one plane with it. So: every street-facing vertex of those plots goes to
+ * t -9.2, and the s 43-48.6 plot runs on to s 52.6 to close the gap. Back walls and party walls stay. Applied once to the
+ * loaded data right after correctBuildingLines, so shophouses, hero units, colliders and the tile mask all agree.
+ */
+export const PAGODA2026_SOUTH_FRONT_T = -9.2;
+export function relayPagoda2026Fronts(buildings: { p: [number, number][]; c: [number, number]; s?: string }[]): number {
+  if (!pagoda2026On()) return 0;
+  let n = 0;
+  for (const b of buildings) {
+    if (!b.p || b.s !== 'shophouse') continue;
+    const [cs, ct] = ST(b.c[0], b.c[1]);
+    if (cs < 38.5 || cs > 86.2 || ct > -11 || ct < -20) continue;
+    const st = b.p.map(([x, z]) => ST(x, z));
+    const closesGap = st.some(([s0]) => s0 > 48 && s0 < 49) && !st.some(([s0]) => s0 > 50);
+    b.p = st.map(([s0, t0]) => W(closesGap && s0 > 48 ? 52.6 : s0, t0 > -11.5 ? PAGODA2026_SOUTH_FRONT_T : t0));
+    n++;
+  }
+  return n;
+}
+
 export function pagoda2026SkipBuilding(cx: number, cz: number): boolean {
   if (!pagoda2026On()) return false;
   const [s, t] = ST(cx, cz);
@@ -314,7 +339,9 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
   // ---- 2. the restaurant terrace on the south side
   {
     const timber = new Parts(), turned = new Parts(), steel = new Parts(), deck = new Parts(), dark = new Parts(), spots = new Parts(), top = new Parts();
-    const FENCE_T = -3.05, BACK_T = -6.6;
+    // the balustrade's line from the photo: its plinth and top rail back-project onto one plane at t -0.9 to -1.8
+    // around s 8 (rail 0.84 m), 1.5 m further into the street than the -3.05 it stood on
+    const FENCE_T = -1.6, BACK_T = -6.6;
     const S0 = -2, S1 = 23;
     const GAPS: [number, number][] = [[10.3, 11.9], [19.0, 20.4]];
     const inGap = (s: number) => GAPS.some(([a, b]) => s > a && s < b);
@@ -351,8 +378,8 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
     }
     // tables (dark steel base, timber top) and stools on the deck, two rows
     for (let s = S0 + 1; s < S1 - 0.6; s += 1.7) {
-      for (const t of [-3.9, -5.4]) {
-        if (inGap(s) && t > -4.5) continue;
+      for (const t of [-2.5, -3.95, -5.4]) {
+        if (inGap(s) && t > -3) continue;
         const j = hash(s * 3.1 + t);
         steel.box(0.06, 0.72, 0.06, s, Y0 + DECK + 0.36, t);
         steel.box(0.45, 0.03, 0.45, s, Y0 + DECK + 0.01, t);
@@ -558,7 +585,7 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
   // casting across from the street's centre line in the built town: t -10.15 from the gable to s 49, then the row
   // steps out to t -6.85 at s 52.5 and holds it to s 86 (the aircon, pipes and stains once stood on t -8.1, 2 m in
   // front of the first stretch and inside the second; the stain drew as a pale streaky slab across the towers).
-  const southFace = (ps: number) => (ps < 52.5 ? -10.15 : -6.85) + 0.02;
+  const southFace = (_ps: number) => PAGODA2026_SOUTH_FRONT_T + 0.02;
   {
     const N = yawOf(0, -1), S = yawOf(0, 1);
     const ac: [number, number, number, 'split' | 'window'][] = [
@@ -578,8 +605,7 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
       addDownpipe(root, { x, z, yaw: yawOf(-1, 0), yBottom: 3.8, yTop: 10.8, colour: '#c9c3b5' });
     }
     addWeatherStain(root, { a: W(1, 6.68), b: W(10.3, 6.68), yTop: 11.4, height: 5.5, out: 0.02, strength: 0.6, seed: 2 });
-    addWeatherStain(root, { a: W(49, southFace(49)), b: W(38.6, southFace(38.6)), yTop: 9.6, height: 3, out: 0.02, strength: 0.4, seed: 3 });
-    addWeatherStain(root, { a: W(86, southFace(86)), b: W(52.6, southFace(52.6)), yTop: 9.6, height: 3.4, out: 0.02, strength: 0.45, seed: 6 });
+    addWeatherStain(root, { a: W(86, southFace(86)), b: W(38.8, southFace(38.8)), yTop: 9.6, height: 3.4, out: 0.02, strength: 0.45, seed: 6 });
   }
 
   // ---- 10. the detail the 2026-01-10 photo has and the street lacked (golden-frame counts, detail_counts.md):
@@ -587,11 +613,21 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
   // fronts, the heritage centre's canopy with its downlights, cameras and fan, the money changer's sign boxes, a
   // suitcase, the timber deck under the cup, a granite strip and drain grates in the paving, aerials and weeds up top
   {
-    // cables across, anchored on the upper fronts either side (north t 6.5, south t -9.5), at uneven heights
-    const cables: [number, number, number, number][] = [[17, 7.2, 7.6, 0.35], [26.5, 8.6, 8.1, 0.5], [33, 6.9, 7.4, 0.3], [41, 9.1, 8.6, 0.6], [47.5, 7.4, 7.9, 0.4], [54, 8.3, 8.8, 0.45], [61, 7.0, 7.3, 0.3], [69, 8.8, 8.4, 0.5], [77, 7.6, 7.9, 0.35]];
+    // cables across, anchored on the upper fronts either side (north t 6.5, south on the re-laid front), at uneven
+    // heights; none ends over Trengganu St or the low shop (s 20-38), where there is no wall to hold it
+    const cables: [number, number, number, number][] = [[17, 7.2, 7.6, 0.35], [38.8, 8.6, 8.1, 0.5], [44.6, 6.9, 7.4, 0.3], [41, 9.1, 8.6, 0.6], [47.5, 7.4, 7.9, 0.4], [54, 8.3, 8.8, 0.45], [61, 7.0, 7.3, 0.3], [69, 8.8, 8.4, 0.5], [77, 7.6, 7.9, 0.35]];
     for (const [cs, ya, yb, sag] of cables) {
       const [ax, az] = W(cs, 6.45), [bx, bz] = W(cs + 1.2, southFace(cs + 1.2));
       addLanternString(root, { a: [ax, ya, az], b: [bx, yb, bz], sag, kind: 'bare' });
+    }
+    // the light curtain over the street (photo: a catenary from px 300, row 205 on the north front up out of the frame's
+    // top right, strands hanging to rows 190-250): north s 26.2 at 7.2 m to the south row at s 19, 9.6 m; a second one
+    // further down so the net has depth
+    {
+      const [ax, az] = W(26.2, 6.3), [bx, bz] = W(19, -7.5);
+      addLanternString(root, { a: [ax, 7.2, az], b: [bx, 9.6, bz], sag: 0.45, kind: 'curtain', drop: 1.9, seed: 7 });
+      const [cx2, cz2] = W(47, 6.3), [dx2, dz2] = W(44, southFace(44));
+      addLanternString(root, { a: [cx2, 8.4, cz2], b: [dx2, 9.0, dz2], sag: 0.4, kind: 'curtain', drop: 1.5, seed: 8 });
     }
     // red lantern strings and more medallions further down (the festive dressing runs to Trengganu St and past it)
     for (const [ls, y] of [[57, 7.9], [83, 7.7]] as const) {
@@ -641,16 +677,6 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
       addSignStack(root, kit, { x, z, yaw: yawOf(-1, -0.3), n: 3, w: 0.42, h: 0.34, seed: 3 });
       const [vx, vz] = W(25.0, 4.0);
       addSignBox(root, { x: vx, y: 0.62, z: vz, yaw: yawOf(-1, -0.3), w: 0.32, h: 1.0, d: 0.08, bg: '#121212', ink: '#f2c230', text: '找换店' });
-      // the changer's lit blue "$" box over the stand (photo px 400-450, rows 470-530) on a short steel post
-      const [dx, dz] = W(25.3, 4.4);
-      addSignBox(root, { x: dx, y: 2.62, z: dz, yaw: yawOf(-1, -0.3), w: 0.56, h: 0.56, d: 0.16, bg: '#0b1630', ink: '#4b93ff', text: '$', glow: 1.4, seed: 11 });
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.34, 8), new THREE.MeshStandardMaterial({ color: '#5d6166', metalness: 0.6, roughness: 0.45 }));
-      post.position.set(dx, 1.17, dz);
-      post.castShadow = true;
-      root.add(post);
-      // the yellow massage board next along (px 435-485, rows 540-600)
-      const [mx, mz] = W(31.0, 4.3);
-      addSignBox(root, { x: mx, y: 1.55, z: mz, yaw: yawOf(-1, -0.3), w: 0.55, h: 0.7, d: 0.05, bg: '#f2cf2a', ink: '#b3171f', text: '按摩', seed: 12 });
     }
     // a hard-shell suitcase by the booth, handle up (px 380-420, rows 670-730)
     {
@@ -688,6 +714,10 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
     // grime over the near paving: spills, gum, worn lanes, relaid patches (judges: 'clean, uniform tiled ground')
     addGroundGrime(root, { a: W(-2, -0.4), b: W(84, -0.4), width: 12.6, y: Y0, seed: 5 });
   }
+  // ---- 11. the middle distance, 15-40 m and on (the photo's stalls, awnings, umbrellas and racks crowding both sides past the
+  // terrace and the booth, where the street was an open plaza): a stall run along each front, the awnings on the walls
+  addStallRun(root, kit, { a: W(39.2, PAGODA2026_SOUTH_FRONT_T + 0.05), b: W(84, PAGODA2026_SOUTH_FRONT_T + 0.05), seed: 3, awningY: 2.7 });
+  addStallRun(root, kit, { a: W(52, 6.4), b: W(27.5, 6.4), seed: 5, awningY: 2.6 });
   kit.flush(root);
 
   (window as unknown as { __browseSpots?: typeof browseSpots }).__browseSpots = browseSpots;

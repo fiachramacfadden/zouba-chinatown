@@ -93,6 +93,10 @@ const LOOKS: [number, number, Look][] = [
   [318, -279, { style: 'colonial', tint: '#f1efe9', shutter: 'green' }],
   [135, 294, { style: 'modern', tint: '#f0ece6' }], // Lucky Chinatown
   [-138, 276, { style: 'colonial', tint: '#efe6d2', shutter: 'brown' }], // The Southbridge Hotel
+  // the cream block that closes Pagoda St's sightline past South Bridge Rd (v04 photo 2026-01-10, px 560-710, rows 310-470:
+  // cream walls, window grids in dark green frames, cornice bands; the 40 m OSM outline is the only footprint on that
+  // ray whose height puts its eave on row 335 at that range, 284 m)
+  [-243, 87.4, { style: 'colonial', tint: '#ece6d6', shutter: 'green', floors: 9 }], // eave solved at 38 m: past the 6-storey cap
   [319, 31, { style: 'temple', tint: '#f1e2d6' }], // Sri Layan Sithi Vinayagar
   [-305, -74, { style: 'temple', tint: '#f3f1ea', roof: '#8f9a92' }], // Masjid Al-Abrar
   [-34, 205, { style: 'inst', tint: '#efe6d2' }], // Sri Mariamman multi-purpose centre

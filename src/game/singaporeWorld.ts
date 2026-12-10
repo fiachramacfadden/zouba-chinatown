@@ -1,6 +1,6 @@
 import { CJK_SANS } from './signs/cjk';
 import { cjkFontsReady } from './signs/cjk';
-import { buildPagoda2026, pagoda2026Covers, pagoda2026SkipBuilding, pagoda2026Trees } from './pagoda2026';
+import { buildPagoda2026, pagoda2026Covers, pagoda2026SkipBuilding, relayPagoda2026Fronts, pagoda2026Trees } from './pagoda2026';
 import { dressStreetDetail } from './chinatownKitDetail';
 import { lowTierNow } from './objects/switch';
 import { resetObjectLods } from './objects/lod';
@@ -1147,6 +1147,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     .then(async (data: ChinatownOsmData) => {
       // street fronts moved onto the real building lines (buildingLines.ts) before any layer uses them
       correctBuildingLines(data.buildings);
+      // Pagoda St's south row on the straight line the 2026-01-10 photo shows (pagoda2026.ts)
+      relayPagoda2026Fronts(data.buildings as never);
       await cjkFaces;
       // Amoy Street Food Centre is a two-storey hawker centre (the 红乐 storyline's meeting place); the
       // OSM extract carries a neighbouring tower's 207 m height on its footprint.

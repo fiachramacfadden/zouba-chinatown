@@ -403,7 +403,7 @@ function hairMesh(geo: THREE.BufferGeometry, m: THREE.Material) {
   return mesh;
 }
 
-export function addLanternString(parent: THREE.Object3D, o: { a: V3; b: V3; sag?: number; kind?: 'icicle' | 'lantern' | 'bare'; pitch?: number; seed?: number }) {
+export function addLanternString(parent: THREE.Object3D, o: { a: V3; b: V3; sag?: number; kind?: 'icicle' | 'lantern' | 'bare' | 'curtain'; pitch?: number; seed?: number; drop?: number }) {
   const kind = o.kind ?? 'icicle';
   const sag = o.sag ?? 0.5;
   const grp = new THREE.Group();
@@ -418,7 +418,7 @@ export function addLanternString(parent: THREE.Object3D, o: { a: V3; b: V3; sag?
   const curve = new THREE.CatmullRomCurve3(pts);
   grp.add(hairMesh(new THREE.TubeGeometry(curve, N, 0.006, 4, false), wireMat));
   const len = curve.getLength();
-  const pitch = o.pitch ?? (kind === 'icicle' ? 0.22 : kind === 'lantern' ? 1.6 : 99);
+  const pitch = o.pitch ?? (kind === 'icicle' ? 0.22 : kind === 'curtain' ? 0.28 : kind === 'lantern' ? 1.6 : 99);
   const geos: THREE.BufferGeometry[] = [];
   for (let s = pitch / 2, i = 0; s < len; s += pitch, i++) {
     const p = curve.getPointAt(s / len);
@@ -426,6 +426,14 @@ export function addLanternString(parent: THREE.Object3D, o: { a: V3; b: V3; sag?
       // (short drops, 15-45 cm: the long ones read as rain streaks across the towers by day)
       const l = 0.15 + kitHash((o.seed ?? 1) * 17 + i) * 0.3;
       const g = new THREE.CylinderGeometry(0.004, 0.004, l, 4, 1, true);
+      g.translate(p.x, p.y - l / 2, p.z);
+      geos.push(g);
+    } else if (kind === 'curtain') {
+      // a light curtain: long strands hung close along the catenary, ragged at the foot (the v04 photo's net over
+      // the street: 1.5-2 m strands every 25-30 cm, reading by day as fine pale lines against the sky)
+      const d = o.drop ?? 1.8;
+      const l = d * (0.55 + 0.45 * kitHash((o.seed ?? 1) * 31 + i * 1.7));
+      const g = new THREE.CylinderGeometry(0.0035, 0.0035, l, 3, 1, true);
       g.translate(p.x, p.y - l / 2, p.z);
       geos.push(g);
     } else if (kind === 'lantern') {
@@ -438,7 +446,9 @@ export function addLanternString(parent: THREE.Object3D, o: { a: V3; b: V3; sag?
   if (geos.length) {
     // (strands darker and under a pixel wide: in the v04 photo they are dark wire against the sky, the bulbs too small to
     // read at 20 m; ours drew as bright white bars)
-    const m = kind === 'icicle'
+    const m = kind === 'curtain'
+      ? once('mat:curtain', () => hairline(new THREE.MeshStandardMaterial({ color: '#d9d6cc', emissive: '#fff1cf', emissiveIntensity: 0.05, roughness: 0.5, opacity: 0.55 }), 0.0035, 0.8))
+      : kind === 'icicle'
       ? once('mat:icicle', () => {
           // by day an unlit LED drop is a faint grey thread against the sky: pale and part-transparent, so the strands
           // do not draw as rain across the towers
@@ -446,7 +456,7 @@ export function addLanternString(parent: THREE.Object3D, o: { a: V3; b: V3; sag?
           return m;
         })
       : once('mat:lanternSilk', () => new THREE.MeshStandardMaterial({ color: '#c8161d', emissive: '#4a0505', roughness: 0.6 }));
-    grp.add(kind === 'icicle' ? hairMesh(mergeSimple(geos), m) : new THREE.Mesh(mergeSimple(geos), m));
+    grp.add(kind === 'icicle' || kind === 'curtain' ? hairMesh(mergeSimple(geos), m) : new THREE.Mesh(mergeSimple(geos), m));
   }
   parent.add(grp);
   return grp;

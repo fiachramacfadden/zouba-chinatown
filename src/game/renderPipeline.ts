@@ -109,20 +109,25 @@ export const DAY_FOG_DENSITY = 0.0011;
  * and the shadow is bluer than the sunlit stone by about a third. That is a clear tropical noon:
  * direct sun four to five times the open sky on the ground.
  */
-export const DAY_EXPOSURE = 1.2;
+// v04 again (golden frame, 2026-12-10): the street canyon's luma (rows 300-560) was p50 68 / p95 168 against the
+// photo's 95 / 192, the right-hand fronts p95 158 against 205, while the whole frame matched within 8: the canyon was
+// a stop-third dark. Exposure 1.2 -> 1.32, with the visible sky's own gain taken down by the same factor (SKY_TUNE).
+export const DAY_EXPOSURE = 1.32;
 /** Sky radiance scale and tint applied to the HDRI where it lights the scene (IBL and the GI bake). */
 /**
  * How the HDRI lights the scene (IBL and the GI bake): radiance scale, how far its blue is pulled toward
  * neutral, and the brightness of the stand-in ground below the horizon relative to the mean sky.
  * With gain 0.46 an open, level surface gets about 0.6 from the sky against 3.3 from the sun.
  */
-export const SKY_LIGHT = { gain: 0.46, desat: 0.3, ground: 1.4 };
+// (v04, 2026-12-10: the north-facing south row stands in shade at 13:34 and read dark brown-beige, p50 79 on the right
+// against the photo's 97, where the photo's shaded fronts are evenly bright: sky fill 0.46 -> 0.6)
+export const SKY_LIGHT = { gain: 0.6, desat: 0.3, ground: 1.4 };
 /** Visible-sky look: exposure, saturation, haze veil over the dome and horizon falloff power.
  *  Measured at v04 (Pagoda St 2026-01-10 13:34, the photo camera on): the photo's open sky averages sRGB
  *  185 209 222 (blue over red 37, median luma 218); at exposure 1.45, sat 1.0, veil 0.08 the game's was
  *  216 234 239 (blue over red 23, luma 238), a pale hazy dome that also made 11% of the frame clip to white
  *  (photo 4.6%). At 1.15 / 1.25 / 0.03: 194 221 231, blue over red 37, luma 222, 3.8% white. */
-export const SKY_TUNE = { exposure: 1.15, sat: 1.25, veil: 0.03, horizon: 9.0 };
+export const SKY_TUNE = { exposure: 1.045, sat: 1.25, veil: 0.03, horizon: 9.0 };
 
 /** Tone curve. ACES crushes and greys high-albedo plaster; Khronos PBR Neutral keeps albedo close to true. */
 export type ToneCurve = 'aces' | 'neutral' | 'agx';

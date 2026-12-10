@@ -474,6 +474,112 @@ export function addMuralGable(parent: THREE.Object3D, b: KitBatch, o: { a: [numb
   return face;
 }
 
+// ------------------------------------------------------------------ market furniture
+
+/** A market umbrella: a steel pole on a weighted base, an eight-panel canvas canopy with a scalloped valance. */
+export function addUmbrella(b: KitBatch, o: { x: number; y?: number; z: number; yaw?: number; r?: number; h?: number; colour?: string; seed?: number }) {
+  const r = o.r ?? 1.1, h = o.h ?? 2.35, sd = o.seed ?? 1;
+  const L: [MatKey, THREE.BufferGeometry][] = [];
+  L.push(['dark', part(cyl(0.22, 0.2, 0.12, 'y', 0, 0.06, 0, 14), '#2a2b2c')]);
+  L.push(['steel', part(cyl(0.022, 0.022, h, 'y', 0, h / 2, 0, 8), '#c9c9c4')]);
+  const col = o.colour ?? ['#c62a2a', '#f1efe6', '#1f5f9e', '#e7b425', '#2f7d4a'][Math.floor(kitHash(sd * 7.1) * 5)];
+  const cone = new THREE.ConeGeometry(r, r * 0.42, 8, 1, true).translate(0, h + r * 0.21 - 0.05, 0);
+  L.push(['paint', part(cone, col, 0.06, sd)]);
+  const val = new THREE.CylinderGeometry(r, r, 0.16, 8, 1, true).translate(0, h - 0.13, 0);
+  L.push(['paint', part(val, col, 0.1, sd + 1)]);
+  L.push(['steel', part(cyl(0.03, 0.03, 0.08, 'y', 0, h + r * 0.42, 0, 8), '#d8d8d2')]);
+  b.put(L, o.x, o.y ?? 0, o.z, o.yaw ?? 0);
+}
+
+/** A goods rack on castors: a frame of chrome tube hung with coloured garments, bags or souvenir strings, facing yaw. */
+export function addGoodsRack(b: KitBatch, o: { x: number; y?: number; z: number; yaw: number; w?: number; h?: number; seed?: number }) {
+  const w = o.w ?? 1.3, h = o.h ?? 1.7, sd = o.seed ?? 1;
+  const L: [MatKey, THREE.BufferGeometry][] = [];
+  for (const sx of [-w / 2, w / 2]) {
+    L.push(['steel', part(cyl(0.015, 0.015, h, 'y', sx, h / 2 + 0.06, 0, 6), '#cfd2d4')]);
+    L.push(['steel', part(box(0.04, 0.03, 0.5, sx, 0.07, 0), '#bfc2c4')]);
+  }
+  L.push(['steel', part(cyl(0.014, 0.014, w, 'x', 0, h + 0.04, 0, 6), '#cfd2d4')]);
+  const cols = ['#c8322a', '#1f5fa8', '#f2c230', '#2f7d3a', '#e8e3d6', '#7a3fa0', '#e46c2c', '#151515'];
+  const n = Math.round(w / 0.09);
+  for (let i = 0; i < n; i++) {
+    const k = kitHash(sd * 13 + i * 3.1);
+    const iw = 0.06 + 0.05 * kitHash(sd + i), ih = 0.55 + 0.6 * k, x = -w / 2 + 0.08 + (i + 0.5) * ((w - 0.16) / n);
+    L.push(['plastic', part(box(iw * 0.6, ih, 0.34 + 0.12 * k, x, h - ih / 2 - 0.02, 0), cols[Math.floor(kitHash(sd * 5 + i * 1.7) * cols.length)], 0.12, sd + i)]);
+  }
+  b.put(L, o.x, o.y ?? 0, o.z, o.yaw);
+}
+
+/**
+ * A run of market stalls along a street side at middle distance: for each 2.6-3.6 m bay, a canvas awning or an
+ * umbrella, a goods rack or two, a crate stack and a sign box with a real word, standing on the line a -> b and
+ * facing the street (the side right of a -> b). The 15-40 m band of a pedestrian mall, where the photographs show
+ * awnings and goods overlapping one another.
+ */
+export function addStallRun(parent: THREE.Object3D, b: KitBatch, o: { a: [number, number]; b: [number, number]; y?: number; seed?: number; awningY?: number }) {
+  const [ax, az] = o.a, [bx, bz] = o.b;
+  const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
+  const nx = uz, nz = -ux; // right of a -> b: the street
+  const yaw = Math.atan2(nx, nz);
+  const y = o.y ?? 0, sd = o.seed ?? 1;
+  let d = 0.4, k = 0;
+  while (d < len - 1) {
+    const bay = 2.6 + kitHash(sd * 3.3 + k) * 1.0;
+    const m = d + bay / 2, px = ax + ux * m, pz = az + uz * m;
+    const pick = kitHash(sd * 9.1 + k * 2.3);
+    if (pick < 0.55) {
+      addCanvasAwningLite(parent, { a: [ax + ux * d, az + uz * d], b: [ax + ux * (d + bay - 0.2), az + uz * (d + bay - 0.2)], y: y + (o.awningY ?? 2.5), depth: 1.6 + 0.6 * kitHash(k + sd), seed: sd * 10 + k });
+    } else {
+      addUmbrella(b, { x: px + nx * 1.2, y, z: pz + nz * 1.2, r: 1.0 + 0.25 * kitHash(k * 1.3 + sd), seed: sd * 10 + k });
+    }
+    addGoodsRack(b, { x: px - ux * 0.6 + nx * 0.6, y, z: pz - uz * 0.6 + nz * 0.6, yaw, w: 1.0 + 0.5 * kitHash(k * 4.1), seed: sd * 20 + k });
+    if (kitHash(k * 7.7 + sd) < 0.6) addGoodsRack(b, { x: px + ux * 0.7 + nx * 0.9, y, z: pz + uz * 0.7 + nz * 0.9, yaw: yaw + 0.3, w: 0.9, h: 1.5, seed: sd * 30 + k });
+    // crates and cartons under the front
+    const L: [MatKey, THREE.BufferGeometry][] = [];
+    const nc = 1 + Math.floor(kitHash(k * 2.9 + sd) * 3);
+    for (let c = 0; c < nc; c++) L.push(['plastic', part(box(0.5, 0.3, 0.38, 0, 0.15 + c * 0.3, 0), ['#1f5fa8', '#c8322a', '#2f7d3a', '#b8915e'][Math.floor(kitHash(k * 5 + c) * 4)], 0.08, k + c)]);
+    b.put(L, px + ux * 1.1 + nx * 0.3, y, pz + uz * 1.1 + nz * 0.3, yaw);
+    if (kitHash(k * 11.3 + sd) < 0.5) addSignBox(parent, { x: px + nx * 0.25, y: y + 2.2, z: pz + nz * 0.25, yaw, w: 0.5, h: 0.8, d: 0.08, seed: sd * 40 + k });
+    d += bay;
+    k++;
+  }
+}
+
+/** a pitched canvas awning out from a front (the kit's full awning is in chinatownKit; this one is batched-free) */
+function addCanvasAwningLite(parent: THREE.Object3D, o: { a: [number, number]; b: [number, number]; y: number; depth: number; seed: number }) {
+  const [ax, az] = o.a, [bx, bz] = o.b;
+  const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len, nx = uz, nz = -ux;
+  const drop = 0.45;
+  const cols = ['#e8e3d6', '#c62a2a', '#2f6e9e', '#2f7d4a', '#e7b425', '#8a8f94'];
+  const col = cols[Math.floor(kitHash(o.seed * 3.7) * cols.length)];
+  const p = [ax, o.y, az, bx, o.y, bz, bx + nx * o.depth, o.y - drop, bz + nz * o.depth, ax + nx * o.depth, o.y - drop, az + nz * o.depth];
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+  g.setIndex([0, 2, 1, 0, 3, 2]);
+  g.computeVertexNormals();
+  const m = awningMat(col);
+  const mesh = new THREE.Mesh(g, m);
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.name = 'kitd:awning';
+  parent.add(mesh);
+  // valance along the front edge
+  const v = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.22), m);
+  v.position.set((ax + bx) / 2 + nx * o.depth, o.y - drop - 0.11, (az + bz) / 2 + nz * o.depth);
+  v.rotation.y = Math.atan2(nx, nz);
+  v.castShadow = true;
+  parent.add(v);
+}
+const AWN = new Map<string, THREE.Material>();
+function awningMat(col: string) {
+  let m = AWN.get(col);
+  if (!m) {
+    m = propScan(new THREE.MeshStandardMaterial({ color: col, roughness: 0.85, side: THREE.DoubleSide }), 'paint', { scale: 0.5, detail: 0.5, dirt: 0.9, wear: 0.3 });
+    AWN.set(col, m);
+  }
+  return m;
+}
+
 // ------------------------------------------------------------------ the paving's wear
 
 /**
