@@ -1,6 +1,8 @@
 # ZǒuBa 走吧: learn Mandarin by walking real Chinatown, Singapore
 
-A third-person 3D open world of **real Chinatown, Singapore**, built on Google Photorealistic 3D Tiles and OpenStreetMap data. You walk, drive, and order food from hawkers at Maxwell Food Centre, and you do it **out loud, in Mandarin**. Gemini listens, scores your pronunciation, and the hawker answers in character with a spoken reply.
+**Play it live: https://zouba-xgmag6kwqa-as.a.run.app**
+
+A third-person 3D open world of **real Chinatown, Singapore**. The district itself is built in code: shophouses, streets, Maxwell Food Centre and the landmarks are modelled on OpenStreetMap footprints, measurements and reference photos. Google Photorealistic 3D Tiles fill in the wider city around it. You walk, drive, and order food from hawkers at Maxwell Food Centre, and you do it **out loud, in Mandarin**. Gemini listens, scores your pronunciation, and the hawker answers in character with a spoken reply.
 
 Built for **JustBuildLah with Gemini 4** (Prompt Builders track).
 
@@ -42,7 +44,7 @@ When Gemini is unavailable (out of credit, rate-limited, no key or a rejected ke
 
 `tests/ai_offline_check.mjs` covers all of this against a server started with `GEMINI_API_KEY=invalid`.
 
-The world also uses the Google Maps Platform: Photorealistic 3D Tiles for the buildings, plus Static Maps and Street View for the minimap.
+The world also uses the Google Maps Platform when a Maps key is set: Photorealistic 3D Tiles for the city beyond the rebuilt district (a world-space mask removes them wherever the game's own streets and buildings stand), plus Static Maps and Street View for the minimap. Without a key the game draws a plain massing skyline instead.
 
 ## Architecture
 
@@ -50,13 +52,13 @@ The world also uses the Google Maps Platform: Photorealistic 3D Tiles for the bu
 browser (Vite + React + three.js)
  ├─ GameEngine.ts      renderer, camera, player, cars, NPCs, input, update loop
  ├─ singaporeWorld.ts  street layer from OSM, a walkable Maxwell Food Centre,
- │                     and a world-space mask that clips melted photogrammetry
- │                     roads and the sealed Maxwell roof out of the 3D Tiles
+ │                     and a world-space mask that clips the 3D Tiles wherever
+ │                     the game's own streets and buildings stand
  ├─ maxwellHall.ts     Maxwell Food Centre rebuilt from reference photos: orange
  │                     steel trusses, zinc roof with skylights, ~80 stalls with
  │                     lightbox signs, tables, queues, cooks and seated diners
- ├─ shophouses.ts      GTA-style Chinatown shophouses drawn on real OSM
- │                     footprints, replacing the blurry photogrammetry up close
+ ├─ shophouses.ts      Chinatown shophouses modelled on real OSM footprints and
+ │                     reference photos (the district's buildings are not tiles)
  ├─ progression.ts    XP, levels, face, wanted stars, quizzes → gameEvents bus
  ├─ chinatownGps.ts    GPS ↔ local metres (origin 1.28098, 103.84452)
  └─ App.tsx + components/  HUD: top-left card, radar, phone, speedometer
@@ -87,10 +89,10 @@ gcloud run deploy zouba --source . --region asia-southeast1 --allow-unauthentica
 ## Credits
 
 - Map data © OpenStreetMap contributors (ODbL).
-- 3D buildings: Google Photorealistic 3D Tiles.
+- Surrounding city: Google Photorealistic 3D Tiles (only beyond the rebuilt district).
 - PBR textures: Poly Haven (CC0).
 - Characters and animations: Microsoft Rocketbox (MIT).
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Copyright (c) 2026 Fiachra Ross. All rights reserved. The source is published for viewing only; see [LICENSE](LICENSE). Third-party assets and libraries keep their own licences (see [CREDITS.md](CREDITS.md)).
