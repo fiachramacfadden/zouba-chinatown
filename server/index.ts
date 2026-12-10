@@ -24,12 +24,10 @@ const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY || '';
 const GOOGLE_PLACES_API_KEY = process.env.GOOGLE_PLACES_API_KEY || '';
 
 // Confirmed active on hackathon key!
-const GEMINI_TEXT_MODELS = [
-  process.env.GEMINI_TEXT_MODEL || 'gemini-4-neon',
-  'gemini-4-hydrogen',
-  'gemini-3.8-flash',
-  'gemini-2.5-flash',
-];
+// Text, NPC chat and pronunciation scoring: one-line replies need no large model. Fixed here (no env
+// override) so a deploy can never drift back to a costlier default. Thinking is off on every call.
+const GEMINI_TEXT_MODELS = ['gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-2.5-flash'];
+const NO_THINKING = { thinkingBudget: 0 };
 
 const GEMINI_LIVE_MODELS = [
   process.env.GEMINI_LIVE_MODEL || 'gemini-4-live',
@@ -104,7 +102,7 @@ async function probeAi() {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 4000);
   try {
-    await ai.models.generateContent({ model: GEMINI_TEXT_MODELS[0], contents: 'ok', config: { maxOutputTokens: 1, abortSignal: ctrl.signal } });
+    await ai.models.generateContent({ model: GEMINI_TEXT_MODELS[0], contents: 'ok', config: { maxOutputTokens: 1, thinkingConfig: NO_THINKING, abortSignal: ctrl.signal } });
   } catch (err) {
     tripOn(err);
   } finally {
@@ -427,17 +425,11 @@ app.post('/api/tts', async (req, res) => {
  *    (fall / rise / dip / level) and overrules the model's tone where the contour is clear.
  * 3. Syllables and tones are compared with the target here; feedback names the wrong syllable/tone.
  * 4. If the sounds disagree, a balanced A/B question (target vs heard, random order) double-checks.
- * Models are tried fastest-first with thinking off; a correct word grades in ~1.2-2 s.
+ * Models are tried in order (GEMINI_TEXT_MODELS) with thinking off; a correct word grades in ~1.2-2 s.
  */
 const PASS_SCORE = 70;
 
-const SPEECH_MODELS: { model: string; thinking?: { thinkingBudget: number } }[] = [
-  ...(process.env.GEMINI_SPEECH_MODEL ? [{ model: process.env.GEMINI_SPEECH_MODEL, thinking: { thinkingBudget: 0 } }] : []),
-  { model: 'gemini-3.6-flash', thinking: { thinkingBudget: 0 } },
-  { model: 'gemini-4-hydrogen', thinking: { thinkingBudget: 0 } },
-  { model: 'gemini-3.8-flash', thinking: { thinkingBudget: 0 } },
-  { model: 'gemini-4-neon' },
-];
+const SPEECH_MODELS: { model: string; thinking?: { thinkingBudget: number } }[] = GEMINI_TEXT_MODELS.map((model) => ({ model, thinking: NO_THINKING }));
 /** Per-attempt timeout so one slow model never stalls the learner; the next model takes over. */
 const SPEECH_ATTEMPT_TIMEOUT_MS = 6000;
 
@@ -602,7 +594,7 @@ Return strict JSON:
       const response = await ai.models.generateContent({
         model,
         contents: prompt,
-        config: { responseMimeType: 'application/json' },
+        config: { responseMimeType: 'application/json', thinkingConfig: NO_THINKING },
       });
       const parsed = JSON.parse(response.text || '{}');
       res.json({ ...parsed, modelUsed: model });
@@ -678,7 +670,7 @@ Composition: heroic wide cinematic game loading screen art, vibrant rich colors,
 });
 
 /**
- * Imagine Any Mandarin Word (Gemini 4 Neon + Gemini 3.1 Flash Image!)
+ * Imagine Any Mandarin Word (Gemini 3.8 Flash + Gemini 3.1 Flash Image!)
  * User types anything they're curious about -> instant custom Mandarin lesson + GTA art!
  */
 app.post('/api/imagine-word', async (req, res) => {
@@ -708,7 +700,7 @@ Return strict JSON:
   "singaporeNote": "1 fun Singapore/Chinatown connection sentence",
   "artScene": "short vivid visual description of this subject in Chinatown Singapore for an illustration"
 }`,
-        config: { responseMimeType: 'application/json' },
+        config: { responseMimeType: 'application/json', thinkingConfig: NO_THINKING },
       });
       lesson = JSON.parse(resp.text || '{}');
       lesson.modelUsed = model;

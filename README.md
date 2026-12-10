@@ -27,10 +27,10 @@ Built for **JustBuildLah with Gemini 4** (Prompt Builders track).
 
 | Feature | Model | Endpoint |
 |---|---|---|
-| Pronunciation scoring from recorded audio | `gemini-4-neon` | `POST /api/evaluate-speech` |
-| In-character hawker and NPC replies | `gemini-4-neon` | `POST /api/npc-chat` |
+| Pronunciation scoring from recorded audio | `gemini-3.8-flash`, thinking off (then `gemini-4-hydrogen`, `gemini-2.5-flash`) | `POST /api/evaluate-speech` |
+| In-character hawker and NPC replies | `gemini-3.8-flash`, thinking off (then `gemini-4-hydrogen`, `gemini-2.5-flash`) | `POST /api/npc-chat` |
 | Spoken replies (text to speech) | `gemini-3.8-flash-tts` | `POST /api/tts` |
-| Real-time voice sessions | `gemini-4-live` | `GET /api/live-token` (ephemeral token; the key never reaches the browser) |
+| Real-time voice sessions | `gemini-4-live` | `POST /api/live-token` (ephemeral token; the key never reaches the browser) |
 
 When Gemini is unavailable (out of credit, rate-limited, no key or a rejected key), the game keeps working. The server trips a five-minute circuit breaker, and every Gemini route answers `{ "unavailable": true }` at once. `/api/status` reports `aiAvailable: false`, rechecked with one tiny call at most every five minutes. In the game:
 
