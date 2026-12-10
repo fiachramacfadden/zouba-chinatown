@@ -1712,7 +1712,9 @@ function attachBackpack(model: THREE.Object3D, kind: 'pack' | 'box', colour: str
   const up = Math.max(0.05, np.y - sp.y); // spine to neck, metres
   const g = geo();
   if (kind === 'pack') {
-    const m = new THREE.Mesh(g.backpack, clothMat(colour, 0.8));
+    // (golden frame, 2026-12-10: a plain heather colour made the pack read as a flat slab on the walker's back; now its
+    // own face with the pocket, zips, piping and wear drawn in)
+    const m = new THREE.Mesh(g.backpack, cached('daypack|' + colour, () => new THREE.MeshStandardMaterial({ map: daypackTex(colour), roughness: 0.82 })));
     m.position.set(0, up * 0.15 - 0.05, 0.1);
     m.scale.setScalar(0.92);
     m.castShadow = true;
@@ -1725,6 +1727,67 @@ function attachBackpack(model: THREE.Object3D, kind: 'pack' | 'box', colour: str
     box.castShadow = true;
     holder.add(box);
   }
+}
+
+/** A daypack's face, in the pack's UVs (metres about its centre, as the delivery bag): woven nylon, a darker front
+ *  pocket with its zip, the main zip arcing over the top, piping round the edge, a pale webbing loop and some wear. */
+function daypackTex(colour: string): THREE.Texture {
+  const N = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  const g = c.getContext('2d')!;
+  g.fillStyle = colour;
+  g.fillRect(0, 0, N, N);
+  const h = (k: number) => { const x = Math.sin(k * 91.7 + 17.3) * 43758.5453; return x - Math.floor(x); };
+  for (let i = 0; i < N; i += 2) {
+    g.fillStyle = `rgba(255,255,255,${0.04 + 0.05 * h(i)})`;
+    g.fillRect(0, i, N, 1);
+    g.fillStyle = `rgba(0,0,0,${0.06 + 0.06 * h(i + 50)})`;
+    g.fillRect(i, 0, 1, N);
+  }
+  // light from above: the top of the pack a shade lighter, the bottom darker where it sits against the body
+  const gr = g.createLinearGradient(0, 0, 0, N);
+  gr.addColorStop(0, 'rgba(255,255,255,0.12)');
+  gr.addColorStop(1, 'rgba(0,0,0,0.25)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, N, N);
+  // the front pocket (v 0.08-0.43): darker panel, a seam, its zip along the top
+  g.fillStyle = 'rgba(0,0,0,0.28)';
+  g.beginPath();
+  g.roundRect(30, 146, N - 60, 92, 10);
+  g.fill();
+  g.strokeStyle = 'rgba(0,0,0,0.55)';
+  g.lineWidth = 3;
+  g.stroke();
+  g.fillStyle = '#151515';
+  g.fillRect(36, 150, N - 72, 4);
+  g.fillStyle = '#cfcfcf';
+  g.fillRect(N - 60, 148, 5, 14);
+  // the main zip arcing over the top, with its two pullers
+  g.strokeStyle = '#141414';
+  g.lineWidth = 4;
+  g.beginPath();
+  g.moveTo(14, 120);
+  g.quadraticCurveTo(N / 2, 6, N - 14, 120);
+  g.stroke();
+  g.fillStyle = '#d4d4d4';
+  g.fillRect(70, 52, 4, 12);
+  g.fillRect(N - 74, 52, 4, 12);
+  // piping and wear
+  g.strokeStyle = 'rgba(0,0,0,0.6)';
+  g.lineWidth = 5;
+  g.strokeRect(3, 3, N - 6, N - 6);
+  for (let i = 0; i < 220; i++) {
+    g.fillStyle = `rgba(200,195,185,${0.05 + 0.1 * h(i * 3.3)})`;
+    g.fillRect(N * h(i * 1.7), N * h(i * 2.9), 1 + 5 * h(i * 4.1), 1 + 2 * h(i * 6.7));
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(2.4, 2.4);
+  t.offset.set(0.5, 0.5);
+  t.anisotropy = 4;
+  return t;
 }
 
 /** The insulated bag's face: woven nylon in the given colour, a zip round the lid, piping on the edges, a silver
