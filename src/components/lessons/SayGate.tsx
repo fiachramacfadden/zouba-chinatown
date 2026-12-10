@@ -87,6 +87,8 @@ export const SayGate: React.FC<{
     }
     const chunks: BlobPart[] = [];
     const actx = new AudioContext();
+    // made after an await (outside the gesture) it can start suspended, e.g. in Safari: then the level is unknown
+    if (actx.state !== 'running') void actx.resume().catch(() => undefined);
     const an = actx.createAnalyser();
     an.fftSize = 512;
     actx.createMediaStreamSource(stream).connect(an);
@@ -114,10 +116,11 @@ export const SayGate: React.FC<{
     rec.onstop = async () => {
       clearTimeout(cap);
       cancelAnimationFrame(raf);
+      const levelKnown = actx.state === 'running';
       actx.close().catch(() => undefined);
       stream.getTracks().forEach((t) => t.stop());
       const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
-      if (blob.size < 350 || peak < 0.04) {
+      if (blob.size < 350 || (peak < 0.04 && levelKnown)) {
         setHint(peak < 0.04 ? "Didn't catch that" : 'Hold a little longer');
         gameEvents.emit({ type: 'speech', phase: 'error' });
         setPhase('idle');

@@ -81,7 +81,7 @@ await step('first steps', async () => {
   ok(await ev(`!document.getElementById('opening-card') && window.__prog.getBadges().some((b) => b.id === 'zou')`), '走 learned, her card closed');
   // Shift asks for 跑 the same way: a card over the player, and here its fallback
   await hold(['ShiftLeft', 'KeyW'], 1500);
-  const pao = await p.waitForFunction(`document.querySelector('#head-card [data-target-hanzi]')?.dataset.targetHanzi === '跑'`, { timeout: 6000, polling: 250 }).then(() => true, () => false);
+  const pao = await p.waitForFunction(`document.getElementById('head-card')?.dataset.targetHanzi === '跑'`, { timeout: 6000, polling: 250 }).then(() => true, () => false);
   ok(pao, 'Shift before 跑 is said: the 跑 card asks for it');
   const runAnyway = await p.waitForFunction(`/Press Enter to run anyway/.test(document.getElementById('gate-anyway')?.innerText ?? '')`, { timeout: 8000, polling: 250 }).then(() => true, () => false);
   ok(runAnyway, 'no voice check here: "Press Enter to run anyway"');

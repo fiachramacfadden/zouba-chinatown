@@ -213,6 +213,8 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
       chunksRef.current = [];
       // Live mic level + timer, written straight to the DOM (no React re-render per frame).
       const actx = new AudioContext();
+      // made after an await (outside the gesture) it can start suspended, e.g. in Safari: then the level is unknown
+      if (actx.state !== 'running') void actx.resume().catch(() => undefined);
       const analyser = actx.createAnalyser();
       analyser.fftSize = 512;
       actx.createMediaStreamSource(stream).connect(analyser);
@@ -240,12 +242,13 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
       };
       recorder.onstop = async () => {
         cancelAnimationFrame(raf);
+        const levelKnown = actx.state === 'running';
         actx.close().catch(() => undefined);
         stream.getTracks().forEach((t) => t.stop());
         if (capRef.current) clearTimeout(capRef.current);
         setIsRecording(false);
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
-        if (blob.size < 350 || peak < 0.04) {
+        if (blob.size < 350 || (peak < 0.04 && levelKnown)) {
           setMicError(peak < 0.04 ? "Didn't catch that" : 'Hold a little longer');
           gameEvents.emit({ type: 'speech', phase: 'error' });
           return;
