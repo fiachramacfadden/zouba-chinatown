@@ -12,7 +12,7 @@
 // one-off vehicles.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { getBodyMaterial, getFleetBodyMaterial, getStyle, glassMaterial, paletteMaterial, SPECS, STYLE_CFG, wheelGeometry } from './carModels';
+import { farWheelGeometry, getBodyMaterial, getFleetBodyMaterial, getStyle, glassMaterial, paletteMaterial, SPECS, STYLE_CFG, wheelGeometry } from './carModels';
 import { buildLorry, lorryFarGeometry, LORRY_HALF_LEN, type LorryBody, type LorryCargo } from './lorry';
 import { buildMotorcycle, motorcycleGeometry, MOTORCYCLE_HALF_LEN, MOTORCYCLE_HALF_WID, PARKED_LEAN } from './motorcycle';
 import { buildSedan, drawPlate, plateGeometry, sgPlate, type CarStyle } from './sedan';
@@ -216,30 +216,57 @@ function trimWheelGeometry(style: CarStyle) {
   const spec = SPECS[style];
   const wg = wheelGeometry(spec.wheelR, STYLE_CFG[style].wheel, true, STYLE_CFG[style].rim);
   const parts = [keep(getStyle(style).trim), keep(getStyle(style).steer)];
-  for (const z of spec.axles) {
-    for (const sx of [-1, 1]) {
-      const w = keep(wg);
-      w.applyMatrix4(new THREE.Matrix4().makeScale(sx, 1, 1).setPosition(sx * (spec.hwMax[1][1] - 0.12), spec.wheelR, z));
-      if (sx < 0) {
-        // mirrored: restore the winding so the front faces still face out
-        for (const k of ['position', 'normal', 'color', 'uv']) {
-          const a = w.getAttribute(k) as THREE.BufferAttribute;
-          const arr = a.array as Float32Array, n = a.itemSize;
-          for (let i = 0; i < a.count; i += 3) {
-            for (let c = 0; c < n; c++) {
-              const t = arr[(i + 1) * n + c];
-              arr[(i + 1) * n + c] = arr[(i + 2) * n + c];
-              arr[(i + 2) * n + c] = t;
-            }
-          }
-        }
-      }
-      parts.push(w);
-    }
-  }
+  for (const z of spec.axles) for (const sx of [-1, 1] as const) parts.push(placeWheel(keep(wg), style, sx, z));
   g = mergeGeometries(parts)!;
   trimWheelGeos.set(style, g);
   return g;
+}
+
+/** A wheel geometry moved to its place on the car (sx: the side); the left one mirrored, its winding restored so the faces still face out. */
+function placeWheel(w: THREE.BufferGeometry, style: CarStyle, sx: -1 | 1, z: number) {
+  const spec = SPECS[style];
+  w.applyMatrix4(new THREE.Matrix4().makeScale(sx, 1, 1).setPosition(sx * (spec.hwMax[1][1] - 0.12), spec.wheelR, z));
+  if (sx < 0) {
+    for (const k of Object.keys(w.attributes)) {
+      const a = w.getAttribute(k) as THREE.BufferAttribute;
+      const arr = a.array as Float32Array, n = a.itemSize;
+      for (let i = 0; i < a.count; i += 3) {
+        for (let c = 0; c < n; c++) {
+          const t = arr[(i + 1) * n + c];
+          arr[(i + 1) * n + c] = arr[(i + 2) * n + c];
+          arr[(i + 2) * n + c] = t;
+        }
+      }
+    }
+  }
+  return w;
+}
+
+// The far level's wheels: the far body is the bare loft (open arches, the sill a hand above the road), so without
+// these a parked car past the near range stood on nothing.
+const farWheelGeos = new Map<CarStyle, THREE.BufferGeometry>();
+function farFleetWheelGeometry(style: CarStyle) {
+  let g = farWheelGeos.get(style);
+  if (g) return g;
+  const src = farWheelGeometry(SPECS[style].wheelR);
+  const parts: THREE.BufferGeometry[] = [];
+  for (const z of SPECS[style].axles) for (const sx of [-1, 1] as const) parts.push(placeWheel(src.index ? src.toNonIndexed() : src.clone(), style, sx, z));
+  g = mergeGeometries(parts)!;
+  farWheelGeos.set(style, g);
+  return g;
+}
+// the palette material, minus the instances whose zbHide is 1 (the near car is drawn there), like the far body
+let farWheelMat: THREE.MeshStandardMaterial | null = null;
+function farWheelMaterial() {
+  if (farWheelMat) return farWheelMat;
+  const m = paletteMaterial().clone();
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('void main() {', 'attribute float zbHide;\nvoid main() {')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n if ( zbHide > 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );');
+  };
+  m.customProgramCacheKey = () => 'zbFleetFarWheel';
+  return (farWheelMat = m);
 }
 
 const isCarStyle = (k: ParkedKind): k is CarStyle => k !== 'lorry' && k !== 'motorcycle' && k !== 'coach';
@@ -267,7 +294,7 @@ export function buildParkedFleet(scene: THREE.Scene, spots: ParkedSpot[], o: { n
     return im;
   };
 
-  type CarBucket = { style: CarStyle; spots: ParkedSpot[]; on: boolean[]; far: THREE.InstancedMesh; hide: THREE.InstancedBufferAttribute; near: THREE.InstancedMesh[]; row: THREE.InstancedBufferAttribute; cull: Cullable };
+  type CarBucket = { style: CarStyle; spots: ParkedSpot[]; on: boolean[]; far: THREE.InstancedMesh; hide: THREE.InstancedBufferAttribute; near: THREE.InstancedMesh[]; row: THREE.InstancedBufferAttribute; cull: Cullable; wheelCull: Cullable };
   // The far meshes span whole streets, so three.js cannot cull them; each frame they are compacted
   // to the instances that can show: in the view frustum, or close enough to cast a shadow into it.
   type Cullable = { im: THREE.InstancedMesh; spots: ParkedSpot[]; mats: Float32Array; cols: Float32Array | null; hide: Float32Array | null; slots: Int32Array; n: number; dirty: boolean };
@@ -322,6 +349,16 @@ export function buildParkedFleet(scene: THREE.Scene, spots: ParkedSpot[], o: { n
       b.far.setColorAt(i, col.set(s.colour));
     });
     b.cull = makeCullable(b.far, b.spots, new Float32Array(n));
+    // far wheels: same instances, the same hide flags (shared array, own attribute for the compacted order)
+    const wsrc = farFleetWheelGeometry(b.style);
+    const wgeo = new THREE.BufferGeometry();
+    if (wsrc.index) wgeo.setIndex(wsrc.index);
+    for (const [k, a] of Object.entries(wsrc.attributes)) wgeo.setAttribute(k, a);
+    wgeo.setAttribute('zbHide', new THREE.InstancedBufferAttribute(new Float32Array(n), 1));
+    const fw = addIm(wgeo, farWheelMaterial(), n, 'parkedFleetFar', false);
+    fw.frustumCulled = false;
+    b.spots.forEach((s, i) => fw.setMatrixAt(i, matrixOf(s, m4)));
+    b.wheelCull = makeCullable(fw, b.spots, b.cull.hide);
     // near: detailed body, glass, trim + wheels, plates; filled with the cars near the camera
     const pg = atlasPlateGeometry(b.style).clone();
     b.row = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
@@ -411,7 +448,7 @@ export function buildParkedFleet(scene: THREE.Scene, spots: ParkedSpot[], o: { n
         b.row.setX(n, (s.seed ?? i) % PLATE_ROWS);
         n++;
       });
-      if (hideDirty) b.cull.dirty = true;
+      if (hideDirty) b.cull.dirty = b.wheelCull.dirty = true;
       for (const im of b.near) {
         im.count = n;
         im.visible = n > 0;
