@@ -3,6 +3,7 @@ import { lowTierNow } from '../../objects/switch';
 import type { HeroData } from './build';
 import type { HeroLod, HeroUnit } from './types';
 import { type PlotInfo, pagodaSide, pagodaUnitAt } from './units/pagodaStreet';
+import { heroGlbTakes } from './glbFronts';
 
 // The switch that stands hero-method units in the street. Off by default.
 //   ?hero=street   every plot on Pagoda Street (units/pagodaStreet.ts): no kit front is left on the street
@@ -81,6 +82,8 @@ interface Unit {
   f: HeroFront; small?: string; u: HeroUnit | null; row: string; conf: string;
   m: THREE.Matrix4; flip: boolean;
   lv: (Level | null)[]; busy: boolean[]; failed: number[]; shown: number; d: number;
+  /** stands as a hand-built front (glbFronts.ts): none of the levels here are made */
+  glb?: boolean;
 }
 const units: Unit[] = [];
 let sceneRef: THREE.Object3D | null = null;
@@ -100,7 +103,10 @@ export function registerHeroFront(f: HeroFront) {
 
 /** For gates (tools/gates/floating.mjs): every registered hero front with the eave its unit will have. */
 (globalThis as unknown as { __heroFronts: () => unknown[] }).__heroFronts = () =>
-  units.map((u) => ({ x: u.f.x, z: u.f.z, nx: u.f.nx, nz: u.f.nz, rx: u.f.rx, rz: u.f.rz, width: u.f.width, eave: heroEaveAt(u.f.x, u.f.z, u.f.nx, u.f.nz) }));
+  units.map((u) => ({ id: u.u?.id, x: u.f.x, z: u.f.z, nx: u.f.nx, nz: u.f.nz, rx: u.f.rx, rz: u.f.rz, width: u.f.width, eave: heroEaveAt(u.f.x, u.f.z, u.f.nx, u.f.nz), glb: !!u.glb }));
+/** the records of the placed units (the hand-built fronts are made from these: tools/herofacades) */
+(globalThis as unknown as { __heroRecords: () => unknown[] }).__heroRecords = () =>
+  units.filter((u) => u.u).map((u) => ({ u: u.u, m: u.m.elements, row: u.row, conf: u.conf }));
 
 export function resetHeroUnits() {
   for (const u of units) for (const l of u.lv) if (l?.group) { l.group.removeFromParent(); disposeGroup(l.group); }
@@ -355,13 +361,22 @@ export async function installHeroUnits(scene: THREE.Object3D, night = false, _pa
       else { const q = p(a.u!); q[1] = false; a.u = { ...a.u!, party: q }; }
     }
   }
+  // hand-built fronts stand in for their units' levels (glbFronts.ts)
+  const glb = live.filter((un) => heroGlbTakes(un.u!.id));
+  if (glb.length) {
+    const GF = await import('./glbFronts');
+    for (const un of glb) {
+      un.glb = true;
+      void GF.placeGlbFront(un.u!, un.m, root, (g) => D.dressHeroUnit({ group: g, lights: [], stats: {} as never }, un.u!, 0, night));
+    }
+  }
   // far level at once (no rays: a few milliseconds for the whole street)
-  for (const un of live) {
+  for (const un of live.filter((u) => !u.glb)) {
     un.lv[3] = addBatched(un, B.buildHeroData(un.u!, 3));
     show(un, 3);
   }
   // mid level for every unit, in the background
-  for (const un of live) request(un, 2);
+  for (const un of live) if (!un.glb) request(un, 2);
   return live.length;
 }
 
@@ -370,7 +385,7 @@ export function updateHeroUnits(cam: THREE.Vector3, night = false) {
   if (!mods) return;
   camNow.copy(cam);
   for (const un of units) {
-    if (!un.u) continue;
+    if (!un.u || un.glb) continue;
     const d = Math.hypot(cam.x - un.f.x, cam.z - un.f.z);
     un.d = d;
     const k = un.shown < 0 ? 1 : 1.08;

@@ -1,0 +1,37 @@
+{
+  "_": "Hand-built fronts (build.py). Each entry names a hero unit id (units/pagodaStreet.ts) and what the photographs show that its record does not. Look-only references: see SOURCES.md, 'Hero facades (Blender)'.",
+  "templates": {
+    "orange": {
+      "_ref": "Pagoda_Street_Chinatown_Singapore.jpg (2026-01-10, the v04 photo): cream render, orange pilasters and cornice, two tall arched French windows per unit with cream timber louvred shutters and louvred fanlights, a parapet of dark green glazed vent tiles between orange piers, potted plants and bamboo on the roof terrace",
+      "bays": 2,
+      "paint": { "wall": "#ecdcbf", "trim": "#d9783e", "pilaster": "#dc7c40", "joinery": "#efe5cc", "panel": "#e9dfc6", "vent": "#1f4a3c", "ground": "#d8c9ad", "shutter": "#9c9a93" },
+      "upper": { "y0": 3.55, "y1": 6.85, "sill": 0.22, "openW": 1.02, "openH": 2.2, "arch": 0.34 },
+      "cornice": { "y": 6.85, "h": 0.5, "out": 0.32 },
+      "parapet": { "kind": "vents", "y0": 7.35, "wall": 0.3, "vent": 0.72, "coping": 0.18, "pierTop": 8.95 },
+      "roof": { "eave": 8.3, "ridge": 9.6, "run": 4.0 },
+      "plants": 5,
+      "aircon": 0
+    },
+    "white": {
+      "_ref": "Pagoda_Street_Chinatown_Singapore.jpg (2026-01-10): white and cream render, panelled pilasters with capitals, dark-stained timber louvred shutters, pitched clay roofs with deep eaves, white downpipes with hopper heads at the party walls, a yellow lightbox sign",
+      "bays": 3,
+      "paint": { "wall": "#ece7da", "trim": "#f3efe4", "pilaster": "#f1ece0", "joinery": "#4e3a2e", "panel": "#5a4434", "vent": "#3a4a40", "ground": "#d9d3c4", "shutter": "#8f9294" },
+      "upper": null,
+      "cornice": { "y": null, "h": 0.42, "out": 0.3 },
+      "parapet": null,
+      "roof": null,
+      "plants": 1,
+      "aircon": 1
+    }
+  },
+  "units": {
+    "pagodaS120": { "template": "orange", "atlas": 2048, "sign": { "cn": "和兴茶室", "bg": "#f4f1ea", "fg": "#c8102e" }, "note": "the 2025-02-24 photo shows this row pink with green shutters; the 2026-01-10 photo (the v04 frame) shows it cream and orange: the newer one wins" },
+    "pagodaS125": { "template": "orange", "atlas": 2048 },
+    "pagodaS110": { "template": "white", "atlas": 1024 },
+    "pagodaS105": { "template": "white", "atlas": 1024, "sign": { "cn": "茶", "bg": "#e8c75a", "fg": "#3a2a1a" } },
+    "pagodaS99": { "template": "white", "atlas": 1024 },
+    "pagodaS94": { "template": "white", "atlas": 1024 },
+    "pagodaS88": { "template": "white", "atlas": 1024 },
+    "pagodaS83": { "template": "white", "atlas": 1024 }
+  }
+}
