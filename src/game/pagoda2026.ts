@@ -641,6 +641,16 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
       addSignStack(root, kit, { x, z, yaw: yawOf(-1, -0.3), n: 3, w: 0.42, h: 0.34, seed: 3 });
       const [vx, vz] = W(25.0, 4.0);
       addSignBox(root, { x: vx, y: 0.62, z: vz, yaw: yawOf(-1, -0.3), w: 0.32, h: 1.0, d: 0.08, bg: '#121212', ink: '#f2c230', text: '找换店' });
+      // the changer's lit blue "$" box over the stand (photo px 400-450, rows 470-530) on a short steel post
+      const [dx, dz] = W(25.3, 4.4);
+      addSignBox(root, { x: dx, y: 2.62, z: dz, yaw: yawOf(-1, -0.3), w: 0.56, h: 0.56, d: 0.16, bg: '#0b1630', ink: '#4b93ff', text: '$', glow: 1.4, seed: 11 });
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.34, 8), new THREE.MeshStandardMaterial({ color: '#5d6166', metalness: 0.6, roughness: 0.45 }));
+      post.position.set(dx, 1.17, dz);
+      post.castShadow = true;
+      root.add(post);
+      // the yellow massage board next along (px 435-485, rows 540-600)
+      const [mx, mz] = W(31.0, 4.3);
+      addSignBox(root, { x: mx, y: 1.55, z: mz, yaw: yawOf(-1, -0.3), w: 0.55, h: 0.7, d: 0.05, bg: '#f2cf2a', ink: '#b3171f', text: '按摩', seed: 12 });
     }
     // a hard-shell suitcase by the booth, handle up (px 380-420, rows 670-730)
     {

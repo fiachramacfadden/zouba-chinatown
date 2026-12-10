@@ -115,7 +115,10 @@ await b.close();
 // order, each Han character must land in a bundled face that has it before it reaches a system face (a Latin bundled
 // face first, with the CJK sans after it, is fine: its Han characters fall through to the sans)
 const table = JSON.parse(fs.readFileSync(new URL('../../src/game/signs/fontTable.json', import.meta.url), 'utf8'));
-const byFamily = new Map(Object.values(table.faces).map((f) => [f.family, new Set(f.cover)]));
+// the interiors bundle their own faces (src/interiors/room/fontTable.json, "ZBRoom ..."), held to the same rule
+const roomTable = JSON.parse(fs.readFileSync(new URL('../../src/interiors/room/fontTable.json', import.meta.url), 'utf8'));
+const byFamily = new Map([...Object.values(table.faces), ...Object.values(roomTable.faces)].map((f) => [f.family, new Set(f.cover)]));
+const LATIN_SYSTEM = /^(Georgia|Times New Roman|Times|Arial|Arial Narrow|Helvetica|Helvetica Neue|Avenir|Avenir Next|Avenir Next Condensed|Futura|Verdana|Impact|Courier New|Menlo|Inter)$/i;
 const familiesOf = (font) => (font.match(/\d(?:\.\d+)?px\s*(.*)$/)?.[1] ?? '').split(',').map((f) => f.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
 const man = draws.map((d, i) => {
   const o = { ...d };
@@ -126,6 +129,7 @@ const man = draws.map((d, i) => {
     for (const f of fams) {
       const cover = byFamily.get(f);
       if (cover?.has(ch)) { hit = true; break; }
+      if (!cover && LATIN_SYSTEM.test(f)) continue; // no Han in it: the browser falls past it too
       if (!cover) { sys.add(f); hit = true; break; }
     }
     if (!hit) lacks.push(ch);

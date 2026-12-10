@@ -291,7 +291,9 @@ function signFace(bg: string, ink: string, txt: string, vertical: boolean): THRE
 export function addSignBox(parent: THREE.Object3D, o: { x: number; y: number; z: number; yaw: number; w: number; h: number; d?: number; bg?: string; ink?: string; text?: string; seed?: number; glow?: number }) {
   const sd = o.seed ?? 1;
   const txt = o.text ?? SIGN_WORDS[Math.floor(kitHash(sd * 13) * SIGN_WORDS.length)];
-  const face = new THREE.MeshStandardMaterial({ map: signFace(o.bg ?? '#b3161b', o.ink ?? '#f6d36b', txt, o.h > o.w), roughness: 0.4, emissive: '#ffffff', emissiveIntensity: o.glow ?? 0.12 });
+  // the face lights itself (a lightbox): its own picture as the emissive map, so a bright glow keeps the lettering
+  const faceTex = signFace(o.bg ?? '#b3161b', o.ink ?? '#f6d36b', txt, o.h > o.w);
+  const face = new THREE.MeshStandardMaterial({ map: faceTex, emissiveMap: faceTex, roughness: 0.4, emissive: '#ffffff', emissiveIntensity: o.glow ?? 0.12 });
   face.emissiveMap = face.map;
   const side = new THREE.MeshStandardMaterial({ color: '#2a2524', roughness: 0.5, metalness: 0.3 });
   const m = new THREE.Mesh(new THREE.BoxGeometry(o.w, o.h, o.d ?? 0.12), [side, side, side, side, face, face]);
