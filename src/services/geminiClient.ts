@@ -2,7 +2,7 @@
  * Frontend audio + Gemini 4 / Gemini 4 Live API service
  * - Native Mandarin TTS playback (Gemini 3.8 Flash TTS with Web Speech fallback)
  * - Hold-to-speak tone evaluation (blind Gemini transcription + pitch-contour tone check)
- * - Real-time bidirectional Gemini 4 Live API WebSocket with Ephemeral Token + Tool Calling!
+ * - Real-time bidirectional Gemini 4 Live API WebSocket with Ephemeral Token + Tool Calling
  */
 import { learnSettings } from '../ui/settings';
 import { aiStatus } from './aiStatus';
@@ -329,9 +329,9 @@ export async function fetchNpcChat(params: {
 }
 
 /**
- * Real-time Bidirectional Gemini 4 Live API Session!
+ * Real-time bidirectional Gemini Live session.
  * Streams 16kHz PCM microphone audio directly to Gemini Live via server-minted ephemeral token,
- * plays 24kHz native voice replies in real time, and invokes tool calls to mutate the 3D world!
+ * plays 24kHz native voice replies in real time, and invokes tool calls to mutate the 3D world
  */
 export interface LiveSessionCallbacks {
   onStatus: (status: 'connecting' | 'live' | 'disconnected' | 'error', detail?: string) => void;
@@ -399,7 +399,7 @@ export class GeminiLiveSession {
       this.ws = new WebSocket(uri);
 
       this.ws.onopen = () => {
-        // Handshake with tool declarations for live voice-driven 3D world actions!
+        // Handshake with tool declarations for live voice-driven 3D world actions
         const setupMsg = {
           setup: {
             model: `models/${model}`,
@@ -447,7 +447,7 @@ export class GeminiLiveSession {
           const text = event.data instanceof Blob ? await event.data.text() : String(event.data);
           const msg = JSON.parse(text);
 
-          // Handle Gemini Live Tool Calls!
+          // Handle Gemini Live Tool Calls
           if (msg.toolCall?.functionCalls) {
             const responses = [];
             for (const fc of msg.toolCall.functionCalls) {
@@ -467,7 +467,7 @@ export class GeminiLiveSession {
             }
           }
 
-          // Handle incoming native 24kHz audio chunks!
+          // Handle incoming native 24kHz audio chunks
           const parts = msg.serverContent?.modelTurn?.parts || [];
           for (const part of parts) {
             if (part.inlineData?.data && part.inlineData?.mimeType?.includes('audio')) {
@@ -497,7 +497,7 @@ export class GeminiLiveSession {
     }
   }
 
-  /** Send a quick text prompt to the live voice coach (e.g., when walking up to a landmark!) */
+  /** Send a quick text prompt to the live voice coach (e.g., when walking up to a landmark) */
   public sendContextHint(text: string) {
     if (this.ws?.readyState !== WebSocket.OPEN) return;
     this.ws.send(

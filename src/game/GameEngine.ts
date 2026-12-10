@@ -764,7 +764,7 @@ export class GameEngine {
     this.container = container;
     this.callbacks = callbacks;
 
-    // Spawn on South Bridge Road granite/red-brick sidewalk right between Maxwell MRT & Buddha Tooth Relic Temple!
+    // Spawn on South Bridge Road granite/red-brick sidewalk right between Maxwell MRT & Buddha Tooth Relic Temple
     this.playerPos = new THREE.Vector3(-9.5, 0.12, 4.5);
 
     // No MSAA on the canvas: everything is drawn through the composer (FXAA / SMAA there), and a
@@ -2024,7 +2024,7 @@ export class GameEngine {
     }
     this.markLoaded('people');
 
-    // Load Clearcoat Vehicles & Spawn One-Way Curving Chinatown Traffic!
+    // Load Clearcoat Vehicles & Spawn One-Way Curving Chinatown Traffic
     try {
       await this.city.readyPromise.catch(() => {});
       const [carGltf, carLodGltf] = await Promise.all([carPromise, carLodPromise]);

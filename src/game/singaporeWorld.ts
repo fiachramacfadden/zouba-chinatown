@@ -329,8 +329,8 @@ export function samplePolyline(
 
 /**
  * Builds the Hybrid Singapore GTA Streetscape + Surgical 3D-Tiles Ground/Maxwell Mask
- * + Fully Walkable Bustling Interior 3D Maxwell Food Centre!
- * (All surrounding Singapore buildings/temples/shophouses/skyscrapers stream from Google Maps Photorealistic 3D Tiles!)
+ * the walkable Maxwell Food Centre, and the mask that clips the Google 3D Tiles where this geometry stands.
+ * The surrounding city streams from Google Photorealistic 3D Tiles when a Maps key is set (GameEngine.initGoogleTiles); without one, or if the tiles are refused, the procedural skyline (skyline.ts) stands in.
  */
 export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityResult {
   // the world is being built afresh: forget every instanced level-of-detail set (objects/lod.ts)
@@ -357,7 +357,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   // ============================================================================
   // 0. SURGICAL WORLD-SPACE MASK TEXTURE FOR GOOGLE MAPS 3D TILES (1024x1024)
   //    R = Road carriageway (clip y < 3.25m to remove melty cars & blurry roads)
-  //    G = Maxwell Food Centre polygon (clip all y < 48m to replace sealed roof!)
+  // G = Maxwell Food Centre polygon (clip all y < 48m to replace sealed roof)
   //    B = Sidewalks & plazas (clip y < 0.75m so bumpy Earth ground stays below pavers)
   // ============================================================================
   const MASK_RES = 1024;
@@ -373,7 +373,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
 
   let streetOnCarriageway: ((x: number, z: number) => boolean) | null = null;
 
-  // Deterministic walkable ground & Maxwell step elevation function!
+  // Deterministic walkable ground & Maxwell step elevation function
   const getWalkableFloorY = (x: number, z: number): number => {
     const roomY = interiorFloorY(x, z);
     if (roomY !== undefined) return roomY;
@@ -483,7 +483,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     return false;
   };
 
-  // Oriented collision check: lets player walk freely up the steps & down every aisle of Maxwell Food Centre!
+  // Oriented collision check: lets player walk freely up the steps & down every aisle of Maxwell Food Centre
   const isPointBlocked = (x: number, z: number, pad: number, forCar = false): boolean => {
     if (x < -1400 || x > 1400 || z < -1400 || z > 1400) return true;
     // walk-in interiors own their rooms, doorways and five-foot ways (src/interiors)
@@ -583,7 +583,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   const colliderRings = () => buildingPolys;
 
   // ============================================================================
-  // 1. LASER-SCANNED 1K CC0 PBR MATERIALS (DIFFUSE + NORMAL + ROUGHNESS!)
+  // 1. Scanned 1K CC0 PBR materials (diffuse, normal, roughness)
   // ============================================================================
   // carriageway asphalt textures are loaded by roadSurface.ts
 
@@ -627,7 +627,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
 
   const waterUniforms = { uTime: { value: 0 }, uNight: { value: 0 } };
 
-  // Real One-Way Southbound South Bridge Road Continuous Traffic Spine (NE -> SW -> Neil Rd / Maxwell Rd!)
+  // Real One-Way Southbound South Bridge Road Continuous Traffic Spine (NE -> SW -> Neil Rd / Maxwell Rd)
   const sbMainSpine: [number, number][] = [
     [-231.9, 390.2],
     [-206.5, 348.5],
@@ -691,7 +691,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     });
   }
 
-  // Sidewalk Stroller Paths hugging BOTH real sidewalks of South Bridge Rd!
+  // Sidewalk Stroller Paths hugging BOTH real sidewalks of South Bridge Rd
   const walkEast = offsetPolyline(sbMainSpine, -7.6);
   const walkWest = offsetPolyline(sbMainSpine, 7.6);
   const cwEast = buildCumLengths(walkEast);
@@ -940,8 +940,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   ];
 
   // ============================================================================
-  // 2. BUILD WALKABLE, BUSTLING INTERIOR 3D MAXWELL FOOD CENTRE IMMEDIATELY!
-  //    (Modeled 1:1 from real Maxwell Street View 01_maxwell_front.jpg!)
+  // 2. Build the walkable Maxwell Food Centre interior
+  // (modelled from the reference photo 01_maxwell_front.jpg)
   // ============================================================================
   {
     const mg = new THREE.Group();
@@ -1003,7 +1003,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       roughness: 0.4,
     });
 
-    // 1. Raised Granite Market Platform (39.2m wide x 78.4m long, top at y = 0.88m!)
+    // 1. Raised Granite Market Platform (39.2m wide x 78.4m long, top at y = 0.88m)
     const platform = new THREE.Mesh(worldUvBox(39.2, 0.86, 78.4), stepGranite);
     platform.position.set(0, 0.43, 0);
     platform.receiveShadow = true;
@@ -1016,7 +1016,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     hallFloor.receiveShadow = true;
     mg.add(hallFloor);
 
-    // 2. Wide 6-Step Granite Entrance Stairs + Twin Brushed Stainless Handrails (NW Main Entrance!)
+    // 2. Wide 6-Step Granite Entrance Stairs + Twin Brushed Stainless Handrails (NW Main Entrance)
     for (let st = 0; st < 6; st++) {
       const stepH = 0.145;
       const step = new THREE.Mesh(worldUvBox(30.0, stepH, 0.82), stepGranite);
@@ -1037,7 +1037,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       mg.add(sideStep);
     }
 
-    // Vintage black globe lamp posts flanking Maxwell's front terrace (01_maxwell_front.jpg!)
+    // Vintage black globe lamp posts flanking Maxwell's front terrace (01_maxwell_front.jpg)
     const warmGlobeMat = new THREE.MeshStandardMaterial({
       color: '#fffbeb',
       emissive: '#fde68a',
@@ -1055,7 +1055,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     }
 
     // ============================================================================
-    // 5. EIGHT ULTRA-DETAILED 3D SINGAPORE HAWKER STALLS + WOK FIRES + HANGING DUCKS/CHICKENS!
+    // 5. Eight hawker stalls with wok fires and hanging ducks and chickens
     // ============================================================================
     // Names, units and menus of the eight named stalls live in maxwellStalls.ts (shared with ordering).
     const stallConfigs = MAXWELL_HERO_STALLS;
@@ -1095,7 +1095,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   }
 
   // ============================================================================
-  // 3. LOAD REAL CHINATOWN OSM POLYGONS -> RASTERIZE 3D-TILES MASK + BUILD GTA STREETS!
+  // 3. Load the Chinatown OSM polygons, rasterise the 3D Tiles mask and build the streets
   // ============================================================================
   const builtBusStops: { x: number; z: number; code: string }[] = [];
   // surveyed LTA street furniture (ltaFurniture.ts): fetched now, built in the last step
@@ -1305,7 +1305,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       ctxB.fillStyle = '#ffffff';
       ctxB.fillRect(0, 0, MASK_RES, MASK_RES);
 
-      // 2. Erase all real OSM building & landmark footprints (except Maxwell!) from R & B so ZERO 3D-Tiles building walls get clipped!
+      // 2. Erase every OSM building and landmark footprint (except Maxwell) from R and B, so no 3D Tiles building wall is clipped
       const erasePoly = (ctx: CanvasRenderingContext2D, ring: [number, number][], padMeters: number) => {
         if (ring.length < 3) return;
         ctx.fillStyle = '#000000';
@@ -1362,7 +1362,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         // Footprints inside the Buddha Tooth block are covered by the procedural temple
         if (buddhaRing && pointInPoly(buddhaRing, b.c[0], b.c[1])) continue;
 
-        erasePoly(ctxR, b.p, 1.85); // Keep 3.25m carriageway clip safely away from building walls!
+        erasePoly(ctxR, b.p, 1.85); // Keep 3.25m carriageway clip safely away from building walls
         erasePoly(ctxB, b.p, 0.35);
 
         paintPoly(ctxA, b.p, 3.0);
@@ -1373,7 +1373,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
 
       for (const [heroName, heroObj] of Object.entries(data.heroes)) {
         if (heroName.includes('Maxwell')) {
-          // Paint G = 255 across Maxwell Food Centre's exact polygon (+3m margin) to excise the sealed photogrammetry shell!
+          // Paint G = 255 across Maxwell Food Centre's exact polygon (+3m margin) to excise the sealed photogrammetry shell
           ctxG.fillStyle = '#ffffff';
           ctxG.strokeStyle = '#ffffff';
           ctxG.lineJoin = 'round';
@@ -1395,7 +1395,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           const temple = (heroTempleEnabled() ? buildHeroTemple : buildBuddhaToothTemple)(scene, heroObj.p);
           for (const r of (temple.userData.collide as [number, number][][] | undefined) ?? [heroObj.p]) registerBuildingPoly(r, 'buddhaTooth');
         } else {
-          // Keep Sri Mariamman & Jamae Mosque 100% unclipped in Google 3D Tiles!
+          // Keep Sri Mariamman and Jamae Mosque fully unclipped in the Google 3D Tiles
           erasePoly(ctxR, heroObj.p, 2.2);
           erasePoly(ctxB, heroObj.p, 0.5);
 
@@ -1766,7 +1766,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       const spineStats = buildCumLengths(sbMainSpine);
 
 
-      // --- STEP D: AUTHENTIC SINGAPORE STREETLAMPS (BOTH LTA GALVANIZED LED & CHINATOWN HANGING CARRIAGE LANTERN!) ---
+      // --- Step D: streetlamps (LTA galvanised LED and Chinatown hanging carriage lanterns) ---
       const galvSteelMat = new THREE.MeshStandardMaterial({ color: '#9ca3af', metalness: 0.76, roughness: 0.3 });
       // Street View: the heritage lamps along South Bridge Rd are painted mid-grey, not black
       const bronzeLampMat = new THREE.MeshStandardMaterial({ color: '#6c7075', metalness: 0.45, roughness: 0.42 });
@@ -1793,7 +1793,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         roughness: 0.2,
       });
 
-      // Helper 1: Authentic Singapore LTA Tapered Galvanized-Steel Cobra-Head LED Streetlamp (01_maxwell_front.jpg left!)
+      // Helper 1: Authentic Singapore LTA Tapered Galvanized-Steel Cobra-Head LED Streetlamp (01_maxwell_front.jpg left)
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const spawnLtaCobraLamp = (x: number, z: number, roadFaceYaw: number) => {
         const lg = new THREE.Group();
@@ -1807,7 +1807,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         pole.castShadow = true;
         lg.add(pole);
 
-        // Electrical service box & yellow-black LTA reflective sleeve near base (01_maxwell_front.jpg!)
+        // Electrical service box & yellow-black LTA reflective sleeve near base (01_maxwell_front.jpg)
         const ctrlBox = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.52, 0.24), galvSteelMat);
         ctrlBox.position.set(-0.12, 0.92, 0);
         lg.add(ctrlBox);
@@ -1838,7 +1838,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         scene.add(lg);
       };
 
-      // Helper 2: Authentic Chinatown Conservation S-Scroll Hanging Carriage Lantern (02_south_bridge_ne.jpg top-right!)
+      // Helper 2: Authentic Chinatown Conservation S-Scroll Hanging Carriage Lantern (02_south_bridge_ne.jpg top-right)
       const spawnChinatownCarriageLamp = (x: number, z: number, roadFaceYaw: number) => {
         const lg = new THREE.Group();
         lg.name = 'streetLamp';
@@ -1855,7 +1855,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         shaft.castShadow = true;
         lg.add(shaft);
 
-        // Graceful arching top arm extending +1.35m out over the kerb (lantern hangs BELOW arm tip, NEVER on top of pole!)
+        // Arched top arm reaching 1.35 m out over the kerb (the lantern hangs below the arm tip, not on top of the pole)
         const arch = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.032, 8, 18, Math.PI), bronzeLampMat);
         arch.position.set(0.68, 6.5, 0);
         lg.add(arch);
@@ -1892,7 +1892,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       void spineStats;
 
       await buildStep(0.82, 'Planting the trees');
-      // --- STEP E: ANGSANA TREES, GREEN CAST-IRON RAILINGS, NEA BINS, RED FIRE HYDRANTS & LTA BUS STOPS! ---
+      // --- Step E: angsana trees, cast-iron railings, NEA bins, fire hydrants and LTA bus stops ---
       const spawnPhotorealisticAngsanaTree = (tx: number, tz: number, scale = 1.0, seed = 0) => {
         if (surveyCovers(tx, tz)) return; // the NParks survey plants the real trees here
         const tg = new THREE.Group();
@@ -1938,7 +1938,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         scene.add(tg);
       };
 
-      // Signature giant Angsana tree right beside Maxwell Food Centre (01_maxwell_front.jpg center!)
+      // Signature giant Angsana tree right beside Maxwell Food Centre (01_maxwell_front.jpg center)
       spawnPhotorealisticAngsanaTree(-22.0, -18.5, 1.75, 7);
       const treePlacements: [number, number, number][] = [
         // (-4.5, 34) sat on the Buddha Tooth steps and (-132, 236) inside Masjid Jamae: removed
@@ -2031,7 +2031,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         for (const [tx, tz] of green.trunks) colliders.push({ minX: tx - 0.35, maxX: tx + 0.35, minZ: tz - 0.35, maxZ: tz + 0.35, src: 'greeneryTrunk' });
       }
 
-      // Dark-Green Cast-Iron Singapore Pedestrian Railings + Green NEA Litter Bins + Red Fire Hydrants (02_south_bridge_ne.jpg!)
+      // Dark-Green Cast-Iron Singapore Pedestrian Railings + Green NEA Litter Bins + Red Fire Hydrants (02_south_bridge_ne.jpg)
       const darkGreenIron = new THREE.MeshStandardMaterial({ color: '#143824', metalness: 0.5, roughness: 0.45 });
       const neaGreenMat = new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.55 });
       const hydrantRedMat = new THREE.MeshStandardMaterial({ color: '#dc2626', metalness: 0.35, roughness: 0.4 });
@@ -2040,7 +2040,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // removed: Street View along that stretch shows an open kerb with bollards and cycle racks.)
       void darkGreenIron;
 
-      // Red Fire Hydrant & Green NEA Bins outside Maxwell MRT Exit 2 & Buddha Tooth (exact match to 02_south_bridge_ne.jpg!)
+      // Red Fire Hydrant & Green NEA Bins outside Maxwell MRT Exit 2 & Buddha Tooth (exact match to 02_south_bridge_ne.jpg)
       // (hand-placed glossy hydrants removed: streetFurniture.ts places SCDF hydrants on the footpath)
       void hydrantRedMat;
 
@@ -2051,7 +2051,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         scene.add(bin);
       }
 
-      // Ground-Level Singapore Bilingual Street Name Signs + Circular Red Commonwealth No-Entry Signs!
+      // Ground-Level Singapore Bilingual Street Name Signs + Circular Red Commonwealth No-Entry Signs
       const noEntryCanvas = document.createElement('canvas');
       noEntryCanvas.width = 128;
       noEntryCanvas.height = 128;

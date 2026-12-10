@@ -305,7 +305,7 @@ export function createShophousePbr(
   };
 }
 
-/** Realistic backlit Singapore Hawker Stall Signboard with SGD prices! */
+/** Realistic backlit Singapore Hawker Stall Signboard with SGD prices */
 export function createHawkerSignTexture(
   cnTitle: string,
   enTitle: string,
@@ -346,7 +346,7 @@ export function createHawkerSignTexture(
   ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
   ctx.fillText(enTitle.toUpperCase(), 44, 144);
 
-  // Classic red/yellow Singapore price badge on right!
+  // Classic red/yellow Singapore price badge on right
   ctx.fillStyle = '#dc2626';
   ctx.beginPath();
   ctx.roundRect(588, 42, 146, 108, 14);
@@ -366,7 +366,7 @@ export function createHawkerSignTexture(
   return toTex(canvas, true, 1, 1);
 }
 
-/** Authentic Singapore URA/LTA ground-level street name sign (white plate, deep green heritage border, Title Case + Chinese!) */
+/** Authentic Singapore URA/LTA ground-level street name sign (white plate, deep green heritage border, Title Case + Chinese) */
 export function createStreetSignTexture(streetEn: string, streetCn: string): THREE.CanvasTexture {
   const { canvas, ctx } = makeCanvas(640, 192);
   // Brushed white enamel reflective plate
@@ -385,7 +385,7 @@ export function createStreetSignTexture(streetEn: string, streetCn: string): THR
   ctx.roundRect(14, 14, 612, 164, 12);
   ctx.stroke();
 
-  // Title-case English road name (Singapore Transport style, NOT US all-caps highway green!)
+  // Title-case English road name (Singapore style, not all-caps)
   const titleCase = streetEn
     .toLowerCase()
     .replace(/\b\w/g, (m) => m.toUpperCase())
@@ -495,7 +495,7 @@ export function createGrassTurfPbr(rx = 1, ry = 20): PbrMaterialSet {
   return { map: toTex(c, true, rx, ry), bumpMap: toTex(b, false, rx, ry) };
 }
 
-/** Realistic alpha-cutout pinnate palm frond texture for feathery GTA palm trees & crisp ground shadows! */
+/** Alpha-cutout pinnate palm frond texture (palm trees and their ground shadows). */
 export function createPalmFrondTexture(): THREE.CanvasTexture {
   const { canvas, ctx } = makeCanvas(512, 256);
   ctx.clearRect(0, 0, 512, 256);
@@ -511,7 +511,7 @@ export function createPalmFrondTexture(): THREE.CanvasTexture {
   ctx.quadraticCurveTo(260, 124, 504, 128);
   ctx.stroke();
 
-  // 34 pairs of individual tapered palm leaflets!
+  // 34 pairs of individual tapered palm leaflets
   for (let i = 0; i < 36; i++) {
     const t = i / 35;
     const x = 18 + t * 476;
@@ -589,7 +589,7 @@ export function createBroadleafClusterTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Heritage Chinatown carved teak & gold-leaf traditional shop plaque (zero garish price badges!) */
+/** Heritage Chinatown carved teak & gold-leaf traditional shop plaque (zero garish price badges) */
 export function createHeritagePlaqueTexture(
   cnTitle: string,
   enSubtitle: string,
@@ -687,7 +687,7 @@ export function createMidriseFacadeTexture(baseHex = '#dcd6cc', accentHex = '#2c
       // Mullion
       ctx.fillStyle = baseHex;
       ctx.fillRect(bx + 46, fy + 30, 4, 76);
-      // AC condenser unit on ledge!
+      // AC condenser unit on ledge
       if ((floor + bay) % 2 === 0) {
         ctx.fillStyle = '#cbd5e1';
         ctx.fillRect(bx + 68, fy + 88, 24, 18);

@@ -1,5 +1,5 @@
 // Title + loading screen (styles: src/ui/ui-menus.css, .zbt-*). Sits over the live engine (which keeps initialising underneath),
-// shows real Google 3D Tiles progress, rotates Mandarin tips, then waits for ENTER / click.
+// shows loading progress (including the Google 3D Tiles around the camera when a Maps key is set), rotates Mandarin tips, then waits for ENTER / click.
 // That gesture unlocks WebAudio (ambience, engine sounds, TTS) and asks for the mic up front.
 //
 // Automation: ?skipTitle skips it, window.__skipTitle() dismisses it, and headless browsers

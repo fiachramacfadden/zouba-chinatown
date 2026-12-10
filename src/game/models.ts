@@ -14,7 +14,7 @@ export interface SculptedVehicleRig {
  * Builds an aerodynamic sculpted Singapore Sedan / ComfortDelGro Taxi with:
  * - Extruded curved car silhouette (hood, sloped windshield, fastback rear)
  * - Glossy MeshPhysicalMaterial automotive clearcoat paint
- * - Chrome grille, detailed headlamps, reactive red brake lights, alloy wheels + steering pivots!
+ * - Chrome grille, detailed headlamps, reactive red brake lights, alloy wheels + steering pivots
  */
 export function createSculptedVehicle(opts: {
   bodyColor: string;
@@ -39,7 +39,7 @@ export function createSculptedVehicle(opts: {
   shadow.position.y = 0.035;
   group.add(shadow);
 
-  // Glossy automotive clearcoat paint!
+  // Glossy automotive clearcoat paint
   const paintMat = new THREE.MeshPhysicalMaterial({
     color: opts.bodyColor,
     metalness: 0.42,
@@ -164,7 +164,7 @@ export function createSculptedVehicle(opts: {
   exhaust.position.set(0.6, 0.36, -2.36);
   bodyTilt.add(exhaust);
 
-  // Glowing Singapore TAXI roof dome!
+  // Glowing Singapore TAXI roof dome
   if (opts.isTaxi) {
     const dome = new THREE.Mesh(
       new THREE.CapsuleGeometry(0.14, 0.48, 8, 12),
@@ -189,7 +189,7 @@ export function createSculptedVehicle(opts: {
   rp.position.set(0, 0.54, -2.38);
   bodyTilt.add(rp);
 
-  // Detailed Wheels (Tire + Silver Alloy Rim + Front Steering Pivots!)
+  // Detailed Wheels (Tire + Silver Alloy Rim + Front Steering Pivots)
   const tireGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.26, 20);
   tireGeo.rotateZ(Math.PI / 2);
   const rimGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.28, 12);
@@ -222,7 +222,7 @@ export function createSculptedVehicle(opts: {
 }
 
 /**
- * Custom GLSL Tropical Singapore Sky Dome with Golden-Hour Horizon, Sun Disc & Night Market Twilight!
+ * GLSL sky dome: horizon gradient, sun disc and twilight.
  */
 export function createSkyDome(): {
   mesh: THREE.Mesh;

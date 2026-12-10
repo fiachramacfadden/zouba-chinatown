@@ -304,7 +304,7 @@ class AmbientAudio {
     }
 
     // Babble: a few "talkers" — buzzy sources through moving vowel formants, gated into phrases
-    // with syllable-rate wobble and gliding pitch (tones!). Mixed low so it reads as chatter.
+    // with syllable-rate wobble and gliding pitch (tones). Mixed low so it reads as chatter.
     for (let i = 0; i < 4; i++) {
       const osc = ctx.createOscillator();
       osc.type = 'sawtooth';

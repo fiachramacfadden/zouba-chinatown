@@ -2695,7 +2695,7 @@ export default function App() {
         />
       )}
 
-      {/* GTA SMARTPHONE (SKEUOMORPHIC BEZEL, ZERO TYPING BOXES!) */}
+      {/* Phone (bezel; no text inputs) */}
       <GtaPhone
         isOpen={phoneOpen}
         onClose={() => setPhoneOpen(false)}

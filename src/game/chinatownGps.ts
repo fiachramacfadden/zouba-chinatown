@@ -1,8 +1,8 @@
 /**
- * Real-world GPS coordinates across Chinatown, Singapore!
+ * Real-world GPS coordinates across Chinatown, Singapore.
  * Origin (1.28098, 103.84452) sits right at the iconic South Bridge Rd / Maxwell Rd / Neil Rd Y-junction
  * between Maxwell Food Centre (SE) and Buddha Tooth Relic Temple (NW).
- * Coordinate frame: +Z = North, -X = East, +Y = Up (matches 3d-tiles-renderer ReorientationPlugin!).
+ * Coordinate frame: +Z = North, -X = East, +Y = Up (matches 3d-tiles-renderer ReorientationPlugin).
  */
 
 export const CHINATOWN_ORIGIN = {
@@ -89,7 +89,7 @@ export interface ChinatownSpot {
 
 export const CHINATOWN_SPOTS: ChinatownSpot[] = [
   // =====================================================
-  // 1. INSIDE WALKABLE MAXWELL FOOD CENTRE!
+  // 1. Inside the walkable Maxwell Food Centre
   // =====================================================
   {
     id: 'stall-tiantian',
@@ -135,7 +135,7 @@ export const CHINATOWN_SPOTS: ChinatownSpot[] = [
   },
 
   // =====================================================
-  // 2. DRIVABLE CLEARCOAT CARS ALONG REAL SOUTH BRIDGE RD!
+  // 2. Drivable cars along South Bridge Rd
   // =====================================================
   {
     id: 'car-blue-taxi',
@@ -207,7 +207,7 @@ export const CHINATOWN_SPOTS: ChinatownSpot[] = [
   },
 
   // =====================================================
-  // 3. REAL SINGAPORE LANDMARKS (GOOGLE MAPS 3D TILES!)
+  // 3. Singapore landmarks
   // =====================================================
   {
     id: 'landmark-temple',
