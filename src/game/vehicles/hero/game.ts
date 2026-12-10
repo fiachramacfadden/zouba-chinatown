@@ -73,6 +73,7 @@ export async function prepareHeroTaxi(): Promise<(o: { plate: string; sign?: Sig
 const compiled = [false, false, false, true];
 const compiling = [false, false, false, false];
 const usable = (l: number) => !!levels[l] && compiled[l];
+let compileQueued = false;
 /** Compile every built level not yet compiled; resolves when those are done. */
 export function compileHeroLevels(renderer: THREE.WebGLRenderer, scene: THREE.Object3D, camera: THREE.Camera): Promise<void> {
   const waits: Promise<unknown>[] = [];
@@ -322,7 +323,12 @@ export function buildHeroSedan(o: { plate: string; sign?: Sign }): SedanParts {
   const wp = new THREE.Vector3();
   caster.onBeforeRender = (renderer, _scene, camera) => {
     if (!(camera as THREE.PerspectiveCamera).isPerspectiveCamera) return;
-    void compileHeroLevels(renderer, _scene, camera); // (a level built since: compiled in the background)
+    // a level built since is compiled in the background, after this frame: renderer.compile() mid-render clears the
+    // renderer's current render state, and the rest of the frame then fails on it
+    if (!compileQueued && [0, 1, 2].some((l) => levels[l] && !compiled[l] && !compiling[l])) {
+      compileQueued = true;
+      setTimeout(() => { compileQueued = false; void compileHeroLevels(renderer, _scene, camera); }, 0);
+    }
     const frame = renderer.info.render.frame;
     const d = group.getWorldPosition(wp).distanceTo(camera.position);
     if (d < PREFETCH) wantLevel0();
