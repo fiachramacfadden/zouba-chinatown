@@ -899,7 +899,7 @@ float gN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
 }`
       );
   };
-  m.customProgramCacheKey = () => 'civicGrime' + k;
+  m.customProgramCacheKey = () => 'civicGrime'; // k is the uGrime uniform: one program for every amount
 }
 
 // ---- facades with real openings -----------------------------------------------------------------

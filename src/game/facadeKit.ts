@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ShaderConsts } from './shaderConsts';
 import { textureLoader } from './ktx';
 import { KOPITIAM_DISHES, KOPITIAM_DRINKS } from '../food/boards';
 
@@ -127,6 +128,7 @@ export function plasterize<T extends THREE.MeshStandardMaterial>(mat: T, opts: P
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     prev.call(mat, sh, r);
+    const C = new ShaderConsts('fkC');
     sh.uniforms.fkD = { value: dMap };
     sh.uniforms.fkN = { value: nMap };
     sh.uniforms.fkR = { value: rMap };
@@ -175,39 +177,39 @@ vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
   vec2 wc = flr ? vFkW.xz : vec2(xw ? vFkW.z : vFkW.x, vFkW.y);
   fkT = flr ? vec3(1.0, 0.0, 0.0) : (xw ? vec3(0.0, 0.0, sign(vFkN.x)) : vec3(-sign(vFkN.z), 0.0, 0.0));
   fkB = flr ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
-  fkUv = wc / ${scale.toFixed(2)};
+  fkUv = wc / ${C.f(scale, 2)};
   vec3 tx = texture2D(fkD, fkUv).rgb;
   // plaster photo as a luminance modulator normalised to its own mean (0.377 linear): subtle, about +-8%, mean ~1
   float lum = 1.0 + (dot(tx, vec3(0.299, 0.587, 0.114)) / 0.377 - 1.0) * 0.55;
   // second, rotated lookup hides the tiling at a distance
   float lum2 = 1.0 + (dot(texture2D(fkD, fkUv.yx * 0.37 + 0.31).rgb, vec3(0.299, 0.587, 0.114)) / 0.377 - 1.0) * 0.55;
   lum = mix(lum, lum * lum2, 0.35);
-  diffuseColor.rgb *= mix(1.0, clamp(lum, 0.9, 1.08), ${(0.85 * detail).toFixed(3)});
+  diffuseColor.rgb *= mix(1.0, clamp(lum, 0.9, 1.08), ${C.f((0.85 * detail), 3)});
   fkRough = texture2D(fkR, fkUv).r;
   float b = fkNoise(wc * 0.35) * 0.6 + fkNoise(wc * 1.3 + 7.3) * 0.4;
   diffuseColor.rgb *= 1.0 - 0.05 * (b - 0.4);
   float vert = flr ? 0.0 : 1.0;
   // mould streaks: start under each storey's sill/cornice line and fade downward
-  float hh = vFkW.y - ${floor0.toFixed(2)};
-  float fl = hh >= -0.2 ? mod(hh + 0.2, ${storey.toFixed(2)}) : (vFkW.y < ${(floor0 - 0.6).toFixed(2)} ? 99.0 : hh + 0.6 + 1.0);
-  float below = 1.0 - smoothstep(0.0, 1.6 + 0.8 * fkNoise(vec2(wc.x * 1.3, 2.0)), ${storey.toFixed(2)} - fl);
-  float topStreak = smoothstep(${(storey - 2.2).toFixed(2)}, ${storey.toFixed(2)}, fl);
+  float hh = vFkW.y - ${C.f(floor0, 2)};
+  float fl = hh >= -0.2 ? mod(hh + 0.2, ${C.f(storey, 2)}) : (vFkW.y < ${C.f((floor0 - 0.6), 2)} ? 99.0 : hh + 0.6 + 1.0);
+  float below = 1.0 - smoothstep(0.0, 1.6 + 0.8 * fkNoise(vec2(wc.x * 1.3, 2.0)), ${C.f(storey, 2)} - fl);
+  float topStreak = smoothstep(${C.f((storey - 2.2), 2)}, ${C.f(storey, 2)}, fl);
   float col = smoothstep(0.45, 0.9, fkNoise(vec2(wc.x * 3.1, wc.y * 0.08 + 3.1))) * (0.6 + 0.4 * fkNoise(vec2(wc.x * 17.0, wc.y * 0.6)));
-  float streak = col * topStreak * vert * ${(0.12 * streaks).toFixed(3)};
+  float streak = col * topStreak * vert * ${C.f((0.12 * streaks), 3)};
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.56, 0.52), streak);
   // rain-run grime hanging from each sill and cornice line: the generated streak mask, offset per storey,
   // its strength swelling and fading along the street so neighbouring units weather differently
   if (${useS ? 'hh >= -0.2' : 'false'}) {
-    float k = floor((hh + 0.2) / ${storey.toFixed(2)});
-    float dv = (${storey.toFixed(2)} - fl) / 2.7;
+    float k = floor((hh + 0.2) / ${C.f(storey, 2)});
+    float dv = (${C.f(storey, 2)} - fl) / 2.7;
     float sm = ${useS ? 'texture2D(fkS, vec2(wc.x / 3.6 + k * 0.371 + fkHash(vec2(k, 1.7)), clamp(dv, 0.0, 1.0))).r' : '0.0'};
-    float sa = (0.12 + 0.5 * smoothstep(0.3, 0.8, fkNoise(vec2(wc.x * 0.11 + 4.0, k * 2.3)))) * vert * ${(1.0 * streaks).toFixed(3)};
+    float sa = (0.12 + 0.5 * smoothstep(0.3, 0.8, fkNoise(vec2(wc.x * 0.11 + 4.0, k * 2.3)))) * vert * ${C.f((1.0 * streaks), 3)};
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.51, 0.46), clamp(sm * sa, 0.0, 0.75));
   }
-  float haze = smoothstep(0.3, 0.8, fkNoise(vec2(wc.x * 0.7, wc.y * 0.15))) * topStreak * vert * ${(0.07 * streaks).toFixed(3)};
+  float haze = smoothstep(0.3, 0.8, fkNoise(vec2(wc.x * 0.7, wc.y * 0.15))) * topStreak * vert * ${C.f((0.07 * streaks), 3)};
   diffuseColor.rgb *= 1.0 - haze;
   // splash-darkened base and dirt line at the foot of the walls
-  float g = (1.0 - smoothstep(0.1, 0.55 + 0.6 * b, vFkW.y)) * vert * ${(0.38 * base).toFixed(3)};
+  float g = (1.0 - smoothstep(0.1, 0.55 + 0.6 * b, vFkW.y)) * vert * ${C.f((0.38 * base), 3)};
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.58, 0.52), g);
   below *= 1.0;
   // Staining placed by the facade builder (uv = amount, -7): the wash under sills, string courses and
@@ -217,7 +219,7 @@ vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
     float runs = smoothstep(0.35, 0.8, fkNoise(vec2(wc.x * 9.0, wc.y * 0.35 + 1.7))) * smoothstep(0.25, 0.7, fkNoise(vec2(wc.x * 31.0, wc.y * 0.9)));
     float soil = 0.5 + 0.5 * fkNoise(vec2(wc.x * 1.7, wc.y * 0.6 + 9.0));
     float st = clamp(am * am * (0.3 * soil + 1.1 * runs * smoothstep(0.1, 0.55, am + 0.25 * soil)), 0.0, 0.8);
-    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.4, 0.42, 0.37) + vec3(0.012, 0.014, 0.011), st * ${(1.0 * streaks).toFixed(3)});
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.4, 0.42, 0.37) + vec3(0.012, 0.014, 0.011), st * ${C.f((1.0 * streaks), 3)});
   }
   // repainted patches: the odd rectangle of newer or cheaper paint that never quite matches
   if (vert > 0.5) {
@@ -227,7 +229,7 @@ vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
       vec2 pf = fract(wc / vec2(2.3, 1.45));
       vec2 ps = vec2(0.25 + 0.5 * fkHash(pc + 1.1), 0.3 + 0.5 * fkHash(pc + 2.2)), po = vec2(fkHash(pc + 5.5), fkHash(pc + 6.6)) * (1.0 - ps);
       vec2 e = smoothstep(vec2(0.0), vec2(0.02, 0.03), pf - po) * smoothstep(vec2(0.0), vec2(0.02, 0.03), po + ps - pf);
-      float pm = e.x * e.y * ${(0.9 * detail).toFixed(2)};
+      float pm = e.x * e.y * ${C.f((0.9 * detail), 2)};
       float pl = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, vec3(pl), 0.22) * (ph > 0.95 ? 1.07 : 0.93), pm);
     }
@@ -244,7 +246,7 @@ reflectedLight.indirectDiffuse += diffuseColor.rgb * 0.13 * (1.0 - fkNight);`
       )      .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-roughnessFactor = clamp(roughnessFactor * mix(1.0, 0.75 + 0.45 * fkRough, ${(0.9 * detail).toFixed(3)}), 0.0, 1.0);`
+roughnessFactor = clamp(roughnessFactor * mix(1.0, 0.75 + 0.45 * fkRough, ${C.f((0.9 * detail), 3)}), 0.0, 1.0);`
       )
       .replace(
         '#include <normal_fragment_maps>',
@@ -252,16 +254,17 @@ roughnessFactor = clamp(roughnessFactor * mix(1.0, 0.75 + 0.45 * fkRough, ${(0.9
 {
   vec3 tn = texture2D(fkN, fkUv).xyz * 2.0 - 1.0;
   vec3 wn = normalize(vFkN);
-  vec3 pw = normalize(wn + (fkT * tn.x + fkB * tn.y) * ${(1.3 * detail).toFixed(3)});
+  vec3 pw = normalize(wn + (fkT * tn.x + fkB * tn.y) * ${C.f((1.3 * detail), 3)});
   vec3 pv = normalize((viewMatrix * vec4(pw, 0.0)).xyz);
   vec3 wv = normalize((viewMatrix * vec4(wn, 0.0)).xyz);
   // apply the perturbation relative to the interpolated shading normal
   normal = normalize(normal + (pv - wv));
 }`
       );
+    C.install(sh);
   };
   const prevKey = mat.customProgramCacheKey.bind(mat);
-  mat.customProgramCacheKey = () => `${prevKey()}|fk${detail}_${streaks}_${base}_${floor0}_${storey}_${scale}`;
+  mat.customProgramCacheKey = () => `${prevKey()}|fk${useS ? 'S' : ''}`; // the numbers are uniforms (shaderConsts.ts)
   mat.needsUpdate = true;
   return mat;
 }
@@ -276,14 +279,16 @@ export function dayBounce<T extends THREE.MeshStandardMaterial>(mat: T): T {
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     prev.call(mat, sh, r);
+    const C = new ShaderConsts('dbC');
     sh.uniforms.fkNight = FACADE_NIGHT;
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float fkNight;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= fkNight;')
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * ${k.toFixed(3)} * (1.0 - fkNight);`);
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * ${C.f(k, 3)} * (1.0 - fkNight);`);
+    C.install(sh);
   };
   const prevKey = mat.customProgramCacheKey.bind(mat);
-  mat.customProgramCacheKey = () => `${prevKey()}|db${k}`;
+  mat.customProgramCacheKey = () => `${prevKey()}|db`;
   mat.needsUpdate = true;
   return mat;
 }

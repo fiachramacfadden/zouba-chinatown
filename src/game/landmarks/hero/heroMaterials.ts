@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadTexture } from '../../ktx';
 
 /**
  * Materials of the hero landmarks. Every hero building shares the same few texture sets, authored
@@ -64,7 +65,6 @@ export interface HeroMatOpts {
 const TILE: Record<HeroSet, number> = { glaze: 1, paint: 1, gold: 0.24, stone: 1.2 };
 
 export const HERO_TEX_DIR = '/textures/objects/';
-const loader = new THREE.TextureLoader();
 const texCache = new Map<string, THREE.Texture>();
 const tier = (): 'low' | 'medium' | 'high' => ((window as any).__zb?.quality?.tier ?? 'medium');
 
@@ -74,7 +74,7 @@ function tex(file: string, srgb: boolean, repeat: number): THREE.Texture {
   const key = name + ':' + repeat;
   let t = texCache.get(key);
   if (t) return t;
-  t = loader.load(HERO_TEX_DIR + name);
+  t = loadTexture(HERO_TEX_DIR + name);
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   t.wrapS = t.wrapT = repeat === 1 && file.startsWith('hero_glaze') ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
   t.repeat.set(1 / repeat, 1 / repeat);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ShaderConsts } from '../shaderConsts';
 import { FACADE_LATE, FACADE_NIGHT } from '../facadeKit';
 
 // Lit floors behind the glazing of the plain modern blocks after dark. The blocks' fronts are still
@@ -16,6 +17,7 @@ export function nightRooms<T extends THREE.MeshStandardMaterial>(mat: T, o: { gr
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     prev.call(mat, sh, r);
+    const C = new ShaderConsts('ngC');
     sh.uniforms.ngNight = FACADE_NIGHT;
     sh.uniforms.ngLate = FACADE_LATE;
     sh.vertexShader = sh.vertexShader
@@ -38,19 +40,19 @@ float ngGlass = 0.0;`)
 }
 #endif`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-if (ngNight > 0.01 && ngGlass > 0.01 && vNgW.y > ${o.ground.toFixed(2)}) {
+if (ngNight > 0.01 && ngGlass > 0.01 && vNgW.y > ${C.f(o.ground, 2)}) {
   vec3 N = normalize(vNgN);
   vec3 R = normalize(vec3(N.z, 0.0, -N.x));
   float along = dot(vNgW, R);
-  float st = floor((vNgW.y - ${o.ground.toFixed(2)}) / ${o.storey.toFixed(2)});
-  float grp = floor(along / ${(bay * 3).toFixed(2)});
+  float st = floor((vNgW.y - ${C.f(o.ground, 2)}) / ${C.f(o.storey, 2)});
+  float grp = floor(along / ${C.f((bay * 3), 2)});
   float hsh = ngHash(vec2(grp * 1.37 + dot(N.xz, vec2(17.0, 31.0)), st * 2.11));
-  float on = step(hsh, mix(${share.toFixed(3)}, ${late.toFixed(3)}, ngLate));
+  float on = step(hsh, mix(${C.f(share, 3)}, ${C.f(late, 3)}, ngLate));
   if (on > 0.5) {
     vec3 V = normalize(vNgW - cameraPosition);
     vec3 d = vec3(dot(V, R), V.y, max(dot(V, -N), 0.03));
-    float py = vNgW.y - ${o.ground.toFixed(2)} - st * ${o.storey.toFixed(2)};
-    float ceilY = ${(o.storey - 0.55).toFixed(2)};
+    float py = vNgW.y - ${C.f(o.ground, 2)} - st * ${C.f(o.storey, 2)};
+    float ceilY = ${C.f((o.storey - 0.55), 2)};
     float D = 6.5 + 4.0 * ngHash(vec2(grp, 9.0));
     float ty = d.y > 0.0 ? (ceilY - py) / d.y : (0.05 - py) / min(d.y, -1e-4);
     float tz = D / d.z;
@@ -71,13 +73,14 @@ if (ngNight > 0.01 && ngGlass > 0.01 && vNgW.y > ${o.ground.toFixed(2)}) {
       if (h.y < 0.06 && fract(h.x / 1.6) < 0.45 && fract(h.z / 2.2) < 0.4) col = vec3(0.3, 0.27, 0.22);
     }
     col *= mix(1.0, 0.5, clamp(h.z / D, 0.0, 1.0));
-    vec3 lampC = ngHash(vec2(grp, st + 3.0)) < ${cool.toFixed(2)} ? vec3(0.88, 0.96, 1.0) : vec3(1.0, 0.84, 0.6);
+    vec3 lampC = ngHash(vec2(grp, st + 3.0)) < ${C.f(cool, 2)} ? vec3(0.88, 0.96, 1.0) : vec3(1.0, 0.84, 0.6);
     totalEmissiveRadiance += col * lampC * ngGlass * ngNight * 0.9;
   }
 }`);
+    C.install(sh);
   };
   const prevKey = mat.customProgramCacheKey.bind(mat);
-  mat.customProgramCacheKey = () => `${prevKey()}|ng${o.ground}_${o.storey}_${bay}_${share}_${late}_${cool}`;
+  mat.customProgramCacheKey = () => `${prevKey()}|ng`; // the numbers are uniforms (shaderConsts.ts)
   mat.needsUpdate = true;
   return mat;
 }

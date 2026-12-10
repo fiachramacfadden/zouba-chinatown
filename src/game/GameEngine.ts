@@ -77,7 +77,7 @@ import { getFittedRoads } from './kerbFit';
 import { startHeroCrowd, heroCrowdOn, type HeroCrowd } from './crowd/heroCrowd';
 import { HeroTraffic, heroTrafficOn } from './traffic/heroTraffic';
 import type { Obstacle } from './traffic/trafficSim';
-import { carBakesSettled } from './carBakePool';
+import { carBakesSettled, markCarsPlaced } from './carBakePool';
 import { DriveController } from './drive/driveController';
 import { OTHER_MASS, type CarPhysics, type Impact, type SolidKind } from './drive/carPhysics';
 import { VehicleKnock, type KnockBox, type KnockHost } from './drive/vehicleKnock';
@@ -2232,11 +2232,15 @@ export class GameEngine {
     } catch (err) {
       console.error('Vehicle load error:', err);
     }
-    // Body textures bake in workers: the cars count as loaded once every one has its paint.
+    // Body textures bake in workers. They used to hold the cars' loaded mark (and the GPU warm-up behind it)
+    // for 2 to 20 s; now they finish alongside the warm-up, which waits for them only at its end, so the
+    // title still never shows a car without its paint.
     bootMark('cars placed');
     // A bake run (tools/textures/bake.mjs) also bakes the police livery, which only appears in play.
     if (isBaking()) getBodyMaterial('sedan', 'police', '#ffffff');
-    await carBakesSettled();
+    markCarsPlaced();
+    this.carPaint = carBakesSettled().then(() => bootMark('car paint baked'));
+    if (isBaking()) await this.carPaint;
     this.markLoaded('cars');
     if (this.heroTrafficWanted) await this.initHeroTraffic();
   }
@@ -2257,6 +2261,9 @@ export class GameEngine {
     if (this.tileJobsFull && dq) dq.maxJobsPerOrigin = this.tileJobsFull;
     this.tileJobsFull = 0;
   }
+
+  /** The car paint bakes (carBakePool.ts), settled. */
+  private carPaint: Promise<unknown> = Promise.resolve();
 
   private markLoaded(k: keyof GameEngine['loadMarks']) {
     if (this.loadMarks[k]) return;
@@ -2697,6 +2704,8 @@ export class GameEngine {
       // People and cars: their programs gate the title, their textures do not (whatever the start
       // view shows is uploaded by drawing it; the rest follows behind the title).
       (await this.warmPass()).uploads.catch(() => {});
+      // the car paint (baking alongside, see the cars above): in before the title lets go, or 10 s at most
+      await Promise.race([this.carPaint, new Promise((r) => setTimeout(r, 10000))]);
       // The city's canvas atlases and photos are on the GPU now: hand back the page's copies (and again
       // later, for whatever is built behind the title or streams in after it).
       this.releaseStaticTextureCopies();

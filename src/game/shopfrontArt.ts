@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ShaderConsts } from './shaderConsts';
 import { chalkMenu, menuLightbox } from './facadeKit';
 import { REAL_SHOPFRONTS, UNIT_LOOKS, type UnitLook } from './shopfrontData';
 import { releaseAfterUpload } from './gpuMemory';
@@ -1733,6 +1734,7 @@ export function weatherMaterial<T extends THREE.MeshStandardMaterial>(mat: T, op
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     prev.call(mat, sh, r);
+    const C = new ShaderConsts('wthC');
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWthW;\nvarying vec3 vWthN;')
       .replace(
@@ -1761,12 +1763,12 @@ float wthAmt;`
   // wall-space coordinates: horizontal run along whichever axis the wall faces, height up
   vec2 wc = an.y > 0.7 ? vWthW.xz : vec2(an.x > an.z ? vWthW.z : vWthW.x, vWthW.y);
   float b = wthNoise(wc * 0.45) * 0.6 + wthNoise(wc * 1.7 + 7.3) * 0.4;
-  diffuseColor.rgb *= 1.0 - ${(0.1 * blotch).toFixed(3)} * (b - 0.35);
+  diffuseColor.rgb *= 1.0 - ${C.f((0.1 * blotch), 3)} * (b - 0.35);
   float vert = 1.0 - smoothstep(0.35, 0.7, an.y);
   float s = wthNoise(vec2(wc.x * 2.6, wc.y * 0.12 + 3.1));
-  float streak = smoothstep(0.58, 0.95, s) * vert * ${(0.11 * streaks).toFixed(3)};
-  float h = vWthW.y - ${ground.toFixed(3)};
-  float g = (1.0 - smoothstep(0.05, 0.9 + 0.5 * b, h)) * vert * ${(0.3 * grime).toFixed(3)};
+  float streak = smoothstep(0.58, 0.95, s) * vert * ${C.f((0.11 * streaks), 3)};
+  float h = vWthW.y - ${C.f(ground, 3)};
+  float g = (1.0 - smoothstep(0.05, 0.9 + 0.5 * b, h)) * vert * ${C.f((0.3 * grime), 3)};
   diffuseColor.rgb *= 1.0 - streak;
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.78, 0.74, 0.66), g);
   wthAmt = b;
@@ -1776,9 +1778,10 @@ float wthAmt;`
         '#include <roughnessmap_fragment>',
         '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * (0.88 + 0.24 * wthAmt), 0.0, 1.0);'
       );
+    C.install(sh);
   };
   const prevKey = mat.customProgramCacheKey.bind(mat);
-  mat.customProgramCacheKey = () => `${prevKey()}|wth${grime}_${streaks}_${blotch}_${ground}`;
+  mat.customProgramCacheKey = () => `${prevKey()}|wth`; // the numbers are uniforms (shaderConsts.ts)
   mat.needsUpdate = true;
   return mat;
 }

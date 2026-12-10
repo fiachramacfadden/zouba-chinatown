@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadTexture } from '../ktx';
 import { objectMaterial, OBJECT_TEX_DIR } from '../objects/materials';
 import type { FaceTex } from './paint';
 
@@ -19,12 +20,11 @@ export function setSignNight(n: boolean | number) {
 
 export const hardwareMaterial = (level: 0 | 1 | 2) => objectMaterial({ set: 'signkit', finish: 'castpaint', level, detailStrength: 0.4, farRoughness: 0.6 });
 
-const loader = new THREE.TextureLoader();
 const details = new Map<string, THREE.Texture>();
 function detail(name: string): THREE.Texture {
   let t = details.get(name);
   if (!t) {
-    t = loader.load(`${OBJECT_TEX_DIR}detail_${name}.webp`);
+    t = loadTexture(`${OBJECT_TEX_DIR}detail_${name}.webp`);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = 8;
     details.set(name, t);

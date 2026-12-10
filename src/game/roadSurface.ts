@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ShaderConsts } from './shaderConsts';
 import { textureLoader } from './ktx';
 
 // Weathered Singapore carriageway asphalt, all in one shader on the existing road ribbons.
@@ -206,6 +207,7 @@ float zbRough; float zbHt; vec3 zbNW;`
  */
 export function weatherKerb(m: THREE.MeshStandardMaterial, painted: boolean, uMetres = 1) {
   m.onBeforeCompile = (sh) => {
+    const C = new ShaderConsts('zbKbC');
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vKUv;\nvarying vec3 vKW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKUv = uv;\nvKW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -216,7 +218,7 @@ export function weatherKerb(m: THREE.MeshStandardMaterial, painted: boolean, uMe
         `#include <map_fragment>
   {
     vec2 w = vKW.xz;
-    float u = vKUv.x * ${uMetres.toFixed(2)}, v = vKUv.y;
+    float u = vKUv.x * ${C.f(uMetres, 2)}, v = vKUv.y;
     float blk = floor(u);
     float tone = 0.9 + 0.2 * zbH(vec2(blk, 3.7));
     ${painted ? `
@@ -242,8 +244,9 @@ export function weatherKerb(m: THREE.MeshStandardMaterial, painted: boolean, uMe
   }`
       )
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.95, zbKR);');
+    C.install(sh);
   };
-  m.customProgramCacheKey = () => 'zbKerb' + (painted ? 'P' : '') + uMetres;
+  m.customProgramCacheKey = () => 'zbKerb' + (painted ? 'P' : ''); // uMetres is a uniform (shaderConsts.ts)
 }
 
 /**
@@ -254,6 +257,7 @@ export function weatherKerb(m: THREE.MeshStandardMaterial, painted: boolean, uMe
 export function weatherGrass<T extends THREE.MeshStandardMaterial>(m: T, metresPerRepeat = 2.2): T {
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
+    const C = new ShaderConsts('zbGrC');
     prev.call(m, sh, r);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vGW;')
@@ -266,7 +270,7 @@ export function weatherGrass<T extends THREE.MeshStandardMaterial>(m: T, metresP
   {
     vec2 w = vGW.xz;
     const mat2 RG = mat2(0.6, 0.8, -0.8, 0.6);
-    float s = 1.0 / ${metresPerRepeat.toFixed(2)};
+    float s = 1.0 / ${C.f(metresPerRepeat, 2)};
     vec3 g1 = texture2D(map, w * s).rgb;
     vec3 g2 = texture2D(map, RG * w * s * 0.77 + vec2(0.4, 0.15)).rgb;
     float b = smoothstep(0.3, 0.7, zbN(w * 0.4 + 2.0));
@@ -279,7 +283,8 @@ export function weatherGrass<T extends THREE.MeshStandardMaterial>(m: T, metresP
     diffuseColor.rgb *= gc;
   }`
       );
+    C.install(sh);
   };
-  m.customProgramCacheKey = () => 'zbGrass' + metresPerRepeat;
+  m.customProgramCacheKey = () => 'zbGrass'; // the repeat is a uniform (shaderConsts.ts)
   return m;
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadTexture } from '../ktx';
 import { hexBolt, lathe, Mesher, ObjectLod, rbox, roundSection, RT, sweepYZ, T, triCount, type DetailObject, type Part, type ProfPt, type Rect } from './kit';
 import { capRR, loftRR, tube } from './kitExtra';
 import { releaseAfterUpload } from '../gpuMemory';
@@ -793,7 +794,7 @@ export const kioskMaterials = {
   plush: (q: Q) => lit(objectMaterial({ set: 'ksoft', finish: 'fur', level: q, detailStrength: 1.3, detailRough: 0.3, farRoughness: 0.95 })),
   panels: () => {
     if (!panelMat) {
-      const t = new THREE.TextureLoader().load('/textures/objects/klod_a.webp');
+      const t = loadTexture('/textures/objects/klod_a.webp');
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 8;
       releaseAfterUpload(t);

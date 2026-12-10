@@ -382,7 +382,8 @@ function withCanopyLight(m: THREE.MeshStandardMaterial, key: string): THREE.Mesh
       );
   };
   const prevKey = m.customProgramCacheKey.bind(m);
-  m.customProgramCacheKey = () => prevKey() + '-fslit-' + key;
+  // one program for every lit material (the shader is the same whatever the key)
+  m.customProgramCacheKey = () => prevKey() + '-fslit';
   return m;
 }
 function mat(finish: Finish, level: 0 | 1 | 2, o: { side?: THREE.Side } = {}) {

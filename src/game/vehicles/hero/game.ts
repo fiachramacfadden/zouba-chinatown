@@ -10,9 +10,10 @@
 //   hero  the one hero taxi nearest the camera, within HERO_DIST (the car the player sits in or stands beside)
 //   near  to NEAR_DIST,  mid  to MID_DIST,  far  beyond
 //
-// Levels 1 to 3 are built before the first taxi is made (prepareHeroTaxi); level 0 follows in steps and until
-// it is there the nearest car stays at level 1. See docs/vehicles/README.md, "Hero taxi (opt-in)".
+// Level 3 is built before the first taxi is made (prepareHeroTaxi); levels 2, 1 and 0 follow in steps, and until
+// a level is there a car shows the next one down. See docs/vehicles/README.md, "Hero taxi (opt-in)".
 import * as THREE from 'three';
+import { carsPainted } from '../../carBakePool';
 import type { SedanParts } from '../../sedan';
 import { cockpitSpec, driverSeatOrigin, getStyle, shadowProxy } from '../../carModels';
 import { cockpitLayout } from '../cockpit';
@@ -48,13 +49,25 @@ async function buildLevel(lod: Lod) {
   }
 }
 
-/** Build levels 3, 2 and 1 (a few seconds), start level 0 behind them, and hand back the taxi builder. */
+/**
+ * Build level 3 (the far car, the smallest) and hand back the taxi builder; levels 2, 1 and 0 follow in steps
+ * behind it, off the loading path (they took 7 to 13 s, and the whole fleet waited for them). Until a level is
+ * there a car shows the next one down, and takes the finer one up as soon as it is built (show() below); the
+ * title screen is up for longer than that, so a player starts with every level in place.
+ */
 export async function prepareHeroTaxi(): Promise<(o: { plate: string; sign?: Sign }) => SedanParts> {
   const t0 = performance.now();
-  for (const lod of [3, 2, 1] as Lod[]) await buildLevel(lod);
+  await buildLevel(3);
   const t1 = performance.now();
-  void buildLevel(0).then(() => console.info(`hero taxi: level 0 ready after ${((performance.now() - t1) / 1000).toFixed(1)} s`, heroTaxiStats()[0]));
-  console.info(`hero taxi: levels 1 to 3 built in ${((t1 - t0) / 1000).toFixed(1)} s`);
+  console.info(`hero taxi: level 3 built in ${((t1 - t0) / 1000).toFixed(1)} s`);
+  void (async () => {
+    // after the fleet's paint: built alongside it, these held the paint (and the title's Start behind it) up by
+    // over 10 s. Never later than 30 s, whatever happens to the paint.
+    await Promise.race([carsPainted(), new Promise((r) => setTimeout(r, 30000))]);
+    const t2 = performance.now();
+    for (const lod of [2, 1, 0] as Lod[]) await buildLevel(lod);
+    console.info(`hero taxi: levels 0 to 2 built in ${((performance.now() - t2) / 1000).toFixed(1)} s, ${((performance.now() - t1) / 1000).toFixed(1)} s after level 3`, heroTaxiStats()[0]);
+  })();
   return buildHeroSedan;
 }
 /** Triangles, draw calls and memory of the levels built so far (also `window.__heroTaxi` in the game). */
@@ -257,7 +270,8 @@ export function buildHeroSedan(o: { plate: string; sign?: Sign }): SedanParts {
     if (!(camera as THREE.PerspectiveCamera).isPerspectiveCamera) return;
     const frame = renderer.info.render.frame;
     const d = group.getWorldPosition(wp).distanceTo(camera.position);
-    if (forced >= 0) return;
+    // a pinned level (the engine's switch) is shown again each frame, so it takes the finer level once built
+    if (forced >= 0) return show((forced + 1) as Lod);
     // level 0 belongs to one car: the nearest inside HERO_DIST; a car that has gone (or left the view) lets go
     const k = (enter: number, l: number) => (level >= 0 && level <= l ? enter * SLACK : enter);
     if (heroOwner && heroOwner !== mine && frame - heroOwner.frame > 20) heroOwner = null;

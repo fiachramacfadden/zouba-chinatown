@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadTexture } from '../ktx';
 import { barSection, hexBolt, lathe, Mesher, ObjectLod, rbox, roundSection, RT, sweepYZ, T, type DetailObject, type Part, type ProfPt, type Rect } from './kit';
 import { objectMaterial } from './materials';
 
@@ -507,7 +508,7 @@ function addLampGlow(mat: THREE.MeshStandardMaterial) {
 }
 
 function makeGlass(): THREE.MeshStandardMaterial {
-  const map = new THREE.TextureLoader().load('/textures/objects/hlamp_glass_a.webp');
+  const map = loadTexture('/textures/objects/hlamp_glass_a.webp');
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
   // Clear panes. The map's alpha is the film of dust and the dirt along the beads; on top of that
@@ -617,7 +618,7 @@ export function buildLampFestive(): DetailObject {
  */
 export function buildLampDigit(d: number): DetailObject {
   if (!digitMat) {
-    const map = new THREE.TextureLoader().load('/textures/objects/hlamp_digits_a.webp');
+    const map = loadTexture('/textures/objects/hlamp_digits_a.webp');
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 8;
     digitMat = new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.62, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });

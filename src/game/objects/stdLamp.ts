@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadTexture } from '../ktx';
 import { lathe, Mesher, ObjectLod, rbox, roundSection, RT, sweepYZ, type DetailObject, type Part, type Rect } from './kit';
 import { objectMaterial } from './materials';
 
@@ -296,7 +297,7 @@ export function buildStdLamp(o: StdLampOpts): DetailObject {
  */
 export function buildStdLampDigit(d: number): DetailObject {
   if (!digitMat) {
-    const map = new THREE.TextureLoader().load('/textures/objects/slamp_digits_a.webp');
+    const map = loadTexture('/textures/objects/slamp_digits_a.webp');
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 8;
     digitMat = new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.5, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });

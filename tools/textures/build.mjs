@@ -17,6 +17,7 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ruleFor, TIERS } from './rules.mjs';
 import { fetchPack, packKey } from './pack.mjs';
@@ -47,6 +48,22 @@ if (!isMainThread) {
       const { data } = await img.raw().toBuffer({ resolveWithObject: true });
       const rgba = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
       const o = job.opts;
+      if (job.native) {
+        // Too big for the WebAssembly encoder (it runs out of memory above about 4 million texels): the native
+        // encoder, as the canvas bake uses (same codec: `brew install basis_universal`, or BASISU=/path/to/basisu).
+        const tmp = job.out + '.src.png';
+        fs.mkdirSync(path.dirname(job.out), { recursive: true });
+        await sharp(Buffer.from(rgba.buffer, rgba.byteOffset, rgba.byteLength), { raw: { width: job.w, height: job.h, channels: 4 }, limitInputPixels: false }).png({ compressionLevel: 1 }).toFile(tmp);
+        const args = ['-ktx2', ...(o.mips !== false ? ['-mipmap', ...(o.wrap ? [] : ['-mip_clamp'])] : []), '-no_status_output', ...(o.flipY ? ['-y_flip'] : []),
+          o.kind === 'color' ? '-srgb' : '-linear', ...(o.kind === 'normal' ? ['-normal_map'] : []),
+          ...(o.mode === 'uastc' ? ['-uastc', '-uastc_level', String(o.uastcLevel), ...(o.rdo > 0 ? ['-uastc_rdo_l', String(o.rdo)] : [])] : ['-q', String(o.quality), '-comp_level', String(o.effort)]),
+          '-output_file', job.out, tmp];
+        try { execFileSync(process.env.BASISU || 'basisu', args, { stdio: ['ignore', 'ignore', 'inherit'] }); } finally { fs.rmSync(tmp, { force: true }); }
+        let alpha = false;
+        for (let i = 3; i < rgba.length; i += 4) if (rgba[i] < 255) { alpha = true; break; }
+        parentPort.postMessage({ id: job.id, ok: true, bytes: fs.statSync(job.out).size, alpha, levels: null, psnr: undefined });
+        return;
+      }
       const ktx = basis.encode(rgba, job.w, job.h, { mode: o.mode, srgb: o.kind === 'color', normal: o.kind === 'normal', wrap: !!o.wrap, flipY: !!o.flipY, mips: o.mips !== false, uastcLevel: o.uastcLevel ?? 2, rdo: o.rdo ?? 1, quality: o.quality ?? 200, effort: o.effort ?? 2 });
       const back = basis.decode(ktx);
       // compare against what was asked for (the encoder stored it flipped when flipY is set)
@@ -181,10 +198,20 @@ async function main() {
   const jobs = [];
   const wanted = new Set();
   const rows = [];
+  // the native encoder, for rules marked `native` (images too big for the WebAssembly one): without it those
+  // images ship as they are, as before
+  let nativeOk = null;
+  const hasNative = () => {
+    if (nativeOk === null) {
+      try { execFileSync(process.env.BASISU || 'basisu', ['-version'], { stdio: 'ignore' }); nativeOk = true; } catch { nativeOk = false; }
+    }
+    return nativeOk;
+  };
   for (const s of sources) {
     if (ONLY && !s.url.includes(ONLY)) continue;
     const rule = ruleFor(s.url, s.slot);
     if (!rule) continue;
+    if (rule.native && !hasNative()) { console.warn(`textures: ${s.url} needs the native encoder (brew install basis_universal): shipped as it is`); continue; }
     const input = s.glb ? glbImage(s.glb, s.index) : fs.readFileSync(s.file);
     const meta = await sharp(input, { limitInputPixels: false }).metadata();
     const W = meta.width, H = meta.height;
@@ -199,7 +226,8 @@ async function main() {
       if (long * k < rule.floor) k = Math.min(1, rule.floor / long);
       // the encoder (basis_universal in wasm) fails above about 4 Mpx: halve until under (a 2048 x 4096 map
       // ships as 1024 x 2048; the source stays as it is for a later encoder)
-      while (W * k * H * k > 4.2e6) k /= 2;
+      // (rules marked `native` go through the native encoder instead, at any size)
+      if (!rule.native) while (W * k * H * k > 4.2e6) k /= 2;
       const w = Math.max(4, Math.round((W * k) / 4) * 4), h = Math.max(4, Math.round((H * k) / 4) * 4);
       let vi = variants.findIndex((v) => v.w === w && v.h === h);
       if (vi < 0) {
@@ -213,7 +241,7 @@ async function main() {
     }
     for (const v of variants) {
       wanted.add(v.out);
-      if (!fs.existsSync(v.out)) jobs.push({ id: jobs.length, url: s.url, file: s.file, glb: s.glb, index: s.index, w: v.w, h: v.h, out: v.out, opts });
+      if (!fs.existsSync(v.out)) jobs.push({ id: jobs.length, url: s.url, file: s.file, glb: s.glb, index: s.index, w: v.w, h: v.h, out: v.out, opts, native: !!rule.native && v.w * v.h > 4.2e6 });
     }
     // 4x4 thumbnail: photo mode averages a map's colour and coverage from it
     const thumb = (await sharp(input, { limitInputPixels: false }).ensureAlpha().resize(4, 4, { fit: 'fill' }).raw().toBuffer()).toString('base64');

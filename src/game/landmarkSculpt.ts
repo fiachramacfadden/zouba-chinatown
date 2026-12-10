@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ShaderConsts } from './shaderConsts';
 import { textureLoader } from './ktx';
 import { releaseAfterUpload } from './gpuMemory';
 import { registerNightGlow } from './templeKit';
@@ -155,6 +156,7 @@ export function weatheredPlaster(base: THREE.MeshStandardMaterial, strength = 1)
   const m = base.clone();
   m.normalScale = new THREE.Vector2(1.25, 1.25);
   m.onBeforeCompile = (sh) => {
+    const C = new ShaderConsts('zbPlC');
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vZbW;').replace('#include <project_vertex>', '#include <project_vertex>\nvZbW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
@@ -167,11 +169,12 @@ float zbN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   float streak = zbN(vec2(q.x * 9.0, q.y * 0.3)) * zbN(vec2(q.x * 1.7, q.y * 0.8 + 3.0));
   float mott = zbN(q * 1.3) * 0.55 + zbN(q * 5.0) * 0.3 + zbN(q * 19.0) * 0.15;
   float foot = smoothstep(1.4, 0.0, vZbW.y - 0.13) * (0.5 + 0.5 * zbN(q * vec2(2.5, 1.0)));
-  float dirt = clamp(${strength.toFixed(2)} * (0.85 * smoothstep(0.2, 0.62, streak) + 0.5 * (0.5 - mott) + 0.7 * foot), 0.0, 1.0);
+  float dirt = clamp(${C.f(strength, 2)} * (0.85 * smoothstep(0.2, 0.62, streak) + 0.5 * (0.5 - mott) + 0.7 * foot), 0.0, 1.0);
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.52, 0.44), dirt * 0.55);
   diffuseColor.rgb *= 0.94 + 0.12 * mott;
 }`);
+    C.install(sh);
   };
-  m.customProgramCacheKey = () => 'zbPlaster' + strength;
+  m.customProgramCacheKey = () => 'zbPlaster'; // the strength is a uniform (shaderConsts.ts)
   return m;
 }

@@ -89,6 +89,11 @@ await page.keyboard.press('Enter');
 await until(() => !!(window.__zbTitleGone && window.__prog && window.__radio && window.__zb), 60_000, 'title gone and hooks up');
 await sleep(3000);
 await ev(() => window.__prog.unlock());
+// The course opens with a lesson (first-steps: the teacher's 走 step). While a lesson card is up the radio keeps
+// its banner and lyrics back (App.tsx: RadioLayer suppressed), as it should: put the lesson away first, as a
+// player stepping into a taxi would.
+await ev(() => window.__prog.lessons?.quit?.());
+await until(() => !window.__prog.lessons?.state()?.step, 10_000, 'the opening lesson put away');
 
 // ---------------------------------------------------------------- on foot: silence
 let r = await R();

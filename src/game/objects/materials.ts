@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadTexture } from '../ktx';
 import { releaseAfterUpload } from '../gpuMemory';
 
 // Materials for the close-up street objects. One object = one baked texture set
@@ -12,7 +13,6 @@ import { releaseAfterUpload } from '../gpuMemory';
 //   mid       : map, normalMap, roughnessMap -> 3
 //   far       : map -> 1
 
-const loader = new THREE.TextureLoader();
 const cache = new Map<string, THREE.Texture>();
 
 export const OBJECT_TEX_DIR = '/textures/objects/';
@@ -21,7 +21,7 @@ function load(file: string, srgb: boolean, repeat = false): THREE.Texture {
   const key = file + (repeat ? ':r' : '');
   let t = cache.get(key);
   if (t) return t;
-  t = loader.load(OBJECT_TEX_DIR + file);
+  t = loadTexture(OBJECT_TEX_DIR + file);
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
   t.anisotropy = 8;

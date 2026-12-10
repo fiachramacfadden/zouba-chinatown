@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadTexture } from '../ktx';
 import { hexBolt, lathe, Mesher, ObjectLod, rbox, RT, T, type DetailObject, type Part, type Rect } from './kit';
 import { objectMaterial, OBJECT_TEX_DIR } from './materials';
 
@@ -363,7 +364,7 @@ export function buildAFrame(o: { rail?: boolean } = {}): DetailObject {
 let faceMat: THREE.MeshStandardMaterial | null = null;
 export function buildHangSign(): DetailObject {
   if (!faceMat) {
-    const map = new THREE.TextureLoader().load(OBJECT_TEX_DIR + 'ssigns_a.webp');
+    const map = loadTexture(OBJECT_TEX_DIR + 'ssigns_a.webp');
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 8;
     faceMat = new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.06, roughness: 0.22, metalness: 0 });

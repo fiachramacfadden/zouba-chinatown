@@ -10,6 +10,9 @@
 // scale  width and height multiplier per tier, before the floor (never below `floor` px on the
 //        longer side, never above the source size)
 // wrap   the texture tiles (mip filtering wraps at the edges)
+// native true: encode with the native Basis Universal encoder (`brew install basis_universal`, or BASISU=path)
+//        when the image is over about 4 million texels, at its full size: the WebAssembly encoder runs out
+//        of memory there, and without this the image would be halved until it fits
 // flipY  true for files loaded through loadTexture/TextureLoader (three flips those at upload, a
 //        compressed texture has to be stored flipped); false for glTF images and the people maps
 export const TIERS = ['high', 'medium', 'low'];
@@ -27,9 +30,6 @@ export const IGNORE = [
   // recolour masks of the crowd bodies: small, read as exact data (peopleLook.ts loads them itself)
   /\.mask\.webp$/,
   /\.hdr$/,
-  // the 4096 x 2048 gopuram sheet: the WebAssembly encoder fails on it in either mode (memory). It
-  // loads as the JPG until it is encoded another way (the native encoder, as the bake uses)
-  /^\/textures\/landmarks\/mariamman_color\.jpg$/,
 ];
 
 export const RULES = [
@@ -52,10 +52,24 @@ export const RULES = [
 
   // ---- sculpted landmarks (tools/landmarks): painted statuary seen from the street -----------
   // the _lo files are the low tier's own copies (the code picks them): never shrunk again
+  // the 4096 x 2048 gopuram sheet: too big for the WebAssembly encoder, so the native one (native: true).
+  // Full size on high and medium (what they show must not change); the low tier loads its own _lo copy.
+  { test: /^\/textures\/landmarks\/mariamman_color\.jpg$/, kind: 'color', mode: 'etc1s', quality: 255, scale: SAME, floor: 256, wrap: true, native: true },
   { test: /^\/textures\/landmarks\/.*_normal_lo\.jpg$/, kind: 'normal', mode: 'uastc', rdo: 2, scale: SAME, floor: 256, wrap: true },
   { test: /^\/textures\/landmarks\/.*_normal\.jpg$/, kind: 'normal', mode: 'uastc', rdo: 2, scale: SAME, floor: 256, wrap: true },
   { test: /^\/textures\/landmarks\/.*\.jpg$/, kind: 'color', mode: 'etc1s', quality: 255, scale: SAME, floor: 256, wrap: true },
   // hawker dish photos: two sizes picked by the code
+  // ---- street objects (tools/workshop/bake sets: <set>_a albedo, _n normal, _o occlusion / roughness /
+  // metalness; <set>.lo_* are the low tier's own half-size copies, picked by the code) and the tiling
+  // micro-detail tiles (RG normal, B roughness offset: data, not renormalised)
+  { test: /^\/textures\/objects\/(detail_[a-z]+|hero_weather)\.webp$/, kind: 'data', mode: 'uastc', rdo: 1, scale: SAME, floor: 256, wrap: true },
+  // the Buddha Tooth hero sets that tile (landmarks/hero/heroMaterials.ts): mips wrap at the edges
+  { test: /^\/textures\/objects\/hero_(gold|paint|stone)_n(\.lo)?\.webp$/, kind: 'normal', mode: 'uastc', rdo: 2, scale: LOW_HALF, floor: 256, wrap: true },
+  { test: /^\/textures\/objects\/hero_(gold|paint|stone)_o(\.lo)?\.webp$/, kind: 'data', mode: 'uastc', rdo: 1, scale: LOW_HALF, floor: 256, wrap: true },
+  { test: /^\/textures\/objects\/hero_(gold|paint|stone)_a(\.lo)?\.webp$/, kind: 'color', mode: 'uastc', rdo: 1, scale: LOW_HALF, floor: 256, wrap: true },
+  { test: /^\/textures\/objects\/.*_n(\.lo)?\.webp$/, kind: 'normal', mode: 'uastc', rdo: 2, scale: LOW_HALF, floor: 256 },
+  { test: /^\/textures\/objects\/.*_o(\.lo)?\.webp$/, kind: 'data', mode: 'uastc', rdo: 1, scale: LOW_HALF, floor: 256 },
+  { test: /^\/textures\/objects\/.*\.webp$/, kind: 'color', mode: 'uastc', rdo: 1, scale: LOW_HALF, floor: 256 },
   { test: /^\/textures\/props\/dishes_\d+\.jpg$/, kind: 'color', mode: 'etc1s', quality: 255, scale: SAME, floor: 256 },
   // scanned paving atlas: colour, and normal XY with roughness in blue (data: not renormalised)
   { test: /^\/textures\/pbr\/pave_atlas_nr\.jpg$/, kind: 'data', mode: 'uastc', rdo: 2, scale: LOW_HALF, floor: 512, wrap: true },
