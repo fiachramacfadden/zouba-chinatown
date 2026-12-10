@@ -20,6 +20,12 @@ registerWeatherRoutes(app);
 const PORT = Number(process.env.PORT) || 8080;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY || '';
+// The Maps key is referrer-restricted (it is also sent to the browser for the 3D Tiles), so the server's own
+// Static Maps and Street View requests carry this site's origin as their Referer.
+function mapsHeaders(req: express.Request) {
+  const proto = String(req.headers['x-forwarded-proto'] || req.protocol).split(',')[0].trim();
+  return { Referer: `${proto}://${req.get('host')}/` };
+}
 // Places is used only by the local map-build scripts; the key is not set on the public deploy.
 const GOOGLE_PLACES_API_KEY = process.env.GOOGLE_PLACES_API_KEY || '';
 
@@ -215,7 +221,7 @@ app.get('/api/minimap', async (req, res) => {
 
   const url = `https://maps.googleapis.com/maps/api/staticmap?center=${lat},${lng}&zoom=${zoom}&size=440x300&scale=2&maptype=roadmap&${styles}&key=${GOOGLE_MAPS_API_KEY}`;
   try {
-    const resp = await fetch(url);
+    const resp = await fetch(url, { headers: mapsHeaders(req) });
     const buf = Buffer.from(await resp.arrayBuffer());
     res.setHeader('Content-Type', resp.headers.get('content-type') || 'image/png');
     res.setHeader('Cache-Control', 'public, max-age=3600');
@@ -238,7 +244,7 @@ app.get('/api/streetview/meta', async (req, res) => {
   const radius = Math.min(100, Math.max(5, Number(req.query.radius) || 30));
   const source = req.query.source === 'outdoor' ? '&source=outdoor' : '';
   try {
-    const r = await fetch(`https://maps.googleapis.com/maps/api/streetview/metadata?location=${lat},${lng}&radius=${radius}${source}&key=${GOOGLE_MAPS_API_KEY}`);
+    const r = await fetch(`https://maps.googleapis.com/maps/api/streetview/metadata?location=${lat},${lng}&radius=${radius}${source}&key=${GOOGLE_MAPS_API_KEY}`, { headers: mapsHeaders(req) });
     const j: any = await r.json();
     res.json({ status: j.status, pano: j.pano_id || null, location: j.location || null, date: j.date || null, copyright: j.copyright || null });
   } catch {
@@ -261,7 +267,7 @@ app.get('/api/streetview', async (req, res) => {
   const where = pano ? `pano=${pano}` : `location=${lat},${lng}`;
   const url = `https://maps.googleapis.com/maps/api/streetview?size=1280x720&${where}&heading=${heading}&pitch=4&fov=${fov}${source}&key=${GOOGLE_MAPS_API_KEY}`;
   try {
-    const resp = await fetch(url);
+    const resp = await fetch(url, { headers: mapsHeaders(req) });
     const buf = Buffer.from(await resp.arrayBuffer());
     res.setHeader('Content-Type', resp.headers.get('content-type') || 'image/jpeg');
     res.setHeader('Cache-Control', 'public, max-age=1800');
