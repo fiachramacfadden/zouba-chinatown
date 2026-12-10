@@ -649,3 +649,6 @@ the next district: build to it in one pass, then check the sheet against it.
 
 ### Owner correction, 2026-12-10
 The owner will not download, log in or install anything, or take photos. Find routes that need nothing from him, such as no-login mirrors with per-asset licence metadata. Engines that need his account are out unless he offers.
+
+### Owner correction, 2026-12-10 (2)
+"Our limiting factor is the level of detail that you are producing." Reference photos are plentiful online. Measure detail density instead: count the distinct elements per region in the photo and in the game, and close the gap to at least 80% as real geometry. Make one large pass per frame rather than one item per judge round.
