@@ -84,6 +84,77 @@ function addAerialHaze(m: THREE.Material) {
   m.customProgramCacheKey = () => 'zb-skyline-haze';
 }
 
+// Curtain walls as seen from the street at 700-1300 m (v04 frame match, 2026-12-10): what reads at that range is
+// the floor rhythm (a dark spandrel band every ~4 m), the mullion rhythm (~1.5 m), panel-to-panel differences in the
+// glass, and the reflection of the sky and of the neighbouring towers. All of it is worked out in world space with
+// box-filtered (fwidth) pulses, so a band shrinks to its average grey as it falls under a pixel instead of shimmering
+// or vanishing in the mip chain; the sky and neighbour reflection is a cheap analytic environment, no cube camera.
+function addCurtainWall(m: THREE.MeshStandardMaterial) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vCwW;\nvarying vec3 vCwN;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvCwW = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvCwN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vCwW;
+varying vec3 vCwN;
+float cwH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// box-filtered periodic pulse: share 'a' of each period at its top, averaged over the pixel footprint w
+float cwP(float x, float a, float w) {
+  w = max(w, 1e-4);
+  float x0 = x - 0.5 * w, x1 = x + 0.5 * w;
+  float F0 = floor(x0) * a + max(fract(x0) - (1.0 - a), 0.0);
+  float F1 = floor(x1) * a + max(fract(x1) - (1.0 - a), 0.0);
+  return (F1 - F0) / w;
+}`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+  vec3 cwN = normalize(vCwN);
+  float cwWall = 1.0 - step(0.6, abs(cwN.y));
+  vec2 cwT = vec2(-cwN.z, cwN.x);
+  float cwFy = vCwW.y / 4.0;
+  float cwFx = dot(vCwW.xz, cwT) / 1.5;
+  float cwWy = fwidth(cwFy), cwWx = fwidth(cwFx);
+  float cwBand = cwP(cwFy, 0.28, cwWy);
+  float cwMul = cwP(cwFx, 0.09, cwWx);
+  // per tower: its own panel rhythm and glass depth, from where it stands
+  float cwTw = cwH(floor(vCwW.xz / 60.0));
+  float cwCell = cwH(vec2(floor(cwFx), floor(cwFy)) + cwTw * 17.0);
+  float cwFade = 1.0 - smoothstep(0.35, 1.2, max(cwWx, cwWy));
+  vec3 cwGlass = vColor.rgb * (0.3 + 0.32 * cwTw) * (1.0 + (cwCell - 0.5) * 0.8 * cwFade);
+  vec3 cwSpandrel = mix(vec3(0.08, 0.09, 0.1), vColor.rgb * 0.5, 0.3 + 0.3 * cwTw);
+  vec3 cwMullion = vec3(0.62, 0.65, 0.66);
+  vec3 cwCol = mix(mix(cwGlass, cwSpandrel, cwBand), cwMullion, cwMul * (0.5 + 0.4 * cwTw));
+  diffuseColor.rgb = mix(diffuseColor.rgb, cwCol, cwWall);
+  float cwGlassShare = cwWall * (1.0 - cwBand) * (1.0 - cwMul);`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `{
+    // sky and neighbour reflection: the view ray mirrored in the wall; above a horizon that varies by panel column it
+    // sees the bright hazy sky, below it the darker towers across the street (blocks, not a smooth gradient)
+    vec3 cwV = normalize(vCwW - cameraPosition);
+    vec3 cwR = reflect(cwV, cwN);
+    float cwDay = step(0.001, dot(uZbHaze, vec3(1.0)));
+    float cwCol2 = floor(atan(cwR.z, cwR.x) * 9.0 + cwTw * 40.0);
+    float cwHor = -0.05 + 0.45 * cwH(vec2(cwCol2, cwTw * 13.0));
+    vec3 cwSky = mix(vec3(0.62, 0.72, 0.84), vec3(0.34, 0.5, 0.72), clamp(cwR.y * 1.6, 0.0, 1.0));
+    vec3 cwNb = vec3(0.16, 0.2, 0.26) * (0.7 + 0.6 * cwH(vec2(cwCol2, 3.0)));
+    vec3 cwRefl = mix(cwNb, cwSky, smoothstep(cwHor - 0.02, cwHor + 0.02, cwR.y));
+    float cwFr = 0.18 + 0.5 * pow(1.0 - clamp(dot(-cwV, cwN), 0.0, 1.0), 3.0);
+    outgoingLight = mix(outgoingLight, cwRefl, cwFr * cwGlassShare * cwDay * (0.6 + 0.4 * cwTw));
+  }
+#include <opaque_fragment>`,
+      );
+  };
+}
+
 function rnd(s: number) {
   const x = Math.sin(s * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
@@ -552,6 +623,18 @@ export function buildSkyline(scene: THREE.Scene, list: SkylineInput[]): THREE.Gr
       const sp = SPEC[b.kind];
       const tint = new THREE.Color(sp.tints[Math.floor(rnd(++k + b.p[0][0] * 0.13) * sp.tints.length)]);
       walls(M[b.kind], ring, b.base, b.h, b.kind, tint);
+      // tower tops differ (the v04 photo's cluster: a set-back glass crown, a tall screen of fins round the plant, a
+      // flat roof): one of three per tower, from where it stands
+      if (b.kind === 'office' && b.h - b.base > 60) {
+        const pick = rnd(b.p[0][0] * 0.71 + b.p[0][1] * 0.37);
+        if (pick < 0.4) {
+          const cr = inset(ring, 3.5);
+          walls(M.office, cr, b.h, b.h + 8, 'office', tint.clone().multiplyScalar(1.08));
+          cap(M.roof, cr, b.h + 8, roofCol);
+        } else if (pick < 0.75) {
+          walls(M.block, ring, b.h, b.h + 5.5, 'block', new THREE.Color('#c9cbc8'));
+        }
+      }
     }
     cap(b.kind === 'pinnacle' ? M.green : M.roof, ring, b.h, b.kind === 'pinnacle' ? new THREE.Color('#6f8a5a') : roofCol);
     // rooftop plant: lift-motor room and water tanks on the taller roofs
@@ -621,11 +704,15 @@ export function buildSkyline(scene: THREE.Scene, list: SkylineInput[]): THREE.Gr
       } else {
         const f = facade(key);
         const glass = key === 'office';
-        mat = new THREE.MeshStandardMaterial({ map: f.map, emissiveMap: f.emissiveMap, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0, vertexColors: true, roughness: glass ? 0.12 : 0.85, metalness: glass ? 0.65 : 0 });
+        mat = new THREE.MeshStandardMaterial({ map: f.map, emissiveMap: f.emissiveMap, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0, vertexColors: true, roughness: glass ? 0.35 : 0.85, metalness: glass ? 0.2 : 0 });
+        // (the reflection is drawn by addCurtainWall: the scene's environment mirrored in a smooth metal wall gave every
+        // tower the same pale sheen)
+        if (glass) addCurtainWall(mat);
         // (curtain walls are mirrors of a bright, hazy sky at midday: the CBD towers in the dated photos read pale blue-grey)
         nightMats.push(mat);
       }
       addAerialHaze(mat);
+      if (key === 'office') mat.customProgramCacheKey = () => 'zb-skyline-haze-cw';
       const mesh = new THREE.Mesh(m.geometry(), mat);
       mesh.name = 'skyline-' + key;
       mesh.castShadow = false;

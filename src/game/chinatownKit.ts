@@ -18,6 +18,7 @@
 //
 // Every builder returns the Object3D it added (so callers can name, hide or count it) and uses shared materials
 // and textures (one per kind) so a street full of them stays a handful of programs.
+import { HERO_MURAL } from './facades/hero/materials';
 import * as THREE from 'three';
 import { makeCanvas, tex } from './procTex';
 import { addContactShadows, blobTexture } from './contactShadows';
@@ -914,6 +915,17 @@ export function addMural(parent: THREE.Object3D, o: { a: V2; b: V2; yBottom: num
   m.name = 'kit:mural';
   parent.add(m);
   return m;
+}
+
+/** A mural painted into the hero plaster walls themselves (facades/hero/materials.ts HERO_MURAL): a -> b along the
+ *  wall face, yBottom..yTop. One per scene; it only shows where a hero plaster wall stands on that line. */
+export function paintMural(o: { a: V2; b: V2; yBottom: number; yTop: number; seed?: number }) {
+  const f = frontage(o.a, o.b);
+  HERO_MURAL.uHMural.value = muralTexture(o.seed ?? 1, f.len / (o.yTop - o.yBottom));
+  HERO_MURAL.uHMuralA.value.set(o.a[0], o.a[1]);
+  HERO_MURAL.uHMuralB.value.set(o.b[0], o.b[1]);
+  HERO_MURAL.uHMuralY.value.set(o.yBottom, o.yTop);
+  HERO_MURAL.uHMuralOn.value = 1;
 }
 
 // ------------------------------------------------------------------ street-front advertising

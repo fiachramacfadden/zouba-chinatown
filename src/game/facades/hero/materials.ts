@@ -229,6 +229,19 @@ const scanTex = (f: string) =>
     return t;
   });
 /** Poly Haven painted_plaster_wall (CC0): normal XY, and the paint's luminance detail in blue (linear, mean 0.5) */
+/**
+ * A mural painted on the hero plaster walls (one per scene): the paint takes the wall's own scanned surface, its
+ * grime and rain runs, because it is applied as the wall's base colour inside the plaster shader rather than as a
+ * plane in front of it. a -> b along the wall face (x, z), y0..y1 up it; `on` 0 turns it off.
+ */
+export const HERO_MURAL = {
+  uHMural: { value: null as THREE.Texture | null },
+  uHMuralA: { value: new THREE.Vector2() },
+  uHMuralB: { value: new THREE.Vector2(1, 0) },
+  uHMuralY: { value: new THREE.Vector2(0, 1) },
+  uHMuralOn: { value: 0 },
+};
+
 export const plasterScan = () => scanTex('plaster_scan_nr.jpg');
 /** macro stains and mottling (CC0 scans: R Poly Haven plastered_wall_04, G ambientCG Concrete034, B ambientCG
  * PaintedPlaster017), each linear, mean 0.5 */
@@ -266,12 +279,14 @@ export function paintedMaterial(kind: PaintedKind, fine = true, opts: { side?: T
     uHPatch: { value: kind === 'plaster' ? 1 : 0 },
     uHScan: { value: sc },
     uHGrime: { value: gr },
+    ...(scan ? HERO_MURAL : {}),
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uni);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aw;\nattribute float ao;\nvarying vec4 vAw;\nvarying float vHAo;\nvarying vec2 vHuv;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAw = aw; vHAo = ao;\n// metres on the surface (geo.ts writes them for every part; three declares uv with or without a map)\nvHuv = uv;\n#ifdef USE_INSTANCING\nvHuv += vec2( instanceMatrix[3].x + instanceMatrix[3].z * 0.37, instanceMatrix[3].y * 1.9 + instanceMatrix[3].z );\n#endif');
+      .replace('#include <common>', scan ? '#include <common>\nvarying vec3 vHW;' : '#include <common>')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (scan ? '{\nvec4 hw0 = vec4( transformed, 1.0 );\n#ifdef USE_BATCHING\nhw0 = batchingMatrix * hw0;\n#endif\n#ifdef USE_INSTANCING\nhw0 = instanceMatrix * hw0;\n#endif\nvHW = ( modelMatrix * hw0 ).xyz;\n}\n' : '') + 'vAw = aw; vHAo = ao;\n// metres on the surface (geo.ts writes them for every part; three declares uv with or without a map)\nvHuv = uv;\n#ifdef USE_INSTANCING\nvHuv += vec2( instanceMatrix[3].x + instanceMatrix[3].z * 0.37, instanceMatrix[3].y * 1.9 + instanceMatrix[3].z );\n#endif');
     let f = sh.fragmentShader;
     f = f.replace(
       '#include <common>',
@@ -279,7 +294,7 @@ export function paintedMaterial(kind: PaintedKind, fine = true, opts: { side?: T
 varying vec4 vAw; varying float vHAo; varying vec2 vHuv;
 uniform vec3 uHUnder; uniform vec3 uHBare; uniform vec3 uHStain; uniform vec4 uHK; uniform float uHPatch;
 ${fine ? 'uniform sampler2D uHM;' : ''}
-${scan ? 'uniform sampler2D uHScan; uniform sampler2D uHGrime; vec2 hScanN = vec2(0.0);' : ''}
+${scan ? 'uniform sampler2D uHScan; uniform sampler2D uHGrime; vec2 hScanN = vec2(0.0);\nvarying vec3 vHW; uniform sampler2D uHMural; uniform vec2 uHMuralA; uniform vec2 uHMuralB; uniform vec2 uHMuralY; uniform float uHMuralOn;' : ''}
 float hHeight = 0.0; float hRough = 0.0;`
     );
     f = f.replace(
@@ -288,6 +303,21 @@ float hHeight = 0.0; float hRough = 0.0;`
 {
   vec3 colr = diffuseColor.rgb;
   float age = vAw.w;
+  ${
+    scan
+      ? `if ( uHMuralOn > 0.5 ) {
+    // the mural, as the wall's paint where the wall lies on its line (within 1.2 m of it)
+    vec2 md = uHMuralB - uHMuralA;
+    float mu = dot( vHW.xz - uHMuralA, md ) / max( dot( md, md ), 1e-4 );
+    float mo = length( vHW.xz - ( uHMuralA + md * mu ) );
+    float mv = ( vHW.y - uHMuralY.x ) / ( uHMuralY.y - uHMuralY.x );
+    if ( mu > 0.0 && mu < 1.0 && mv > 0.0 && mv < 1.0 && mo < 1.2 ) {
+      vec4 mc = texture2D( uHMural, vec2( mu, mv ) );
+      colr = mix( colr, mc.rgb, mc.a * 0.96 );
+    }
+  }`
+      : ''
+  }
   ${
     fine
       ? `vec4 mk = texture2D( uHM, vHuv * 0.5 );

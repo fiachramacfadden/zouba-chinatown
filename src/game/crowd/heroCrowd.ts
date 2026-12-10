@@ -208,6 +208,8 @@ export async function startHeroCrowd(env: HeroCrowdEnv): Promise<HeroCrowd> {
   };
 
   const director = new CrowdDirector(host, env.roads, spots, tier);
+  // diagnostics for the frame-match tools (who stands where): window.__zbCrowdDirector
+  (window as unknown as { __zbCrowdDirector?: CrowdDirector }).__zbCrowdDirector = director;
   const far = new FarCrowd(env.scene, budget.farFrames, budget.far, env.floorY);
   director.far = far;
   // far crowd looks: real crowd people baked through their walk cycle

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { propScan } from './propScan';
 import { addSignalHead, AMBER_END, FLASH_END, glslByGroup, GREEN_END, junctionOffset, resetSignalHeads, signalClock, SIGNAL_CYCLE, SIGNAL_GROUP_SHIFT, WALK_END } from './trafficSignals';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PAVE_Y, type RoadLike } from './streetscape';
@@ -799,7 +800,9 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
   };
 
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.55 });
-  const paintMatte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.2 });
+  // (control boxes and cabinets: scanned paint, kick scuffs, worn edges, splash dirt and the stickers and torn
+  // notices every one of them carries in the dated photos)
+  const paintMatte = propScan(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.2 }), 'paint', { detail: 0.5, bump: 0.4, dirt: 0.9, wear: 0.8, stickers: 0.3 });
   const darkHousing = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25, side: THREE.DoubleSide });
 
   // night switching for lantern glass (lit only after dark, as the real lamps are)

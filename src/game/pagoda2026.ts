@@ -13,7 +13,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { makeCanvas, tex } from './procTex';
 import { propScan } from './propScan';
 import { drawDishPhoto, onDishPhotos } from './hawker/dishPhotos';
-import { addABoard, addAirconUnit, addCanvasAwning, addTiledStall, addHangingMenus, addDownpipe, addFiveFootClutter, addHangingMedallion, addLanternString, addLedSign, addMural, addPavilionBooth, addScaffoldNet, addStandee, addWeatherStain } from './chinatownKit';
+import { addABoard, addAirconUnit, addCanvasAwning, addTiledStall, addHangingMenus, addDownpipe, addFiveFootClutter, addHangingMedallion, addLanternString, addLedSign, addPavilionBooth, paintMural, addScaffoldNet, addStandee, addWeatherStain } from './chinatownKit';
 
 export function pagoda2026On(): boolean {
   try {
@@ -266,7 +266,7 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
     const body = new THREE.CylinderGeometry(rt, rb, H, low ? 20 : 40, 1, true);
     body.translate(0, Y0 + 0.14 + H / 2, 0);
     // printed fibreglass with scanned scuffs, handling smudges and splash dirt at the foot (judges: 'clean CG cup')
-    const cupMat = propScan(new THREE.MeshStandardMaterial({ map: cupTexture(), roughness: 0.42, metalness: 0, side: THREE.DoubleSide }), 'paint', { scale: 0.7, detail: 0.25, bump: 0.35, dirt: 0.6 });
+    const cupMat = propScan(new THREE.MeshStandardMaterial({ map: cupTexture(), roughness: 0.42, metalness: 0, side: THREE.DoubleSide }), 'paint', { scale: 0.7, detail: 0.25, bump: 0.35, dirt: 0.8, wear: 0.7, stickers: 0.05 });
     const cup = new THREE.Mesh(body, cupMat);
     cup.position.set(cx, 0, cz);
     cup.rotation.y = yawOf(-1, 0.4);
@@ -416,11 +416,13 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
 
   // ---- 4. medallions on the cross-street wires: red discs and gold ovals, alternating down the street
   const MED: [number, number, number, 'red' | 'gold'][] = [
-    [16.3, 0.4, 7.0, 'red'],
-    [18.6, 4.7, 7.1, 'gold'],
-    [31, -1.5, 7.3, 'gold'],
-    [44, 2.5, 7.3, 'red'],
-    [58, -0.5, 7.4, 'gold'],
+    // (the first two re-placed with the v04 camera the CBD towers fix, 2026-12-10: the red disc 26 m off just right of
+    // the axis, the gold oval 32 m off on the left)
+    [23.6, 0.3, 7.0, 'red'],
+    [29.4, 4.3, 7.1, 'gold'],
+    [36, -1.5, 7.3, 'gold'],
+    [48, 2.5, 7.3, 'red'],
+    [60, -0.5, 7.4, 'gold'],
     [72, 1.5, 7.4, 'red'],
   ];
   for (const [s, t, y, kind] of MED) {
@@ -502,9 +504,11 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
 
   // ---- 8. the mural on the gable of the taller block behind the south row (photo: a cream wall with a blue
   // roundel, white flowers and a row of cartoon figures, above the orange shophouses)
-  // (with the v04 camera the CBD towers fix it is the upper front of the building past the orange shophouse, 25-36 m
-  // from the camera on the south face, from about 5.4 m to the roof: px 1060-1280, rows 0-330)
-  addMural(root, { a: W(33.4, -8.1), b: W(22.6, -8.1), yBottom: 5.4, yTop: 14.5, out: 0.06, seed: 4 });
+  // (with the v04 camera the CBD towers fix it is the upper front of the building past the orange shophouse, 30-43 m
+  // from the camera on the south face, which stands at t -10.2 there, from about 6.2 m to the roof: px 1060-1280, rows
+  // 0-330. Painted into the plaster shader, so it takes the wall's surface, joints and grime; a plane in front of the
+  // old facade line floated 2 m off the wall.)
+  paintMural({ a: W(40.3, -10.2), b: W(27.5, -10.2), yBottom: 6.2, yTop: 16, seed: 4 });
 
   // ---- 9. services on the upper floors the photo shows: split aircon units on brackets with their pipe runs,
   // downpipes at the party walls and rain streaks under the cornices (north face t 6.7, south face t -8.1)
