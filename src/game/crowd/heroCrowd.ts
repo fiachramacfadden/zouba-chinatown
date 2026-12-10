@@ -4,6 +4,7 @@
 // The engine hands in its own person factory (the same Rocketbox bodies, looks, props and reactions as everyone
 // else); this module turns the director's spawn requests into people and back.
 import * as THREE from 'three';
+import { FeetShadows } from './feetShadows';
 import { CrowdDirector, type CrowdBody, type CrowdHost, type CrowdRoad, type SpawnReq } from './crowdDirector';
 import { FarCrowd } from './farCrowd';
 import { makeBodyFadeable } from './fade';
@@ -107,6 +108,8 @@ export async function startHeroCrowd(env: HeroCrowdEnv): Promise<HeroCrowd> {
   const { spots, stools } = crowdSpots(stalls, env.blocked);
   const stoolMesh = buildStools(stools, env.floorY);
   if (stoolMesh) env.scene.add(stoolMesh);
+  const feet = new FeetShadows(budget.near);
+  env.scene.add(feet.mesh);
 
   const host: CrowdHost = {
     spawn(q: SpawnReq): CrowdBody | null {
@@ -205,6 +208,8 @@ export async function startHeroCrowd(env: HeroCrowdEnv): Promise<HeroCrowd> {
   };
 
   const director = new CrowdDirector(host, env.roads, spots, tier);
+  // diagnostics for the frame-match tools (who stands where): window.__zbCrowdDirector
+  (window as unknown as { __zbCrowdDirector?: CrowdDirector }).__zbCrowdDirector = director;
   const far = new FarCrowd(env.scene, budget.farFrames, budget.far, env.floorY);
   director.far = far;
   // far crowd looks: real crowd people baked through their walk cycle
@@ -244,6 +249,14 @@ export async function startHeroCrowd(env: HeroCrowdEnv): Promise<HeroCrowd> {
         director.setClock(c.hour, c.day);
       }
       director.update(dt, camera, opts);
+      // diagnostics (frame-match judging without the people): window.__zbHidePeople = metres from the camera
+      // within which nobody is drawn (Infinity: the far crowd too)
+      const hide = (window as unknown as { __zbHidePeople?: number }).__zbHidePeople;
+      if (hide) director.hideWithin(camera.position.x, camera.position.z, hide);
+      far.group.visible = !(hide && hide > 1e5);
+      feet.begin();
+      director.forEachBody((x, y, z, yaw, fade, seated) => feet.add(x, y, z, yaw, fade, seated));
+      feet.end();
     },
     setClock(hour, day, wet = 0) {
       director.setClock(hour, day, wet);

@@ -60,7 +60,8 @@ export function rbSkinShader(sh: { fragmentShader: string; uniforms: Record<stri
     .replace(
       '#include <roughnessmap_fragment>',
       `#include <roughnessmap_fragment>
-roughnessFactor = mix(roughnessFactor, min(roughnessFactor, 0.56), zbSkin);
+// (skin in daylight is a soft sheen, not a gloss: 0.56 read as plastic in the golden-frame judging)
+roughnessFactor = mix(roughnessFactor, clamp(roughnessFactor, 0.6, 0.7), zbSkin);
 roughnessFactor = mix(roughnessFactor, 0.25, zbEye); // a soft wet sheen; sharper turns brown irises milky in the sky reflection
 roughnessFactor = mix(roughnessFactor, 0.85, zbHair); // hair's sheen is the strand highlight below, not a plastic gloss`,
     )
@@ -79,7 +80,7 @@ roughnessFactor = mix(roughnessFactor, 0.85, zbHair); // hair's sheen is the str
 	// skin: light wraps past the terminator, reddened where it does (light scattered under the skin)
 	float zbNL = dot( geometryNormal, directLight.direction );
 	float zbWrap = saturate( ( zbNL + 0.35 ) / 1.35 );
-	vec3 zbScatter = mix( vec3( 1.0 ), vec3( 1.0, 0.55, 0.42 ), saturate( ( zbWrap - dotNL ) * 2.2 ) );
+	vec3 zbScatter = mix( vec3( 1.0 ), vec3( 1.0, 0.68, 0.58 ), saturate( ( zbWrap - dotNL ) * 2.2 ) );
 	vec3 zbDiffuseIrr = mix( irradiance, zbWrap * zbScatter * directLight.color, zbSkin * 0.6 );`,
       ).replace(
         'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );\n}',

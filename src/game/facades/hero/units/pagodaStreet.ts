@@ -79,6 +79,15 @@ const ROWS: Row[] = [
   { side: 'N', a0: 262, a1: 274, name: 'green corner at New Bridge Road', ref: 'Pagoda Street, Singapore, 2025 (01), 2025-02-24, left edge', conf: 'M', levels: [3.5, 7.1, 10.5], heads: ['arch', 'arch'], leaf: 'louvre', balustrade: false, age: [0.17, 0.27],
     schemes: [{ wall: '#cfe2c4', trim: '#e3eed8', joinery: '#1f5a3e', panel: '#1f5a3e', sash: '#1f5a3e' }] },
   // ---- south side (odd numbers), from South Bridge Road
+  // (first match wins: this row overrides the two below it) the orange fronts past the mural gable, read with the
+  // fitted v04 camera from the 2026-01-10 photo: eight tall arched openings with pale green louvred shutters over two
+  // floors, orange walls with cream surrounds; they run from the gable (along 127.5) east towards the temple end
+  { side: 'S', a0: 114, a1: 127.5, name: 'orange arched fronts past the mural', ref: 'Pagoda Street Chinatown Singapore, 2026-01-10, right (v04 frame match)', conf: 'M', levels: [3.4, 6.8, 9.8], heads: ['arch', 'arch'], leaf: 'louvre', balustrade: false, age: [0.18, 0.32], open: 0.02,
+    // (2026-12-10: the photo shows two fronts of it, s 38.3 to about 51, all shutters shut, then a plain white front)
+    // (sampled from the photo, 2026-12-10: the walls between the openings are a pale pinkish cream, the pilasters,
+    // cornice and window surrounds orange, the louvred shutters a paler cream-yellow; the first reading had the
+    // colours the other way round and rendered beige-brown in the row's shade)
+    schemes: [{ wall: '#f1dccb', wallUnder: '#e8cdb8', trim: '#ec8a55', accent: '#ec8a55', pier: '#ec8a55', joinery: '#f2e9c8', panel: '#f0e6c0', sash: '#f2e9c8' }, { wall: '#f3e0cf', wallUnder: '#e8cdb8', trim: '#ef9461', accent: '#ef9461', pier: '#ef9461', joinery: '#efe6c4', panel: '#ede2bb', sash: '#efe6c4' }] },
   { side: 'S', a0: 76, a1: 116, name: 'east end beside the temple', ref: 'no dated photograph of these fronts in the set', conf: 'L', levels: [3.3, 6.7, 9.9], heads: ['flat', 'flat'], leaf: 'louvre', balustrade: false, age: [0.19, 0.36],
     schemes: [{ wall: '#efe9d8', trim: '#f5f2e8', joinery: '#6a4a3a', panel: '#d9d6c6', sash: '#eceade' }, { wall: '#e9e4da', trim: '#f4f2ec', ...WHITE_JOIN }] },
   { side: 'S', a0: 116, a1: 146, name: 'pink fronts at Trengganu Street', ref: 'Pagoda Street, Singapore, 2025 (03), 2025-02-24, right', conf: 'M', levels: [3.6, 7.3, 9.6], heads: ['arch', 'flat'], leaf: 'louvre', balustrade: false, age: [0.25, 0.42],

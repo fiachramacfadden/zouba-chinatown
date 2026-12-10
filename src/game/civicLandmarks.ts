@@ -1,3 +1,4 @@
+import { CJK_SANS, CJK_SERIF } from './signs/cjk';
 import * as THREE from 'three';
 import { textureLoader } from './ktx';
 import { buildJamaeGateway, buildJamaeHallRoof, JAMAE_GATE } from './masjidJamae';
@@ -537,7 +538,7 @@ const thkDoorTex = () =>
     c.lineWidth = 6;
     c.strokeRect(110, 14, 292, 80);
     c.fillStyle = '#e0b85a';
-    c.font = 'bold 58px "PingFang SC","Heiti SC",sans-serif';
+    c.font = `bold 58px ${CJK_SANS}`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillText('天福宫', 256, 56);
@@ -755,7 +756,7 @@ const pylonTex = (exit: string) =>
     c.fillText('TE18', 128, 193);
     c.font = 'bold 50px Arial';
     c.fillText('Maxwell', 128, 300);
-    c.font = 'bold 54px "PingFang SC","Heiti SC","Noto Sans SC",sans-serif';
+    c.font = `bold 54px ${CJK_SANS}`;
     c.fillText('麦士威', 128, 380);
     c.font = '30px "Tamil Sangam MN","Noto Sans Tamil",sans-serif';
     c.fillText('மேக்ஸ்வெல்', 128, 450);
@@ -780,7 +781,7 @@ const fasciaTex = () => {
     c.textBaseline = 'middle';
     c.font = 'bold 76px Arial';
     c.fillText('Maxwell', 330, 66);
-    c.font = 'bold 76px "PingFang SC","Heiti SC","Noto Sans SC",sans-serif';
+    c.font = `bold 76px ${CJK_SANS}`;
     c.fillText('麦士威', 700, 66);
     c.fillStyle = '#9d5b25';
     c.beginPath();
@@ -1325,7 +1326,7 @@ const tungNameTex = () =>
     c.fillStyle = '#a9aeac';
     c.fillRect(0, 0, 512, 160);
     c.fillStyle = '#2a2c2c';
-    c.font = 'bold 84px "Noto Serif SC","Songti SC","STSong",serif';
+    c.font = `bold 84px ${CJK_SERIF}`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     ['館', '會', '安', '東'].forEach((ch, i) => c.fillText(ch, 80 + i * 118, 62)); // read right to left, as on the building

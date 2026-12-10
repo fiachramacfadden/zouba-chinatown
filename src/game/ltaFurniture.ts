@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { propScan } from './propScan';
 import { addSignalHead, AMBER_END, FLASH_END, glslByGroup, GREEN_END, junctionOffset, resetSignalHeads, signalClock, SIGNAL_CYCLE, SIGNAL_GROUP_SHIFT, WALK_END } from './trafficSignals';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PAVE_Y, type RoadLike } from './streetscape';
@@ -6,6 +7,7 @@ import { islandSpot, type KerbIsland } from './kerbIslands';
 import { buildStdLamp } from './objects/stdLamp';
 import { buildStreetSignPart, SSIGN } from './objects/streetSign';
 import { buildPedHead, buildPushButton, buildVehicleHead } from './objects/signalKit';
+import { pagoda2026LampOverride, pagoda2026SkipBox } from './pagoda2026';
 import { buildHeritageLamp, buildLampDigit, HERITAGE_LAMP, HLAMP_NUMBER, lampNumberRadius } from './objects/heritageLamp';
 import { addInstancedLods } from './objects/lod';
 import { buildIslandBollard, buildSteelBollard } from './objects/groundKit';
@@ -805,7 +807,9 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
   };
 
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.55 });
-  const paintMatte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.2 });
+  // (control boxes and cabinets: scanned paint, kick scuffs, worn edges, splash dirt and the stickers and torn
+  // notices every one of them carries in the dated photos)
+  const paintMatte = propScan(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.2 }), 'paint', { detail: 0.5, bump: 0.4, dirt: 0.9, wear: 0.8, stickers: 0.3 });
   const darkHousing = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25, side: THREE.DoubleSide });
 
   // night switching for lantern glass (lit only after dark, as the real lamps are)
@@ -830,8 +834,11 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       const pre = String(code).slice(0, 5);
       const heritage = HERITAGE_ROADS.has(pre);
       const isl = islandSpot(o.islands ?? [], x0, z0, 0.35);
-      const s = isl ? { x: isl[0], z: isl[1], moved: Math.hypot(isl[0] - x0, isl[1] - z0), ux: 0, uz: 0, dc: Infinity } : snap(L, x0, z0, heritage ? 0.7 : 0.8, 0.3);
+      let s = isl ? { x: isl[0], z: isl[1], moved: Math.hypot(isl[0] - x0, isl[1] - z0), ux: 0, uz: 0, dc: Infinity } : snap(L, x0, z0, heritage ? 0.7 : 0.8, 0.3);
       if (!s) continue;
+      // a post the dated photo dressing re-places and re-sizes (pagoda2026.ts)
+      const ov = pagoda2026LampOverride(String(lampNo ?? ''), String(code));
+      if (ov) s = { ...s, x: ov.x, z: ov.z };
       if (!isl && !clearOf(s, 0.2)) {
         skip(L, 'blocked');
         continue;
@@ -845,7 +852,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
         for (let r = 0.4; r < 5 && !twin; r += 0.3) if (onC(s.x - dir[0] * r, s.z - dir[1] * r)) twin = true;
       }
       const scale = heritage ? 1 : MAIN_ROADS.has(pre) ? 1.0 : 0.82;
-      const mm = mat(s.x, PAVE_Y, s.z, yaw, scale, scale, scale);
+      const mm = ov ? mat(s.x, PAVE_Y, s.z, yaw, ov.scale[0], ov.scale[1], ov.scale[2]) : mat(s.x, PAVE_Y, s.z, yaw, scale, scale, scale);
       (heritage ? (twin ? her2 : her) : twin ? dbl : std).push(mm);
       if (heritage) {
         const figs = String(lampNo ?? '').replace(/\D/g, '').slice(0, 3);
@@ -854,7 +861,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       }
       lamps.push({ x: s.x, z: s.z, yaw, heritage });
       {
-        const reach = (heritage ? HERITAGE_LANTERN.reach : 1.85) * scale, h = (heritage ? HERITAGE_LANTERN.y : 9.7) * scale;
+        const reach = (heritage ? HERITAGE_LANTERN.reach : 1.85) * (ov ? ov.scale[2] : scale), h = (heritage ? HERITAGE_LANTERN.y : 9.7) * (ov ? ov.scale[1] : scale);
         const sx = Math.sin(yaw), sz = Math.cos(yaw);
         lampLights.push({ x: s.x + sx * reach, z: s.z + sz * reach, h, warm: heritage });
         if (twin) lampLights.push({ x: s.x - sx * reach, z: s.z - sz * reach, h, warm: heritage });
@@ -1421,6 +1428,10 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       if (!inDisc(x0, z0)) continue;
       const s = snap(L, x0, z0, 0.75, 0.45);
       if (!s) continue;
+      if (pagoda2026SkipBox(s.x, s.z)) {
+        skip(L, 'not in the dated photo');
+        continue;
+      }
       if (!clearOf(s, 0.45)) {
         skip(L, 'blocked');
         continue;

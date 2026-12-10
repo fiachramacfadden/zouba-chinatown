@@ -1,3 +1,4 @@
+import { CJK_SERIF } from './signs/cjk';
 import * as THREE from 'three';
 import { textureLoader } from './ktx';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -1007,7 +1008,7 @@ export function signboardTexture(text: string, w = 768, h = 256, bg = '#1a1008',
   c.strokeStyle = '#b8902e'; c.lineWidth = 18; c.strokeRect(9, 9, w - 18, h - 18);
   c.strokeStyle = '#f0d27a'; c.lineWidth = 3; c.strokeRect(22, 22, w - 44, h - 44);
   for (let x = 40; x < w - 30; x += 46) { c.strokeStyle = '#7a5a14'; c.lineWidth = 2; c.beginPath(); c.arc(x, 14, 7, 0, Math.PI); c.stroke(); c.beginPath(); c.arc(x, h - 14, 7, Math.PI, 0); c.stroke(); }
-  c.font = `bold ${Math.round(h * 0.6)}px "Kaiti SC","STKaiti","KaiTi","PingFang SC","Heiti SC","Noto Serif CJK SC",serif`;
+  c.font = `bold ${Math.round(h * 0.6)}px ${CJK_SERIF}`;
   c.textAlign = 'center'; c.textBaseline = 'middle';
   c.fillStyle = '#3a2808'; c.fillText(text, w / 2 + 3, h / 2 + 5);
   const tg = c.createLinearGradient(0, h * 0.2, 0, h * 0.8); tg.addColorStop(0, '#fff0b0'); tg.addColorStop(0.5, fg); tg.addColorStop(1, '#9a7020');

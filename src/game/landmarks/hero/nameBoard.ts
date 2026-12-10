@@ -1,3 +1,4 @@
+import { CJK_SERIF } from '../../signs/cjk';
 import * as THREE from 'three';
 import { Batch, box } from './batch';
 import { registerHeroGlow } from './heroMaterials';
@@ -14,7 +15,7 @@ import { registerHeroGlow } from './heroMaterials';
  * normal map, and the gilt / ground split drives metalness and roughness. 3 textures per board.
  */
 
-const FONTS = '"KaiTi","STKaiti","Kaiti SC","Kaiti TC","BiauKai","AR PL UKai CN","AR PL UKai TW","DFKai-SB","Noto Serif CJK SC","Songti SC","SimSun",serif';
+const FONTS = `${CJK_SERIF}`;
 
 export function boardTextures(text: string, W = 1024, H = 384, vertical = false) {
   const c = document.createElement('canvas');

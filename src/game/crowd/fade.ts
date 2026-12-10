@@ -35,7 +35,10 @@ export function fadeUniformMaterial(m: THREE.Material): THREE.Material & { userD
   return c;
 }
 
-/** Clone a far-crowd material to read a per-instance fade from the `zbFade` instanced attribute. */
+/** Clone a far-crowd material to read a per-instance fade from the `zbFade` instanced attribute. It keeps the
+ *  pixels the near body drops (noise >= the near fade, which is 1 - this fade), so over the hand-off band the two
+ *  tile the figure exactly: keeping noise < fade on both sides left holes through to the street behind (people
+ *  speckled with sky and paving at 12-20 m in the v04 frame) where the two overlapped elsewhere. */
 export function fadeInstancedMaterial(m: THREE.Material): THREE.Material {
   const c = m.clone();
   const prev = m.onBeforeCompile;
@@ -45,7 +48,7 @@ export function fadeInstancedMaterial(m: THREE.Material): THREE.Material {
       .replace('void main() {', 'attribute float zbFade;\nvarying float vZbFade;\nvoid main() {\n  vZbFade = zbFade;');
     sh.fragmentShader = sh.fragmentShader
       .replace('void main() {', 'varying float vZbFade;\nvoid main() {')
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${NOISE}\n  if (vZbFade < 0.999 && zbIgn >= vZbFade) discard;`);
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${NOISE}\n  if (vZbFade < 0.999 && zbIgn < 1.0 - vZbFade) discard;`);
   };
   const key = m.customProgramCacheKey?.bind(m);
   c.customProgramCacheKey = () => (key ? key() : '') + '|zbFadeI';

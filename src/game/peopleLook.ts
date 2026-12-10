@@ -1235,7 +1235,12 @@ function teeMaterial(src: THREE.MeshStandardMaterial, colour: string) {
 
 /** Mask-driven recolour for the wider crowd (crowdCatalog.ts): up to two garments or hair / headscarf per material. */
 /** span: how far the texel's own shading may carry the new colour (hair keeps more of its strands than cloth its folds) */
-interface Slot { colour: THREE.Color | null; lum: number; channel: [number, number, number]; span?: [number, number] }
+interface Slot { colour: THREE.Color | null; lum: number; channel: [number, number, number]; span?: [number, number]; pattern?: GarmentPattern }
+/** A woven or printed pattern over a recoloured garment (the dated Pagoda St photos: Breton stripes, gingham and
+ *  plaid shirts make up about a fifth of the tops). Drawn in the body's bind pose, so it rides with the cloth.
+ *  kind 1 stripes, 2 gingham check, 3 plaid; period in metres; second colour; toModel: the body mesh's (quantised)
+ *  bind-pose position to the person's own frame in metres, y up. */
+interface GarmentPattern { kind: 1 | 2 | 3; period: number; colour: THREE.Color; toModel?: THREE.Matrix3 }
 const WHITE_MASK = (() => {
   const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
   t.needsUpdate = true;
@@ -1243,7 +1248,8 @@ const WHITE_MASK = (() => {
 })();
 function crowdMaterial(src: THREE.MeshStandardMaterial, mask: THREE.Texture | null, a: Slot, b: Slot | null) {
   const hex = (x: Slot | null) => (x?.colour ? x.colour.getHexString() : '-');
-  return cached(`rbx|${src.uuid}|${hex(a)}|${hex(b)}|${a.span ?? ''}`, () => {
+  const pa = a.pattern;
+  return cached(`rbx|${src.uuid}|${hex(a)}|${hex(b)}|${a.span ?? ''}|${pa ? `${pa.kind}${pa.period}${pa.colour.getHexString()}${pa.toModel ? pa.toModel.elements.map((e) => e.toPrecision(3)).join(',') : ''}` : ''}`, () => {
     const m = src.clone();
     const u = {
       uZbMask: { value: mask ?? WHITE_MASK },
@@ -1253,11 +1259,20 @@ function crowdMaterial(src: THREE.MeshStandardMaterial, mask: THREE.Texture | nu
       uZbBOn: { value: new THREE.Vector3(...(b?.channel ?? [0, 0, 0])).multiplyScalar(b?.colour ? 1 : 0) },
       uZbASpan: { value: new THREE.Vector2(...(a.span ?? [0.3, 1.7])) },
       uZbBSpan: { value: new THREE.Vector2(...(b?.span ?? [0.3, 1.7])) },
+      uZbPat: { value: new THREE.Vector3(pa?.kind ?? 0, pa?.period ?? 1, 0) },
+      uZbToModel: { value: pa?.toModel ?? new THREE.Matrix3() },
+      uZbPatC: { value: pa?.colour ?? new THREE.Color() },
     };
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
+      if (pa) {
+        sh.vertexShader = sh.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vZbBind;\nuniform mat3 uZbToModel;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvZbBind = uZbToModel * position;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vZbBind;\n#define ZB_PAT 1');
+      }
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D uZbMask;\nuniform vec3 uZbA;\nuniform vec3 uZbB;\nuniform float uZbALum;\nuniform float uZbBLum;\nuniform vec3 uZbAOn;\nuniform vec3 uZbBOn;\nuniform vec2 uZbASpan;\nuniform vec2 uZbBSpan;')
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uZbMask;\nuniform vec3 uZbA;\nuniform vec3 uZbB;\nuniform float uZbALum;\nuniform float uZbBLum;\nuniform vec3 uZbAOn;\nuniform vec3 uZbBOn;\nuniform vec2 uZbASpan;\nuniform vec2 uZbBSpan;\nuniform vec3 uZbPat;\nuniform vec3 uZbPatC;')
         .replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef USE_MAP
 {
@@ -1267,12 +1282,27 @@ function crowdMaterial(src: THREE.MeshStandardMaterial, mask: THREE.Texture | nu
   float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
   float wa = clamp(dot(zm, uZbAOn), 0.0, 1.0);
   float wb = clamp(dot(zm, uZbBOn), 0.0, 1.0);
-  c = mix(c, uZbA * clamp(lum / uZbALum, uZbASpan.x, uZbASpan.y), wa);
+  vec3 ca = uZbA;
+#ifdef ZB_PAT
+  {
+    // bind pose: y up the body, x across it; anti-aliased by the pattern's screen-space rate
+    vec3 q = vZbBind / uZbPat.y;
+    float fy = fract(q.y), fx = fract(q.x + q.z * 0.7);
+    float wy = fwidth(q.y), wx = fwidth(q.x + q.z * 0.7);
+    float sy = smoothstep(0.5 - wy, 0.5 + wy, fy) - smoothstep(1.0 - wy, 1.0, fy);
+    float sx = smoothstep(0.5 - wx, 0.5 + wx, fx) - smoothstep(1.0 - wx, 1.0, fx);
+    float k = uZbPat.x < 1.5 ? sy : uZbPat.x < 2.5 ? 0.5 * (sx + sy) : max(sx, sy) * 0.7 + sx * sy * 0.3;
+    // fades to the mean colour where the period is under about two pixels
+    float fade = 1.0 - smoothstep(0.3, 0.55, max(wx, wy));
+    ca = mix(uZbA, uZbPatC, mix(0.5, k, fade));
+  }
+#endif
+  c = mix(c, ca * clamp(lum / uZbALum, uZbASpan.x, uZbASpan.y), wa);
   diffuseColor.rgb = mix(c, uZbB * clamp(lum / uZbBLum, uZbBSpan.x, uZbBSpan.y), wb);
 }
 #endif`);
     };
-    m.customProgramCacheKey = () => 'rb-crowd';
+    m.customProgramCacheKey = () => (pa ? 'rb-crowd-pat' : 'rb-crowd');
     if (mask) m.userData.zbMask = mask; // (memory accounting in tests)
     return withSkin(m);
   });
@@ -1586,8 +1616,17 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>, opt
         });
         const [top, bottom] = variant.split('|').map((x) => (x === '-' ? null : new THREE.Color(x)));
         const hcol = hc ? new THREE.Color(hc) : null;
+        // a fifth of shirts, tees and blouses carry stripes, gingham or plaid (not uniforms, school or delivery tops)
+        let pattern: GarmentPattern | undefined;
+        const pr = ((base * 7919 + v * 131) % 1000) / 1000;
+        if (top && !extra && cw.top && /tee|polo|shirt|blouse|topLight/.test(cw.top) && pr < 0.22) {
+          const kind = (pr < 0.11 ? 1 : pr < 0.17 ? 2 : 3) as 1 | 2 | 3;
+          const light = top.getHSL({ h: 0, s: 0, l: 0 }).l > 0.45;
+          const second = light ? new THREE.Color(pr * 10 % 1 < 0.5 ? '#1c2a4a' : '#a3262b') : new THREE.Color('#ecebe6');
+          pattern = { kind, period: kind === 1 ? 0.035 + (pr % 0.02) : kind === 2 ? 0.03 : 0.07, colour: second };
+        }
         slots = {
-          top: { colour: cw.top ? top : null, lum: cw.topLum, channel: [1, 0, 0] },
+          top: { colour: cw.top ? top : null, lum: cw.topLum, channel: [1, 0, 0], pattern },
           bottom: { colour: cw.bottom ? bottom : null, lum: cw.bottomLum, channel: [0, 1, 0] },
           head: hcol ? { colour: hcol, lum: cw.headLum, channel: [0, 0, 1], span: [0.15, 3.2] } : null,
           // alpha cards: hair and lashes, or the headscarf's lace fringe (Female_Adult_06); Female_Adult_10's cards are
@@ -1609,6 +1648,13 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>, opt
         o.castShadow = true;
         o.receiveShadow = true;
         o.frustumCulled = false;
+        // the body mesh's bind-pose positions are quantised and its node scaled and turned: patterns need them in
+        // the person's own metres
+        if (slots?.top.pattern) {
+          model.updateMatrixWorld(true);
+          const rel = new THREE.Matrix4().copy(model.matrixWorld).invert().multiply(o.matrixWorld);
+          slots.top.pattern.toModel = new THREE.Matrix3().setFromMatrix4(rel);
+        }
         o.material = Array.isArray(o.material) ? o.material.map(recolour) : recolour(o.material);
       });
       if (hongle) dressRocketboxHead(model, look!);
@@ -1678,17 +1724,127 @@ function attachBackpack(model: THREE.Object3D, kind: 'pack' | 'box', colour: str
   const up = Math.max(0.05, np.y - sp.y); // spine to neck, metres
   const g = geo();
   if (kind === 'pack') {
-    const m = new THREE.Mesh(g.backpack, clothMat(colour, 0.8));
+    // (golden frame, 2026-12-10: a plain heather colour made the pack read as a flat slab on the walker's back; now its
+    // own face with the pocket, zips, piping and wear drawn in)
+    const m = new THREE.Mesh(g.backpack, cached('daypack|' + colour, () => new THREE.MeshStandardMaterial({ map: daypackTex(colour), roughness: 0.82 })));
     m.position.set(0, up * 0.15 - 0.05, 0.1);
     m.scale.setScalar(0.92);
     m.castShadow = true;
     holder.add(m);
   } else {
-    const box = new THREE.Mesh(deliveryBoxGeo(), cached('delivery-box', () => new THREE.MeshStandardMaterial({ color: colour, roughness: 0.7 })));
+    // (golden frame, 2026-12-10: the box had a plain colour and no map, and read as a flat black slab on a walker's back;
+    // now an insulated bag's fabric, zip, piping and a reflective band, no brand)
+    const box = new THREE.Mesh(deliveryBoxGeo(), cached('delivery-box|' + colour, () => new THREE.MeshStandardMaterial({ map: deliveryBagTex(colour), roughness: 0.78 })));
     box.position.set(0, up * 0.5 - 0.1, -0.31);
     box.castShadow = true;
     holder.add(box);
   }
+}
+
+/** A daypack's face, in the pack's UVs (metres about its centre, as the delivery bag): woven nylon, a darker front
+ *  pocket with its zip, the main zip arcing over the top, piping round the edge, a pale webbing loop and some wear. */
+function daypackTex(colour: string): THREE.Texture {
+  const N = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  const g = c.getContext('2d')!;
+  g.fillStyle = colour;
+  g.fillRect(0, 0, N, N);
+  const h = (k: number) => { const x = Math.sin(k * 91.7 + 17.3) * 43758.5453; return x - Math.floor(x); };
+  for (let i = 0; i < N; i += 2) {
+    g.fillStyle = `rgba(255,255,255,${0.04 + 0.05 * h(i)})`;
+    g.fillRect(0, i, N, 1);
+    g.fillStyle = `rgba(0,0,0,${0.06 + 0.06 * h(i + 50)})`;
+    g.fillRect(i, 0, 1, N);
+  }
+  // light from above: the top of the pack a shade lighter, the bottom darker where it sits against the body
+  const gr = g.createLinearGradient(0, 0, 0, N);
+  gr.addColorStop(0, 'rgba(255,255,255,0.12)');
+  gr.addColorStop(1, 'rgba(0,0,0,0.25)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, N, N);
+  // the front pocket (v 0.08-0.43): darker panel, a seam, its zip along the top
+  g.fillStyle = 'rgba(0,0,0,0.28)';
+  g.beginPath();
+  g.roundRect(30, 146, N - 60, 92, 10);
+  g.fill();
+  g.strokeStyle = 'rgba(0,0,0,0.55)';
+  g.lineWidth = 3;
+  g.stroke();
+  g.fillStyle = '#151515';
+  g.fillRect(36, 150, N - 72, 4);
+  g.fillStyle = '#cfcfcf';
+  g.fillRect(N - 60, 148, 5, 14);
+  // the main zip arcing over the top, with its two pullers
+  g.strokeStyle = '#141414';
+  g.lineWidth = 4;
+  g.beginPath();
+  g.moveTo(14, 120);
+  g.quadraticCurveTo(N / 2, 6, N - 14, 120);
+  g.stroke();
+  g.fillStyle = '#d4d4d4';
+  g.fillRect(70, 52, 4, 12);
+  g.fillRect(N - 74, 52, 4, 12);
+  // piping and wear
+  g.strokeStyle = 'rgba(0,0,0,0.6)';
+  g.lineWidth = 5;
+  g.strokeRect(3, 3, N - 6, N - 6);
+  for (let i = 0; i < 220; i++) {
+    g.fillStyle = `rgba(200,195,185,${0.05 + 0.1 * h(i * 3.3)})`;
+    g.fillRect(N * h(i * 1.7), N * h(i * 2.9), 1 + 5 * h(i * 4.1), 1 + 2 * h(i * 6.7));
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(2.4, 2.4);
+  t.offset.set(0.5, 0.5);
+  t.anisotropy = 4;
+  return t;
+}
+
+/** The insulated bag's face: woven nylon in the given colour, a zip round the lid, piping on the edges, a silver
+ *  reflective band and a little street dust. The box's UVs are in metres about its centre (ExtrudeGeometry), so the
+ *  canvas covers 0.4 m and is centred by the repeat and offset. */
+function deliveryBagTex(colour: string): THREE.Texture {
+  const N = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  const g = c.getContext('2d')!;
+  g.fillStyle = colour;
+  g.fillRect(0, 0, N, N);
+  const h = (k: number) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  // weave: fine light and dark threads both ways
+  for (let i = 0; i < N; i += 2) {
+    g.fillStyle = `rgba(255,255,255,${0.03 + 0.04 * h(i)})`;
+    g.fillRect(0, i, N, 1);
+    g.fillStyle = `rgba(0,0,0,${0.05 + 0.05 * h(i + 99)})`;
+    g.fillRect(i, 0, 1, N);
+  }
+  // piping round the edges, the zip line under the lid, a reflective band across the back
+  g.strokeStyle = 'rgba(10,10,12,0.9)';
+  g.lineWidth = 6;
+  g.strokeRect(3, 3, N - 6, N - 6);
+  g.fillStyle = '#121214';
+  g.fillRect(8, 40, N - 16, 5);
+  g.fillStyle = 'rgba(190,190,190,0.8)';
+  for (let x = 10; x < N - 10; x += 4) g.fillRect(x, 41, 2, 3);
+  g.fillStyle = '#b9bcc0';
+  g.fillRect(8, 160, N - 16, 18);
+  g.fillStyle = 'rgba(255,255,255,0.35)';
+  g.fillRect(8, 162, N - 16, 3);
+  // dust and scuffs, heavier low down
+  for (let i = 0; i < 300; i++) {
+    const y = N * Math.sqrt(h(i * 3.7));
+    g.fillStyle = `rgba(170,160,145,${0.04 + 0.1 * h(i * 5.1)})`;
+    g.fillRect(N * h(i * 1.3), y, 2 + 8 * h(i * 2.9), 1 + 3 * h(i * 7.7));
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(2.5, 2.5);
+  t.offset.set(0.5, 0.5);
+  t.anisotropy = 4;
+  return t;
 }
 
 let DELIVERY_BOX: THREE.BufferGeometry | null = null;

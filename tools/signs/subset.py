@@ -15,7 +15,12 @@ from fontTools import subset
 from fontTools.varLib import instancer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SRC = sys.argv[1] if len(sys.argv) > 1 else 'fonts_dl'
+SRC = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith('--') else 'fonts_dl'
+# --only hei,song: rebuild just those faces and keep the others' table entries as they are
+ONLY = set(sys.argv[sys.argv.index('--only') + 1].split(',')) if '--only' in sys.argv else None
+# The plain sans and serif faces are the game's general CJK faces (src/game/signs/cjk.ts): every Han character that
+# appears anywhere in the source or the data, so no canvas ever falls back to a system face or a missing glyph.
+GENERAL = {'hei', 'song'}
 OUT = os.path.join(ROOT, 'public/fonts/signs')
 
 # id: (upstream file in google/fonts, axes to pin, css weight, kind, licence dir)
@@ -63,6 +68,19 @@ def collect():
     return [s for s in strs if s]
 
 def is_han(c): return 0x3400 <= ord(c) <= 0x9fff
+
+def all_han():
+    import glob
+    out = set()
+    pats = ['src/**/*.ts', 'src/**/*.tsx', 'public/data/**/*.json']
+    for pat in pats:
+        for p in glob.glob(os.path.join(ROOT, pat), recursive=True):
+            try:
+                out |= {c for c in open(p, encoding='utf8').read() if is_han(c)}
+            except (UnicodeDecodeError, OSError):
+                pass
+    # punctuation the CJK texts use
+    return out | set('，。、：；！？「」『』（）《》〈〉·—…')
 def is_kr(c): return 0xac00 <= ord(c) <= 0xd7af
 
 def main():
@@ -73,12 +91,18 @@ def main():
     latin = sorted(set(chr(i) for i in range(0x20, 0x7f)) | {c for c in chars if not is_han(c) and not is_kr(c)})
     os.makedirs(OUT, exist_ok=True)
     table = {'strings': len(strs), 'han': len(han), 'faces': {}}
+    old = json.load(open(os.path.join(ROOT, 'src/game/signs/fontTable.json'), encoding='utf8')) if ONLY else None
+    every = sorted(set(han) | all_han())
     total = 0
     for fid, (file, axes, weight, kind, lic) in FACES.items():
+        if ONLY and fid not in ONLY:
+            table['faces'][fid] = old['faces'][fid]
+            total += old['faces'][fid]['bytes']
+            continue
         f = TTFont(os.path.join(SRC, file))
         if axes: f = instancer.instantiateVariableFont(f, axes)
         cm = f.getBestCmap()
-        want = set(latin) | (set(han) if kind == 'cjk' else set(kr) if kind == 'kr' else set())
+        want = set(latin) | (set(every) if fid in GENERAL else set(han) if kind == 'cjk' else set(kr) if kind == 'kr' else set())
         have = sorted(c for c in want if ord(c) in cm)
         opt = subset.Options()
         opt.flavor = 'woff2'; opt.layout_features = ['kern', 'liga', 'calt', 'locl']; opt.hinting = False; opt.desubroutinize = True
@@ -94,7 +118,7 @@ def main():
         size = os.path.getsize(path); total += size
         nonascii = ''.join(c for c in have if ord(c) > 0x7e)
         table['faces'][fid] = {'family': 'ZBSign ' + fid, 'file': fid + '.woff2', 'weight': weight, 'kind': kind, 'cover': nonascii, 'probe': probe, 'bytes': size, 'upstream': file, 'licence': lic}
-        miss = [c for c in (han if kind == 'cjk' else kr if kind == 'kr' else []) if ord(c) not in cm]
+        miss = [c for c in (every if fid in GENERAL else han if kind == 'cjk' else kr if kind == 'kr' else []) if ord(c) not in cm]
         print(f'{fid:8} {size:7d} B  glyphs {len(have):4d}  missing {len(miss):3d} {"".join(miss)[:60]}')
     table['bytes'] = total
     json.dump(table, open(os.path.join(ROOT, 'src/game/signs/fontTable.json'), 'w', encoding='utf8'), ensure_ascii=False, indent=1)

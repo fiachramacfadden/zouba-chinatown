@@ -7,8 +7,8 @@ import * as THREE from 'three';
 //    drifted into the gutter along the kerb line, where wind and traffic leave it. Built for the
 //    trees within LITTER_R of the camera.
 //  - root heave under mature trees (girth >= 1.2 m, not palms): surface roots out of the soil at
-//    the foot, footpath slabs lifted and tilted over the roots with dark cracks between them, and
-//    the kerb lifted where a root runs under it (the kerb line is found from the carriageway mask).
+//    the foot, and the footpath bulging over each root (its own pavers, world-mapped like the
+//    footpath around) with a crack along the crest and a few across it. Kerbs are not lifted yet.
 
 export interface GroundQuery {
   y: (x: number, z: number) => number;
@@ -35,18 +35,6 @@ function rnd(seed: number) {
     s ^= s << 5;
     return (s >>> 0) / 4294967296;
   };
-}
-
-/** direction (unit xz) and distance to the nearest carriageway within maxD, or null */
-function kerbNear(q: GroundQuery, x: number, z: number, maxD: number) {
-  if (q.road(x, z)) return null;
-  for (let d = 0.4; d <= maxD; d += 0.3)
-    for (let k = 0; k < 24; k++) {
-      const a = (k / 24) * Math.PI * 2;
-      const cx = Math.cos(a), cz = Math.sin(a);
-      if (q.road(x + cx * d, z + cz * d)) return { dx: cx, dz: cz, d };
-    }
-  return null;
 }
 
 /** litter item at (x, z) in the gutter? (on the road, footpath within 0.6 m) */
@@ -205,29 +193,20 @@ export class TreeGround {
     return { tris, calls };
   }
 
-  /** root heave, surface roots, lifted kerbs and cracks under every mature tree (static, one mesh) */
+  /** root heave, surface roots and cracks under every mature tree (static, one mesh) */
   private buildHeave() {
     const q = this.q;
-    const P: number[] = [], C: number[] = [], I: number[] = [];
+    const P: number[] = [], C: number[] = [], I: number[] = [], A: number[] = [];
     const quad = (pts: THREE.Vector3[], col: THREE.Color) => {
       const b = P.length / 3;
       for (const v of pts) {
         P.push(v.x, v.y, v.z);
         C.push(col.r, col.g, col.b);
+        A.push(0);
       }
       for (let k = 1; k + 1 < pts.length; k++) I.push(b, b + k, b + k + 1);
     };
-    const box = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, rot: THREE.Quaternion, col: THREE.Color) => {
-      const m = new THREE.Matrix4().compose(new THREE.Vector3(cx, cy, cz), rot, new THREE.Vector3(1, 1, 1));
-      const v = (x: number, y: number, z: number) => new THREE.Vector3(x * sx * 0.5, y * sy * 0.5, z * sz * 0.5).applyMatrix4(m);
-      const top = col, side = col.clone().multiplyScalar(0.72);
-      quad([v(-1, 1, -1), v(-1, 1, 1), v(1, 1, 1), v(1, 1, -1)], top);
-      quad([v(-1, -1, 1), v(1, -1, 1), v(1, 1, 1), v(-1, 1, 1)], side);
-      quad([v(1, -1, -1), v(-1, -1, -1), v(-1, 1, -1), v(1, 1, -1)], side);
-      quad([v(1, -1, 1), v(1, -1, -1), v(1, 1, -1), v(1, 1, 1)], side);
-      quad([v(-1, -1, -1), v(-1, -1, 1), v(-1, 1, 1), v(-1, 1, -1)], side);
-    };
-    const pave = new THREE.Color(0.47, 0.45, 0.42), kerb = new THREE.Color(0.55, 0.54, 0.51), crack = new THREE.Color(0.06, 0.055, 0.05), root = new THREE.Color(0.2, 0.17, 0.14), soil = new THREE.Color(0.13, 0.1, 0.08);
+    const pave = new THREE.Color(0.47, 0.45, 0.42), crack = new THREE.Color(0.06, 0.055, 0.05), root = new THREE.Color(0.2, 0.17, 0.14), soil = new THREE.Color(0.13, 0.1, 0.08);
     let heaved = 0;
     for (const t of this.trees) {
       if (t.palm || t.girth < 1.2 || q.road(t.x, t.z)) continue;
@@ -240,11 +219,13 @@ export class TreeGround {
       const b0 = P.length / 3;
       P.push(t.x, y0 + 0.05, t.z);
       C.push(soil.r, soil.g, soil.b);
+      A.push(0);
       for (let k = 0; k <= ring; k++) {
         const a = (k / ring) * Math.PI * 2, w = rs * (0.9 + 0.2 * r());
         P.push(t.x + Math.cos(a) * w, y0 + 0.01, t.z + Math.sin(a) * w);
         const c = soil.clone().lerp(pave, 0.15 * r());
         C.push(c.r, c.g, c.b);
+        A.push(0);
       }
       for (let k = 1; k <= ring; k++) I.push(b0, b0 + k + 1, b0 + k);
       // surface roots: tapered half-buried ridges radiating from the foot, lifting what is over them
@@ -272,31 +253,61 @@ export class TreeGround {
           pz = nz;
         }
       }
-      // slabs over the roots, beyond the soil: lifted along the root, tilted, with cracks between
+      // the footpath heaved over each root: a smooth bulge in the paving itself (same pavers, laid in
+      // world space so they line up with the footpath around), cracked along its crest and across it
       for (const { a, len } of roots) {
-        for (let d = rs + 0.15; d < rs + len * 0.8; d += 0.55 + r() * 0.2) {
-          const x = t.x + Math.cos(a) * d + (r() - 0.5) * 0.2, z = t.z + Math.sin(a) * d + (r() - 0.5) * 0.2;
-          if (q.road(x, z)) break;
-          const lift = 0.035 * (1 - (d - rs) / (len * 0.8)) * (0.6 + 0.8 * r()) + 0.008;
-          const rot = new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5) * 0.12, a, (r() - 0.5) * 0.12 + 0.05));
-          const c = pave.clone().multiplyScalar(0.9 + 0.15 * r());
-          box(x, q.y(x, z) + lift - 0.02, z, 0.5, 0.06, 0.5 + r() * 0.15, rot, c);
-          // crack: a dark seam on one side of the slab
-          const cx = x + Math.cos(a + Math.PI / 2) * 0.27, cz = z + Math.sin(a + Math.PI / 2) * 0.27, yy = q.y(cx, cz) + 0.006;
-          const tx = Math.cos(a) * 0.3, tz = Math.sin(a) * 0.3, wx = Math.cos(a + Math.PI / 2) * 0.012, wz = Math.sin(a + Math.PI / 2) * 0.012;
-          quad([new THREE.Vector3(cx - tx - wx, yy, cz - tz - wz), new THREE.Vector3(cx - tx + wx, yy, cz - tz + wz), new THREE.Vector3(cx + tx + wx, yy, cz + tz + wz), new THREE.Vector3(cx + tx - wx, yy, cz + tz - wz)], crack);
+        const L = len * 0.85, W = 0.55 + 0.1 * t.girth, h0 = 0.02 + 0.012 * t.girth;
+        const nu = 10, nv = 6;
+        const ca = Math.cos(a), sa = Math.sin(a), cx0 = t.x + ca * rs, cz0 = t.z + sa * rs;
+        const grid: THREE.Vector3[] = [];
+        let onRoad = false;
+        for (let i = 0; i <= nu && !onRoad; i++)
+          for (let j = 0; j <= nv; j++) {
+            const u = (i / nu) * L, v = (j / nv - 0.5) * W;
+            const x = cx0 + ca * u - sa * v, z = cz0 + sa * u + ca * v;
+            if (q.road(x, z)) {
+              onRoad = true;
+              break;
+            }
+            const along = Math.sin(Math.PI * Math.min(1, (i / nu) * 1.15)) ** 0.7;
+            const across = Math.cos((j / nv - 0.5) * Math.PI) ** 2;
+            grid.push(new THREE.Vector3(x, q.y(x, z) + 0.003 + h0 * along * across, z));
+          }
+        if (onRoad || grid.length < (nu + 1) * (nv + 1)) continue;
+        const b = P.length / 3;
+        for (const g of grid) {
+          P.push(g.x, g.y, g.z);
+          C.push(1, 1, 1);
+          A.push(1);
         }
-      }
-      // the kerb lifted where the nearest root reaches it
-      const kn = kerbNear(q, t.x, t.z, 4.5);
-      if (kn) {
-        const kx = t.x + kn.dx * (kn.d - 0.12), kz = t.z + kn.dz * (kn.d - 0.12);
-        const along = Math.atan2(kn.dz, kn.dx) + Math.PI / 2;
-        for (let s = -1; s <= 1; s++) {
-          const ox = Math.cos(along) * s * 0.92, oz = Math.sin(along) * s * 0.92;
-          const lift = (s === 0 ? 0.045 : 0.02) * (0.7 + 0.6 * r());
-          const rot = new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5) * 0.06, -along, (s * 0.05 + (r() - 0.5) * 0.04)));
-          box(kx + ox, q.y(kx + ox, kz + oz) - 0.02 + lift, kz + oz, 0.9, 0.17, 0.15, rot, kerb.clone().multiplyScalar(0.92 + 0.1 * r()));
+        for (let i = 0; i < nu; i++)
+          for (let j = 0; j < nv; j++) {
+            const k = b + i * (nv + 1) + j;
+            I.push(k, k + 1, k + nv + 2, k, k + nv + 2, k + nv + 1);
+          }
+        // cracks: one wandering along the crest, a few across it
+        const seam = (x0: number, z0: number, x1: number, z1: number, w: number) => {
+          const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1, nx = (-dz / l) * w, nz = (dx / l) * w;
+          const y0 = q.y(x0, z0), y1 = q.y(x1, z1);
+          const hh = (xx: number, zz: number, yy: number) => {
+            // height of the bulge under the point (nearest grid vertex)
+            const u = (xx - cx0) * ca + (zz - cz0) * sa, v = -(xx - cx0) * sa + (zz - cz0) * ca;
+            const i = Math.round(Math.max(0, Math.min(nu, (u / L) * nu))), j = Math.round(Math.max(0, Math.min(nv, (v / W + 0.5) * nv)));
+            return Math.max(yy, grid[i * (nv + 1) + j].y) + 0.002;
+          };
+          quad([new THREE.Vector3(x0 - nx, hh(x0, z0, y0), z0 - nz), new THREE.Vector3(x0 + nx, hh(x0, z0, y0), z0 + nz), new THREE.Vector3(x1 + nx, hh(x1, z1, y1), z1 + nz), new THREE.Vector3(x1 - nx, hh(x1, z1, y1), z1 - nz)], crack);
+        };
+        let px = cx0 + ca * 0.1, pz = cz0 + sa * 0.1;
+        for (let k = 1; k <= 8; k++) {
+          const u = (k / 8) * L * 0.9, off = (r() - 0.5) * 0.08;
+          const nx2 = cx0 + ca * u - sa * off, nz2 = cz0 + sa * u + ca * off;
+          seam(px, pz, nx2, nz2, 0.006 + 0.004 * r());
+          px = nx2;
+          pz = nz2;
+        }
+        for (let k = 0; k < 3; k++) {
+          const u = L * (0.25 + 0.5 * r()), w2 = W * (0.3 + 0.15 * r());
+          seam(cx0 + ca * u + sa * w2, cz0 + sa * u - ca * w2, cx0 + ca * (u + 0.05) - sa * w2, cz0 + sa * (u + 0.05) + ca * w2, 0.004);
         }
       }
     }
@@ -305,9 +316,34 @@ export class TreeGround {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    g.setAttribute('aPave', new THREE.Float32BufferAttribute(A, 1));
     g.setIndex(I);
     g.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    // heaved paving takes the footpath's own pavers (the grey set of streetscape.ts, 3.5 m square, same
+    // world mapping and the same tone lift), so the bulge reads as the footpath lifting, not a new object
+    const paveC = new THREE.TextureLoader().load('/textures/pbr/pave_atlas_diff.jpg');
+    paveC.wrapS = paveC.wrapT = THREE.RepeatWrapping;
+    paveC.colorSpace = THREE.SRGBColorSpace;
+    paveC.anisotropy = 8;
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uPaveC = { value: paveC };
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float aPave;\nvarying float vPave;\nvarying vec3 vHW;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPave = aPave;\nvHW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uPaveC;\nvarying float vPave;\nvarying vec3 vHW;')
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+  if (vPave > 0.5) {
+    vec2 uv = vHW.xz / 3.5;
+    vec3 c = textureGrad(uPaveC, vec2(fract(uv.x) * 0.5, fract(uv.y)), dFdx(uv) * vec2(0.5, 1.0), dFdy(uv) * vec2(0.5, 1.0)).rgb;
+    diffuseColor.rgb = max(vec3(0.185) + (c - vec3(0.185)) * 1.7, vec3(0.02)) * vec3(1.66, 1.6, 1.5);
+  }`,
+        );
+    };
+    mat.customProgramCacheKey = () => 'bakedHeave';
     const mesh = new THREE.Mesh(g, mat);
     mesh.name = 'bakedTrees:heave';
     mesh.receiveShadow = true;

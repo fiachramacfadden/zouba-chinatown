@@ -1,0 +1,118 @@
+{
+ "id": "manilaPalm",
+ "name": "Manila Palm",
+ "sci": "Adonidia merrillii",
+ "genera": [
+  "Adonidia",
+  "Areca",
+  "Veitchia",
+  "Ptychosperma",
+  "Wodyetia",
+  "Dypsis",
+  "Cyrtostachys",
+  "Drymophloeus",
+  "Brassiophoenix",
+  "Dictyosperma",
+  "Actinorhytis",
+  "Calyptrocalyx",
+  "Pritchardia",
+  "Licuala",
+  "Caryota"
+ ],
+ "palm": true,
+ "leaf": {
+  "kind": "palm",
+  "lower": [
+   104,
+   130,
+   72
+  ],
+  "gloss": 0.5
+ },
+ "litter": {
+  "leaf": [
+   150,
+   130,
+   80
+  ],
+  "pod": [
+   200,
+   40,
+   30
+  ],
+  "podSize": 0.03,
+  "podShape": "berry",
+  "flower": [
+   230,
+   220,
+   180
+  ]
+ },
+ "shaft": [
+  104,
+  138,
+  62
+ ],
+ "variants": [
+  {
+   "seed": 101,
+   "height": 8.26,
+   "crownR": 1.85,
+   "hero": "v0_hero.glb",
+   "mid": "v0_mid.glb",
+   "tris": {
+    "hero": 14232,
+    "mid": 2136,
+    "far": 2
+   },
+   "imp": {
+    "a": "v0_imp_a.ktx2",
+    "n": "v0_imp_n.ktx2",
+    "radius": 4.2123913070687555,
+    "centerY": 4.1282707782811485,
+    "frames": 8,
+    "cell": 128
+   }
+  },
+  {
+   "seed": 138,
+   "height": 7.95,
+   "crownR": 1.82,
+   "hero": "v1_hero.glb",
+   "mid": "v1_mid.glb",
+   "tris": {
+    "hero": 14232,
+    "mid": 2208,
+    "far": 2
+   },
+   "imp": {
+    "a": "v1_imp_a.ktx2",
+    "n": "v1_imp_n.ktx2",
+    "radius": 4.056752966295462,
+    "centerY": 3.976120295817964,
+    "frames": 8,
+    "cell": 128
+   }
+  },
+  {
+   "seed": 175,
+   "height": 7.88,
+   "crownR": 1.78,
+   "hero": "v2_hero.glb",
+   "mid": "v2_mid.glb",
+   "tris": {
+    "hero": 14232,
+    "mid": 2144,
+    "far": 2
+   },
+   "imp": {
+    "a": "v2_imp_a.ktx2",
+    "n": "v2_imp_n.ktx2",
+    "radius": 4.0186344900570115,
+    "centerY": 3.9389421528030653,
+    "frames": 8,
+    "cell": 128
+   }
+  }
+ ]
+}

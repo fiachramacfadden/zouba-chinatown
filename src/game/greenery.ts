@@ -1,4 +1,7 @@
+import { CJK_SANS } from './signs/cjk';
+import { pagoda2026SkipKiosk } from './pagoda2026';
 import * as THREE from 'three';
+import { addContactShadows } from './contactShadows';
 import { textureLoader } from './ktx';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PAVE_Y, ROAD_Y, SURFACE_CAR_PARKS, islandKerbTexture, type RoadLike } from './streetscape';
@@ -7,7 +10,8 @@ import { addPalms, buildSpeciesTree, clippedBandSeg, leafCard, leafCardMaterial,
 import { LANDMARK_FOOTPRINTS } from './landmarks';
 import { surveyCovers } from './surveyTrees';
 import { inRing, insetRing, ringEdgeDist, type KerbIsland } from './kerbIslands';
-import { buildKiosk, KIOSK_FOOTPRINT, KIOSK_SHUT } from './objects/kiosk';
+import { buildKiosk, KIOSK, KIOSK_FOOTPRINT, KIOSK_SHUT } from './objects/kiosk';
+import { addPosterCluster } from './chinatownKit';
 import { buildKioskFascia, FASCIAS } from './objects/kioskFascia';
 import { buildStallDressing, DRESS_CLOSED, DRESS_KITS } from './objects/stallDressing';
 import { addInstancedLods } from './objects/lod';
@@ -1461,7 +1465,7 @@ function souvenirAtlas() {
       g.fillStyle = 'rgba(0,0,0,0.08)'; g.fillRect(120, 60, 10, 180);
       g.fillStyle = ink; g.textAlign = 'center';
       g.font = 'bold 30px "Arial Black", Arial, sans-serif'; g.fillText(word, 128, 150);
-      g.font = 'bold 34px "PingFang SC","Hiragino Sans GB",sans-serif'; g.fillText(cn, 128, 196);
+      g.font = `bold 34px ${CJK_SANS}`; g.fillText(cn, 128, 196);
       g.beginPath(); g.arc(128, 100, 18, 0, Math.PI * 2); g.fill();
     };
     tile(0, tee('#f2f0ea', '#c62828', 'SINGAPORE', '狮城'));
@@ -1490,7 +1494,7 @@ function souvenirAtlas() {
     tile(4, () => {
       g.fillStyle = '#e7dcc4'; g.fillRect(40, 70, 176, 180);
       g.strokeStyle = '#e7dcc4'; g.lineWidth = 10; g.beginPath(); g.arc(128, 70, 50, Math.PI, 0); g.stroke();
-      g.fillStyle = '#b71c1c'; g.font = 'bold 40px "PingFang SC",sans-serif'; g.textAlign = 'center'; g.fillText('牛车水', 128, 160);
+      g.fillStyle = '#b71c1c'; g.font = `bold 40px ${CJK_SANS}`; g.textAlign = 'center'; g.fillText('牛车水', 128, 160);
       g.fillStyle = '#333'; g.font = 'bold 20px Arial'; g.fillText('CHINATOWN', 128, 200);
     });
     tile(5, () => {
@@ -1543,7 +1547,7 @@ function kioskSignAtlas(): THREE.CanvasTexture {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     let fs = 54;
-    const font = (n: number) => `bold ${n}px "PingFang SC","Heiti SC","Arial Black",Arial,sans-serif`;
+    const font = (n: number) => `bold ${n}px ${CJK_SANS}`;
     g.font = font(fs);
     while (g.measureText(a).width > 470 && fs > 20) g.font = font(--fs);
     g.fillText(a, x + 256, y + 50);
@@ -1617,6 +1621,24 @@ function addHeroKiosks(scene: THREE.Scene, list: { m: THREE.Matrix4; side: numbe
     registerNightObject(obj);
     addInstancedLods({ scene, obj, matrices, name: (part, lod) => part + tag + (lod === 1 ? '' : 'L' + lod), cell: 6 });
   };
+  // the side panels carry the stall-holders' own signs: hand-lettered prices, taped notices, old posters (photo:
+  // no kiosk side in Pagoda St is bare). Twelve looks dealt round; not on the low tier (texture memory)
+  if (!low) {
+    const posters = new THREE.Group();
+    posters.name = 'kioskPosters';
+    const hw = KIOSK.W / 2 + 0.02, hd = KIOSK.D / 2 - 0.25;
+    const P = new THREE.Vector3();
+    const w = (m: THREE.Matrix4, x: number, z: number): [number, number] => {
+      P.set(x, 0, z).applyMatrix4(m);
+      return [P.x, P.z];
+    };
+    list.forEach((e, i) => {
+      const h = hash(e.m.elements[12] * 1.37 + e.m.elements[14] * 0.53 + 9);
+      addPosterCluster(posters, { a: w(e.m, hw, hd), b: w(e.m, hw, -hd), yBottom: 0.75 + h * 0.2, yTop: 2.05, seed: (i * 2) % 12 });
+      addPosterCluster(posters, { a: w(e.m, -hw, -hd), b: w(e.m, -hw, hd), yBottom: 0.8, yTop: 1.9 - h * 0.2, seed: (i * 2 + 1) % 12 });
+    });
+    scene.add(posters);
+  }
   for (const [v, ms] of byVar) add(buildKiosk(v), ms, 'V' + v);
   for (const [k, ms] of byKit) add(buildStallDressing(k), ms, 'K' + k);
   for (const [n, ms] of byName) add(buildKioskFascia(n), ms, 'N' + n);
@@ -1763,6 +1785,7 @@ export function buildPagodaStalls(
         // deck runs 0.9 m further out in front (racks and stands stand on it), so it needs 0.4 m more
         if (!edge || off < (hero ? 3.5 : 3.1)) continue;
         const x = s.x + nx * off, z = s.z + nz * off;
+        if (pagoda2026SkipKiosk(x, z)) continue; // the 2026 terrace and the giant cup stand here (pagoda2026.ts)
         // keep junction mouths and side streets open, and the whole stall against a frontage
         // (the South Bridge Rd mouth stays open for ~10 m, V117)
         if (others.some((o) => o.k !== 'pedestrian' && nearestOnLine(o.p, x, z).d < o.w / 2 + (o.n === 'South Bridge Road' ? 10 : 2))) continue;
@@ -1969,6 +1992,17 @@ export function buildPagodaStalls(
         void sq;
       }
     }
+  }
+  // contact shadows: the kiosk's base and the racks standing out on the paving in front of it
+  {
+    const cs: { x: number; z: number; r: number }[] = [];
+    for (const st of stallsOut) {
+      const l = Math.hypot(st.fx, st.fz) || 1;
+      const fx = st.fx / l, fz = st.fz / l;
+      cs.push({ x: st.x, z: st.z, r: 1.9 });
+      for (const al of [-0.8, 0.8]) cs.push({ x: st.x + fx * 1.1 - fz * al, z: st.z + fz * 1.1 + fx * al, r: 0.75 });
+    }
+    addContactShadows(scene, cs, 0.12, 0.5, 'pagodaStallContact');
   }
   if (hero) {
     addHeroKiosks(scene, heroKiosks);

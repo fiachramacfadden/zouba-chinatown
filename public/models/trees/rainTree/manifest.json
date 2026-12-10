@@ -1,0 +1,103 @@
+{
+ "id": "rainTree",
+ "name": "Rain Tree",
+ "sci": "Samanea saman",
+ "genera": [
+  "Samanea",
+  "Albizia",
+  "Enterolobium",
+  "Libidibia"
+ ],
+ "palm": false,
+ "leaf": {
+  "kind": "bipinnate",
+  "lower": [
+   130,
+   150,
+   96
+  ],
+  "gloss": 0.3
+ },
+ "litter": {
+  "leaf": [
+   140,
+   120,
+   58
+  ],
+  "pod": [
+   52,
+   34,
+   24
+  ],
+  "podSize": 0.15,
+  "podShape": "flat",
+  "flower": [
+   222,
+   120,
+   150
+  ]
+ },
+ "shaft": null,
+ "variants": [
+  {
+   "seed": 101,
+   "height": 19.78,
+   "crownR": 18.67,
+   "hero": "v0_hero.glb",
+   "mid": "v0_mid.glb",
+   "tris": {
+    "hero": 573812,
+    "mid": 112218,
+    "far": 2
+   },
+   "imp": {
+    "a": "v0_imp_a.ktx2",
+    "n": "v0_imp_n.ktx2",
+    "radius": 19.866898239123234,
+    "centerY": 10.100251585245132,
+    "frames": 8,
+    "cell": 128
+   }
+  },
+  {
+   "seed": 138,
+   "height": 19.57,
+   "crownR": 17.23,
+   "hero": "v1_hero.glb",
+   "mid": "v1_mid.glb",
+   "tris": {
+    "hero": 532740,
+    "mid": 107322,
+    "far": 2
+   },
+   "imp": {
+    "a": "v1_imp_a.ktx2",
+    "n": "v1_imp_n.ktx2",
+    "radius": 18.365451961458053,
+    "centerY": 9.828736260533333,
+    "frames": 8,
+    "cell": 128
+   }
+  },
+  {
+   "seed": 175,
+   "height": 19.34,
+   "crownR": 17.65,
+   "hero": "v2_hero.glb",
+   "mid": "v2_mid.glb",
+   "tris": {
+    "hero": 577472,
+    "mid": 116806,
+    "far": 2
+   },
+   "imp": {
+    "a": "v2_imp_a.ktx2",
+    "n": "v2_imp_n.ktx2",
+    "radius": 19.008500394601615,
+    "centerY": 9.6480113863945,
+    "frames": 8,
+    "cell": 128
+   }
+  }
+ ]
+}

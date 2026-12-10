@@ -1,0 +1,92 @@
+{
+ "id": "seaGutta",
+ "name": "Sea Gutta",
+ "sci": "Planchonella obovata",
+ "genera": [
+  "Planchonella",
+  "Pouteria",
+  "Manilkara",
+  "Mimusops",
+  "Plumeria",
+  "Mangifera",
+  "Cerbera",
+  "Melicope",
+  "Saraca",
+  "Citharexylum",
+  "Barringtonia",
+  "Garcinia",
+  "Calophyllum"
+ ],
+ "palm": false,
+ "leaf": {
+  "kind": "simple",
+  "lower": [
+   150,
+   120,
+   70
+  ],
+  "gloss": 0.7
+ },
+ "litter": {
+  "leaf": [
+   150,
+   110,
+   60
+  ],
+  "pod": [
+   70,
+   50,
+   34
+  ],
+  "podSize": 0.02,
+  "podShape": "berry",
+  "flower": [
+   230,
+   226,
+   200
+  ]
+ },
+ "shaft": null,
+ "variants": [
+  {
+   "seed": 101,
+   "height": 11.09,
+   "crownR": 3.35,
+   "hero": "v0_hero.glb",
+   "mid": "v0_mid.glb",
+   "tris": {
+    "hero": 86218,
+    "mid": 17808,
+    "far": 2
+   },
+   "imp": {
+    "a": "v0_imp_a.ktx2",
+    "n": "v0_imp_n.ktx2",
+    "radius": 5.59821282254532,
+    "centerY": 5.473730471916497,
+    "frames": 8,
+    "cell": 128
+   }
+  },
+  {
+   "seed": 138,
+   "height": 10.14,
+   "crownR": 4.09,
+   "hero": "v1_hero.glb",
+   "mid": "v1_mid.glb",
+   "tris": {
+    "hero": 92750,
+    "mid": 18672,
+    "far": 2
+   },
+   "imp": {
+    "a": "v1_imp_a.ktx2",
+    "n": "v1_imp_n.ktx2",
+    "radius": 5.134392881216481,
+    "centerY": 5.025016382802278,
+    "frames": 8,
+    "cell": 128
+   }
+  }
+ ]
+}

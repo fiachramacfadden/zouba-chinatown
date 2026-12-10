@@ -9,7 +9,7 @@ import * as THREE from 'three';
  */
 
 let tex: THREE.Texture | null = null;
-function blobTexture() {
+export function blobTexture() {
   if (tex) return tex;
   const N = 128;
   const data = new Uint8Array(N * N * 4);

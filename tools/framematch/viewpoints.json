@@ -1,0 +1,585 @@
+[
+ {
+  "id": "v01_pagoda_2025a",
+  "photo": "set7/street/Pagoda_Street,_Singapore,_2025_(01).jpg",
+  "size": [
+   1280,
+   956
+  ],
+  "date": "2025-02-24 11:23",
+  "licence": "CC BY-SA 4.0",
+  "author": "Bah (Wikimedia Commons)",
+  "kind": "day",
+  "light": "day",
+  "weather": "partly-cloudy",
+  "season": "baseline",
+  "where": "Pagoda St at the MRT exit, looking ESE to South Bridge Rd",
+  "init": {
+   "x": 82,
+   "z": 305,
+   "h": 1.6,
+   "yaw": 120,
+   "pitch": 1,
+   "f35": 26
+  },
+  "vps": [
+   {
+    "px": [
+     790,
+     505
+    ],
+    "seg": [
+     [
+      -116.23,
+      190.33
+     ],
+     [
+      106.16,
+      318.88
+     ]
+    ]
+   }
+  ],
+  "prior": {
+   "h": [
+    1.6,
+    0.15
+   ],
+   "f35": [
+    26,
+    6
+   ],
+   "x": [
+    82,
+    15
+   ],
+   "z": [
+    305,
+    15
+   ]
+  },
+  "refine": "sky"
+ },
+ {
+  "id": "v02_pagoda_2025b",
+  "photo": "set7/street/Pagoda_Street,_Singapore,_2025_(02).jpg",
+  "size": [
+   1280,
+   960
+  ],
+  "date": "2025-02-24 11:46",
+  "licence": "CC BY-SA 4.0",
+  "author": "Bah (Wikimedia Commons)",
+  "kind": "day",
+  "light": "day",
+  "weather": "partly-cloudy",
+  "season": "baseline",
+  "where": "Pagoda St west of Trengganu St, looking ESE",
+  "init": {
+   "x": 50,
+   "z": 286,
+   "h": 1.6,
+   "yaw": 120,
+   "pitch": 3,
+   "f35": 26
+  },
+  "vps": [
+   {
+    "px": [
+     575,
+     425
+    ],
+    "seg": [
+     [
+      -116.23,
+      190.33
+     ],
+     [
+      106.16,
+      318.88
+     ]
+    ]
+   }
+  ],
+  "prior": {
+   "h": [
+    1.6,
+    0.15
+   ],
+   "f35": [
+    26,
+    6
+   ],
+   "x": [
+    50,
+    20
+   ],
+   "z": [
+    286,
+    20
+   ]
+  },
+  "refine": "sky"
+ },
+ {
+  "id": "v03_pagoda_2025c",
+  "photo": "set7/street/Pagoda_Street,_Singapore,_2025_(03).jpg",
+  "size": [
+   1280,
+   960
+  ],
+  "date": "2025-02-24 11:47",
+  "licence": "CC BY-SA 4.0",
+  "author": "Bah (Wikimedia Commons)",
+  "kind": "day",
+  "light": "day",
+  "weather": "partly-cloudy",
+  "season": "baseline",
+  "where": "Pagoda St at the Trengganu St crossing, looking ESE",
+  "init": {
+   "x": 22,
+   "z": 266,
+   "h": 1.6,
+   "yaw": 120,
+   "pitch": 1,
+   "f35": 26
+  },
+  "vps": [
+   {
+    "px": [
+     690,
+     505
+    ],
+    "seg": [
+     [
+      -116.23,
+      190.33
+     ],
+     [
+      106.16,
+      318.88
+     ]
+    ]
+   }
+  ],
+  "prior": {
+   "h": [
+    1.6,
+    0.15
+   ],
+   "f35": [
+    26,
+    6
+   ],
+   "x": [
+    22,
+    15
+   ],
+   "z": [
+    266,
+    15
+   ]
+  },
+  "refine": "sky"
+ },
+ {
+  "id": "v04_pagoda_2026",
+  "photo": "set7/street/Pagoda_Street_Chinatown_Singapore.jpg",
+  "size": [
+   1280,
+   853
+  ],
+  "date": "2026-01-10 13:34 (EXIF 05:34 UTC)",
+  "licence": "CC BY-SA 4.0",
+  "author": "Wikimedia Commons",
+  "kind": "day",
+  "light": "day",
+  "weather": "partly-cloudy",
+  "season": "baseline",
+  "where": "Pagoda St east of New Bridge Rd, looking ESE to the CBD",
+  "init": {
+   "x": 33.0,
+   "z": 279.47,
+   "h": 1.6,
+   "yaw": 122.8,
+   "pitch": 4.2,
+   "f35": 50.3
+  },
+  "vps": [
+   {
+    "px": [
+     630,
+     565
+    ],
+    "seg": [
+     [
+      -116.23,
+      190.33
+     ],
+     [
+      106.16,
+      318.88
+     ]
+    ]
+   }
+  ],
+  "prior": {
+   "h": [
+    1.6,
+    0.15
+   ],
+   "f35": [
+    50.3,
+    2
+   ],
+   "x": [
+    62,
+    40
+   ],
+   "z": [
+    295,
+    40
+   ]
+  },
+  "refine": "sky",
+  "clock": "13:34",
+  "day": "saturday",
+  "fix": [
+   "vfov"
+  ],
+  "camera_note": "Fitted to the CBD skyline (cbd_towers.json, OSM): with the lens at vfov 26.8 (50 mm equivalent, close to the EXIF 54 mm of the X-T30 at 35.8 mm), heading 122.8 and pitch 4.2, the towers 700-1300 m off land on the photo's cluster (tops rows 45-180) and the street vanishing point stays at row 558. Position from the near pole, LTA lamp PAS10X/6, 11.6 deg left of the street axis, and the cup 12.4 m off (foot 230 px under the horizon)."
+ },
+ {
+  "id": "v05_pagoda_temple_2010",
+  "photo": "set7/street/Pagoda_Street_and_Sri_Mariamman_Temple,_Singapore_-_20101102.jpg",
+  "size": [
+   1280,
+   960
+  ],
+  "date": "2010-11-02 08:xx",
+  "licence": "CC BY-SA 3.0",
+  "author": "Wikimedia Commons",
+  "kind": "day",
+  "light": "day",
+  "weather": "cloudy",
+  "season": "baseline",
+  "where": "Pagoda St from South Bridge Rd beside the temple wall, looking WNW",
+  "init": {
+   "x": -106,
+   "z": 192,
+   "h": 1.6,
+   "yaw": 300,
+   "pitch": -4,
+   "f35": 28
+  },
+  "vps": [
+   {
+    "px": [
+     580,
+     675
+    ],
+    "seg": [
+     [
+      -116.23,
+      190.33
+     ],
+     [
+      106.16,
+      318.88
+     ]
+    ]
+   }
+  ],
+  "prior": {
+   "h": [
+    1.6,
+    0.15
+   ],
+   "f35": [
+    28,
+    8
+   ],
+   "x": [
+    -106,
+    8
+   ],
+   "z": [
+    192,
+    8
+   ]
+  },
+  "refine": "sky",
+  "note": "2010: before the 2019 grey concrete repaving; the street dressing has changed since"
+ },
+ {
+  "id": "v06_smith_canopy_2018",
+  "photo": "set7/street/Smith_Street,_Singapore,_2018_(01).jpg",
+  "size": [
+   1280,
+   852
+  ],
+  "date": "2018-10-05 10:22",
+  "licence": "CC BY-SA 4.0",
+  "author": "Wikimedia Commons",
+  "kind": "day",
+  "light": "day",
+  "weather": "partly-cloudy",
+  "season": "baseline",
+  "where": "Chinatown Food Street (Smith St) under the canopy, looking ESE",
+  "init": {
+   "x": 56.2,
+   "z": 153.8,
+   "h": 1.6,
+   "yaw": 120,
+   "pitch": 6,
+   "f35": 24
+  },
+  "vps": [
+   {
+    "px": [
+     270,
+     470
+    ],
+    "seg": [
+     [
+      -60.34,
+      90.63
+     ],
+     [
+      69.64,
+      164.59
+     ]
+    ]
+   }
+  ],
+  "prior": {
+   "h": [
+    1.6,
+    0.15
+   ],
+   "f35": [
+    24,
+    5
+   ],
+   "x": [
+    56.2,
+    1
+   ],
+   "z": [
+    153.8,
+    1
+   ]
+  },
+  "refine": "none",
+  "note": "under the glass canopy: the sky mask is the roof, so no render refine; placed in the walkway 2.5 m off the canopy columns by hand"
+ },
+ {
+  "id": "v07_smith_corner_2025",
+  "photo": "set7/street/Shophouse,_Smith_Street,_Singapore,_2025_(01).jpg",
+  "size": [
+   1280,
+   1064
+  ],
+  "date": "2025-02-24 11:50",
+  "licence": "CC BY-SA 4.0",
+  "author": "Bah (Wikimedia Commons)",
+  "kind": "day",
+  "light": "day",
+  "weather": "partly-cloudy",
+  "season": "baseline",
+  "where": "Smith St / South Bridge Rd corner shophouse from across South Bridge Rd",
+  "init": {
+   "x": -82,
+   "z": 78,
+   "h": 1.6,
+   "yaw": 300,
+   "pitch": 10,
+   "f35": 26
+  },
+  "prior": {
+   "h": [
+    1.6,
+    0.15
+   ],
+   "f35": [
+    26,
+    6
+   ],
+   "x": [
+    -82,
+    12
+   ],
+   "z": [
+    78,
+    12
+   ]
+  },
+  "refine": "sky"
+ },
+ {
+  "id": "v08_smith_lanterns_2014",
+  "photo": "set7/street/Smith_Street,_Singapore,_2014_(02).JPG",
+  "size": [
+   1280,
+   1280
+  ],
+  "date": "2014-07-25 18:23",
+  "licence": "CC BY-SA 4.0",
+  "author": "Wikimedia Commons",
+  "kind": "lantern",
+  "light": "day",
+  "weather": "partly-cloudy",
+  "season": "midautumn",
+  "where": "Smith St from Trengganu St towards New Bridge Rd under the Mid-Autumn lantern strings, looking WNW into the evening sun",
+  "init": {
+   "x": 122,
+   "z": 197,
+   "h": 1.6,
+   "yaw": 305,
+   "pitch": 12,
+   "f35": 26
+  },
+  "vps": [
+   {
+    "px": [
+     585,
+     890
+    ],
+    "seg": [
+     [
+      105.63,
+      185.22
+     ],
+     [
+      202.48,
+      254.98
+     ]
+    ]
+   }
+  ],
+  "prior": {
+   "h": [
+    1.6,
+    0.15
+   ],
+   "f35": [
+    26,
+    6
+   ],
+   "x": [
+    122,
+    2
+   ],
+   "z": [
+    197,
+    2
+   ]
+  },
+  "refine": "none",
+  "note": "late afternoon (18:23), backlit from the west; the game has one sun time (12:30). The vanishing point cannot tell the two directions of the street apart; the backlight says west, so the camera was turned round by hand after the sky refine had kept the wrong way"
+ },
+ {
+  "id": "v09_wet_analogue_2025",
+  "photo": "set7/street/Bury_Road,_Singapore_(2025)_wet.jpg",
+  "size": [
+   1280,
+   960
+  ],
+  "date": "2025-03-20 16:18",
+  "licence": "CC BY 4.0",
+  "author": "Wikimedia Commons",
+  "kind": "wet",
+  "light": "day",
+  "weather": "rain",
+  "wet": true,
+  "season": "baseline",
+  "where": "ANALOGUE: Bury Rd is not in the game. Matched to Pearl's Hill Terrace (two-lane road, trees, double yellow lines) for the wet-road look only",
+  "init": {
+   "x": 313,
+   "z": 360,
+   "h": 1.6,
+   "yaw": 0,
+   "pitch": -6,
+   "f35": 26
+  },
+  "refine": "none"
+ },
+ {
+  "id": "v10_dusk_lanterns_2016",
+  "photo": "set7/street/Chinatown_at_night,_Singapore.jpg",
+  "size": [
+   1280,
+   853
+  ],
+  "date": "2016 (CNY, Year of the Monkey), blue hour",
+  "licence": "CC BY-SA 4.0",
+  "author": "Wikimedia Commons",
+  "kind": "lantern",
+  "light": "dusk",
+  "weather": "partly-cloudy",
+  "season": "cny",
+  "where": "Smith St / Trengganu St corner at blue hour, CNY lanterns, looking SSW (approximate)",
+  "init": {
+   "x": 78,
+   "z": 172,
+   "h": 1.6,
+   "yaw": 200,
+   "pitch": 14,
+   "f35": 20
+  },
+  "refine": "none",
+  "note": "camera placed by hand (no sky refine at dusk); confidence M"
+ },
+ {
+  "id": "v11_night_road_2005",
+  "photo": "set7/street/Chinatown,_Singapore,_at_night_-_20050204.jpg",
+  "size": [
+   916,
+   1275
+  ],
+  "date": "2005-02-04 19:37",
+  "licence": "CC BY 2.0",
+  "author": "Wikimedia Commons",
+  "kind": "night",
+  "light": "night",
+  "weather": "clear",
+  "season": "cny",
+  "where": "New Bridge Rd from the footbridge, CNY light-up, looking SW (approximate)",
+  "init": {
+   "x": -14,
+   "z": 523,
+   "h": 6.5,
+   "yaw": 214,
+   "pitch": -8,
+   "f35": 50
+  },
+  "refine": "none",
+  "note": "2 s exposure (light trails); camera placed by hand; confidence L for the exact spot"
+ },
+ {
+  "id": "v12_lanterns_facade",
+  "photo": "set7/street/Lanterns,_Pagoda_Street_-_panoramio.jpg",
+  "size": [
+   1280,
+   853
+  ],
+  "date": "15 November (year not given)",
+  "licence": "CC BY-SA 3.0",
+  "author": "Wikimedia Commons (Panoramio)",
+  "kind": "lantern",
+  "light": "day",
+  "weather": "cloudy",
+  "season": "baseline",
+  "where": "76A Pagoda St: shopfront lanterns, looking up at the facade (approximate)",
+  "init": {
+   "x": 0,
+   "z": 252,
+   "h": 1.6,
+   "yaw": 210,
+   "pitch": 28,
+   "f35": 24
+  },
+  "refine": "none",
+  "note": "close-up of one facade; camera placed by hand"
+ }
+]

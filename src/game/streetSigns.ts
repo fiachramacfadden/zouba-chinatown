@@ -1,3 +1,5 @@
+import { drawCjkFit } from './signs/cjk';
+import { CJK_SANS } from './signs/cjk';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -55,39 +57,49 @@ function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => 
   return t;
 }
 
-const CJK = '"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Noto Serif SC", "Songti SC", "Microsoft YaHei", sans-serif';
+const CJK = `${CJK_SANS}`;
 
-/** one atlas column per blade sign: board colour, text colour, characters top to bottom */
+/** one atlas column per distinct blade (board look and text), however many blades share it: a column per blade made
+ *  the strip wider than the GPU's largest texture, so it was scaled down and the characters broke up */
 function bladeAtlas(n: number) {
-  const CW = 96, CH = 384;
+  const CW = 128, CH = 512;
   const looks: { bg: string; ink: string; rim: string; lit: boolean }[] = [];
   const texts: string[] = [];
+  const cellOf: number[] = [];
+  const keys = new Map<string, number>();
   for (let i = 0; i < n; i++) {
     const r = rnd();
-    looks.push(r < 0.45 ? { bg: '#f3f1ea', ink: '#b3121b', rim: '#b3121b', lit: rnd() < 0.5 } : r < 0.75 ? { bg: '#1f3f8a', ink: '#f2f0e8', rim: '#c9a43a', lit: rnd() < 0.5 } : r < 0.9 ? { bg: '#a3161c', ink: '#e8c25a', rim: '#e8c25a', lit: false } : { bg: '#f3f1ea', ink: '#14223f', rim: '#14223f', lit: true });
-    texts.push(BLADE_TEXT[Math.floor(rnd() * BLADE_TEXT.length)]);
+    const L = r < 0.45 ? { bg: '#f3f1ea', ink: '#b3121b', rim: '#b3121b', lit: rnd() < 0.5 } : r < 0.75 ? { bg: '#1f3f8a', ink: '#f2f0e8', rim: '#c9a43a', lit: rnd() < 0.5 } : r < 0.9 ? { bg: '#a3161c', ink: '#e8c25a', rim: '#e8c25a', lit: false } : { bg: '#f3f1ea', ink: '#14223f', rim: '#14223f', lit: true };
+    const t = BLADE_TEXT[Math.floor(rnd() * BLADE_TEXT.length)];
+    const k = L.bg + L.ink + L.lit + t;
+    let c = keys.get(k);
+    if (c === undefined) {
+      keys.set(k, (c = looks.length));
+      looks.push(L);
+      texts.push(t);
+    }
+    cellOf.push(c);
   }
-  const tex = canvasTex(CW * n, CH, (g) => {
-    for (let i = 0; i < n; i++) {
+  const m = looks.length;
+  const tex = canvasTex(CW * m, CH, (g) => {
+    for (let i = 0; i < m; i++) {
       const x0 = i * CW, L = looks[i], t = texts[i];
       g.fillStyle = L.bg;
       g.fillRect(x0, 0, CW, CH);
       g.strokeStyle = L.rim;
-      g.lineWidth = 5;
-      g.strokeRect(x0 + 6, 6, CW - 12, CH - 12);
+      g.lineWidth = 6;
+      g.strokeRect(x0 + 8, 8, CW - 16, CH - 16);
+      // the characters top to bottom in Noto Sans SC Black (signs/cjk.ts), as large as the board allows
+      drawCjkFit(g, t, x0 + 14, 22, CW - 28, CH - 90, { vertical: true, fill: L.ink, maxPx: 92, gap: 0.1 });
+      // unit number at the foot, as on the real boards ("71A")
       g.fillStyle = L.ink;
-      const chars = [...t];
-      const step = Math.min(64, (CH - 70) / chars.length);
-      g.font = `bold ${Math.round(step * 0.86)}px ${CJK}`;
+      g.font = `bold 26px Helvetica, Arial, sans-serif`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      chars.forEach((c, k) => g.fillText(c, x0 + CW / 2, 22 + step * (k + 0.5)));
-      // unit number at the foot, as on the real boards ("71A")
-      g.font = `bold 20px Helvetica, Arial, sans-serif`;
-      g.fillText(`${20 + Math.floor(rnd() * 60)}${rnd() < 0.3 ? 'A' : ''}`, x0 + CW / 2, CH - 26);
+      g.fillText(`${20 + ((i * 37) % 60)}${i % 3 === 0 ? 'A' : ''}`, x0 + CW / 2, CH - 34);
     }
   });
-  return { tex, looks, CW, CH, n };
+  return { tex, looks, CW, CH, n: m, cellOf };
 }
 
 function roundAtlas() {
@@ -343,9 +355,13 @@ export function buildStreetSigns(o: StreetSignOpts) {
   group.name = 'streetSigns';
   const up = new THREE.Vector3(0, 1, 0);
 
-  /** distance from the centre line to the facade on one side, or null */
-  const reach = (cx: number, cz: number, nx: number, nz: number, max = 16) => {
-    for (let d = 1.5; d <= max; d += 0.2) if (o.insideSolid(cx + nx * d, cz + nz * d)) return d - 0.1;
+  /** distance from the centre line to the facade on one side, or null. Only a building counts: solid for 6 m
+   *  and more behind the face. insideSolid also holds the street's own furniture (the Pagoda St kiosks, planter
+   *  beds), and a sign "fixed" to the face of a 2.4 m kiosk hung in mid-air over the street once the kiosk was
+   *  gone or shorter than the sign (owner, v04 camera). */
+  const reach = (cx: number, cz: number, nx: number, nz: number, max = 18) => {
+    const solid = (d: number) => o.insideSolid(cx + nx * d, cz + nz * d);
+    for (let d = 1.5; d <= max; d += 0.2) if (solid(d) && solid(d + 3.5) && solid(d + 6)) return d - 0.1;
     return null;
   };
 
@@ -446,6 +462,7 @@ export function buildStreetSigns(o: StreetSignOpts) {
 
   if (blades.length) {
     const at = bladeAtlas(blades.length);
+    for (const b of blades) b.cell = at.cellOf[b.cell];
     // board: a dark 7 cm core with the art on both faces (the back face turned round so its text reads right)
     const core = new THREE.BoxGeometry(1, 1, 0.07);
     const front = new THREE.PlaneGeometry(1, 1);

@@ -1,0 +1,84 @@
+{
+ "id": "goldenPenda",
+ "name": "Golden Penda",
+ "sci": "Xanthostemon chrysanthus",
+ "genera": [
+  "Xanthostemon",
+  "Tristaniopsis",
+  "Syzygium",
+  "Melaleuca",
+  "Callistemon"
+ ],
+ "palm": false,
+ "leaf": {
+  "kind": "simple",
+  "lower": [
+   116,
+   134,
+   90
+  ],
+  "gloss": 0.75
+ },
+ "litter": {
+  "leaf": [
+   150,
+   112,
+   60
+  ],
+  "pod": [
+   110,
+   80,
+   50
+  ],
+  "podSize": 0.015,
+  "podShape": "berry",
+  "flower": [
+   248,
+   200,
+   40
+  ]
+ },
+ "shaft": null,
+ "variants": [
+  {
+   "seed": 101,
+   "height": 8.08,
+   "crownR": 3.23,
+   "hero": "v0_hero.glb",
+   "mid": "v0_mid.glb",
+   "tris": {
+    "hero": 66010,
+    "mid": 11814,
+    "far": 2
+   },
+   "imp": {
+    "a": "v0_imp_a.ktx2",
+    "n": "v0_imp_n.ktx2",
+    "radius": 3.8896051116962918,
+    "centerY": 3.8103384320857003,
+    "frames": 8,
+    "cell": 128
+   }
+  },
+  {
+   "seed": 138,
+   "height": 7.74,
+   "crownR": 3.41,
+   "hero": "v1_hero.glb",
+   "mid": "v1_mid.glb",
+   "tris": {
+    "hero": 60098,
+    "mid": 10784,
+    "far": 2
+   },
+   "imp": {
+    "a": "v1_imp_a.ktx2",
+    "n": "v1_imp_n.ktx2",
+    "radius": 4.070577975769624,
+    "centerY": 3.4565079528838396,
+    "frames": 8,
+    "cell": 128
+   }
+  }
+ ]
+}

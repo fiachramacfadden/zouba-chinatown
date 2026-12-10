@@ -1,3 +1,4 @@
+import { CJK_SANS } from '../signs/cjk';
 // The teacher's classroom-anywhere props (docs/learn/LEARN_UX.md §7), modelled to match the combo
 // desks in Singapore secondary schools and a mobile whiteboard:
 //   - desk: ~600 × 450 mm laminate top in light beech with a dark PVC edge band, powder-coated steel
@@ -9,7 +10,7 @@
 // All geometry is procedural three.js (no external models), so there is nothing to license.
 import * as THREE from 'three';
 
-const CN = '"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
+const CN = `${CJK_SANS}`;
 const HAND = '"Marker Felt","Chalkboard SE","Comic Neue","Segoe Print","Bradley Hand",cursive';
 /** Whiteboard marker lettering: a hand face where there is one, else a rounded bold sans (never a thin serif). */
 const MARKER = '"Marker Felt","Chalkboard SE","Comic Neue","Segoe Print","Arial Rounded MT Bold","Helvetica Neue",Arial,sans-serif';

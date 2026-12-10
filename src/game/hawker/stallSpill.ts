@@ -1,3 +1,4 @@
+import { CJK_SANS } from '../signs/cjk';
 // What spills out of a Maxwell stall into the aisle (2024 photographs (02), (04), (05), (07), (08)):
 // stacked drink crates and bottled-water packs, young coconuts heaped on a crate, sugarcane bundles
 // against the pilaster, styrofoam fish boxes, cartons, a wheeled shopping trolley, a flat hand
@@ -305,7 +306,7 @@ export function makeSpillKit(keep: Keep, M: PropMats, stool: THREE.BufferGeometr
         g.textAlign = 'center';
         g.textBaseline = 'middle';
         const fs = Math.min(46, Math.floor(118 / Math.max(2, zh.length)) + 6);
-        g.font = `bold ${fs}px "PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif`;
+        g.font = `bold ${fs}px ${CJK_SANS}`;
         g.fillText(zh, 0, -18);
         g.font = `bold ${en.length > 10 ? 15 : 19}px "Marker Felt","Comic Sans MS","Segoe Print",cursive`;
         g.fillText(en, 0, 44);

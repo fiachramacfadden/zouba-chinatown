@@ -1,3 +1,4 @@
+import { CJK_SANS } from '../signs/cjk';
 // Close-up dressing for Maxwell Food Centre: what a player sees standing at a stall. Built when the
 // player comes within DRESS_RANGE of the hall and disposed when they leave (FREE_RANGE), it replaces
 // the hall's simple stall props (maxwellHall's LOD group) with:
@@ -183,7 +184,7 @@ function fridgeHeaderTexture(): THREE.CanvasTexture {
       g.textBaseline = 'middle';
       g.font = '900 54px "Arial Black",Arial,sans-serif';
       g.fillText(a, 256, y + 52);
-      g.font = '700 26px "PingFang SC","Heiti SC",Arial,sans-serif';
+      g.font = `700 26px ${CJK_SANS}`;
       g.fillText(b, 256, y + 100);
     };
     panel(0, '#c8161d', 'ICE COLD', '冰冻饮料 · Minuman Sejuk');
@@ -1090,7 +1091,7 @@ function paintPosters(): THREE.CanvasTexture {
       g.textBaseline = 'middle';
       g.fillText(t, x, y);
     };
-    const CN = '"PingFang SC","Heiti SC","Noto Sans CJK SC",sans-serif';
+    const CN = `${CJK_SANS}`;
     // 0, 1: hygiene grade cards (invented layout)
     for (const [i, grade, col] of [[0, 'A', '#1f7a3a'], [1, 'B', '#1d5fa8']] as const)
       cell(i, (x, y) => {
@@ -1123,7 +1124,7 @@ function paintPosters(): THREE.CanvasTexture {
         text(String((d % 31) + 1), cx, cy, 'bold 15px Arial', d % 7 === 0 ? '#c8161d' : '#222');
         text(['初一', '初二', '初三', '初四', '初五', '初六', '初七'][d % 7], cx, cy + 12, `8px ${CN}`, '#777');
       }
-      text('Lim Brothers Hardware · 林兄弟五金', x + W / 2, y + H - 14, `10px ${CN}`, '#c8161d');
+      text('Lim Brothers Hardware · 林兄弟五金', x + W / 2, y + H - 22, `bold 11px ${CN}`, '#c8161d'); // on the paper, clear of the red edge
     });
     // 3..7: stall-wall posters (all invented)
     const posters: [string, string, string, string][] = [

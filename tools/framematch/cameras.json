@@ -1,0 +1,285 @@
+{
+ "v01_pagoda_2025a": {
+  "cam": {
+   "h": 1.6,
+   "pitch": 1.208,
+   "roll": -0.0,
+   "vfov": 40.941,
+   "x": 76.257,
+   "yaw": 113.35,
+   "z": 299.948
+  },
+  "f35": 34.7,
+  "rms_px": 0.0,
+  "rms_px_after": 0.0,
+  "sky_iou_after": 0.375,
+  "sky_iou_before": 0.289,
+  "stage1": {
+   "h": 1.6,
+   "pitch": 1.611,
+   "roll": 0.0,
+   "vfov": 52.941,
+   "x": 82.0,
+   "yaw": 111.152,
+   "z": 305.0
+  }
+ },
+ "v02_pagoda_2025b": {
+  "cam": {
+   "h": 1.6,
+   "pitch": -2.457,
+   "roll": -0.0,
+   "vfov": 41.063,
+   "x": 42.425,
+   "yaw": 122.93,
+   "z": 281.621
+  },
+  "f35": 34.7,
+  "rms_px": 0.0,
+  "rms_px_after": 0.0,
+  "sky_iou_after": 0.454,
+  "sky_iou_before": 0.4,
+  "stage1": {
+   "h": 1.6,
+   "pitch": -3.274,
+   "roll": 0.0,
+   "vfov": 53.063,
+   "x": 50.0,
+   "yaw": 123.891,
+   "z": 286.0
+  }
+ },
+ "v03_pagoda_2025c": {
+  "cam": {
+   "h": 1.6,
+   "pitch": 1.362,
+   "roll": -0.0,
+   "vfov": 49.063,
+   "x": 20.155,
+   "yaw": 117.309,
+   "z": 265.395
+  },
+  "f35": 28.4,
+  "rms_px": 0.0,
+  "rms_px_after": 0.0,
+  "sky_iou_after": 0.517,
+  "sky_iou_before": 0.489,
+  "stage1": {
+   "h": 1.6,
+   "pitch": 1.49,
+   "roll": 0.0,
+   "vfov": 53.063,
+   "x": 22.0,
+   "yaw": 117.053,
+   "z": 266.0
+  }
+ },
+ "v04_pagoda_2026": {
+  "cam": {
+   "h": 1.6,
+   "pitch": 4.2,
+   "roll": 0.0,
+   "vfov": 26.8,
+   "x": 33.0,
+   "yaw": 122.8,
+   "z": 279.47
+  },
+  "f35": 50.3,
+  "rms_px": 0.0,
+  "rms_px_after": 0.0,
+  "sky_iou_after": 0.226,
+  "sky_iou_before": 0.188,
+  "stage1": {
+   "h": 1.6,
+   "pitch": 3.573,
+   "roll": -0.0,
+   "vfov": 21.767,
+   "x": 62.0,
+   "yaw": 120.287,
+   "z": 295.0
+  },
+  "note": "Fitted to the CBD skyline (cbd_towers.json, OSM): with the lens at vfov 26.8 (50 mm equivalent, close to the EXIF 54 mm of the X-T30 at 35.8 mm), heading 122.8 and pitch 4.2, the towers 700-1300 m off land on the photo's cluster (tops rows 45-180) and the street vanishing point stays at row 558. Position from the near pole, LTA lamp PAS10X/6, 11.6 deg left of the street axis, and the cup 12.4 m off (foot 230 px under the horizon)."
+ },
+ "v05_pagoda_temple_2010": {
+  "cam": {
+   "h": 1.6,
+   "pitch": 8.806,
+   "roll": 0.0,
+   "vfov": 41.746,
+   "x": -108.164,
+   "yaw": 302.726,
+   "z": 190.749
+  },
+  "f35": 34.0,
+  "rms_px": 0.0,
+  "rms_px_after": 0.0,
+  "sky_iou_after": 0.404,
+  "sky_iou_before": 0.183,
+  "stage1": {
+   "h": 1.6,
+   "pitch": 10.666,
+   "roll": -0.0,
+   "vfov": 49.746,
+   "x": -106.0,
+   "yaw": 303.289,
+   "z": 192.0
+  }
+ },
+ "v06_smith_canopy_2018": {
+  "cam": {
+   "h": 1.6,
+   "pitch": 2.953,
+   "roll": 0.0,
+   "vfov": 53.084,
+   "x": 56.2,
+   "yaw": 143.065,
+   "z": 153.8
+  },
+  "f35": 24.0,
+  "rms_px": 0.0,
+  "stage1": {
+   "h": 1.6,
+   "pitch": 2.953,
+   "roll": 0.0,
+   "vfov": 53.084,
+   "x": 56.2,
+   "yaw": 143.065,
+   "z": 153.8
+  }
+ },
+ "v07_smith_corner_2025": {
+  "cam": {
+   "h": 1.6,
+   "pitch": 10,
+   "roll": 0,
+   "vfov": 56.019,
+   "x": -64.679,
+   "yaw": 300,
+   "z": 88.0
+  },
+  "f35": 26.0,
+  "rms_px": null,
+  "rms_px_after": null,
+  "sky_iou_after": 0.357,
+  "sky_iou_before": 0.08,
+  "stage1": {
+   "h": 1.6,
+   "pitch": 10,
+   "roll": 0,
+   "vfov": 56.019,
+   "x": -82,
+   "yaw": 300,
+   "z": 78
+  }
+ },
+ "v08_smith_lanterns_2014": {
+  "cam": {
+   "h": 1.6,
+   "pitch": 12.944,
+   "roll": 0.0,
+   "vfov": 60.945,
+   "x": 122.0,
+   "yaw": 308.586,
+   "z": 197.0
+  },
+  "f35": 26.0,
+  "rms_px": 0.0,
+  "stage1": {
+   "h": 1.6,
+   "pitch": 12.944,
+   "roll": 0.0,
+   "vfov": 60.945,
+   "x": 122.0,
+   "yaw": 308.586,
+   "z": 197.0
+  }
+ },
+ "v09_wet_analogue_2025": {
+  "cam": {
+   "h": 1.6,
+   "pitch": -6,
+   "roll": 0,
+   "vfov": 53.063,
+   "x": 313,
+   "yaw": 0,
+   "z": 360
+  },
+  "f35": 26.0,
+  "rms_px": null,
+  "stage1": {
+   "h": 1.6,
+   "pitch": -6,
+   "roll": 0,
+   "vfov": 53.063,
+   "x": 313,
+   "yaw": 0,
+   "z": 360
+  }
+ },
+ "v10_dusk_lanterns_2016": {
+  "cam": {
+   "h": 1.6,
+   "pitch": 14,
+   "roll": 0,
+   "vfov": 61.918,
+   "x": 78,
+   "yaw": 200,
+   "z": 172
+  },
+  "f35": 20.0,
+  "rms_px": null,
+  "stage1": {
+   "h": 1.6,
+   "pitch": 14,
+   "roll": 0,
+   "vfov": 61.918,
+   "x": 78,
+   "yaw": 200,
+   "z": 172
+  }
+ },
+ "v11_night_road_2005": {
+  "cam": {
+   "h": 6.5,
+   "pitch": -8,
+   "roll": 0,
+   "vfov": 38.724,
+   "x": -14,
+   "yaw": 214,
+   "z": 523
+  },
+  "f35": 50.0,
+  "rms_px": null,
+  "stage1": {
+   "h": 6.5,
+   "pitch": -8,
+   "roll": 0,
+   "vfov": 38.724,
+   "x": -14,
+   "yaw": 214,
+   "z": 523
+  }
+ },
+ "v12_lanterns_facade": {
+  "cam": {
+   "h": 1.6,
+   "pitch": 28,
+   "roll": 0,
+   "vfov": 53.121,
+   "x": 0,
+   "yaw": 210,
+   "z": 252
+  },
+  "f35": 24.0,
+  "rms_px": null,
+  "stage1": {
+   "h": 1.6,
+   "pitch": 28,
+   "roll": 0,
+   "vfov": 53.121,
+   "x": 0,
+   "yaw": 210,
+   "z": 252
+  }
+ }
+}

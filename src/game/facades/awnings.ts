@@ -1,3 +1,4 @@
+import { CJK_SERIF } from '../signs/cjk';
 import * as THREE from 'three';
 import { releaseAfterUpload } from '../gpuMemory';
 
@@ -198,7 +199,7 @@ export function buildAwnings(low = false): THREE.Group | null {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     let size = CH * 0.78;
-    const font = q.font || 'Georgia,"Songti SC","Noto Serif SC",serif';
+    const font = q.font || `Georgia,${CJK_SERIF}`;
     g.font = `bold ${size}px ${font}`;
     let w = g.measureText(q.text!).width;
     if (w > CW - 8) { size *= (CW - 8) / w; g.font = `bold ${size}px ${font}`; w = CW - 8; }

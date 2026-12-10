@@ -302,15 +302,17 @@ float pvHeight(vec2 p, out vec2 id, out vec2 q, out float dEdge) {
   dEdge = pvBevel(q);
   float rnd = hgH1(id * 0.731 + 11.3), rnd2 = hgH1(id * 1.37 + 2.1);
   // each unit sits a little proud or low, and rocks a little on its bedding
-  float h = (rnd - 0.5) * 0.003 + ((q.x - PW) * (rnd2 - 0.5) + (q.y - PW * 0.5) * (hgH1(id + 4.4) - 0.5)) * 0.03;
+  // (0.012 rad at most: at 0.03 every unit caught the low sun at its own angle and drew the pattern in light)
+  float h = (rnd - 0.5) * 0.002 + ((q.x - PW) * (rnd2 - 0.5) + (q.y - PW * 0.5) * (hgH1(id + 4.4) - 0.5)) * 0.012;
   // lifted units: roots, settlement over the drain lines (a few millimetres, in clusters)
   float lift = smoothstep(0.82, 0.95, hgN(id * 0.11 + 2.0));
   h += lift * (0.004 + 0.006 * rnd);
   // the bevel: a 4 mm chamfer round each unit's top edge
-  h -= 0.0025 * (1.0 - smoothstep(0.0, 0.003, dEdge)) * (1.0 - smoothstep(0.0, 0.003, dEdge));
+  // (1.2 mm: worn and filled with grit; a crisp 2.5 mm chamfer caught the sun on every unit and drew the herringbone)
+  h -= 0.0012 * (1.0 - smoothstep(0.0, 0.003, dEdge)) * (1.0 - smoothstep(0.0, 0.003, dEdge));
   // the joint: sand 5 to 8 mm below the arris, washed out in places
   // sand stands 3 to 6 mm below the arris, sloping up to the faces
-  if (dEdge < 0.0) h = -0.004 + dEdge * 0.4;
+  if (dEdge < 0.0) h = -0.0018 + dEdge * 0.3;
   return h;
 }
 `, /* glsl */ `
@@ -352,7 +354,12 @@ float pvHeight(vec2 p, out vec2 id, out vec2 q, out float dEdge) {
 #endif
   float hP = pvHeight(p, id, q, dE);
   float rnd = hgH1(id * 0.731 + 11.3), rnd2 = hgH1(id * 3.17 + 7.7), rnd3 = hgH1(id * 5.3 + 1.9);
-  float inJoint = 1.0 - smoothstep(-0.0006, 0.0006, dE);
+  // the joint as pixel coverage: 3.6 mm of sand is a tenth of a pixel at 10 m, so beyond a few metres it blends
+  // into its share of the pixel (about 7% of the paving) instead of aliasing into a hard grid of lines
+  float fwP = max(length(fwidth(p)), 1e-5);
+  float inJoint = (1.0 - smoothstep(-0.5 * fwP - 0.0006, 0.5 * fwP + 0.0006, dE)) * clamp(0.0045 / fwP, 0.07, 1.0);
+  // how far the unit pattern carries: whole at arm's length, the units' own tones merge by 8 m
+  float unitVis = clamp(0.004 / fwP, 0.25, 1.0);
   // surface grain from the micro tile (0.32 m), hex tiled
   vec2 muv = p / 0.32;
   vec2 mdx = dFdx(muv), mdy = dFdy(muv);
@@ -374,11 +381,14 @@ ${clay ? `
 ` : `
   // grey concrete pavers: unit to unit tone (batches, wear), a faint warm cast, exposed aggregate
   // sunlit Pagoda St paving reads sRGB 186 186 178 at midday (Commons 2025-02-24): albedo about 0.36
-  float tone = 0.86 + 0.22 * rnd + 0.12 * (hgF(p * 0.4) - 0.5);
+  // (unit to unit 0.12: weathered concrete units converge to one grey; 0.22 printed a tiled floor)
+  float tone = 0.94 + 0.12 * (rnd - 0.5) * unitVis + 0.14 * (hgF(p * 0.4) - 0.5);
   // (0.34: the game adds its baked bounce light on top of what the bench shows; 0.39 read too bright there)
-  col = vec3(0.335, 0.34, 0.34) * tone;
-  col = mix(col, col * vec3(0.8, 0.81, 0.83), step(0.9, rnd2));       // a darker batch
-  col = mix(col, col * vec3(1.08, 1.07, 1.04), step(0.95, rnd3));      // a newer replacement unit
+  // (warmed a little: the 2026 midday photo's sunlit units read sRGB 181 168 166, a pinkish grey, under a
+  // neutral white balance; the 2025 ones 186 186 178)
+  col = vec3(0.345, 0.333, 0.326) * tone;
+  col = mix(col, col * vec3(0.86, 0.87, 0.88), step(0.96, rnd2) * unitVis);       // a darker batch
+  col = mix(col, col * vec3(1.06, 1.05, 1.03), step(0.97, rnd3) * unitVis);      // a newer replacement unit
   col *= 0.82 + 0.36 * face;
   // grime ground into the low parts of the face, polished bright where feet go
   col *= mix(0.88, 1.04, L2.g * smoothstep(0.4, 0.7, face));
@@ -389,12 +399,15 @@ ${clay ? `
   float bev = 1.0 - smoothstep(0.0, 0.003 + bite, dE);
   // mottling of the face at 2 to 5 cm (cement paste and sand not evenly mixed), and pores
   col *= 0.95 + 0.1 * hgN(p * 35.0 + id * 1.7);
-  col *= 1.0 - 0.12 * bev - 0.1 * step(0.001, bite) * bev;
+  col *= 1.0 - (0.06 * bev + 0.08 * step(0.001, bite) * bev) * unitVis;
   // joint sand: grey-buff, darker and greener where it stays damp
   // joint fill: sand with fines and street dirt, only a little darker than the units round it
-  vec3 sandC = mix(vec3(0.17, 0.165, 0.15), col * 0.62, 0.5) * (0.7 + 0.6 * sandA);
+  // (sand swept in flush with the faces: in the 2026 midday photo the herringbone barely shows at 5-15 m, the
+  // joints only a shade darker than the units; dark joints drew a hard grid over the whole street)
+  vec3 sandC = mix(vec3(0.2, 0.19, 0.175), col * 0.82, 0.6) * (0.8 + 0.4 * sandA);
   sandC = mix(sandC, vec3(0.08, 0.085, 0.07), smoothstep(0.4, 0.9, hgN(p * 3.0)) * 0.5);
-  col = mix(col, sandC, inJoint);
+  // sand and grit packed flush: in the photo the joints are barely a shade off the faces even at 3 m
+  col = mix(col, mix(sandC, col, 0.55), inJoint);
   // cracked units: a hairline across the unit where it broke over a void
   float brk = step(0.965, rnd3);
   float crackL = abs(q.x - 0.07 - 0.06 * rnd) - (q.y - PW * 0.5) * (rnd2 - 0.5) * 0.6;
@@ -409,6 +422,21 @@ ${clay ? `
   // stains: spilled drink, food oil, rust from a stall leg
   float st = L2.r;
   col *= 1.0 - 0.35 * st;
+  // years of traffic: broad, soft patches a few metres across, darker and browner (cleaned unevenly, oil soaked in)
+  float wear = smoothstep(0.45, 0.85, hgF(p * 0.16 + 3.7)) * (0.6 + 0.4 * hgF(p * 0.9 + 1.3));
+  col = mix(col, col * vec3(0.8, 0.76, 0.72), wear * 0.55);
+${clay ? '' : `
+  // the 2026 photo's street reads as mottled concrete more than as units: broad pale and dark clouds a metre or
+  // two across (cleaning, re-sanding, sun bleaching), a few dark spill stains, and the old slab seams of the
+  // ground beneath printing through as faint dark lines every few metres
+  float cloud = hgF(p * 0.45 + 9.1) - 0.5, cloud2 = hgF(p * 1.7 + 2.3) - 0.5;
+  col *= 1.0 + 0.24 * cloud + 0.1 * cloud2;
+  float spill = smoothstep(0.72, 0.8, hgF(p * 0.9 + 21.7)) * (0.6 + 0.4 * hgN(p * 6.0));
+  col = mix(col, col * vec3(0.72, 0.7, 0.68), spill * 0.6);
+  vec2 sg = abs(fract(p / vec2(3.1, 1.85) + 0.37) - 0.5) * vec2(3.1, 1.85);
+  float seam = (1.0 - smoothstep(0.004, 0.012, min(sg.x, sg.y))) * step(0.35, hgF(floor(p / vec2(3.1, 1.85)) * 1.3 + 4.0));
+  col *= 1.0 - 0.22 * seam;
+`}
   // grime and sand gathered at the edges and round things
   vec3 dirt = vec3(0.14, 0.125, 0.10) * (0.8 + 0.4 * sandA);
   col = mix(col, dirt, clamp(L2.b * (0.4 + 0.6 * inJoint + 0.3 * bev), 0.0, 0.9));

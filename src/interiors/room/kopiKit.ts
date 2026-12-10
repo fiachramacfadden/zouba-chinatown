@@ -1,3 +1,4 @@
+import { CJK_SANS } from '../../game/signs/cjk';
 // The working kit of a kopi and toast station, as real objects: kettles on a gas burner, long-spout
 // kopi pots with their cloth socks, thick cups and saucers on a rack, tins of condensed and evaporated
 // milk, a sugar tub, a toast grill with bread on it, loaves, kaya and butter, an egg boiler and trays
@@ -18,7 +19,7 @@ import { fbm, hash2, lcg, vnoise2 } from './noise';
 
 const S = SET_SIZE;
 const SANS = '"Helvetica Neue",Helvetica,Arial,sans-serif';
-const CN = '"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Noto Sans SC","Microsoft YaHei",sans-serif';
+const CN = `${CJK_SANS}`;
 const at = (m: THREE.Matrix4, x: number, y: number, z: number, ry = 0, rx = 0, rz = 0) => m.clone().multiply(M(x, y, z, ry, rx, rz));
 const ni = (g: Geo) => (g.index ? g.toNonIndexed() : g);
 

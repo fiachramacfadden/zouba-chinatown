@@ -11,7 +11,7 @@
 // How many people stand where at what hour comes from crowdPlan.ts (measured from dated photos).
 import * as THREE from 'three';
 import {
-  ACTIVITY_MIX, BROWSE_CHANCE, BROWSE_DWELL, BUDGETS, WALK_SPEED, densityAt, groupSize, rng, streetDef, weighted, whoMix,
+  ACTIVITY_MIX, BROWSE_CHANCE, BROWSE_DWELL, BUDGETS, WALK_SPEED, densityAt, groupSize, hawkerOccupancy, rng, streetDef, weighted, whoMix,
   type CrowdBudget, type DayKind, type StreetDef, type Who,
 } from './crowdPlan';
 import type { FarCrowd } from './farCrowd';
@@ -24,6 +24,8 @@ export interface CrowdSpot {
   /** the way a person there faces */
   yaw: number;
   kind: 'browse' | 'queue' | 'keeper' | 'sit';
+  /** a restaurant seat (terrace tables): filled by the meal-time occupancy, by diners of the street's own mix */
+  diner?: boolean;
 }
 
 export type BodyMode = 'walk' | 'stand' | 'chat' | 'sit' | 'keeper';
@@ -248,10 +250,44 @@ export interface CrowdStats {
   day: DayKind;
 }
 
+/** Chains the ways of one street (same name and kind) whose ends meet within 1.5 m into single polylines. */
+function joinWays(roads: CrowdRoad[]): CrowdRoad[] {
+  const out: CrowdRoad[] = [];
+  const pool = roads.map((r) => ({ ...r, p: r.p.slice() as [number, number][] }));
+  const used = new Set<number>();
+  const near = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.5;
+  for (let i = 0; i < pool.length; i++) {
+    if (used.has(i)) continue;
+    used.add(i);
+    const r = pool[i];
+    if (!r.n || r.p.length < 2 || r.k === 'hall') { out.push(r); continue; }
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (let j = 0; j < pool.length; j++) {
+        if (used.has(j)) continue;
+        const q = pool[j];
+        if (q.n !== r.n || q.k !== r.k || q.p.length < 2) continue;
+        const a0 = r.p[0], a1 = r.p[r.p.length - 1], b0 = q.p[0], b1 = q.p[q.p.length - 1];
+        if (near(a1, b0)) r.p = [...r.p, ...q.p.slice(1)];
+        else if (near(a1, b1)) r.p = [...r.p, ...q.p.slice(0, -1).reverse()];
+        else if (near(a0, b1)) r.p = [...q.p.slice(0, -1), ...r.p];
+        else if (near(a0, b0)) r.p = [...q.p.slice(1).reverse(), ...r.p];
+        else continue;
+        r.w = Math.max(r.w, q.w);
+        used.add(j);
+        grew = true;
+      }
+    }
+    out.push(r);
+  }
+  return out;
+}
+
 export class CrowdDirector {
   readonly budget: CrowdBudget;
   private lanes: Lane[] = [];
-  private agents: Agent[] = [];
+  agents: Agent[] = [];
   private free: CrowdBody[] = [];
   private time = 0;
   private lastPick = -1;
@@ -289,6 +325,10 @@ export class CrowdDirector {
     const host = this.host;
     const free = (x: number, z: number) => !host.blocked(x, z, 0.4) && Math.abs(host.floorY(x, z) - 0.12) < 0.35;
     let id = 0;
+    // a street that OSM splits into several ways (Pagoda St breaks at every junction and kerb change) is walked as one
+    // line: lanes built way by way each ended at the joint, and the short ways lost every line an obstacle cut below
+    // the minimum run, which left the middle of Pagoda St empty for 30 m in front of the v04 camera (2026-12-10)
+    roads = joinWays(roads);
     for (const r of roads) {
       if (!r.n || r.p.length < 2) continue;
       const mid = r.p[Math.floor(r.p.length / 2)];
@@ -341,7 +381,9 @@ export class CrowdDirector {
           if (run.length > 2) {
             const cum = cumOf(run);
             const len = cum[cum.length - 1];
-            if (len >= 14) this.lanes.push({ id: id++, street: st, pts: run, cum, len, width, spread, spots: [], ends: [[], []] });
+            // (6 m on pedestrian streets: between a kiosk and the next the walkable run is often 8-12 m, and the people
+            // walking it are the ones nearest a camera in the street)
+            if (len >= (ped ? 6 : 14)) this.lanes.push({ id: id++, street: st, pts: run, cum, len, width, spread, spots: [], ends: [[], []] });
           }
           run = [];
         };
@@ -420,6 +462,22 @@ export class CrowdDirector {
   }
 
   /** Lanes and spots, for the map sheet. */
+  /** Diagnostics (frame-match): hide every near body within `within` metres of (x, z) for this frame. */
+  hideWithin(x: number, z: number, within: number) {
+    for (const a of this.agents) if (a.body && Math.hypot(a.body.root.position.x - x, a.body.root.position.z - z) < within) a.body.root.visible = false;
+  }
+
+  /** Every near body that is drawn: feet position, heading, its fade, and whether it is seated. */
+  forEachBody(cb: (x: number, y: number, z: number, yaw: number, fade: number, seated: boolean) => void) {
+    for (const a of this.agents) {
+      const b = a.body;
+      if (!b || !b.root.visible || a.fade < 0.02) continue;
+      const r = b.root;
+      const y = this.host.floorY(r.position.x, r.position.z);
+      cb(r.position.x, y > -0.5 ? y : r.position.y, r.position.z, r.rotation.y, a.fade, a.state === 'sit');
+    }
+  }
+
   layout() {
     return {
       lanes: this.lanes.map((l) => ({ street: l.street.name, cls: l.street.cls, pts: l.pts, len: +l.len.toFixed(1), width: l.width, spots: l.spots.map((s) => ({ kind: s.kind, s: +s.s.toFixed(1), side: +s.side.toFixed(2) })) })),
@@ -455,8 +513,22 @@ export class CrowdDirector {
       const who = whoMix(st, hour, day);
       for (const l of lanes) {
         const total = (dens * l.len * l.width) / 100;
+        // the browsers' share starts already stopped at the lane's stalls (up to each spot's cap): the stalls are
+        // where the 2026-01-10 photo's people bunch, and walkers passing by rarely topped them up to the counted
+        // 13%. They walk on when their dwell ends; the rest of the share walks the lane and stops on the way.
+        let nBrowse = total * mix.browse;
+        if (l.spots.length) {
+          const order = l.spots.filter((sp) => sp.kind === 'browse').sort(() => r() - 0.5);
+          for (let k = 0; nBrowse >= 1 || (nBrowse > 0 && r() < nBrowse); k++) {
+            const sp = order[k % Math.max(1, order.length)];
+            if (!sp || k >= order.length * 3) break;
+            if (sp.users >= sp.cap) continue;
+            this.addBrowser(l, sp, who, r);
+            nBrowse--;
+          }
+        }
         // walkers, browsers and queuers all walk the lane (browsing and queueing are stops on the way)
-        let nWalk = total * (mix.walk + mix.browse + mix.queue);
+        let nWalk = total * (mix.walk + mix.queue) + Math.max(0, nBrowse);
         while (nWalk > 0) {
           if (nWalk < 1 && r() > nWalk) break;
           const g = Math.min(groupSize(r()), Math.max(1, Math.round(nWalk + 0.49)));
@@ -480,7 +552,15 @@ export class CrowdDirector {
         const j = Math.floor(r() * (i + 1));
         [fixed[i], fixed[j]] = [fixed[j], fixed[i]];
       }
+      const occ = hawkerOccupancy(hour, day);
       for (const f of fixed) {
+        if (f.spot.diner) {
+          if (r() < occ) {
+            this.addFixed(f.spot, 'sit', st, hour, day, r, true);
+            f.used = true;
+          }
+          continue;
+        }
         if (f.spot.kind === 'sit' && nSit > 0 && (nSit >= 1 || r() < nSit)) {
           this.addFixed(f.spot, 'sit', st, hour, day, r);
           f.used = true;
@@ -545,6 +625,21 @@ export class CrowdDirector {
     return n;
   }
 
+  /** Someone already stopped at a stall spot on this lane (dwell as a passer-by's, the clock started at random). */
+  private addBrowser(l: Lane, sp: LaneSpot, mix: Record<Who, number>, r: () => number) {
+    const a = this.newAgent(this.pickWho(mix, r, false), r() < 0.55, r, 'stop', 'walk');
+    a.lane = l;
+    a.dir = r() < 0.5 ? 1 : -1;
+    a.spot = sp;
+    sp.users++;
+    a.tS = a.s = Math.max(0.3, Math.min(l.len - 0.3, sp.s + (r() - 0.5) * 1.6));
+    a.tSide = a.side = sp.side + (r() - 0.5) * 0.3;
+    a.sideHome = (r() * 2 - 1) * l.spread;
+    a.until = this.time + (BROWSE_DWELL[0] + (BROWSE_DWELL[1] - BROWSE_DWELL[0]) * r()) * (0.3 + r()) + PREROLL;
+    a.faceYaw = sp.yaw;
+    this.agents.push(a);
+  }
+
   private addChatGroup(l: Lane, n: number, mix: Record<Who, number>, r: () => number) {
     const s = 3 + r() * Math.max(1, l.len - 6);
     const side = (r() < 0.5 ? -1 : 1) * l.spread * (0.9 + r() * 0.4);
@@ -568,10 +663,11 @@ export class CrowdDirector {
     }
   }
 
-  private addFixed(sp: CrowdSpot, kind: 'sit' | 'keeper', st: StreetDef, hour: number, day: DayKind, r: () => number) {
+  private addFixed(sp: CrowdSpot, kind: 'sit' | 'keeper', st: StreetDef, hour: number, day: DayKind, r: () => number, diner = false) {
     const mix = whoMix(st, hour, day);
-    // stools in the five-foot ways: mostly older locals and staff on a break (M: five-foot-way photos 2012, 2016)
-    const who: Who = kind === 'sit' ? (r() < 0.5 ? 'elder' : r() < 0.6 ? 'local' : 'worker') : weighted(r(), { local: mix.local + mix.elder * 0.5, elder: mix.elder * 0.5, worker: 0.1 } as Record<Who, number>);
+    // stools in the five-foot ways: mostly older locals and staff on a break (M: five-foot-way photos 2012, 2016);
+    // restaurant diners are the street's own mix (tourists and locals at lunch, as on the 2026 Pagoda St terrace)
+    const who: Who = diner ? weighted(r(), { tourist: mix.tourist, local: mix.local, elder: mix.elder * 0.5 } as Record<Who, number>) : kind === 'sit' ? (r() < 0.5 ? 'elder' : r() < 0.6 ? 'local' : 'worker') : weighted(r(), { local: mix.local + mix.elder * 0.5, elder: mix.elder * 0.5, worker: 0.1 } as Record<Who, number>);
     const a = this.newAgent(who, r() < 0.5, r, kind, kind === 'sit' ? 'sit' : 'keeper');
     a.cap = undefined;
     a.x = sp.x;

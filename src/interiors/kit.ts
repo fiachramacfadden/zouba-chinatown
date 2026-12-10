@@ -1,3 +1,4 @@
+import { CJK_SANS, CJK_SERIF } from '../game/signs/cjk';
 // Building blocks for interiors: a merged-geometry builder (one draw call per material), shared PBR
 // materials, a per-room canvas atlas for menu boards, signs and prints, and a cheap baked ambient
 // occlusion in vertex colours (corners, floor edges and the back of the room darken a little).
@@ -409,8 +410,8 @@ export class Builder {
 
 // ---------------------------------------------------------------- canvas painting helpers
 
-export const CN_FONT = '"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Noto Sans SC","Microsoft YaHei","Heiti SC",sans-serif';
-export const CN_SERIF = '"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif';
+export const CN_FONT = `${CJK_SANS}`;
+export const CN_SERIF = `${CJK_SERIF}`;
 export const EN_FONT = '"Helvetica Neue",Helvetica,Arial,sans-serif';
 
 /** Fit text into a max width by shrinking the font. */
