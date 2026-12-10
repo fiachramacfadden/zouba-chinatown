@@ -1,3 +1,4 @@
+import { CJK_SANS } from '../signs/cjk';
 // Close-up dressing for Maxwell Food Centre: what a player sees standing at a stall. Built when the
 // player comes within DRESS_RANGE of the hall and disposed when they leave (FREE_RANGE), it replaces
 // the hall's simple stall props (maxwellHall's LOD group) with:
@@ -183,7 +184,7 @@ function fridgeHeaderTexture(): THREE.CanvasTexture {
       g.textBaseline = 'middle';
       g.font = '900 54px "Arial Black",Arial,sans-serif';
       g.fillText(a, 256, y + 52);
-      g.font = '700 26px "PingFang SC","Heiti SC",Arial,sans-serif';
+      g.font = `700 26px ${CJK_SANS}`;
       g.fillText(b, 256, y + 100);
     };
     panel(0, '#c8161d', 'ICE COLD', '冰冻饮料 · Minuman Sejuk');
@@ -1065,7 +1066,7 @@ function paintPosters(): THREE.CanvasTexture {
       g.textBaseline = 'middle';
       g.fillText(t, x, y);
     };
-    const CN = '"PingFang SC","Heiti SC","Noto Sans CJK SC",sans-serif';
+    const CN = `${CJK_SANS}`;
     // 0, 1: hygiene grade cards (invented layout)
     for (const [i, grade, col] of [[0, 'A', '#1f7a3a'], [1, 'B', '#1d5fa8']] as const)
       cell(i, (x, y) => {

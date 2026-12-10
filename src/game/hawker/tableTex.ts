@@ -1,3 +1,4 @@
+import { CJK_SANS } from '../signs/cjk';
 // Surfaces of the hawker table and its setting, authored in code and baked to three shared
 // atlases when the dressing is built (nothing is loaded from disk):
 //   setAtlas   1024: trays, melamine, wood, steel, broth, rice, noodles, egg, fish cake, meats,
@@ -809,7 +810,7 @@ export function* bakePrintAtlasSteps(): Generator<string, { map: THREE.CanvasTex
       c.fillText(b.name, w * 0.5, y0 + H * 0.32, w * 0.8);
       c.font = `700 ${H * 0.1}px Arial,sans-serif`;
       c.fillText(b.sub, w * 0.5, y0 + H * 0.53, w * 0.86);
-      c.font = `700 ${H * 0.17}px "Noto Sans CJK SC","PingFang SC","Heiti SC",sans-serif`;
+      c.font = `700 ${H * 0.17}px ${CJK_SANS}`;
       c.fillStyle = k ? b.a : '#ffffff';
       c.fillText(b.cn, w * 0.5, y0 + H * 0.82);
       // small print and a barcode at the seam
@@ -884,7 +885,7 @@ export function* bakePrintAtlasSteps(): Generator<string, { map: THREE.CanvasTex
     c.fillText('SoftLeaf', w * 0.5, hh * 0.44);
     c.font = `600 ${hh * 0.075}px Arial,sans-serif`;
     c.fillText('POCKET TISSUE · 3 PLY · 10 SHEETS', w * 0.5, hh * 0.62, w * 0.62);
-    c.font = `700 ${hh * 0.1}px "Noto Sans CJK SC","PingFang SC",sans-serif`;
+    c.font = `700 ${hh * 0.1}px ${CJK_SANS}`;
     c.fillText('柔叶纸巾', w * 0.5, hh * 0.76);
     // leaf motif
     for (let i = 0; i < 9; i++) {

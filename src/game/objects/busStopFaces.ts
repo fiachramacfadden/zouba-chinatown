@@ -1,3 +1,4 @@
+import { CJK_SANS } from '../signs/cjk';
 import * as THREE from 'three';
 import { releaseAfterUpload } from '../gpuMemory';
 import { NAME_FONT } from '../ltaSignFaces';
@@ -17,7 +18,7 @@ type G2 = CanvasRenderingContext2D;
 const FONT = `"${NAME_FONT.family}", "Helvetica Neue", Arial, "DejaVu Sans", sans-serif`;
 /** lining figures for codes and service numbers (the bundled face has old-style figures) */
 const NUM = '"Helvetica Neue", Arial, "Liberation Sans", "DejaVu Sans", sans-serif';
-const CJK = '"Noto Sans CJK SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+const CJK = `${CJK_SANS}`;
 
 /** colours sampled from the photographs (sRGB) */
 export const BUS_SIGN_COLORS = {

@@ -1,3 +1,4 @@
+import { CJK_SANS, CJK_SERIF } from './signs/cjk';
 import * as THREE from 'three';
 import { FACADE_NIGHT, plasterize } from './facadeKit';
 import { EdgeFrame, Quads, heightToNormal, makeCanvas, rng, streaks, tex, weatherCanvas } from './procTex';
@@ -310,7 +311,7 @@ function endTex(wM: number) {
     g.translate(W / 2, yc);
     // the panel is 13.7 m wide but only ~14 m tall in metres: stretch the glyph to its true aspect
     g.scale(1, (H / (FLOORS * FH)) / (W / wM));
-    g.font = '700 330px "Kaiti SC","STKaiti","KaiTi","Xingkai SC","Songti SC",serif';
+    g.font = `700 330px ${CJK_SERIF}`;
     g.fillText(ch, 0, 0);
     g.restore();
   });
@@ -393,7 +394,7 @@ function billboardTex() {
   g.fillStyle = '#141414';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.font = '700 150px "PingFang SC","Heiti SC","Noto Sans SC",sans-serif';
+  g.font = `700 150px ${CJK_SANS}`;
   g.fillText('我', 210, 250);
   g.fillText('新加坡', 690, 250);
   // heart
@@ -429,7 +430,7 @@ function agencyTex() {
     ['TIONG LAM', '#ffffff', '700 140px "Arial Black","Helvetica Neue",Arial,sans-serif'],
     ['TRAVEL', '#ffffff', '700 70px Arial,sans-serif'],
     ['1958', '#f2d24a', 'italic 700 150px Georgia,serif'],
-    ['中南旅行社', '#ffffff', '700 140px "PingFang SC","Heiti SC",sans-serif'],
+    ['中南旅行社', '#ffffff', `700 140px ${CJK_SANS}`],
   ];
   let total = 0;
   const gap = 40;
@@ -542,7 +543,7 @@ function shopTile() {
       g.fillStyle = '#f2f0ea';
       g.fillRect(X0, Y(4.85), X1 - X0, 1.05 * pxm);
       g.fillStyle = '#b3201b';
-      g.font = `700 ${0.55 * pxm}px "PingFang SC","Heiti SC",sans-serif`;
+      g.font = `700 ${0.55 * pxm}px ${CJK_SANS}`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText('珍珠坊', (X0 + X1) / 2 - 1.6 * pxm, Y(4.32));
@@ -555,7 +556,7 @@ function shopTile() {
       g.fillStyle = fg;
       g.textAlign = 'left';
       g.textBaseline = 'middle';
-      g.font = `700 ${0.5 * pxm}px "PingFang SC","Heiti SC",sans-serif`;
+      g.font = `700 ${0.5 * pxm}px ${CJK_SANS}`;
       g.fillText(cn, X0 + 0.3 * pxm, Y(4.38));
       g.font = `700 ${0.24 * pxm}px "Helvetica Neue",Arial,sans-serif`;
       g.fillText(en, X0 + 0.3 * pxm + g.measureText(cn).width * 0 + cn.length * 0.52 * pxm, Y(4.38));

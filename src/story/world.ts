@@ -1,3 +1,4 @@
+import { CJK_SANS } from '../game/signs/cjk';
 // The 红乐 storyline's footprint in the 3D world: a handful of props on real streets and the bridge the
 // mission scripts use to move people, open the fictional rooms and set off the crate burst.
 //   - three satay grills with a 沙爹 board on Boon Tat St;
@@ -19,7 +20,7 @@ export interface StoryEngine {
   teleportToGps(lat: number, lng: number, targetYaw?: number): void;
 }
 
-const CN = '"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Noto Sans SC","Microsoft YaHei",sans-serif';
+const CN = `${CJK_SANS}`;
 const EN = '"Helvetica Neue",Helvetica,Arial,sans-serif';
 
 function canvasTex(w: number, h: number, f: (c: CanvasRenderingContext2D) => void) {

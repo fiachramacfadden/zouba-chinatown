@@ -1,3 +1,4 @@
+import { CJK_SANS } from './signs/cjk';
 import * as THREE from 'three';
 import { ltaBusZoneNear } from './ltaRoadPaint';
 import { canvasTex } from './hawkerArt';
@@ -168,7 +169,7 @@ export function buildLtaBusStop(
       g.fillStyle = '#0d6b4a';
       g.beginPath(); g.moveTo(112, 282); g.lineTo(144, 282); g.lineTo(128, 300); g.fill();
       g.fillStyle = '#1b2a36';
-      g.font = 'bold 22px "PingFang SC","Hiragino Sans GB",sans-serif';
+      g.font = `bold 22px ${CJK_SANS}`;
       g.fillText('请归还托盘', 128, 332);
       g.font = '13px "Helvetica Neue", Arial, sans-serif';
       g.fillText('Kembalikan dulang anda', 128, 356);

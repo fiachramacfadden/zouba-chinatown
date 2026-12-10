@@ -1,3 +1,4 @@
+import { CJK_SANS } from './signs/cjk';
 import { pagoda2026SkipKiosk } from './pagoda2026';
 import * as THREE from 'three';
 import { addContactShadows } from './contactShadows';
@@ -1458,7 +1459,7 @@ function souvenirAtlas() {
       g.fillStyle = 'rgba(0,0,0,0.08)'; g.fillRect(120, 60, 10, 180);
       g.fillStyle = ink; g.textAlign = 'center';
       g.font = 'bold 30px "Arial Black", Arial, sans-serif'; g.fillText(word, 128, 150);
-      g.font = 'bold 34px "PingFang SC","Hiragino Sans GB",sans-serif'; g.fillText(cn, 128, 196);
+      g.font = `bold 34px ${CJK_SANS}`; g.fillText(cn, 128, 196);
       g.beginPath(); g.arc(128, 100, 18, 0, Math.PI * 2); g.fill();
     };
     tile(0, tee('#f2f0ea', '#c62828', 'SINGAPORE', '狮城'));
@@ -1487,7 +1488,7 @@ function souvenirAtlas() {
     tile(4, () => {
       g.fillStyle = '#e7dcc4'; g.fillRect(40, 70, 176, 180);
       g.strokeStyle = '#e7dcc4'; g.lineWidth = 10; g.beginPath(); g.arc(128, 70, 50, Math.PI, 0); g.stroke();
-      g.fillStyle = '#b71c1c'; g.font = 'bold 40px "PingFang SC",sans-serif'; g.textAlign = 'center'; g.fillText('牛车水', 128, 160);
+      g.fillStyle = '#b71c1c'; g.font = `bold 40px ${CJK_SANS}`; g.textAlign = 'center'; g.fillText('牛车水', 128, 160);
       g.fillStyle = '#333'; g.font = 'bold 20px Arial'; g.fillText('CHINATOWN', 128, 200);
     });
     tile(5, () => {
@@ -1540,7 +1541,7 @@ function kioskSignAtlas(): THREE.CanvasTexture {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     let fs = 54;
-    const font = (n: number) => `bold ${n}px "PingFang SC","Heiti SC","Arial Black",Arial,sans-serif`;
+    const font = (n: number) => `bold ${n}px ${CJK_SANS}`;
     g.font = font(fs);
     while (g.measureText(a).width > 470 && fs > 20) g.font = font(--fs);
     g.fillText(a, x + 256, y + 50);

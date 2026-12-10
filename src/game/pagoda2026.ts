@@ -13,7 +13,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { makeCanvas, tex } from './procTex';
 import { propScan } from './propScan';
 import { drawDishPhoto, onDishPhotos } from './hawker/dishPhotos';
-import { addABoard, addAirconUnit, addCanvasAwning, addTiledStall, addHangingMenus, addDownpipe, addFiveFootClutter, addHangingMedallion, addLanternString, addLedSign, addPavilionBooth, paintMural, addScaffoldNet, addStandee, addWeatherStain } from './chinatownKit';
+import { addABoard, addAirconUnit, addCanvasAwning, addTiledStall, addHangingMenus, addDownpipe, addFiveFootClutter, addHangingMedallion, addLanternString, addLedSign, addPavilionBooth, addScaffoldNet, addStandee, addWeatherStain } from './chinatownKit';
+import { KitBatch, addCctv, addCeilingSpot, addDrainGrate, addFloodlight, addGoodsShelves, addHornSpeaker, addLedgePlants, addMuralGable, addRoofAerial, addSignBox, addSignStack, addSuitcase, addTimberDeck, addWallFan } from './chinatownKitDetail';
 
 export function pagoda2026On(): boolean {
   try {
@@ -74,11 +75,27 @@ export function pagoda2026Trees(): [number, number, number, number | null, strin
   });
 }
 
+/** OSM shophouse units this dressing replaces: the two plots west of the mural gable on the south side, which the
+ *  2026-01-10 photo shows as a single-storey shop under the terrace roof, the gable rising clear above it. */
+export function pagoda2026SkipBuilding(cx: number, cz: number): boolean {
+  if (!pagoda2026On()) return false;
+  const [s, t] = ST(cx, cz);
+  return s > 28 && s < 38.2 && t > -14 && t < -10;
+}
+/** the stretch of Pagoda St this dressing details itself (the street-wide pass, chinatownKitDetail.ts, leaves it) */
+export function pagoda2026Covers(x: number, z: number): boolean {
+  if (!pagoda2026On()) return false;
+  const [s, t] = ST(x, z);
+  return s > -6 && s < 80 && Math.abs(t) < 14;
+}
+
 /** Kiosk bays that this dressing replaces (the cup's spot and the terrace). */
 export function pagoda2026SkipKiosk(x: number, z: number): boolean {
   if (!pagoda2026On()) return false;
   const [s, t] = ST(x, z);
-  if (t > 0 && s > -4 && s < 18.4) return true; // the cup and its deck, and the tiled stall behind it
+  // the cup and its deck, the tiled stall behind it, and the money changer's sign boxes at the kerb (no kiosk stands
+  // there in the 2026-01-10 photo: its glazed shopfront shows through)
+  if (t > 0 && s > -4 && s < 27) return true;
   if (t < 0 && s > -3 && s < 23.5) return true; // the terrace
   if (TREES.some(([a, b]) => Math.hypot(s - a, t - b) < 2.6)) return true; // a planter tree
   return false;
@@ -470,8 +487,11 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
       g.fillText('CHINATOWN HERITAGE CENTRE', 514, 52);
       g.fillStyle = '#e9d6b0';
       g.fillText('CHINATOWN HERITAGE CENTRE', 512, 49);
+      // (the lettered face is +x, which the turn below points at the street: it was on -x, against the wall, and
+      // the board read as a blank brown plank; the letters are raised brass, so the same canvas drives a bump)
+      const ft = tex(c, true, false);
       const board = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.2, 6.4), [
-        new THREE.MeshStandardMaterial({ color: '#4e2617', roughness: 0.7 }), new THREE.MeshStandardMaterial({ map: tex(c, true, false), roughness: 0.55 }),
+        new THREE.MeshStandardMaterial({ map: ft, bumpMap: ft, bumpScale: 1.5, roughness: 0.5, metalness: 0.15 }), new THREE.MeshStandardMaterial({ color: '#4e2617', roughness: 0.7 }),
         new THREE.MeshStandardMaterial({ color: '#4e2617', roughness: 0.7 }), new THREE.MeshStandardMaterial({ color: '#4e2617', roughness: 0.7 }),
         new THREE.MeshStandardMaterial({ color: '#4e2617', roughness: 0.7 }), new THREE.MeshStandardMaterial({ color: '#4e2617', roughness: 0.7 }),
       ]);
@@ -502,32 +522,154 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
     }
   }
 
-  // ---- 8. the mural on the gable of the taller block behind the south row (photo: a cream wall with a blue
-  // roundel, white flowers and a row of cartoon figures, above the orange shophouses)
-  // (with the v04 camera the CBD towers fix it is the upper front of the building past the orange shophouse, 30-43 m
-  // from the camera on the south face, which stands at t -10.2 there, from about 6.2 m to the roof: px 1060-1280, rows
-  // 0-330. Painted into the plaster shader, so it takes the wall's surface, joints and grime; a plane in front of the
-  // old facade line floated 2 m off the wall.)
-  paintMural({ a: W(40.3, -10.2), b: W(27.5, -10.2), yBottom: 6.2, yTop: 16, seed: 4 });
+  const kit = new KitBatch('pagoda2026');
+  // ---- 8. the mural: on the west gable of the shophouse past the single-storey shop on the south side. In the
+  // 2026-01-10 photo it fills the top right of the frame (px 1060-1280, rows 0-330): its street corner stands where the
+  // orange row begins (s 38.3 here, 10.8 m up at the eave), the top rises with the roof slope behind (12.7 m at t
+  // -12.3: px 1170, row 90), and the shop under the terrace roof leaves it clear above 3.5 m. Before, it was painted
+  // into the shophouse fronts along the street, where windows, shutters and a rain-stain plane covered it.
+  addMuralGable(root, kit, { a: W(38.3, -10.1), b: W(38.3, -20.0), toward: W(0, 0), yBottom: 3.5, yFront: 10.8, yRidge: 15.6, ridgeAt: 5.0, seed: 4 });
+  // the single-storey shop in front of it (in place of the two OSM units, pagoda2026SkipBuilding): a flat roof at
+  // the terrace's height, a fascia band, its back and side walls, and shelves of goods seen past the diners
+  {
+    const wall = new Parts(), roof = new Parts();
+    const S0 = 27.7, S1 = 38.3, TF = -10.15, TB = -19.9, RY = 3.75;
+    roof.box(S1 - S0, 0.16, TF - TB + 0.4, (S0 + S1) / 2, RY, (TF + TB) / 2 + 0.2);
+    wall.box(S1 - S0, 0.5, 0.18, (S0 + S1) / 2, RY - 0.3, TF + 0.05); // fascia band
+    wall.box(S1 - S0, RY, 0.2, (S0 + S1) / 2, RY / 2, TB); // back wall
+    wall.box(0.2, RY, TF - TB, S0, RY / 2, (TF + TB) / 2); // side walls
+    wall.box(0.2, RY, TF - TB, S1 - 0.1, RY / 2, (TF + TB) / 2);
+    for (const ps of [S0 + 0.2, (S0 + S1) / 2, S1 - 0.3]) wall.box(0.3, RY - 0.4, 0.3, ps, (RY - 0.4) / 2, TF + 0.1); // piers
+    const wm = propScan(new THREE.MeshStandardMaterial({ color: '#d7cdb6', roughness: 0.85 }), 'paint', { scale: 0.8, detail: 0.6, dirt: 0.9, wear: 0.4 });
+    const rm = propScan(new THREE.MeshStandardMaterial({ color: '#6d6a64', roughness: 0.9 }), 'concrete', { detail: 0.6, dirt: 0.8 });
+    for (const [p, m, n] of [[wall, wm, 'shopWalls'], [roof, rm, 'shopRoof']] as const) {
+      const mesh = p.mesh(m, 'pagoda2026:' + n);
+      if (mesh) root.add(mesh);
+    }
+    addGoodsShelves(kit, { a: W(S0 + 0.5, TF - 2.4), b: W(S1 - 0.6, TF - 2.4), h: 2.1, depth: 0.5, seed: 9 });
+    addGoodsShelves(kit, { a: W(S0 + 0.5, TB + 0.5), b: W(S1 - 0.6, TB + 0.5), h: 2.6, depth: 0.45, seed: 13, shelves: 6 });
+    for (const ps of [29.5, 32.5, 35.5]) addCeilingSpot(kit, { x: W(ps, TF - 1.2)[0], y: RY - 0.08, z: W(ps, TF - 1.2)[1] });
+  }
 
   // ---- 9. services on the upper floors the photo shows: split aircon units on brackets with their pipe runs,
-  // downpipes at the party walls and rain streaks under the cornices (north face t 6.7, south face t -8.1)
+  // downpipes at the party walls and rain streaks under the cornices. North face t 6.7; on the south side the orange
+  // row's face is t -9.6 (the aircon, pipes and stains stood on t -8.1 before and floated 2 m in front of it; the
+  // stain plane drew as a pale streaky slab across the towers at the top right).
   {
     const N = yawOf(0, -1), S = yawOf(0, 1);
     const ac: [number, number, number, 'split' | 'window'][] = [
-      [8.6, 6.7, 6.4, 'split'], [3.2, 6.7, 7.9, 'window'], [21.5, -8.1, 6.9, 'split'], [26.2, -8.1, 8.6, 'split'], [33.5, -8.1, 6.8, 'window'],
+      [8.6, 6.7, 6.4, 'split'], [3.2, 6.7, 7.9, 'window'], [46.8, -9.6, 7.4, 'split'], [55.2, -9.6, 6.9, 'window'], [62.6, -9.6, 7.7, 'split'],
     ];
     ac.forEach(([as, at, ay, kind], i) => {
       const [x, z] = W(as, at);
       addAirconUnit(root, { x, y: ay, z, yaw: at > 0 ? N : S, kind, seed: 5 + i });
     });
-    for (const [ps, pt] of [[10.2, 6.7], [23.9, -8.1], [30.8, -8.1]] as [number, number][]) {
+    for (const [ps, pt] of [[10.2, 6.7], [43.0, -9.6], [52.7, -9.6]] as [number, number][]) {
       const [x, z] = W(ps, pt);
-      addDownpipe(root, { x, z, yaw: pt > 0 ? N : S, yBottom: 0.1, yTop: pt > 0 ? 11.2 : 10.4, colour: pt > 0 ? '#9a948a' : '#b4682f' });
+      addDownpipe(root, { x, z, yaw: pt > 0 ? N : S, yBottom: 0.1, yTop: pt > 0 ? 11.2 : 9.7, colour: pt > 0 ? '#9a948a' : '#b4682f' });
+    }
+    // a downpipe down the gable's street corner
+    {
+      const [x, z] = W(38.15, -10.35);
+      addDownpipe(root, { x, z, yaw: yawOf(-1, 0), yBottom: 3.8, yTop: 10.8, colour: '#c9c3b5' });
     }
     addWeatherStain(root, { a: W(1, 6.68), b: W(10.3, 6.68), yTop: 11.4, height: 5.5, out: 0.02, strength: 0.6, seed: 2 });
-    addWeatherStain(root, { a: W(34, -8.08), b: W(19, -8.08), yTop: 10.6, height: 4, out: 0.02, strength: 0.45, seed: 3 });
+    addWeatherStain(root, { a: W(70, -9.62), b: W(38.6, -9.62), yTop: 9.6, height: 3, out: 0.02, strength: 0.4, seed: 3 });
   }
+
+  // ---- 10. the detail the 2026-01-10 photo has and the street lacked (golden-frame counts, detail_counts.md):
+  // service cables and festive strings across the street, cameras and a speaker on the lamp posts, floodlights on the
+  // fronts, the heritage centre's canopy with its downlights, cameras and fan, the money changer's sign boxes, a
+  // suitcase, the timber deck under the cup, a granite strip and drain grates in the paving, aerials and weeds up top
+  {
+    // cables across, anchored on the upper fronts either side (north t 6.5, south t -9.5), at uneven heights
+    const cables: [number, number, number, number][] = [[17, 7.2, 7.6, 0.35], [26.5, 8.6, 8.1, 0.5], [33, 6.9, 7.4, 0.3], [41, 9.1, 8.6, 0.6], [47.5, 7.4, 7.9, 0.4], [54, 8.3, 8.8, 0.45], [61, 7.0, 7.3, 0.3], [69, 8.8, 8.4, 0.5], [77, 7.6, 7.9, 0.35]];
+    for (const [cs, ya, yb, sag] of cables) {
+      const [ax, az] = W(cs, 6.45), [bx, bz] = W(cs + 1.2, -9.5);
+      addLanternString(root, { a: [ax, ya, az], b: [bx, yb, bz], sag, kind: 'bare' });
+    }
+    // red lantern strings and more medallions further down (the festive dressing runs to Trengganu St and past it)
+    for (const [ls, y] of [[57, 7.9], [83, 7.7]] as const) {
+      const [ax, az] = W(ls, 6.3), [bx, bz] = W(ls + 0.8, -9.4);
+      addLanternString(root, { a: [ax, y, az], b: [bx, y - 0.2, bz], sag: 0.5, kind: 'lantern', pitch: 1.4 });
+    }
+    for (const [ms, mt, my, kind] of [[84, -1, 7.5, 'gold'], [96, 1.5, 7.5, 'red'], [108, -1, 7.6, 'gold']] as [number, number, number, 'red' | 'gold'][]) {
+      const [x, z] = W(ms, mt);
+      addHangingMedallion(root, { x, y: my, z, yaw: yawOf(-1, 0) + (hash(ms) - 0.5) * 0.4, kind, size: kind === 'red' ? 1.1 : 1.0 });
+    }
+    // on lamp 8 (s 25.9, t 3.5): a dome and a bullet camera (photo px 465 and 497, rows 440-490); a horn speaker on lamp 10
+    {
+      const [x, z] = W(25.9, 3.5);
+      addCctv(kit, { x, y: 3.35, z, yaw: yawOf(-1, 0), kind: 'dome', pole: 0.075 });
+      addCctv(kit, { x, y: 3.05, z, yaw: yawOf(-1, -0.7), kind: 'bullet', pole: 0.075 });
+      const [hx, hz] = W(46.4, 3.1);
+      addHornSpeaker(kit, { x: hx, y: 4.3, z: hz, yaw: yawOf(-1, 0.3), pole: 0.072 });
+    }
+    // floodlights: one on the orange row (px 905, row 380), one at the gable corner over the terrace (px 1050, row 395)
+    {
+      const [x1, z1] = W(48.3, -9.6), [x2, z2] = W(38.2, -10.5);
+      addFloodlight(kit, { x: x1, y: 6.6, z: z1, yaw: yawOf(-0.2, 1), tilt: 0.55 });
+      addFloodlight(kit, { x: x2, y: 5.0, z: z2, yaw: yawOf(-0.5, 1), tilt: 0.6, size: 1.2 });
+    }
+    // the heritage centre's canopy under the fascia: a soffit with four downlights, two dome cameras and a wall fan
+    {
+      const soffit = new Parts();
+      soffit.box(6.6, 0.08, 1.7, 12.9, 2.64, 6.75);
+      const sm = propScan(new THREE.MeshStandardMaterial({ color: '#e4e1d8', roughness: 0.7 }), 'paint', { detail: 0.5, dirt: 0.6 });
+      const m = soffit.mesh(sm, 'pagoda2026:canopySoffit');
+      if (m) root.add(m);
+      for (const cs of [10.3, 11.9, 13.5, 15.1]) {
+        const [x, z] = W(cs, 6.8);
+        addCeilingSpot(kit, { x, y: 2.6, z });
+      }
+      for (const [cs, ct] of [[9.9, 5.95], [15.9, 5.95]] as [number, number][]) {
+        const [x, z] = W(cs, ct);
+        addCctv(kit, { x, y: 2.48, z, yaw: yawOf(-0.4, -1), kind: 'dome' });
+      }
+      const [fx, fz] = W(16.0, 6.25);
+      addWallFan(kit, { x: fx, y: 2.25, z: fz, yaw: yawOf(-0.3, -1) });
+    }
+    // the money changer's sign boxes at the kerb (px 395-430, rows 545-670): a stand of three red boxes and a black
+    // standing board with gold characters
+    {
+      const [x, z] = W(25.5, 4.6);
+      addSignStack(root, kit, { x, z, yaw: yawOf(-1, -0.3), n: 3, w: 0.42, h: 0.34, seed: 3 });
+      const [vx, vz] = W(25.0, 4.0);
+      addSignBox(root, { x: vx, y: 0.62, z: vz, yaw: yawOf(-1, -0.3), w: 0.32, h: 1.0, d: 0.08, bg: '#121212', ink: '#f2c230', text: '找换店' });
+    }
+    // a hard-shell suitcase by the booth, handle up (px 380-420, rows 670-730)
+    {
+      const [x, z] = W(13.5, 3.9);
+      addSuitcase(kit, { x, z, y: Y0, yaw: yawOf(1, 0.4), colour: '#1d5683', handle: true });
+    }
+    // the timber deck the cup stands on (px 215-430, rows 745-795)
+    {
+      const [x, z] = W(9.95, 4.05);
+      addTimberDeck(kit, { x, y: Y0, z, yaw: yawOf(1, 0), w: 1.5, l: 1.7, h: 0.1, seed: 2 });
+    }
+    // a pale granite strip laid in the paving along the north side (px 455, rows 790-853) and drain grates
+    {
+      const strip = new Parts();
+      strip.box(70, 0.012, 0.14, 33, Y0 + 0.004, 2.96);
+      const gm = propScan(new THREE.MeshStandardMaterial({ color: '#cfccc3', roughness: 0.75 }), 'concrete', { detail: 0.8, dirt: 0.9 });
+      const m = strip.mesh(gm, 'pagoda2026:granite', false);
+      if (m) root.add(m);
+      for (const [gs, gt] of [[8.2, 2.1], [21, 2.1], [36, 2.1], [52, 2.1]] as [number, number][]) {
+        const [x, z] = W(gs, gt);
+        addDrainGrate(kit, { x, y: Y0, z, yaw: yawOf(1, 0), w: 0.45, l: 1.0 });
+      }
+    }
+    // aerials on the roofs against the sky, weeds rooted in the orange row's cornice and on the gable's coping
+    if (!low) {
+      for (const [as, at, ay, sd] of [[41.2, -15.5, 15.7, 1], [50, -14.5, 10.4, 2], [61, -13.5, 10.1, 3], [36, 10.5, 11.0, 4], [58, 9.5, 10.4, 5]] as [number, number, number, number][]) {
+        const [x, z] = W(as, at);
+        addRoofAerial(kit, { x, y: ay, z, yaw: hash(sd) * 6, h: 2.2 + hash(sd * 3) * 1.2, seed: sd });
+      }
+      addLedgePlants(kit, { a: W(41, -9.45), b: W(72, -9.45), y: 9.75, out: 0.12, seed: 7, n: 5, size: 1.1 });
+      addLedgePlants(kit, { a: W(18, 6.5), b: W(40, 6.5), y: 10.6, out: -0.1, seed: 9, n: 3, size: 0.8 });
+    }
+  }
+  kit.flush(root);
 
   (window as unknown as { __browseSpots?: typeof browseSpots }).__browseSpots = browseSpots;
   scene.add(root);

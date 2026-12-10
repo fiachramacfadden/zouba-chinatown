@@ -1,3 +1,4 @@
+import { CJK_SANS } from './signs/cjk';
 // Street chaos: pedestrian knockdowns, wanted stars and Singapore Police pursuits.
 // Hits are physical (a ragdoll over the real skeleton, body/ragdoll.ts) but never gory: people stumble,
 // tumble, get up and give you a piece of their mind in Mandarin. Bad hits leave someone lying still until
@@ -1398,7 +1399,7 @@ export class ChaosSystem {
     if (b.text !== text) {
       const ctx = b.canvas.getContext('2d')!;
       ctx.clearRect(0, 0, 512, 176);
-      ctx.font = "900 64px 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif";
+      ctx.font = `900 64px ${CJK_SANS}`;
       const tw = Math.min(470, ctx.measureText(text).width + 56);
       const x0 = (512 - tw) / 2, y0 = 8, h = 118;
       ctx.beginPath();

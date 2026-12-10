@@ -1,3 +1,5 @@
+import { pagoda2026Covers } from './pagoda2026';
+import { CJK_SANS } from './signs/cjk';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -144,7 +146,8 @@ ledMaterial.onBeforeCompile = (sh) => {
       float ldot = 1.0 - smoothstep(0.12, 0.32, abs(fract(vLedS / 0.07) - 0.5));
       ldot = mix(ldot, 0.42, clamp((vLedD - 6.0) / 20.0, 0.0, 1.0));
       diffuseColor.rgb = mix(vec3(0.42, 0.42, 0.41), vLedC * 2.6 * ldot, uLedNight);
-      diffuseColor.a = mix(clamp(9.0 / vLedD, 0.1, 0.85), clamp(30.0 / vLedD, 0.35, 1.0), uLedNight);`
+      // by day an unlit drop is a faint thread: at 9/d it drew as rain streaks across the towers (owner, 2026-12-10)
+      diffuseColor.a = mix(clamp(4.0 / vLedD, 0.04, 0.45), clamp(30.0 / vLedD, 0.35, 1.0), uLedNight);`
     );
 };
 ledMaterial.customProgramCacheKey = () => 'zbLed1';
@@ -248,7 +251,7 @@ function faceTexture(ch: string, field: string, rim: string, ink: string, coin =
     motif(g, N);
   } else if (ch) {
     g.fillStyle = ink;
-    g.font = `bold ${Math.round(N * 0.5)}px "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif`;
+    g.font = `bold ${Math.round(N * 0.5)}px ${CJK_SANS}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText(ch, N / 2, N / 2 + N * 0.02);
@@ -367,6 +370,8 @@ export function buildStreetLanterns(o: StreetLanternOpts) {
   along(B.streets, B.wireStep, (cx, cz, ux, uz) => {
     const s = span(cx, cz, ux, uz, 12, B.wireY[0] + rnd() * (B.wireY[1] - B.wireY[0]), B.sag);
     if (!s) return;
+    // the dated 2026 dressing (pagoda2026.ts) strings its own wires, curtains and medallions on its stretch
+    if (pagoda2026Covers(cx, cz)) return;
     wireN++;
     wireGeo(s);
     const len = Math.hypot(s.x1 - s.x0, s.z1 - s.z0);

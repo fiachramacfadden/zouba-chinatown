@@ -22,6 +22,7 @@
     "gate:boot": "bash tools/gates/run.sh boot",
     "gate:standins": "bash tools/gates/run.sh standins",
     "gate:texunits": "bash tools/gates/run.sh texunits",
+    "gate:cjk": "bash tools/gates/run.sh cjk",
     "gate:open": "bash tools/gates/run.sh openA openB openC openD",
     "gate:jack": "bash tools/gates/run.sh jack_all",
     "gate:learn": "bash tools/gates/run.sh learn",

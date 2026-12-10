@@ -1,3 +1,4 @@
+import { CJK_SANS } from './signs/cjk';
 import * as THREE from 'three';
 import { textureLoader } from './ktx';
 import { KOPITIAM_DISHES, KOPITIAM_DRINKS } from '../food/boards';
@@ -421,7 +422,7 @@ const BACK: Record<string, string> = {
 // Shared with ordering (src/food/boards.ts): what the lightbox shows is what you can order.
 const DISHES = KOPITIAM_DISHES;
 const DRINKS = KOPITIAM_DRINKS;
-const CN_FONT = '"PingFang SC","Hiragino Sans GB","Noto Sans SC",sans-serif';
+const CN_FONT = `${CJK_SANS}`;
 
 /** Back-lit menu panel above a stall: dish photos (plate + food), Chinese and English names, prices. */
 export function menuLightbox(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, drinks: boolean, seed: number) {

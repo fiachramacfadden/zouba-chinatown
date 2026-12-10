@@ -1,3 +1,4 @@
+import { CJK_SANS } from '../signs/cjk';
 import * as THREE from 'three';
 import { ObjectLod, type DetailObject } from './kit';
 import { releaseAfterUpload } from '../gpuMemory';
@@ -152,7 +153,7 @@ export function kioskFasciaTexture(): THREE.Texture {
     // two lines: 5 characters break 2 + 3 (纪念品 is one word), 6 as 3 + 3, 4 as 2 + 2
     const per = zh.length === 5 ? 2 : zh.length > 4 ? 3 : 2;
     const lines = [zh.slice(0, per), zh.slice(per)];
-    g.font = `bold ${zh.length > 4 ? 40 : 46}px "Noto Sans SC","Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif`;
+    g.font = `bold ${zh.length > 4 ? 40 : 46}px ${CJK_SANS}`;
     lines.forEach((l, k) => g.fillText(l, bx + bw / 2, by + bh / 2 + (k - 0.5) * 50));
     // the name: heavy sans, white with a dark offset shadow (the printed drop shadow on photo 01)
     g.textAlign = 'left';

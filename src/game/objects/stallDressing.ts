@@ -1,3 +1,4 @@
+import { CJK_SANS } from '../signs/cjk';
 import * as THREE from 'three';
 import { propScan } from '../propScan';
 import { lathe, Mesher, ObjectLod, rbox, RT, T, type DetailObject, type Rect } from './kit';
@@ -74,7 +75,7 @@ export function dressTexture(): THREE.Texture {
     g.fillRect(x, 0, 256, 14);
     g.fillRect(x + 32, 160, 26, 96);
     g.fillStyle = 'rgba(40,30,25,0.82)';
-    g.font = 'bold 26px "Noto Sans SC","Noto Sans CJK SC",sans-serif';
+    g.font = `bold 26px ${CJK_SANS}`;
     g.fillText(CARTON_MARKS[i][0], x + 12, 56);
     g.font = 'bold 18px Arial,sans-serif';
     g.fillText(CARTON_MARKS[i][1], x + 140, 96);

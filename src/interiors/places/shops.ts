@@ -1,3 +1,4 @@
+import { CJK_SERIF } from '../../game/signs/cjk';
 // Shophouse interiors behind named shopfronts (invented names, see docs/licensing/NAMES.md) (claimed from shophouses.ts by their frontage record in
 // shopfrontData.ts). Each is built from its own reference photos (REFERENCE.md sections 2-6):
 //   Tong Ann Eating House  35 Keong Saik Rd
@@ -400,7 +401,7 @@ function lcgBulkhead(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillStyle = '#e2bf6a';
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  fitText(c, '林才源', w / 2, h * 0.42, w * 0.36, (p) => `700 ${p}px "Kaiti SC","STKaiti",${CN_SERIF}`, Math.round(h * 0.5));
+  fitText(c, '林才源', w / 2, h * 0.42, w * 0.36, (p) => `700 ${p}px ${CJK_SERIF}`, Math.round(h * 0.5));
   fitText(c, 'LIM CHYE GUAN', w / 2, h * 0.8, w * 0.36, (p) => `700 ${p}px ${EN_FONT}`, Math.round(h * 0.14));
 }
 
@@ -593,7 +594,7 @@ function medHallFascia(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillStyle = '#c8102e';
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  c.font = `700 ${Math.round(h * 0.6)}px "Kaiti SC","STKaiti",${CN_SERIF}`;
+  c.font = `700 ${Math.round(h * 0.6)}px ${CJK_SERIF}`;
   c.fillText('泰生', w * 0.14, h * 0.5);
   c.fillStyle = '#d6b25e';
   fitText(c, '泰生藥行  Thye Shen Medical Hall', w * 0.6, h * 0.42, w * 0.7, (p) => `700 ${p}px ${CN_FONT}`, Math.round(h * 0.34));

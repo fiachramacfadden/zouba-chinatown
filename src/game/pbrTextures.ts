@@ -1,3 +1,4 @@
+import { CJK_SANS } from './signs/cjk';
 import * as THREE from 'three';
 
 export interface PbrMaterialSet {
@@ -336,7 +337,7 @@ export function createHawkerSignTexture(
 
   // Bold Chinese stall name
   ctx.fillStyle = accentColor;
-  ctx.font = '900 68px "Noto Sans SC", "PingFang SC", sans-serif';
+  ctx.font = `900 68px ${CJK_SANS}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(cnTitle, 42, 76);
@@ -408,7 +409,7 @@ export function createStreetSignTexture(streetEn: string, streetCn: string): THR
 
   // Chinese street name underneath
   ctx.fillStyle = '#1e293b';
-  ctx.font = '600 34px "Noto Sans SC", sans-serif';
+  ctx.font = `600 34px ${CJK_SANS}`;
   ctx.fillText(streetCn, 320, 140);
 
   return toTex(canvas, true, 1, 1);
@@ -428,7 +429,7 @@ export function createVerticalSignTexture(
   ctx.strokeRect(6, 6, 132, 408);
 
   ctx.fillStyle = textColor;
-  ctx.font = '900 66px "Noto Sans SC", "PingFang SC", sans-serif';
+  ctx.font = `900 66px ${CJK_SANS}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const chars = [...cnText];
@@ -614,7 +615,7 @@ export function createHeritagePlaqueTexture(
   ctx.strokeRect(18, 18, 604, 124);
 
   ctx.fillStyle = goldHex;
-  ctx.font = '700 54px "Noto Sans SC", serif';
+  ctx.font = `700 54px ${CJK_SANS}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(cnTitle, 320, 68);

@@ -1,4 +1,7 @@
-import { buildPagoda2026, pagoda2026Trees } from './pagoda2026';
+import { CJK_SANS } from './signs/cjk';
+import { cjkFontsReady } from './signs/cjk';
+import { buildPagoda2026, pagoda2026Covers, pagoda2026SkipBuilding, pagoda2026Trees } from './pagoda2026';
+import { dressStreetDetail } from './chinatownKitDetail';
 import { lowTierNow } from './objects/switch';
 import { resetObjectLods } from './objects/lod';
 import * as THREE from 'three';
@@ -260,7 +263,7 @@ function createHawkerSignboardTexture(opts: {
   // Main Chinese & English stall name
   ctx.fillStyle = opts.textHex;
   ctx.textAlign = 'left';
-  ctx.font = '900 68px "PingFang SC", "Noto Sans SC", sans-serif';
+  ctx.font = `900 68px ${CJK_SANS}`;
   ctx.fillText(opts.cnTitle, 162, 96);
 
   ctx.fillStyle = '#f8fafc';
@@ -288,7 +291,7 @@ function createHawkerSignboardTexture(opts: {
     ctx.fillStyle = 'rgba(255,255,255,0.92)';
     ctx.fillRect(x, 184, 232, 52);
     ctx.fillStyle = '#0f172a';
-    ctx.font = '700 21px "PingFang SC", sans-serif';
+    ctx.font = `700 21px ${CJK_SANS}`;
     ctx.fillText(dish, x + 12, 218);
   });
 
@@ -1103,6 +1106,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   // surveyed LTA street furniture (ltaFurniture.ts): fetched now, built in the last step
   const ltaFurnitureData = loadLtaFurnitureData();
   const streetNamesZh = loadStreetNamesZh();
+  // the CJK faces every Chinese character on a canvas is set in (signs/cjk.ts): in before anything is painted
+  const cjkFaces = cjkFontsReady();
   // The build runs in steps with a short break between them, so the loading screen keeps painting
   // (one 6+ s block froze it at 0% on slower machines). A hidden tab gets no animation frames, so
   // the break also ends on a timer.
@@ -1142,6 +1147,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     .then(async (data: ChinatownOsmData) => {
       // street fronts moved onto the real building lines (buildingLines.ts) before any layer uses them
       correctBuildingLines(data.buildings);
+      await cjkFaces;
       // Amoy Street Food Centre is a two-storey hawker centre (the 红乐 storyline's meeting place); the
       // OSM extract carries a neighbouring tower's 207 m height on its footprint.
       for (const b of data.buildings as { n?: string; h: number; s: string }[]) if (b.n === 'Amoy Street Food Centre' && b.h > 40) Object.assign(b, { h: 11, s: 'midrise' });
@@ -1425,6 +1431,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           if (buddhaRing && pointInPoly(buddhaRing, cx, cz)) return true;
           if (isLandmarkSite(cx, cz)) return true;
           if (isKeongSaikWedge(cx, cz)) return true; // its own module (keongSaikWedge.ts)
+          if (pagoda2026SkipBuilding(cx, cz)) return true; // the single-storey shop under the 2026 mural gable (pagoda2026.ts)
           return heroCentres.some(([hx, hz]) => Math.hypot(cx - hx, cz - hz) < 25);
         },
         data.roads,
@@ -1468,6 +1475,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           if (isOpenSite(b.c)) return false;
           if (isLandmarkSite(b.c[0], b.c[1])) return false;
           if (isKeongSaikWedge(b.c[0], b.c[1])) return false;
+          if (pagoda2026SkipBuilding(b.c[0], b.c[1])) return false; // pagoda2026.ts builds a single-storey shop there
           if (buddhaRing && pointInPoly(buddhaRing, b.c[0], b.c[1])) return false;
           if (keepRings.some((r) => pointInPoly(r, b.c[0], b.c[1]))) return false;
           if (b.n && /mariamman temple|jamae|chulia/i.test(b.n)) return false;
@@ -2048,6 +2056,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         for (const ring of green.rings) registerBuildingPoly(ring, 'greeneryBed');
         for (const ring of buildPagodaStalls(scene, data.roads, insideBuilding)) registerBuildingPoly(ring, 'pagodaStalls');
         buildPagoda2026(scene, { low: lowTierNow() }); // Pagoda St's 2026 dressing: terrace, cup, netting, medallions
+        // cables, cameras, aircon, aerials and drain grates along every heritage mall (chinatownKitDetail.ts)
+        dressStreetDetail(scene, data.roads as never, insideBuilding, pagoda2026Covers, { low: lowTierNow() });
         for (const [tx, tz] of green.trunks) colliders.push({ minX: tx - 0.35, maxX: tx + 0.35, minZ: tz - 0.35, maxZ: tz + 0.35, src: 'greeneryTrunk' });
       }
 

@@ -1,3 +1,4 @@
+import { CJK_SANS, CJK_SERIF } from './signs/cjk';
 import * as THREE from 'three';
 import { weatherMaterial } from './shopfrontArt';
 import { FACADE_NIGHT, plasterize } from './facadeKit';
@@ -297,7 +298,7 @@ const signText = (g: CanvasRenderingContext2D, x: number, y: number, w: number, 
   g.textBaseline = 'middle';
   const [cn, en] = label;
   let s = 13;
-  g.font = `bold ${s}px "PingFang SC","Hiragino Sans GB","Noto Sans SC",sans-serif`;
+  g.font = `bold ${s}px ${CJK_SANS}`;
   g.fillText(cn, x + w / 2, y + h * 0.36);
   s = 7;
   g.font = `600 ${s}px "Helvetica Neue",Arial,sans-serif`;
@@ -1036,7 +1037,7 @@ function awningTex(bg: string, title: string, sub: string, brush: boolean, valan
     g.font = '600 40px Arial, Helvetica, sans-serif';
     if (brush) g.fillText(sub, 512, 50);
   } else if (brush) {
-    g.font = 'bold 230px "STKaiti", "KaiTi", "Kaiti SC", serif';
+    g.font = `bold 230px ${CJK_SERIF}`;
     g.fillText(title[0], 330, 200);
     g.fillText(title[1], 700, 200);
     g.font = '600 34px Georgia, serif';
@@ -1090,7 +1091,7 @@ function panelAwnings(): THREE.Group {
     g.lineWidth = 5;
     g.strokeRect(8, 8, 112, 432);
     g.fillStyle = '#f6efe0';
-    g.font = 'bold 86px "STKaiti", "Kaiti SC", serif';
+    g.font = `bold 86px ${CJK_SERIF}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     ['國', '成', '餐', '室'].forEach((ch, i) => g.fillText(ch, 64, 64 + i * 104));

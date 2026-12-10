@@ -1,3 +1,4 @@
+import { CJK_SANS } from '../signs/cjk';
 // SG Bus cabin, modelled to be walked round (the player can ride inside), after photographs of the
 // LTA fleet. Double-deckers follow a Tower Transit Enviro500: yellow poles and ceiling rails, the LTA
 // pale-blue moquette with raspberry priority seats, light grey speckled vinyl with yellow-and-black
@@ -281,7 +282,7 @@ function atlas() {
     ctx.restore();
     ATLAS[name] = [(x + 1) / N, 1 - (y + h - 1) / N, (x + w - 1) / N, 1 - (y + 1) / N];
   };
-  const zh = "'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif";
+  const zh = `${CJK_SANS}`;
   const en = "'Helvetica Neue', Arial, sans-serif";
   const round = (x: number, y: number, w: number, h: number, r: number, fill: string) => {
     ctx.fillStyle = fill;
@@ -1437,10 +1438,10 @@ function drawTft(c: HTMLCanvasElement, route: { no: string; dest: string }, en: 
   ctx.fillText(stopping ? 'STOP' : 'NEXT', 48, 127);
   ctx.textAlign = 'left';
   ctx.fillStyle = stopping ? '#c4161c' : '#1b8a3c';
-  ctx.font = "700 22px 'PingFang SC', 'Noto Sans SC', Arial, sans-serif";
+  ctx.font = `700 22px ${CJK_SANS}`;
   ctx.fillText(stopping ? '下一站停车 · Bus stopping' : '下一站 · Next stop', 90, 82, W - 110);
   ctx.fillStyle = '#101418';
-  ctx.font = "700 46px 'PingFang SC', 'Noto Sans SC', sans-serif";
+  ctx.font = `700 46px ${CJK_SANS}`;
   ctx.fillText(zh, 90, 128, W - 110);
   ctx.fillStyle = '#0e3f66';
   ctx.font = "700 34px 'Helvetica Neue', Arial, sans-serif";
@@ -1462,7 +1463,7 @@ function drawLedBoard(c: HTMLCanvasElement, route: { no: string; dest: string },
   ctx.textAlign = 'left';
   ctx.font = "800 38px 'Arial Narrow', Arial, sans-serif";
   ctx.fillText(`${route.no} ${route.dest}`, 16, 32, W - 32);
-  ctx.font = "700 34px 'PingFang SC', 'Arial Narrow', Arial, sans-serif";
+  ctx.font = `700 34px ${CJK_SANS}`;
   ctx.fillText(`${stopping ? 'STOP»' : 'NEXT»'} ${en}  ${zh}`, 16, 90, W - 32);
   ctx.shadowBlur = 0;
   ctx.fillStyle = 'rgba(0,0,0,0.55)';

@@ -19,6 +19,7 @@
 // Every builder returns the Object3D it added (so callers can name, hide or count it) and uses shared materials
 // and textures (one per kind) so a street full of them stays a handful of programs.
 import { HERO_MURAL } from './facades/hero/materials';
+import { cjkFont, drawCjkFit } from './signs/cjk';
 import * as THREE from 'three';
 import { makeCanvas, tex } from './procTex';
 import { addContactShadows, blobTexture } from './contactShadows';
@@ -282,7 +283,8 @@ export function addWeatherStain(parent: THREE.Object3D, o: { a: V2; b: V2; yTop:
 
 function medallionTexture(kind: 'red' | 'gold'): THREE.Texture {
   return once('tex:medallion:' + kind, () => {
-    const { c, g } = makeCanvas(256, 256);
+    const { c, g } = makeCanvas(512, 512);
+    g.scale(2, 2);
     const cx = 128, cy = 128;
     const scallop = (r: number, n: number, depth: number, sy = 1) => {
       g.beginPath();
@@ -307,15 +309,8 @@ function medallionTexture(kind: 'red' | 'gold'): THREE.Texture {
       g.strokeStyle = '#c21f26';
       g.lineWidth = 6;
       g.stroke();
-      g.strokeStyle = '#b3171f';
-      g.lineCap = 'round';
-      g.lineWidth = 9;
-      for (const [x0, y0, x1, y1] of [[-30, -34, 30, -34], [0, -50, 0, 44], [-34, 6, 34, 6], [-24, 40, 26, 28], [-20, -16, -6, 24], [22, -18, 8, 20]]) {
-        g.beginPath();
-        g.moveTo(cx + x0, cy + y0);
-        g.quadraticCurveTo(cx + (x0 + x1) / 2 + 4, cy + (y0 + y1) / 2 - 4, cx + x1, cy + y1);
-        g.stroke();
-      }
+      // the character: 福 set in Noto Serif SC Black (signs/cjk.ts), never strokes drawn to look like one
+      drawCjkFit(g, '福', cx - 56, cy - 56, 112, 112, { style: 'serif', fill: '#b3171f' });
     } else {
       scallop(80, 16, 4, 1.35);
       const gr = g.createRadialGradient(cx - 20, cy - 30, 10, cx, cy, 110);
@@ -427,7 +422,8 @@ export function addLanternString(parent: THREE.Object3D, o: { a: V3; b: V3; sag?
   for (let s = pitch / 2, i = 0; s < len; s += pitch, i++) {
     const p = curve.getPointAt(s / len);
     if (kind === 'icicle') {
-      const l = 0.3 + kitHash((o.seed ?? 1) * 17 + i) * 0.6;
+      // (short drops, 15-45 cm: the long ones read as rain streaks across the towers by day)
+      const l = 0.15 + kitHash((o.seed ?? 1) * 17 + i) * 0.3;
       const g = new THREE.CylinderGeometry(0.004, 0.004, l, 4, 1, true);
       g.translate(p.x, p.y - l / 2, p.z);
       geos.push(g);
@@ -442,7 +438,12 @@ export function addLanternString(parent: THREE.Object3D, o: { a: V3; b: V3; sag?
     // (strands darker and under a pixel wide: in the v04 photo they are dark wire against the sky, the bulbs too small to
     // read at 20 m; ours drew as bright white bars)
     const m = kind === 'icicle'
-      ? once('mat:icicle', () => hairline(new THREE.MeshStandardMaterial({ color: '#77756f', emissive: '#fff1cf', emissiveIntensity: 0.04, roughness: 0.5 }), 0.004, 0.8))
+      ? once('mat:icicle', () => {
+          // by day an unlit LED drop is a faint grey thread against the sky: pale and part-transparent, so the strands
+          // do not draw as rain across the towers
+          const m = hairline(new THREE.MeshStandardMaterial({ color: '#9d9b95', emissive: '#fff1cf', emissiveIntensity: 0.02, roughness: 0.5, opacity: 0.4 }), 0.004, 0.7);
+          return m;
+        })
       : once('mat:lanternSilk', () => new THREE.MeshStandardMaterial({ color: '#c8161d', emissive: '#4a0505', roughness: 0.6 }));
     grp.add(kind === 'icicle' ? hairMesh(mergeSimple(geos), m) : new THREE.Mesh(mergeSimple(geos), m));
   }
@@ -464,7 +465,7 @@ export function addHangingSignboard(parent: THREE.Object3D, o: { x: number; y: n
   g.fillStyle = o.ink ?? '#f5d77a';
   const n = [...o.text].length;
   const fs = Math.min(100, (c.height - 30) / Math.max(1, n));
-  g.font = `bold ${fs}px serif`;
+  g.font = cjkFont(fs, 'serif');
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   [...o.text].forEach((ch, i) => g.fillText(ch, c.width / 2, 15 + fs * (i + 0.5)));
@@ -607,6 +608,14 @@ function posterTexture(seed: number, wPx: number, hPx: number, single = false): 
         lines.forEach((l, k) => {
           g.save();
           g.rotate((r(i * 13 + k) - 0.5) * 0.06);
+          if (/[\u3400-\u9fff]/.test(l)) {
+            // Chinese: set straight in the CJK face (a glyph is never jittered or bent)
+            g.font = cjkFont(fs, 'sans');
+            g.fillText(l, 0, (k - (lines.length - 1) / 2) * fs * 1.25);
+            g.font = `bold ${Math.round(fs)}px "Marker Felt", "Chalkboard SE", "Bradley Hand", cursive`;
+            g.restore();
+            return;
+          }
           // letter by letter, each a little off the line and size: hand lettering, not a typeset line
           const y0 = (k - (lines.length - 1) / 2) * fs * 1.25;
           let x0 = -g.measureText(l).width / 2;
@@ -810,92 +819,115 @@ export function addFiveFootClutter(parent: THREE.Object3D, o: { a: V2; b: V2; de
 
 // ------------------------------------------------------------------ murals
 
-function muralTexture(seed: number, aspect: number): THREE.Texture {
+export function muralTexture(seed: number, aspect: number): THREE.Texture {
   return once(`tex:mural:${seed}:${aspect.toFixed(2)}`, () => {
-    const W = 1024, H = Math.max(256, Math.min(2048, Math.round(1024 / aspect)));
+    // A commissioned street mural in the flat illustrated style of the 2026-01-10 photo: every part filled, outlined in
+    // dark ink, big botanical shapes (frangipani, monstera, palm fronds), a blue roundel with a white tree in it, a row of
+    // townsfolk across the top, a tea-shop scene, all painted over a warm yellow ground. No lettering.
+    const W = 1536, H = Math.max(512, Math.min(2560, Math.round(1536 / aspect)));
     const { c, g } = makeCanvas(W, H);
     const r = (k: number) => kitHash(seed * 97.1 + k);
-    // a cream-yellow ground with soft painted clouds (exterior emulsion, sun-faded)
-    g.fillStyle = '#efe2b8';
+    const ink = '#2b2420';
+    const outline = (w = 6) => { g.strokeStyle = ink; g.lineWidth = w; g.lineJoin = 'round'; g.stroke(); };
+    const sky = g.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#f6d66a');
+    sky.addColorStop(0.5, '#f3e3a8');
+    sky.addColorStop(1, '#e9c56a');
+    g.fillStyle = sky;
     g.fillRect(0, 0, W, H);
-    for (let i = 0; i < 14; i++) {
-      g.fillStyle = `rgba(255,250,235,${0.25 + r(i) * 0.3})`;
+    // soft painted bands behind everything
+    const bands = ['#a8d5c8', '#f2b6a0', '#cfe3a6', '#9cc7e8'];
+    for (let i = 0; i < 6; i++) {
+      g.fillStyle = bands[i % bands.length];
       g.beginPath();
-      g.ellipse(r(i + 1) * W, r(i + 2) * H, 60 + r(i + 3) * 160, 30 + r(i + 4) * 70, 0, 0, Math.PI * 2);
+      const y = H * (0.25 + 0.13 * i);
+      g.moveTo(0, y);
+      for (let x = 0; x <= W; x += 64) g.lineTo(x, y + Math.sin(x / 180 + i * 1.7) * 40 + r(i) * 30);
+      g.lineTo(W, y + 90);
+      g.lineTo(0, y + 90);
+      g.closePath();
+      g.globalAlpha = 0.55;
       g.fill();
+      g.globalAlpha = 1;
     }
-    // a big blue roundel with a white botanical pattern (no lettering)
-    const rx = W * 0.72, ry = H * 0.62, rr = Math.min(W, H) * 0.3;
-    g.fillStyle = '#1f5fa8';
-    g.beginPath();
-    g.arc(rx, ry, rr, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = '#f4f1e6';
-    g.lineWidth = 6;
-    for (let k = 0; k < 9; k++) {
-      const a = -Math.PI / 2 + (k - 4) * 0.28;
-      g.beginPath();
-      g.moveTo(rx, ry + rr * 0.55);
-      g.quadraticCurveTo(rx + Math.cos(a) * rr * 0.4, ry + Math.sin(a) * rr * 0.2, rx + Math.cos(a) * rr * 0.8, ry + Math.sin(a) * rr * 0.8);
-      g.stroke();
-      g.fillStyle = '#f4f1e6';
-      g.beginPath();
-      g.ellipse(rx + Math.cos(a) * rr * 0.8, ry + Math.sin(a) * rr * 0.8, 14, 7, a, 0, Math.PI * 2);
-      g.fill();
+    const leaf = (x: number, y: number, len: number, wid: number, a: number, col: string) => {
+      g.save(); g.translate(x, y); g.rotate(a);
+      g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(len * 0.5, -wid, len, 0); g.quadraticCurveTo(len * 0.5, wid, 0, 0);
+      g.fillStyle = col; g.fill(); outline(4);
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(len * 0.95, 0); g.strokeStyle = 'rgba(20,40,20,0.6)'; g.lineWidth = 3; g.stroke();
+      for (let k = 1; k < 6; k++) { g.beginPath(); g.moveTo(len * k / 6, 0); g.lineTo(len * k / 6 + len * 0.08, -wid * 0.6); g.moveTo(len * k / 6, 0); g.lineTo(len * k / 6 + len * 0.08, wid * 0.6); g.stroke(); }
+      g.restore();
+    };
+    const greens = ['#3f8a4a', '#5aa35a', '#2f6e3e', '#7bbf5e', '#4b9a6a'];
+    // fronds and leaves over the lower two thirds
+    for (let i = 0; i < 70; i++) {
+      const x = r(200 + i) * W, y = H * (0.35 + 0.65 * r(300 + i)), L = 120 + 220 * r(400 + i);
+      leaf(x, y, L, L * (0.22 + 0.15 * r(500 + i)), -Math.PI / 2 + (r(600 + i) - 0.5) * 2.4, greens[i % greens.length]);
     }
-    // large white frangipani-like flowers with yellow hearts
-    for (let i = 0; i < 5; i++) {
-      const fx = W * (0.15 + 0.45 * r(20 + i)), fy = H * (0.45 + 0.45 * r(30 + i)), fr = 40 + r(40 + i) * 50;
+    // the blue roundel with a white tree
+    const rx = W * 0.7, ry = H * 0.55, rr = Math.min(W, H) * 0.27;
+    g.beginPath(); g.arc(rx, ry, rr, 0, Math.PI * 2); g.fillStyle = '#1f56a6'; g.fill(); outline(10);
+    g.beginPath(); g.arc(rx, ry, rr * 0.9, 0, Math.PI * 2); g.strokeStyle = '#e9eef6'; g.lineWidth = 6; g.stroke();
+    g.strokeStyle = '#f3f5f8'; g.lineCap = 'round';
+    const branch = (x: number, y: number, a: number, l: number, d: number) => {
+      if (d > 6 || l < 6) return;
+      const x2 = x + Math.cos(a) * l, y2 = y + Math.sin(a) * l;
+      g.lineWidth = Math.max(2, 14 - d * 2.2); g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
+      branch(x2, y2, a - 0.45 - r(d * 7 + x) * 0.2, l * 0.72, d + 1);
+      branch(x2, y2, a + 0.45 + r(d * 9 + y) * 0.2, l * 0.72, d + 1);
+    };
+    branch(rx, ry + rr * 0.75, -Math.PI / 2, rr * 0.42, 0);
+    for (let k = 0; k < 90; k++) {
+      const a = r(700 + k) * Math.PI * 2, d = rr * (0.2 + 0.6 * Math.sqrt(r(800 + k)));
+      g.fillStyle = 'rgba(240,244,250,0.9)'; g.beginPath(); g.ellipse(rx + Math.cos(a) * d, ry - rr * 0.1 + Math.sin(a) * d * 0.7, 9, 5, a, 0, Math.PI * 2); g.fill();
+    }
+    // big frangipani flowers
+    const flower = (x: number, y: number, fr: number) => {
       for (let p = 0; p < 5; p++) {
-        const a = (p / 5) * Math.PI * 2 + r(50 + i);
-        g.fillStyle = '#fbf8f0';
-        g.beginPath();
-        g.ellipse(fx + Math.cos(a) * fr * 0.55, fy + Math.sin(a) * fr * 0.55, fr * 0.6, fr * 0.3, a, 0, Math.PI * 2);
-        g.fill();
-        g.strokeStyle = 'rgba(120,110,80,0.35)';
-        g.lineWidth = 2;
-        g.stroke();
+        const a = (p / 5) * Math.PI * 2 + r(x);
+        g.beginPath(); g.ellipse(x + Math.cos(a) * fr * 0.55, y + Math.sin(a) * fr * 0.55, fr * 0.62, fr * 0.32, a, 0, Math.PI * 2);
+        const pg = g.createRadialGradient(x, y, 0, x, y, fr);
+        pg.addColorStop(0, '#f7c232'); pg.addColorStop(0.35, '#fbf3dc'); pg.addColorStop(1, '#ffffff');
+        g.fillStyle = pg; g.fill(); outline(4);
       }
-      g.fillStyle = '#f2c43a';
-      g.beginPath();
-      g.arc(fx, fy, fr * 0.22, 0, Math.PI * 2);
-      g.fill();
-      // leaves
-      g.fillStyle = '#4f8a3a';
-      g.beginPath();
-      g.ellipse(fx - fr, fy + fr * 0.6, fr * 0.7, fr * 0.22, -0.6, 0, Math.PI * 2);
-      g.fill();
+    };
+    for (let i = 0; i < 7; i++) flower(W * (0.1 + 0.55 * r(20 + i)), H * (0.42 + 0.5 * r(30 + i)), 60 + 70 * r(40 + i));
+    // a tea-shop scene lower left: a stall with a striped awning, a teapot and cups
+    {
+      const x0 = W * 0.06, y0 = H * 0.66, w = W * 0.32, h = H * 0.18;
+      g.fillStyle = '#c9473a'; g.fillRect(x0, y0 + h * 0.3, w, h * 0.7); g.beginPath(); g.rect(x0, y0 + h * 0.3, w, h * 0.7); outline(6);
+      for (let k = 0; k < 8; k++) { g.fillStyle = k % 2 ? '#f5efe0' : '#2f7d6d'; g.beginPath(); g.moveTo(x0 + (k * w) / 8, y0 + h * 0.3); g.lineTo(x0 + ((k + 1) * w) / 8, y0 + h * 0.3); g.lineTo(x0 + ((k + 0.5) * w) / 8, y0 + h * 0.45); g.closePath(); g.fill(); }
+      g.beginPath(); g.moveTo(x0 - 10, y0 + h * 0.3); g.lineTo(x0 + w + 10, y0 + h * 0.3); outline(8);
+      g.fillStyle = '#f0e6cf'; g.beginPath(); g.ellipse(x0 + w * 0.3, y0 + h * 0.18, w * 0.08, h * 0.12, 0, 0, Math.PI * 2); g.fill(); outline(5);
+      for (let k = 0; k < 3; k++) { g.fillStyle = '#ffffff'; g.beginPath(); g.rect(x0 + w * (0.5 + k * 0.12), y0 + h * 0.12, w * 0.07, h * 0.15); g.fill(); outline(4); }
     }
-    // a row of cartoon figures across the top (a family outing): heads, hair, coloured shirts
-    const cols = ['#e2574c', '#3d9bd6', '#f2b33d', '#6cbf6a', '#c873b8', '#ef8f3a'];
-    for (let i = 0; i < 7; i++) {
-      const px = W * (0.08 + 0.13 * i + 0.03 * (r(60 + i) - 0.5)), py = H * 0.2 + (r(70 + i) - 0.5) * 30, s = 34 + r(80 + i) * 14;
-      g.fillStyle = cols[i % cols.length];
-      g.beginPath();
-      g.ellipse(px, py + s * 1.4, s * 0.8, s * 1.1, 0, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = '#f3c9a3';
-      g.beginPath();
-      g.arc(px, py, s * 0.55, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = '#2b2320';
-      g.beginPath();
-      g.arc(px, py - s * 0.18, s * 0.56, Math.PI, Math.PI * 2);
-      g.fill();
-      g.fillStyle = '#2b2320';
-      g.fillRect(px - s * 0.22, py - s * 0.02, 4, 4);
-      g.fillRect(px + s * 0.14, py - s * 0.02, 4, 4);
+    // the row of townsfolk across the top: proper figures (head, hair, torso, arms), each in its own clothes
+    const shirts = ['#e2574c', '#3d9bd6', '#f2b33d', '#6cbf6a', '#c873b8', '#ef8f3a', '#ffffff', '#4a6fb5'];
+    const skins = ['#f3c9a3', '#e0ac7e', '#c98b5e', '#f6d2b0'];
+    const n = 9;
+    for (let i = 0; i < n; i++) {
+      const px = W * ((i + 0.5) / n) + (r(60 + i) - 0.5) * 30, s = H * 0.055 * (0.85 + 0.3 * r(80 + i)), py = H * 0.1 + (r(70 + i) - 0.5) * 20;
+      g.fillStyle = shirts[i % shirts.length];
+      g.beginPath(); g.moveTo(px - s * 0.9, py + s * 3.4); g.quadraticCurveTo(px - s * 1.0, py + s * 1.1, px, py + s * 1.0); g.quadraticCurveTo(px + s * 1.0, py + s * 1.1, px + s * 0.9, py + s * 3.4); g.closePath(); g.fill(); outline(5);
+      g.fillStyle = skins[i % skins.length];
+      for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(px + sx * s * 1.05, py + s * 2.1, s * 0.22, s * 0.8, sx * 0.25, 0, Math.PI * 2); g.fill(); outline(4); }
+      g.beginPath(); g.arc(px, py, s * 0.75, 0, Math.PI * 2); g.fill(); outline(5);
+      g.fillStyle = i % 3 === 1 ? '#7a4a2a' : '#1f1a18';
+      g.beginPath(); g.arc(px, py - s * 0.15, s * 0.78, Math.PI * 1.05, Math.PI * 1.95); g.closePath(); g.fill();
+      g.fillStyle = ink; g.beginPath(); g.arc(px - s * 0.25, py + s * 0.05, s * 0.08, 0, Math.PI * 2); g.arc(px + s * 0.25, py + s * 0.05, s * 0.08, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(px, py + s * 0.25, s * 0.25, 0.2, Math.PI - 0.2); g.strokeStyle = ink; g.lineWidth = 3; g.stroke();
     }
-    // weathering: streaks from the parapet and a dusty bottom edge
-    for (let i = 0; i < 40; i++) {
-      const x = r(100 + i) * W, l = 40 + r(140 + i) * H * 0.4;
+    // weathering: soft streaks from the coping and a dusty foot
+    for (let i = 0; i < 60; i++) {
+      const x = r(100 + i) * W, l = 60 + r(140 + i) * H * 0.35;
       const gr = g.createLinearGradient(0, 0, 0, l);
-      gr.addColorStop(0, 'rgba(60,50,40,0.18)');
+      gr.addColorStop(0, 'rgba(60,50,40,0.16)');
       gr.addColorStop(1, 'rgba(60,50,40,0)');
       g.fillStyle = gr;
-      g.fillRect(x, 0, 3 + r(180 + i) * 8, l);
+      g.fillRect(x, 0, 3 + r(180 + i) * 10, l);
     }
     const t = tex(c, true, false);
+    t.anisotropy = 8;
     return t;
   });
 }

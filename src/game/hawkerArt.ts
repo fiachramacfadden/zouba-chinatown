@@ -1,3 +1,4 @@
+import { CJK_SANS, CJK_SERIF } from './signs/cjk';
 import * as THREE from 'three';
 import { DRINK_BOARDS, drinkBoardOf, type DrinkBoard } from '../food/boards';
 import { drawDishPhoto, dishPhotosReady, onDishPhotos } from './hawker/dishPhotos';
@@ -7,9 +8,10 @@ import { drawDishPhoto, dishPhotosReady, onDishPhotos } from './hawker/dishPhoto
 // needs no image assets, and the same dish painters feed the signs, the menus and
 // the food on the diners' tables.
 
-export const CN_FONT = '"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif';
-export const KAI_FONT = '"Kaiti SC","STKaiti","KaiTi","BiauKai",' + CN_FONT;
-export const SONG_FONT = '"Songti SC","STSong","SimSun","Noto Serif SC",serif';
+// (CJK text is set in the bundled faces, signs/cjk.ts: never a system fallback)
+export const CN_FONT = CJK_SANS;
+export const KAI_FONT = CJK_SERIF;
+export const SONG_FONT = CJK_SERIF;
 export const TAMIL_FONT = '"Tamil Sangam MN","Tamil MN","Noto Sans Tamil","Latha",sans-serif';
 
 const TAU = Math.PI * 2;
