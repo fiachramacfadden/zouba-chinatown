@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DRINK_BOARDS, drinkBoardOf, type DrinkBoard } from '../food/boards';
 import { drawDishPhoto, dishPhotosReady, onDishPhotos } from './hawker/dishPhotos';
+import { atlasCanvas, atlasTexture, hasBakedAtlas, isBaking } from './ktx';
 
 // Procedural canvas art for the hawker centre: top-down food "photos", stall lightbox
 // signs and menu boards. Everything is painted with the 2D canvas API so the hall
@@ -33,6 +34,33 @@ export function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext
   t.wrapS = THREE.RepeatWrapping;
   t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 8;
+  return t;
+}
+
+/**
+ * photoCanvasTex for a canvas painted once from fixed data (an atlas the bake can keep, under `name`): the baked
+ * KTX2 copy when this build has one, and nothing is painted; otherwise as photoCanvasTex. In a bake run the atlas
+ * is handed to the bake only once the dish photos are in, so it is never kept without them.
+ */
+export function photoAtlasTex(name: string, w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): THREE.Texture {
+  if (hasBakedAtlas(name)) {
+    const t = atlasTexture(atlasCanvas(name, w, h));
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  }
+  const into = (t: THREE.CanvasTexture) => {
+    const c = atlasCanvas(name, w, h);
+    draw(c.getContext('2d')!);
+    t.image = c;
+    (t.source as any).dataReady = true;
+    t.needsUpdate = true;
+    if (isBaking()) t.userData.zbBakeKeep = true; // as atlasTexture: kept for the bake script to read
+  };
+  // (painted at once without the photos if they are not in yet; the atlas canvas takes over when they are)
+  const t = dishPhotosReady() ? canvasTex(1, 1, () => {}) : canvasTex(w, h, draw);
+  if (dishPhotosReady()) into(t);
+  else onDishPhotos(() => into(t));
   return t;
 }
 

@@ -732,6 +732,11 @@ function bakeAvailable(name: string) {
   return !!e && e.b === BAKE_KEY;
 }
 
+/** True if the bake has a copy of the atlas `name` for this build (atlasCanvas would hand out a 1 x 1 stand-in). */
+export function hasBakedAtlas(name: string) {
+  return bakeAvailable(name);
+}
+
 export function atlasCanvas(name: string, w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas') as BakeCanvas;
   c.zbAtlas = name;

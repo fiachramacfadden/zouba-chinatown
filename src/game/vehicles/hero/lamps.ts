@@ -260,6 +260,11 @@ const dome = (r: number, h = r) => lathe([[r, 0], [r * 0.9, h * 0.45], [r * 0.55
 // ---------------------------------------------------------------- the lamps
 
 export function buildLamps(fine: PanelSet, coarse: PanelSet): HeroPart[] {
+  const it = lampSteps(fine, coarse);
+  for (;;) { const r = it.next(); if (r.done) return r.value; }
+}
+/** buildLamps in steps (the game builds the taxi a step per task, so no frame waits on every lamp). */
+export function* lampSteps(fine: PanelSet, coarse: PanelSet): Generator<string, HeroPart[]> {
   const net = priusSkin();
   const CO = chartOutlines(), r = ROW, c = COL, M = lampMaterials();
   const parts: HeroPart[] = [];
@@ -290,6 +295,7 @@ export function buildLamps(fine: PanelSet, coarse: PanelSet): HeroPart[] {
   };
   const stand = (g: THREE.BufferGeometry, p: V3, n: V3, t: V3 = [0, 1, 0]) => at(g, frame(p, n, Math.abs(dot(norm(n), norm(t))) > 0.95 ? [1, 0, 0] : t));
 
+  yield 'lamps';
   // ---------------- headlamp: a long blade over the wing with a fang dropping into the bumper
   {
     const dir = norm([0.3, 0.45, 0.84]); // the lamp's axis: the relief sinks along it
@@ -400,6 +406,7 @@ export function buildLamps(fine: PanelSet, coarse: PanelSet): HeroPart[] {
     pushM('headlamp_bezel_bead', sweepProfile(bz.sheet, runsWhere(rest, bz.loops, inside), [[-0.004, 0.0003], [-0.0012, 0.003], [0.0008, -0.0012]]), 'chrome', inner);
   }
 
+  yield 'lamps';
   // ---------------- fog / daytime-running pod: a tall triangle of reflector facets, one emitter each
   {
     const dir = norm([0.84, 0, 0.54]);
@@ -439,6 +446,7 @@ export function buildLamps(fine: PanelSet, coarse: PanelSet): HeroPart[] {
     pushG('fog_domes', merge(domes), 'lensClear', { transparent: true, castShadow: false });
   }
 
+  yield 'lamps';
   // ---------------- tail lamp: an arm along the shoulder, a blade beside the tailgate, a spike into the bumper
   {
     const dir = norm([0.6, 0.3, -0.74]);
@@ -496,6 +504,7 @@ export function buildLamps(fine: PanelSet, coarse: PanelSet): HeroPart[] {
     pushG('tail_stop_domes', merge(domes), 'lensClear', { transparent: true, castShadow: false });
   }
 
+  yield 'lamps';
   // ---------------- nose openings: the lower intake (four slats) and the slot beside the emblem
   {
     const dir: V3 = [0, 0, 1];

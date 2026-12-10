@@ -2,7 +2,7 @@
 // thickness, frit bands, seals, the headliner and door cards. Inner parts come from a coarser cut of the same
 // surfaces (they are never seen edge-on against the sky), so the hero skin keeps the triangles.
 import * as THREE from 'three';
-import { buildPanels, GAP, HEM_R, type PanelSet } from './panels';
+import { panelSteps, GAP, HEM_R, type PanelSet } from './panels';
 import { SMesh, boundaryLoops, hem, sstep, sweepProfile, type P2, type V3 } from './surf';
 import type { HeroPart, MatKey, NodeKey } from './types';
 import { BELT } from './skin';
@@ -31,10 +31,16 @@ function cardDepth(p: V3) {
 /** `lod` (see lod.ts): 0 everything; 1 the skins without their rolled hems, no glass thickness, gap floors,
  *  jambs, door seals or card edges, the glass seals as flat strips; 2 no glass seals; 3 the outer skins only. From level 1 down the inner
  *  parts are cut from the level's own tessellation (one cut of the skin instead of two). */
-export function buildShell(o: ShellOpts = {}): { parts: HeroPart[]; fine: PanelSet; coarse: PanelSet; /** Names of the outer panels and panes. */ skin: Set<string> } {
+export interface Shell { parts: HeroPart[]; fine: PanelSet; coarse: PanelSet; /** Names of the outer panels and panes. */ skin: Set<string> }
+export function buildShell(o: ShellOpts = {}): Shell {
+  const it = shellSteps(o);
+  for (;;) { const r = it.next(); if (r.done) return r.value; }
+}
+/** buildShell in steps (the game builds the taxi a step per task, so no frame waits on the whole shell). */
+export function* shellSteps(o: ShellOpts = {}): Generator<string, Shell> {
   const lod = o.lod ?? 0;
-  const fine = buildPanels({ tol: o.tol, maxLen: o.maxLen });
-  const coarse = lod >= 1 || (o.tol ?? 0) >= 0.0012 ? fine : buildPanels({ tol: 0.0012, maxLen: 0.09 });
+  const fine = yield* panelSteps({ tol: o.tol, maxLen: o.maxLen });
+  const coarse = lod >= 1 || (o.tol ?? 0) >= 0.0012 ? fine : yield* panelSteps({ tol: 0.0012, maxLen: 0.09 });
   const parts: HeroPart[] = [];
   const skin = new Set<string>();
   const push = (name: string, m: SMesh, mat: MatKey, node: NodeKey, side: 'L' | 'R' | 'LR', extra: Partial<HeroPart> = {}) => {
@@ -59,6 +65,7 @@ export function buildShell(o: ShellOpts = {}): { parts: HeroPart[]; fine: PanelS
     for (let i = n0; i < parts.length; i++) skin.add(parts[i].name);
   }
 
+  yield 'skins';
   // ---- a dark floor under every gap between fixed panels (the eye must not see through a shut line)
   const gapFloor: P2[] = [[-0.003, -0.0118], [2 * (GAP + HEM_R) + 0.004, -0.0118]];
   for (const name of ['bumperF', 'wingF', 'quarterL', 'quarterR', 'bumperR', 'bumperR_lower', 'roof', 'tailLampAll', 'headlampLens', 'fogLens', 'intakeFace', 'slotFace']) {
@@ -89,6 +96,7 @@ export function buildShell(o: ShellOpts = {}): { parts: HeroPart[]; fine: PanelS
   //      sun does not draw every shut line as a bright thread across the car's shadow on the road
   if (o.shadowHull && coarse.regions.shadowHull) push('shadow_hull', coarse.regions.shadowHull.offset(-0.006), 'shadowOnly', 'body', 'LR', { maxLod: 0 });
 
+  yield 'glass';
   // ---- inner shells
   const inner = (name: string, depth: number, mat: MatKey, node: NodeKey, side: 'L' | 'R' | 'LR' = 'LR') => {
     const r = coarse.regions[name];
@@ -119,6 +127,7 @@ export function buildShell(o: ShellOpts = {}): { parts: HeroPart[]; fine: PanelS
   }
   // jambs and door seals are seen past an open panel's edge: hero only
   if (lod >= 1) return { parts, fine, coarse, skin };
+  yield 'inner';
 
   // ---- body apertures: the jamb behind each opening panel's edge, with the door seal
   const jamb: P2[] = [[2 * GAP + HEM_R, -0.011], [2 * GAP + HEM_R, -0.034], [-0.004, -0.04], [-0.03, -0.04], [-0.034, -0.052]];

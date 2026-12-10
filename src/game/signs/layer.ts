@@ -3,6 +3,7 @@ import { buildSign, type BuiltSign, type Q } from './build';
 import { faceMaterial, faceTextures, glowMaterial, neonMaterial, hardwareMaterial, lampMaterial, SIGN_NIGHT, type FaceTextures } from './materials';
 import { paintFace, paintFaceSteps, type FaceTex } from './paint';
 import type { SignSpec } from './spec';
+import { bakedUrl, hasBakedAtlas, isBaking, loadTexture } from '../ktx';
 
 /**
  * Every shop sign of the district.
@@ -54,7 +55,10 @@ export class SignLayer {
   readonly PPM: [number, number];
   private items: Item[] = [];
   private cells: Cell[] = [];
-  private atlas: THREE.DataTexture | null = null;
+  private atlas: THREE.Texture | null = null;
+  /** the far atlas came from the bake: nothing to paint */
+  private farBaked = false;
+  private farName = '';
   private atlasPx: Uint8Array | null = null;
   private farPpm = 0;
   private job: { it: Item; level: number; gen: Generator<void, FaceTex, void> } | null = null;
@@ -114,9 +118,13 @@ export class SignLayer {
     if (!rects) rects = far.map(() => [0, 0, 4, 4]);
     this.farPpm = ppm;
     far.forEach((it, i) => (it.rect = rects![i]));
-    const px = (this.atlasPx = new Uint8Array(AW * AH * 4));
+    // The far atlas is fixed by the source tree (the signs, their places, the packing): the bake keeps a
+    // compressed copy (`npm run textures:bake`), a quarter of the memory, and then no far face is painted here.
+    this.farName = `signs-far-${AW}x${AH}`;
+    this.farBaked = hasBakedAtlas(this.farName);
+    const px = (this.atlasPx = this.farBaked ? new Uint8Array(4) : new Uint8Array(AW * AH * 4));
     const col = new THREE.Color();
-    for (const it of far) {
+    for (const it of this.farBaked ? [] : far) {
       // until its face is painted a sign shows its ground colour
       col.set(it.spec.bg).convertLinearToSRGB();
       const [rx, ry, rw, rh] = it.rect!;
@@ -124,13 +132,13 @@ export class SignLayer {
       for (let y = Math.max(0, ry - PAD); y < Math.min(AH, ry + rh + PAD); y++)
         for (let x = Math.max(0, rx - PAD); x < Math.min(AW, rx + rw + PAD); x++) { const k = (y * AW + x) * 4; px[k] = r; px[k + 1] = g; px[k + 2] = b; px[k + 3] = 0; }
     }
-    const tex = (this.atlas = new THREE.DataTexture(px, AW, AH, THREE.RGBAFormat));
+    const tex = (this.atlas = this.farBaked ? loadTexture(bakedUrl(this.farName)) : new THREE.DataTexture(px, AW, AH, THREE.RGBAFormat));
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.generateMipmaps = true;
+    if (!this.farBaked) tex.generateMipmaps = true;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.magFilter = THREE.LinearFilter;
     tex.anisotropy = 4;
-    tex.needsUpdate = true;
+    if (!this.farBaked) tex.needsUpdate = true;
     S.farAtlas = `${AW}x${AH}`;
     S.farAtlasBytes = Math.round(AW * AH * 4 * 1.33);
     S.farPpm = +ppm.toFixed(1);
@@ -143,7 +151,7 @@ export class SignLayer {
       if (!l) buckets.set(k, (l = []));
       l.push(it);
     }
-    const faceMat = faceMaterial({ tex: { albedo: tex, normal: null, orm: null, bytes: 0 }, level: 2, side: THREE.DoubleSide, transmit: true });
+    const faceMat = faceMaterial({ tex: { albedo: tex as THREE.DataTexture, normal: null, orm: null, bytes: 0 }, level: 2, side: THREE.DoubleSide, transmit: true });
     faceMat.name = 'sign:face:far';
     const hwMat = hardwareMaterial(2);
     const v = new THREE.Vector3(), nm = new THREE.Matrix3();
@@ -197,7 +205,7 @@ export class SignLayer {
       cell.hwPos = cell.hw ? new Float32Array(cell.hw.geometry.attributes.position.array) : null;
       this.cells.push(cell);
     }
-    this.farQueue = far.slice();
+    this.farQueue = this.farBaked ? [] : far.slice();
     for (const q of [0, 1, 2] as Q[]) S.lodTris[q] = 0;
     (window as unknown as { __signStats?: unknown; __signLayer?: unknown }).__signStats = S;
     (window as unknown as { __signLayer?: unknown }).__signLayer = this;
@@ -262,10 +270,19 @@ export class SignLayer {
       } else if (this.farQueue.length) {
         while (this.farQueue.length && performance.now() - t0 < budget) this.paintFar(this.farQueue.pop()!);
         if (!this.farQueue.length || ++this.farDirty >= 90) { this.atlas!.needsUpdate = true; this.farDirty = 0; }
+        if (!this.farQueue.length) this.farDone();
       } else if (this.farDirty) { this.atlas!.needsUpdate = true; this.farDirty = 0; }
       this.tick();
     });
   };
+
+  /** Every far face is painted: in a bake run, the atlas's texels go to the bake script (raw, as the car paint). */
+  private farDone() {
+    if (!isBaking() || !this.atlasPx || this.farBaked) return;
+    const img = this.atlas!.image as { width: number; height: number };
+    const w = window as unknown as { __zbBakeData?: Record<string, { w: number; h: number; data: Uint8ClampedArray }> };
+    (w.__zbBakeData ??= {})[this.farName] = { w: img.width, h: img.height, data: new Uint8ClampedArray(this.atlasPx.buffer) };
+  }
 
   private paintFar(it: Item) {
     const b = it.built!, [rx, ry, rw, rh] = it.rect!;
@@ -346,8 +363,9 @@ export class SignLayer {
   /** Paints everything now for a camera position (screenshots and tests; blocks for seconds). */
   flush(cx: number, cz: number) {
     while (this.farQueue.length) this.paintFar(this.farQueue.pop()!);
-    this.atlas!.needsUpdate = true;
+    if (!this.farBaked) this.atlas!.needsUpdate = true;
     this.farDirty = 0;
+    this.farDone();
     for (let n = 0; n < 400; n++) {
       this.update(cx, cz);
       if (!this.job) break;

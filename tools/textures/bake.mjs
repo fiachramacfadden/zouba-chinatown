@@ -32,7 +32,11 @@ const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/M
 
 // How each atlas is encoded. Text and line art: UASTC. `floor`: smallest long side on the low tier.
 const DEFAULT = { kind: 'color', mode: 'uastc', rdo: 3, flipY: true, low: 0.5, floor: 1024 };
-const RULES = {};
+const RULES = {
+  // the far sign atlas (src/game/signs/layer.ts): raw texels of a DataTexture, row 0 at the bottom (as the car paint)
+  'signs-far-2048x2048': { flipY: false },
+  'signs-far-1024x2048': { flipY: false },
+};
 
 const key = bakeKey();
 const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => res(p)); }); });

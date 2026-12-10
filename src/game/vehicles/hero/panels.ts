@@ -129,9 +129,15 @@ export const ENDS = {
 export interface PanelSet { panels: Panel[]; /** Left-half region meshes kept for decals and inner shells. */ regions: Record<string, SMesh>; surfaces: { skin: Surface } }
 
 export function buildPanels(o: { tol?: number; maxLen?: number } = {}): PanelSet {
+  const it = panelSteps(o);
+  for (;;) { const r = it.next(); if (r.done) return r.value; }
+}
+/** buildPanels in steps (the game builds the taxi a step per task, so no frame waits on the whole skin). */
+export function* panelSteps(o: { tol?: number; maxLen?: number } = {}): Generator<string, PanelSet> {
   const net = priusSkin();
   const S = net.surface;
   const skin = tessellate(S, { tol: o.tol ?? 0.00015, maxLen: o.maxLen ?? 0.028 });
+  yield 'tessellate';
   const r = ROW, c = COL;
   const CO = chartOutlines();
   const rowAfter = (I: number): Field => (_p, u) => I - net.iOf(u); // negative behind (after) key row I
@@ -182,6 +188,7 @@ export function buildPanels(o: { tol?: number; maxLen?: number } = {}): PanelSet
   const raw = (name: string, fields: Field[]) => { regions[name] = clipAll(skin, S, ...fields).compact(); };
   const body = 'body' as NodeKey;
 
+  yield 'panels';
   // ---- nose
   const lamps = and(not(headlamp), not(fogPod));
   add('bumperF', [frontBumper, lamps, not(intake), not(slot)], 'paint', body);
@@ -190,8 +197,10 @@ export function buildPanels(o: { tol?: number; maxLen?: number } = {}): PanelSet
   add('intakeFace', [intake], 'blackGrain', body, { noHem: true });
   add('slotFace', [slot], 'blackGrain', body, { noHem: true });
   add('bonnet', [bonnet], 'paint', 'bonnet', { hem: 0.02 });
+  yield 'panels';
   // ---- wing: behind the bumper, outboard of the bonnet, ahead of the front door, under the glazing
   add('wingF', [not(frontBumper), not(bonnet), not(headlamp), not(fDoorFront), not(dlo), not(screen), or(belowBeltCol, not(rowAfter(r.FK)))], 'paint', body);
+  yield 'panels';
   // ---- doors (skins below the belt)
   const scoop = (zc: number, yc: number, slope: number) => loop(SIDE, Array.from({ length: 28 }, (_, i) => { const a = (i / 28) * Math.PI * 2, cs = Math.cos(a), sn = Math.sin(a); const sx = Math.sign(cs) * Math.abs(cs) ** 0.55 * 0.108, sy = Math.sign(sn) * Math.abs(sn) ** 0.7 * 0.036; return [zc + sx, yc + sy - sx * slope] as P2; }), false);
   const hF = scoop(HANDLES.front[0], HANDLES.front[1], HANDLES.slope), hR = scoop(HANDLES.rear[0], HANDLES.rear[1], HANDLES.slope);
@@ -199,6 +208,7 @@ export function buildPanels(o: { tol?: number; maxLen?: number } = {}): PanelSet
   add('doorR_skin', [not(fB), fRear, fAboveBottom, onSide, belowBeltCol], 'paint', 'doorRL', { hem: 0.03, flush: [not(hR)] });
   raw('handleF_scoop', [hF, onSide]);
   raw('handleR_scoop', [hR, onSide]);
+  yield 'panels';
   // ---- sills, quarters, tail
   const sideBody = [or(and(not(fAboveBottom), fDoorFront), not(fRear)), not(rearBumper), not(tailLamp), not(tailgate), belowBeltCol, onSide] as Field[];
   add('quarterR', sideBody, 'paint', body, { extra: { rightOnly: true } });
@@ -214,6 +224,7 @@ export function buildPanels(o: { tol?: number; maxLen?: number } = {}): PanelSet
   add('tailLampClear', [tailLamp, clearBand], 'lensClear', body, { noHem: true });
   raw('tailLampAll', [inset(tailLamp, CUT)]);
 
+  yield 'panels';
   // ---- roof, glass, tailgate above the spoiler edge
   const aboveBelt = not(belowBeltCol);
   // the trough between the bonnet's rear edge and the foot of the screen (the black cowl panel sits in it)
@@ -237,6 +248,7 @@ export function buildPanels(o: { tol?: number; maxLen?: number } = {}): PanelSet
   add('quarter_glass', [paneQ], 'glassTint', body, { noHem: true });
   add('aPillar_garnish', [dlo, not(fDoorFront), not(paneA)], 'blackGloss', body);
   add('aPillar_light', [paneA], 'glass', body, { noHem: true });
+  yield 'panels';
   // ---- regions used for inner parts (not panels of their own)
   // (a chart outline's distance is only known to 30 mm, the size of its hash cells: a band wider than that would cover the whole pane)
   raw('windscreen_frit', [inset(screen, CUT), not(inset(screen, 0.028))]);

@@ -226,11 +226,13 @@ function standInShell(f: Field) {
   }
 }
 
-function sweep(f: Field) {
+/** The light field, one sweep per direction; yields every few directions (the game bakes it a step per task). */
+function* sweepSteps(f: Field): Generator<string, void> {
   const { nx, ny, nz, solid } = f, N = nx * ny * nz;
   const dirs = DIRS ?? (DIRS = directions());
   const V = new Uint8Array(N);
   const at = (i: number, j: number, k: number) => (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz ? 0 : solid[(k * ny + j) * nx + i]);
+  let done = 0;
   for (const { d, u, w } of dirs) {
     const [a, b, c] = d;
     // cells between a cell and the next one along the step
@@ -267,6 +269,7 @@ function sweep(f: Field) {
     }
     const c0 = f.c0, c1 = f.c1;
     for (let o = 0; o < N; o++) if (V[o]) { c0[o] += w; c1[o * 3] += w * u[0]; c1[o * 3 + 1] += w * u[1]; c1[o * 3 + 2] += w * u[2]; }
+    if (++done % 4 === 0) yield 'light:sweep';
   }
 }
 
@@ -293,6 +296,11 @@ function sample(f: Field, x: number, y: number, z: number, nx: number, ny: numbe
  * `steering`: the frame of the parts given in the steering wheel's own space.
  */
 export function bakeCabinLight(parts: HeroPart[], shell: HeroPart[] | undefined, steering: THREE.Matrix4, lod: number) {
+  const it = cabinLightSteps(parts, shell, steering, lod);
+  while (!it.next().done);
+}
+/** bakeCabinLight in steps (the game builds the taxi a step per task, so no frame waits on the whole bake). */
+export function* cabinLightSteps(parts: HeroPart[], shell: HeroPart[] | undefined, steering: THREE.Matrix4, lod: number): Generator<string, void> {
   if (!AO_ON) {
     // the cabin's materials read the colour as occlusion: with the bake off every vertex sees the whole sky
     for (const p of parts) p.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.geometry.getAttribute('position').count * 3).fill(1), 3));
@@ -312,12 +320,15 @@ export function bakeCabinLight(parts: HeroPart[], shell: HeroPart[] | undefined,
       splat(f, p.geometry, null, true);
     }
   } else standInShell(f);
+  yield 'light:shell';
   for (const p of parts) {
     // small loose things (labels, stitches, belts) shade nothing worth the cells they would fill
     if (!opaque(p) || p.node === 'steeringWheel') continue;
     splat(f, p.geometry, null, false);
   }
-  sweep(f);
+  yield 'light:cabin';
+  yield* sweepSteps(f);
+  yield 'light:sweep';
   const v = new THREE.Vector3(), n = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(steering);
   for (const p of parts) {
     const g = p.geometry, pos = g.getAttribute('position') as THREE.BufferAttribute, nrm = g.getAttribute('normal') as THREE.BufferAttribute;

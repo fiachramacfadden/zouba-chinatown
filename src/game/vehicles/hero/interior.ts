@@ -5,10 +5,10 @@ import type { HeroPart, MatKey } from './types';
 import { DRIVE } from './types';
 import { G, Kit, ax, bezel, box, bump, cardDepth, clamp, cmat, cyl, decal, doorBZ, doorFrontZ, doorRearZ, grid, lathe, lerp, liningSlope, liningY, normalTex, path, prism, rbox, rng, rpoly, rrect, screenIn, shelfTop, sidePt, skinX, sstep, tex, tnoise, topF, trimDepth, tube, buildSeats } from './seats';
 import type { P2, V3 } from './seats';
-import { M4, buildDash, key, label, mDashLow, mDashLowScuffed, wheelMatrix } from './dash';
+import { M4, dashSteps, key, label, mDashLow, mDashLowScuffed, wheelMatrix } from './dash';
 import { buildTaxiKit, mPrint, prn } from './taxiKit';
 import { buildDoorCards } from './doorCards';
-import { bakeCabinLight } from './cabinLight';
+import { cabinLightSteps } from './cabinLight';
 import { behind, cast, skinFrame } from './place';
 import { ROW } from './skin';
 import { AXLE_R, WHEEL_Y } from './spec';
@@ -343,24 +343,35 @@ function parcelShelf(k: Kit) {
 
 /** `shell`: the rest of the car as built so far; its opaque parts shut the daylight out of the cabin (cabinLight.ts). */
 export function buildInterior(lod: 0 | 1 | 2 | 3, shell?: HeroPart[]): HeroPart[] {
+  const it = interiorSteps(lod, shell);
+  for (;;) { const r = it.next(); if (r.done) return r.value; }
+}
+/** buildInterior in steps (the game builds the taxi a step per task, so no frame waits on the whole cabin). */
+export function* interiorSteps(lod: 0 | 1 | 2 | 3, shell?: HeroPart[]): Generator<string, HeroPart[]> {
   if (lod === 3) return [];
   const k = new Kit(lod);
   buildSeats(k);
-  buildDash(k);
+  yield 'seats';
+  yield* dashSteps(k);
+  yield 'dash';
   if (lod <= 1) {
     floor(k);
     sideTrims(k);
     boot(k);
     doorCappings(k);
     mats(k);
+    yield 'trims';
     roofTrim(k);
     mirror(k);
     parcelShelf(k);
     buildDoorCards(k);
+    yield 'doorCards';
     buildTaxiKit(k);
+    yield 'taxiKit';
   }
   const parts = k.parts();
-  bakeCabinLight(parts, shell, wheelMatrix(), lod);
+  yield 'cabinParts';
+  yield* cabinLightSteps(parts, shell, wheelMatrix(), lod);
   return parts;
 }
 /** The whole cabin with the steering wheel baked into vehicle space (for viewing without the assembler). */

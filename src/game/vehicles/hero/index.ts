@@ -4,12 +4,12 @@ import { priusSkin } from './skin';
 import { SMesh, tessellate } from './surf';
 import { buildPanels } from './panels';
 import { heroMaterial, isTransparent } from './materials';
-import { buildShell } from './shell';
-import { buildLamps } from './lamps';
-import { buildTrim } from './trim';
+import { shellSteps } from './shell';
+import { lampSteps } from './lamps';
+import { trimSteps } from './trim';
 import { buildDecals } from './decals';
 import { buildWheel } from './wheels';
-import { buildInterior, wheelMatrix } from './interior';
+import { interiorSteps, wheelMatrix } from './interior';
 import { AXLE_F, AXLE_R, SPEC, WHEEL_Y } from './spec';
 import { LOD_SKIN, levelStats, nodeMatrix, planLevel, type HeroStats, type Lod, type LodPlan } from './lod';
 import type { HeroPart, NodeKey } from './types';
@@ -151,11 +151,11 @@ export function assemble(parts: HeroPart[], override?: THREE.Material): HeroCar 
  *  names the step just finished). Returns the level's parts: dropped by `maxLod`, thinned and merged. */
 export function* heroLevelSteps(o: HeroOpts = {}): Generator<string, HeroPart[]> {
   const lod = o.lod ?? 0, studio = o.lod === undefined;
-  const shell = buildShell({ tol: o.tol ?? (studio ? undefined : LOD_SKIN[lod].tol), maxLen: o.maxLen ?? (studio ? undefined : LOD_SKIN[lod].maxLen), lod, shadowHull: studio });
+  const shell = yield* shellSteps({ tol: o.tol ?? (studio ? undefined : LOD_SKIN[lod].tol), maxLen: o.maxLen ?? (studio ? undefined : LOD_SKIN[lod].maxLen), lod, shadowHull: studio });
   yield 'shell';
-  const parts = [...shell.parts, ...buildLamps(shell.fine, shell.coarse)];
+  const parts = [...shell.parts, ...(yield* lampSteps(shell.fine, shell.coarse))];
   yield 'lamps';
-  parts.push(...buildTrim(shell.fine, shell.coarse, { plate: o.plate ?? 'SHD 3187M', sign: o.sign ?? 'TAXI', lod }));
+  parts.push(...(yield* trimSteps(shell.fine, shell.coarse, { plate: o.plate ?? 'SHD 3187M', sign: o.sign ?? 'TAXI', lod })));
   yield 'trim';
   if (lod <= 2) parts.push(...buildDecals(shell.fine));
   for (const front of [true, false]) for (const left of [true, false]) {
@@ -170,7 +170,7 @@ export function* heroLevelSteps(o: HeroOpts = {}): Generator<string, HeroPart[]>
     yield 'wheel';
   }
   // the cabin is lit through the body built so far: its opaque parts shade the cabin's vertices
-  parts.push(...buildInterior(lod, parts));
+  parts.push(...(yield* interiorSteps(lod, parts)));
   yield 'cabin';
   return planLevel(parts, { lod, merge: o.merge, keep: o.keep, shadows: o.shadows }, wheelMatrix(), shell.skin);
 }

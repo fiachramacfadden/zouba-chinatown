@@ -806,11 +806,20 @@ export function buildDash(k: Kit) {
     k.put('plasticDash', rbox(0.3, 0.07, 0.04, 0.015, 1, 1).at(0, 0, -0.02), 'steeringWheel');
     return;
   }
+  const it = dashSteps(k);
+  while (!it.next().done);
+}
+/** The full dash (levels 0 and 1) in steps (the game builds the taxi a step per task). */
+export function* dashSteps(k: Kit): Generator<string, void> {
+  if (k.lod === 2) return buildDash(k);
   dashBody(k);
+  yield 'dash';
   binnacle(k);
   dashDetails(k);
+  yield 'dash';
   centreStack(k);
   console_(k);
+  yield 'dash';
   steeringWheel(k);
   column(k);
   pedals(k);

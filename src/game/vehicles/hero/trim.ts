@@ -90,6 +90,11 @@ export function preview(): HeroPart[] {
 }
 
 export function buildTrim(fine: PanelSet, coarse: PanelSet, o: TrimOpts): HeroPart[] {
+  const it = trimSteps(fine, coarse, o);
+  for (;;) { const r = it.next(); if (r.done) return r.value; }
+}
+/** buildTrim in steps (the game builds the taxi a step per task, so no frame waits on all the trim). */
+export function* trimSteps(fine: PanelSet, coarse: PanelSet, o: TrimOpts): Generator<string, HeroPart[]> {
   const net = priusSkin();
   const r = ROW, c = COL;
   const parts: HeroPart[] = [];
@@ -121,6 +126,7 @@ export function buildTrim(fine: PanelSet, coarse: PanelSet, o: TrimOpts): HeroPa
     return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
   };
 
+  yield 'trim';
   // ---------------- door handles: a dished scoop in the skin, a pull grip across it
   const rise = -HANDLES.slope; // the handles climb toward the tail
   for (const [key, node, hc] of [['handleF', 'doorFL', HANDLES.front], ['handleR', 'doorRL', HANDLES.rear]] as [string, NodeKey, P2][]) {
@@ -178,6 +184,7 @@ export function buildTrim(fine: PanelSet, coarse: PanelSet, o: TrimOpts): HeroPa
     one('key_slot', mirrorX(slot), 'steelDark', 'doorFR', { maxLod: 0 });
   }
 
+  yield 'trim';
   // ---------------- door mirrors: a black sail panel in the front corner of the door glass, a stalk, the housing
   {
     const head: V3 = [0.97, 1.035, 0.78], yaw = 0.1;
@@ -243,6 +250,7 @@ export function buildTrim(fine: PanelSet, coarse: PanelSet, o: TrimOpts): HeroPa
     LR('mirror_repeater', tube(rep, 0.0034, 8, false, 3), 'reflector', 'doorFL');
   }
 
+  yield 'trim';
   // ---------------- belt mouldings along the door tops (black; the bright strip is left off on the taxi trim)
   for (const [name, node] of [['doorF_skin', 'doorFL'], ['doorR_skin', 'doorRL']] as [string, NodeKey][]) {
     const reg = fine.regions[name];
@@ -253,6 +261,7 @@ export function buildTrim(fine: PanelSet, coarse: PanelSet, o: TrimOpts): HeroPa
     LR(name + '_belt', sweepProfile(reg, loops, prof).toGeometry(), 'blackSatin', node);
   }
 
+  yield 'trim';
   // ---------------- cowl panel between the bonnet's rear edge and the foot of the screen, wipers parked on it
   const glassFoot = (J: number) => r.FK + 0.62 + 0.16 * sstep(c.CR, c.CD - 0.38, J);
   {
@@ -310,6 +319,7 @@ export function buildTrim(fine: PanelSet, coarse: PanelSet, o: TrimOpts): HeroPa
     one('washer_jets', merge(jets), 'blackSatin', 'bonnet', { maxLod: 1 });
   }
 
+  yield 'trim';
   // ---------------- roof: shark-fin antenna, taxi sign with its lit faces, feet and cable grommet
   {
     const zF = -0.98, zR = -1.16, H = 0.07;
@@ -373,6 +383,7 @@ export function buildTrim(fine: PanelSet, coarse: PanelSet, o: TrimOpts): HeroPa
     one('sign_cable', merge([grommet, cable]), 'rubber', 'body', { maxLod: 0 });
   }
 
+  yield 'trim';
   // ---------------- number plates in their frames, each on a plinth that takes up the curve of the bumper
   {
     const pm = plateMaterial(o.plate);
@@ -394,6 +405,7 @@ export function buildTrim(fine: PanelSet, coarse: PanelSet, o: TrimOpts): HeroPa
     plate('plateR', pr.y, cast('rear', 0, pr.y).p[2] - 0.003, -1, 'tailgate', 0.016, pr.w, pr.h);
   }
 
+  yield 'trim';
   // ---------------- blank oval emblems (the maker's mark is not reproduced), nose and tailgate
   for (const [name, view, pos, w, h, node] of [['emblemF', 'front', ENDS.emblemF, 0.118, 0.078, 'body'], ['emblemR', 'rear', ENDS.emblemR, 0.104, 0.07, 'tailgate']] as [string, 'front' | 'rear', P2, number, number, NodeKey][]) {
     const f = cast(view, pos[0], pos[1]);
@@ -404,6 +416,7 @@ export function buildTrim(fine: PanelSet, coarse: PanelSet, o: TrimOpts): HeroPa
     one(name + '_face', at(faceG, m.clone()), 'satinMetal', node);
   }
 
+  yield 'trim';
   // ---------------- tail: garnish strip, spoiler lip, high-mount stop lamp, rear wiper, sensors, reflectors
   {
     // chrome garnish across the tailgate under the plate
@@ -444,6 +457,7 @@ export function buildTrim(fine: PanelSet, coarse: PanelSet, o: TrimOpts): HeroPa
     LR('reflex', at(rbox(0.1, 0.022, 0.004, 0.0015, 1), frame(lift(rf, 0.0008), rf.n, [-1, 0, 0])), 'lensRed', 'body', { transparent: false });
   }
 
+  yield 'trim';
   // ---------------- tow-eye covers: front bumper (right of the plate), rear bumper (left)
   {
     const cover = (f: Frame, tx: V3) => at(turned([[0, 0.0012], [0.019, 0.0012], [0.0205, 0.0006], [0.021, 0], [0.021, 0], [0.0222, -0.0012]], 28), frame(lift(f, 0.0003), f.n, tx));
@@ -454,6 +468,7 @@ export function buildTrim(fine: PanelSet, coarse: PanelSet, o: TrimOpts): HeroPa
     one('towCover_seams', merge([mirrorX(seam(tf, [1, 0, 0])), seam(tr, [-1, 0, 0])]), 'rubber', 'body', { maxLod: 0 });
   }
 
+  yield 'trim';
   // ---------------- mud flaps hanging from the rear edge of each wheel arch
   for (const front of [true, false]) {
     const zc = front ? AXLE_F : AXLE_R, s = front ? 1 : -1, R = ARCH_R - 0.007;

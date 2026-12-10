@@ -22,7 +22,7 @@
 import { loadTexture } from '../ktx';
 import * as THREE from 'three';
 import { DRINK_BOARDS, drinkBoardOf } from '../../food/boards';
-import { CN_FONT, drawStallSign, photoCanvasTex, rand, SIGN_H, SIGN_W, type SignStyle, type StallDef } from '../hawkerArt';
+import { CN_FONT, drawStallSign, photoAtlasTex, photoCanvasTex, rand, SIGN_H, SIGN_W, type SignStyle, type StallDef } from '../hawkerArt';
 import { MX_SLOT_W, type MaxwellUnit } from '../maxwellStalls';
 import { DISH_ATLAS_URL, DISH_COLS, dishCell } from './dishPhotos';
 import * as G from './propGeo';
@@ -112,10 +112,14 @@ export function dishAtlasTexture(): THREE.Texture {
 
 const SIGN_CW = 512, SIGN_CH = 170, SIGN_PER = 12; // 2 x 6 names on a 1024 atlas (4 px spare at the foot)
 /** Stall names on 1024 atlases, twelve to an atlas, in layout order. */
-function paintSignAtlases(units: MaxwellUnit[]): THREE.CanvasTexture[] {
-  const out: THREE.CanvasTexture[] = [];
+function paintSignAtlases(units: MaxwellUnit[]): THREE.Texture[] {
+  const out: THREE.Texture[] = [];
   for (let a = 0; a * SIGN_PER < units.length; a++) {
-    const t = photoCanvasTex(1024, 1024, (g) => {
+    // painted once from the stall list: the bake keeps a compressed copy (a quarter of the GPU memory)
+    // (named by the stalls it shows: two layouts never share a name)
+    let hsh = 2166136261;
+    for (const U of units.slice(a * SIGN_PER, (a + 1) * SIGN_PER)) for (const ch of `${U.unit}|${U.def.en}|${U.def.cn ?? ""}|${U.seed}|`) hsh = Math.imul(hsh ^ ch.charCodeAt(0), 16777619);
+    const t = photoAtlasTex(`maxwell-signs-${(hsh >>> 0).toString(16)}`, 1024, 1024, (g) => {
       g.fillStyle = '#101010';
       g.fillRect(0, 0, 1024, 1024);
       for (let k = 0; k < SIGN_PER; k++) {
