@@ -52,7 +52,8 @@ export function frontage(a: V2, b: V2) {
 function nettingTexture(): THREE.Texture {
   return once('tex:netting', () => {
     const { c, g } = makeCanvas(512, 512);
-    g.fillStyle = '#5aa8a2';
+    // (v04 photo: a bright green shade cloth the facade, its windows and the scaffold read through)
+    g.fillStyle = '#4db48f';
     g.fillRect(0, 0, 512, 512);
     for (let x = 0; x < 512; x += 2) {
       const v = Math.sin(x * 0.11) * 0.5 + Math.sin(x * 0.037 + 1.3) * 0.7 + (kitHash(x) - 0.5) * 0.4;
@@ -74,7 +75,7 @@ function nettingTexture(): THREE.Texture {
         d[i] = Math.min(255, d[i] * k * n);
         d[i + 1] = Math.min(255, d[i + 1] * k * n);
         d[i + 2] = Math.min(255, d[i + 2] * k * n);
-        d[i + 3] = x % 4 === 1 && y % 4 === 1 ? 120 : 235;
+        d[i + 3] = x % 4 === 1 && y % 4 === 1 ? 40 : 200;
       }
     g.putImageData(id, 0, 0);
     const gr = g.createLinearGradient(0, 0, 0, 512);
@@ -112,7 +113,7 @@ export function addScaffoldNet(parent: THREE.Object3D, o: { a: V2; b: V2; yBotto
   }
   const net = new THREE.Mesh(
     ng,
-    new THREE.MeshStandardMaterial({ map: t, color: o.colour ?? '#ffffff', alphaTest: 0.3, roughness: 0.9, side: THREE.DoubleSide })
+    new THREE.MeshStandardMaterial({ map: t, color: o.colour ?? '#ffffff', transparent: true, opacity: 0.86, depthWrite: false, alphaTest: 0.02, roughness: 0.9, side: THREE.DoubleSide })
   );
   net.position.set(mx, o.yBottom + h / 2, mz);
   net.rotation.y = f.yawNormal;

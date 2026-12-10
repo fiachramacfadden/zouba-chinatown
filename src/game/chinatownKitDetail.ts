@@ -472,6 +472,68 @@ export function addMuralGable(parent: THREE.Object3D, b: KitBatch, o: { a: [numb
   return face;
 }
 
+// ------------------------------------------------------------------ the paving's wear
+
+/**
+ * Grime over a stretch of paving: oil and food spills, flattened gum, wet-dark joints and the darker lanes feet wear
+ * into it, and a few relaid patches, as one transparent layer a hair over the paving. a -> b along the street, `width`
+ * across it (centred on the a -> b line).
+ */
+export function addGroundGrime(parent: THREE.Object3D, o: { a: [number, number]; b: [number, number]; width: number; y: number; seed?: number }) {
+  const dx = o.b[0] - o.a[0], dz = o.b[1] - o.a[1], len = Math.hypot(dx, dz);
+  const sd = o.seed ?? 1, r = (k: number) => kitHash(sd * 77.7 + k);
+  const PX = 96; // texels a metre
+  const Wc = Math.min(4096, Math.round(o.width * PX)), Hc = Math.min(4096, Math.round(len * PX / 2));
+  const { c, g } = makeCanvas(Wc, Hc);
+  const blot = (x: number, y: number, rx: number, ry: number, col: string, a: number) => {
+    const gr = g.createRadialGradient(x, y, 0, x, y, Math.max(rx, ry));
+    gr.addColorStop(0, col.replace('A', String(a)));
+    gr.addColorStop(0.7, col.replace('A', String(a * 0.6)));
+    gr.addColorStop(1, col.replace('A', '0'));
+    g.fillStyle = gr;
+    g.beginPath(); g.ellipse(x, y, rx, ry, r(x + y) * 3, 0, Math.PI * 2); g.fill();
+  };
+  // worn lanes: a broad soft darkening down the walking lines
+  for (let k = 0; k < 3; k++) {
+    const x = Wc * (0.2 + 0.3 * k + (r(k) - 0.5) * 0.1);
+    const gr = g.createLinearGradient(x - Wc * 0.12, 0, x + Wc * 0.12, 0);
+    gr.addColorStop(0, 'rgba(40,34,28,0)'); gr.addColorStop(0.5, 'rgba(40,34,28,0.2)'); gr.addColorStop(1, 'rgba(40,34,28,0)');
+    g.fillStyle = gr; g.fillRect(x - Wc * 0.12, 0, Wc * 0.24, Hc);
+  }
+  // spills and oil
+  for (let i = 0; i < Hc / 10; i++) blot(r(i) * Wc, r(i + 500) * Hc, 14 + r(i + 900) * 70, 10 + r(i + 1300) * 40, 'rgba(28,22,16,A)', 0.3 + 0.35 * r(i + 1700));
+  // broad damp-dark and sun-bleached patches, metres across, so the paving is not one even grey
+  for (let i = 0; i < Hc / 60; i++) {
+    const pale = r(i + 2100) < 0.4;
+    blot(r(i + 2200) * Wc, r(i + 2300) * Hc, 80 + r(i + 2400) * 200, 80 + r(i + 2500) * 260, pale ? 'rgba(235,228,214,A)' : 'rgba(40,34,28,A)', pale ? 0.12 : 0.2);
+  }
+  // gum: small pale-grey and dark discs
+  for (let i = 0; i < Hc * 1.2; i++) {
+    const x = r(i + 3000) * Wc, y = r(i + 5000) * Hc, rr = 1.5 + r(i + 7000) * 2.5;
+    g.fillStyle = r(i + 8000) < 0.6 ? 'rgba(70,66,62,0.55)' : 'rgba(205,200,190,0.5)';
+    g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2); g.fill();
+  }
+  // relaid patches: rectangles of fresher, paler pavers with a dark mortar edge
+  for (let i = 0; i < Math.max(2, Hc / 300); i++) {
+    const x = r(i + 9000) * Wc * 0.8, y = r(i + 9500) * Hc * 0.9, w = 60 + r(i + 9900) * 120, h = 40 + r(i + 9990) * 140;
+    g.fillStyle = 'rgba(215,205,190,0.12)'; g.fillRect(x, y, w, h);
+    g.strokeStyle = 'rgba(30,26,22,0.35)'; g.lineWidth = 2; g.strokeRect(x, y, w, h);
+  }
+  const t = tex(c, true, false);
+  t.anisotropy = 8;
+  const m = new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const geo = new THREE.PlaneGeometry(o.width, len);
+  geo.rotateX(-Math.PI / 2);
+  const mesh = new THREE.Mesh(geo, m);
+  mesh.position.set((o.a[0] + o.b[0]) / 2, o.y + 0.003, (o.a[1] + o.b[1]) / 2);
+  mesh.rotation.y = Math.atan2(dx, dz);
+  mesh.receiveShadow = true;
+  mesh.name = 'kitd:groundGrime';
+  mesh.renderOrder = 1;
+  parent.add(mesh);
+  return mesh;
+}
+
 // ------------------------------------------------------------------ a street-wide pass
 
 type Road = { p: [number, number][]; w: number; k: string; n?: string };

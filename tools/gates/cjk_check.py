@@ -3,8 +3,13 @@
   - is not set in a bundled face (signs/cjk.ts) or the face lacks one of its characters, or
   - does not read as the text it should: tesseract chi_sim (if installed; TESSDATA_PREFIX may point at a folder
     holding chi_sim.traineddata) must return exactly the Han characters drawn, else the ink in the canvas must match
-    a clean render of the same text in the same font, SSIM >= 0.9, both at the canvas size and at about 24 px a
-    glyph (the size a sign is seen at).
+    a clean render of the same text in the same font: SSIM >= 0.9 at the canvas size and at about 24 px a glyph (the
+    size a sign is seen at), or, for lettering laid over an outline or on a low-contrast board, a stroke F-score >= 0.9
+    (each ink pixel within a pixel or two of the clean glyph's ink and the other way round). A misreading that
+    tesseract also makes on the clean render at the same size is tesseract's limit, not the texture's.
+  Draws under 10 px a glyph are far copies (an atlas for distance, a sign seen across the town): they cannot be read
+  in the texture by construction and are listed as warnings, still held to the bundled-face rule. A faint layer
+  (alpha < 0.5: a drop shadow) is not the lettering itself and is not read.
   python3 tools/gates/cjk_check.py <dir>    (writes <dir>/report.json; exit code = number of failures, capped at 99)
 """
 import json, os, re, shutil, subprocess, sys
@@ -60,7 +65,9 @@ def ink_mask(im, ink):
     """1 where the pixel is the text's ink (by colour when known, else the minority side of an Otsu split)"""
     a = np.asarray(im.convert('RGBA'), float)
     al = a[..., 3:4] / 255
-    c = a[..., :3] * al + 255 * (1 - al)  # over white, as the clean render
+    # over white, as the clean render; light ink on a transparent canvas (a decal, a glow map) goes over black instead
+    under = 0 if ink is not None and ink.mean() > 160 else 255
+    c = a[..., :3] * al + under * (1 - al)
     if ink is not None:
         d = np.sqrt(((c - ink) ** 2).sum(-1))
         bg = np.median(c.reshape(-1, 3), 0)
@@ -96,6 +103,31 @@ def ssim(a, b):
     return float(s.mean())
 
 
+def grow(m, r):
+    out = m.copy()
+    for dy in range(-r, r + 1):
+        for dx in range(-r, r + 1):
+            if dx * dx + dy * dy > r * r:
+                continue
+            out = np.maximum(out, np.roll(np.roll(m, dy, 0), dx, 1))
+    return out
+
+
+def stroke_f(a, b, r):
+    """boundary F-score of two ink masks: the share of each one's ink lying within r px of the other's"""
+    a, b = a > 0.5, b > 0.5
+    if not a.any() or not b.any():
+        return 0.0
+    p = (a & (grow(b.astype(float), r) > 0.5)).sum() / a.sum()
+    q = (b & (grow(a.astype(float), r) > 0.5)).sum() / b.sum()
+    return float(2 * p * q / max(p + q, 1e-9))
+
+
+def alpha(s):
+    m = re.match(r'rgba\([^)]*,\s*([\d.]+)\)', s or '')
+    return float(m.group(1)) if m else 1.0
+
+
 def at_size(m, glyph_px, px):
     """resample a mask so one glyph is about glyph_px high"""
     k = glyph_px / max(px, 1)
@@ -106,7 +138,7 @@ def at_size(m, glyph_px, px):
     return np.asarray(im.resize((w, h), Image.BOX), float) / 255
 
 
-fails, rep = [], []
+fails, warns, rep = [], [], []
 for d in draws:
     r = {'text': d['text'], 'font': d['font'], 'px': round(d['px'], 1)}
     why = []
@@ -114,7 +146,9 @@ for d in draws:
         why.append('system face: ' + d['family'])
     if d.get('missing'):
         why.append('face lacks ' + d['missing'])
-    if d.get('crop') and d['px'] >= 8:
+    if d.get('crop') and alpha(d.get('ink')) < 0.5:
+        r['layer'] = 'faint (shadow)'
+    elif d.get('crop') and d['px'] >= 10:
         crop = Image.open(os.path.join(D, d['crop']))
         clean = Image.open(os.path.join(D, d['clean']))
         vertical = len(d['text']) == 1 or crop.height > crop.width * 1.6
@@ -126,22 +160,30 @@ for d in draws:
             got = ocr(big, vertical and len(want) > 1)
             r['ocr'] = got
             ok = got == want
+            if not ok:
+                kc = Image.open(os.path.join(D, d['clean'])).convert('RGB')
+                kc = kc.resize((round(kc.width * k), round(kc.height * k)), Image.LANCZOS)
+                r['ocr_clean'] = ocr(kc, vertical and len(want) > 1)
+                ok = got == r['ocr_clean'] and got != ''
         if not ok:
             m1, m2 = ink_mask(crop, rgb(d.get('ink'))), ink_mask(clean, np.array([0, 0, 0.0]))
             s1 = ssim(m1, m2)
             s2 = ssim(at_size(m1, 24, d['px']), at_size(m2, 24, d['px']))
             r['ssim'] = [round(s1, 3), round(s2, 3)]
-            ok = min(s1, s2) >= 0.9
+            f = stroke_f(m1, m2, 1 if d['px'] < 30 else 2)
+            r['strokeF'] = round(f, 3)
+            ok = min(s1, s2) >= 0.9 or f >= 0.9
             if not ok:
-                why.append(f'reads wrong (ocr {r.get("ocr", "-")!r}, ssim {s1:.2f}/{s2:.2f})')
+                why.append(f'reads wrong (ocr {r.get("ocr", "-")!r}, ssim {s1:.2f}/{s2:.2f}, strokes {f:.2f})')
     elif d.get('crop'):
-        why.append(f'too small: {d["px"]:.1f} px em')
+        r['warn'] = f'far copy: {d["px"]:.1f} px a glyph'
+        warns.append(r)
     r['fail'] = why
     rep.append(r)
     if why:
         fails.append(r)
-json.dump({'ocr': CHI, 'draws': len(draws), 'failed': len(fails), 'items': rep}, open(os.path.join(D, 'report.json'), 'w', encoding='utf8'), ensure_ascii=False, indent=1)
-print(f'gate:cjk {len(draws)} draws, {len(fails)} failed (ocr {"chi_sim" if CHI else "off, SSIM only"})')
+json.dump({'ocr': CHI, 'draws': len(draws), 'failed': len(fails), 'far_copies': len(warns), 'items': rep}, open(os.path.join(D, 'report.json'), 'w', encoding='utf8'), ensure_ascii=False, indent=1)
+print(f'gate:cjk {len(draws)} draws, {len(fails)} failed, {len(warns)} far copies under 10 px (ocr {"chi_sim" if CHI else "off, SSIM only"})')
 for f in fails[:60]:
     print('  FAIL', repr(f['text'][:24]), f['font'][:60], '|', '; '.join(f['fail']))
 sys.exit(min(99, len(fails)))

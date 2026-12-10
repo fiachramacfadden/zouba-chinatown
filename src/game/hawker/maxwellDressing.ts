@@ -1099,7 +1099,7 @@ function paintPosters(): THREE.CanvasTexture {
         text(String((d % 31) + 1), cx, cy, 'bold 15px Arial', d % 7 === 0 ? '#c8161d' : '#222');
         text(['初一', '初二', '初三', '初四', '初五', '初六', '初七'][d % 7], cx, cy + 12, `8px ${CN}`, '#777');
       }
-      text('Lim Brothers Hardware · 林兄弟五金', x + W / 2, y + H - 14, `10px ${CN}`, '#c8161d');
+      text('Lim Brothers Hardware · 林兄弟五金', x + W / 2, y + H - 22, `bold 11px ${CN}`, '#c8161d'); // on the paper, clear of the red edge
     });
     // 3..7: stall-wall posters (all invented)
     const posters: [string, string, string, string][] = [

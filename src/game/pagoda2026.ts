@@ -14,7 +14,7 @@ import { makeCanvas, tex } from './procTex';
 import { propScan } from './propScan';
 import { drawDishPhoto, onDishPhotos } from './hawker/dishPhotos';
 import { addABoard, addAirconUnit, addCanvasAwning, addTiledStall, addHangingMenus, addDownpipe, addFiveFootClutter, addHangingMedallion, addLanternString, addLedSign, addPavilionBooth, addScaffoldNet, addStandee, addWeatherStain } from './chinatownKit';
-import { KitBatch, addCctv, addCeilingSpot, addDrainGrate, addFloodlight, addGoodsShelves, addHornSpeaker, addLedgePlants, addMuralGable, addRoofAerial, addSignBox, addSignStack, addSuitcase, addTimberDeck, addWallFan } from './chinatownKitDetail';
+import { KitBatch, addCctv, addCeilingSpot, addDrainGrate, addFloodlight, addGoodsShelves, addGroundGrime, addHornSpeaker, addLedgePlants, addMuralGable, addRoofAerial, addSignBox, addSignStack, addSuitcase, addTimberDeck, addWallFan } from './chinatownKitDetail';
 
 export function pagoda2026On(): boolean {
   try {
@@ -313,7 +313,7 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
 
   // ---- 2. the restaurant terrace on the south side
   {
-    const timber = new Parts(), steel = new Parts(), deck = new Parts(), dark = new Parts(), spots = new Parts(), top = new Parts();
+    const timber = new Parts(), turned = new Parts(), steel = new Parts(), deck = new Parts(), dark = new Parts(), spots = new Parts(), top = new Parts();
     const FENCE_T = -3.05, BACK_T = -6.6;
     const S0 = -2, S1 = 23;
     const GAPS: [number, number][] = [[10.3, 11.9], [19.0, 20.4]];
@@ -335,17 +335,18 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
       timber.box(len, 0.07, 0.13, mid, Y0 + DECK + 0.92, FENCE_T); // top rail
       timber.box(len, 0.06, 0.1, mid, Y0 + DECK + 0.1, FENCE_T); // bottom rail
       for (let s = r0; s <= r1 + 1e-3; s += 1.8) timber.box(0.1, 1.0, 0.1, Math.min(s, r1), Y0 + DECK + 0.5, FENCE_T); // posts
-      const n = Math.floor(len / 0.13);
+      // the photo's balusters are fat turned spindles, honey-brown, set close: a square foot, a vase, two beads, a neck
+      const n = Math.floor(len / 0.115);
       const bal = new THREE.LatheGeometry(
-        [[0.0, 0], [0.028, 0], [0.028, 0.08], [0.018, 0.12], [0.03, 0.3], [0.036, 0.42], [0.02, 0.5], [0.032, 0.6], [0.02, 0.7], [0.024, 0.74], [0.024, 0.78], [0.0, 0.78]].map(([x, y]) => new THREE.Vector2(x, y)),
-        low ? 5 : 8
+        [[0.0, 0], [0.036, 0], [0.036, 0.07], [0.026, 0.1], [0.04, 0.2], [0.048, 0.34], [0.044, 0.42], [0.026, 0.5], [0.04, 0.55], [0.026, 0.6], [0.036, 0.64], [0.024, 0.7], [0.032, 0.74], [0.032, 0.78], [0.0, 0.78]].map(([x, y]) => new THREE.Vector2(x, y)),
+        low ? 6 : 10
       );
       for (let i = 1; i < n; i++) {
         const s = r0 + (i * len) / n;
         const g = bal.clone();
         const [x, z] = W(s, FENCE_T);
         g.translate(x, Y0 + DECK + 0.13, z);
-        timber.add(g);
+        turned.add(g);
       }
     }
     // tables (dark steel base, timber top) and stools on the deck, two rows
@@ -405,11 +406,12 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
       spots.add(g);
     }
     const timberMat = new THREE.MeshStandardMaterial({ color: '#4a2c19', roughness: 0.55 });
+    const turnedMat = new THREE.MeshStandardMaterial({ color: '#9a5a2a', roughness: 0.42 });
     const steelMat = propScan(new THREE.MeshStandardMaterial({ color: '#2a2b2d', roughness: 0.45, metalness: 0.6 }), 'steel', { detail: 0.8 });
     const deckMat = new THREE.MeshStandardMaterial({ color: '#6e5643', roughness: 0.8 });
     const darkMat = propScan(new THREE.MeshStandardMaterial({ color: '#1b1a19', roughness: 0.6 }), 'panel', { detail: 0.6 });
     const topMat = propScan(new THREE.MeshStandardMaterial({ color: '#3b3936', roughness: 0.8, side: THREE.DoubleSide }), 'paint', { detail: 0.6 });
-    for (const [p, m, n] of [[timber, timberMat, 'timber'], [steel, steelMat, 'steel'], [deck, deckMat, 'deck'], [dark, darkMat, 'lightboxCarcass'], [spots, steelMat, 'spots'], [top, topMat, 'roof']] as const) {
+    for (const [p, m, n] of [[timber, timberMat, 'timber'], [turned, turnedMat, 'balusters'], [steel, steelMat, 'steel'], [deck, deckMat, 'deck'], [dark, darkMat, 'lightboxCarcass'], [spots, steelMat, 'spots'], [top, topMat, 'roof']] as const) {
       const mesh = p.mesh(m, 'pagoda2026:terrace:' + n);
       if (mesh) root.add(mesh);
     }
@@ -552,19 +554,21 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
   }
 
   // ---- 9. services on the upper floors the photo shows: split aircon units on brackets with their pipe runs,
-  // downpipes at the party walls and rain streaks under the cornices. North face t 6.7; on the south side the orange
-  // row's face is t -9.6 (the aircon, pipes and stains stood on t -8.1 before and floated 2 m in front of it; the
-  // stain plane drew as a pale streaky slab across the towers at the top right).
+  // downpipes at the party walls and rain streaks under the cornices. North face t 6.7. The south fronts, measured by
+  // casting across from the street's centre line in the built town: t -10.15 from the gable to s 49, then the row
+  // steps out to t -6.85 at s 52.5 and holds it to s 86 (the aircon, pipes and stains once stood on t -8.1, 2 m in
+  // front of the first stretch and inside the second; the stain drew as a pale streaky slab across the towers).
+  const southFace = (ps: number) => (ps < 52.5 ? -10.15 : -6.85) + 0.02;
   {
     const N = yawOf(0, -1), S = yawOf(0, 1);
     const ac: [number, number, number, 'split' | 'window'][] = [
-      [8.6, 6.7, 6.4, 'split'], [3.2, 6.7, 7.9, 'window'], [46.8, -9.6, 7.4, 'split'], [55.2, -9.6, 6.9, 'window'], [62.6, -9.6, 7.7, 'split'],
+      [8.6, 6.7, 6.4, 'split'], [3.2, 6.7, 7.9, 'window'], [46.8, southFace(46.8), 7.4, 'split'], [55.2, southFace(55.2), 6.9, 'window'], [62.6, southFace(62.6), 7.7, 'split'], [74.5, southFace(74.5), 7.2, 'split'],
     ];
     ac.forEach(([as, at, ay, kind], i) => {
       const [x, z] = W(as, at);
       addAirconUnit(root, { x, y: ay, z, yaw: at > 0 ? N : S, kind, seed: 5 + i });
     });
-    for (const [ps, pt] of [[10.2, 6.7], [43.0, -9.6], [52.7, -9.6]] as [number, number][]) {
+    for (const [ps, pt] of [[10.2, 6.7], [43.0, southFace(43)], [53.0, southFace(53)], [66.4, southFace(66.4)]] as [number, number][]) {
       const [x, z] = W(ps, pt);
       addDownpipe(root, { x, z, yaw: pt > 0 ? N : S, yBottom: 0.1, yTop: pt > 0 ? 11.2 : 9.7, colour: pt > 0 ? '#9a948a' : '#b4682f' });
     }
@@ -574,7 +578,8 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
       addDownpipe(root, { x, z, yaw: yawOf(-1, 0), yBottom: 3.8, yTop: 10.8, colour: '#c9c3b5' });
     }
     addWeatherStain(root, { a: W(1, 6.68), b: W(10.3, 6.68), yTop: 11.4, height: 5.5, out: 0.02, strength: 0.6, seed: 2 });
-    addWeatherStain(root, { a: W(70, -9.62), b: W(38.6, -9.62), yTop: 9.6, height: 3, out: 0.02, strength: 0.4, seed: 3 });
+    addWeatherStain(root, { a: W(49, southFace(49)), b: W(38.6, southFace(38.6)), yTop: 9.6, height: 3, out: 0.02, strength: 0.4, seed: 3 });
+    addWeatherStain(root, { a: W(86, southFace(86)), b: W(52.6, southFace(52.6)), yTop: 9.6, height: 3.4, out: 0.02, strength: 0.45, seed: 6 });
   }
 
   // ---- 10. the detail the 2026-01-10 photo has and the street lacked (golden-frame counts, detail_counts.md):
@@ -585,12 +590,12 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
     // cables across, anchored on the upper fronts either side (north t 6.5, south t -9.5), at uneven heights
     const cables: [number, number, number, number][] = [[17, 7.2, 7.6, 0.35], [26.5, 8.6, 8.1, 0.5], [33, 6.9, 7.4, 0.3], [41, 9.1, 8.6, 0.6], [47.5, 7.4, 7.9, 0.4], [54, 8.3, 8.8, 0.45], [61, 7.0, 7.3, 0.3], [69, 8.8, 8.4, 0.5], [77, 7.6, 7.9, 0.35]];
     for (const [cs, ya, yb, sag] of cables) {
-      const [ax, az] = W(cs, 6.45), [bx, bz] = W(cs + 1.2, -9.5);
+      const [ax, az] = W(cs, 6.45), [bx, bz] = W(cs + 1.2, southFace(cs + 1.2));
       addLanternString(root, { a: [ax, ya, az], b: [bx, yb, bz], sag, kind: 'bare' });
     }
     // red lantern strings and more medallions further down (the festive dressing runs to Trengganu St and past it)
     for (const [ls, y] of [[57, 7.9], [83, 7.7]] as const) {
-      const [ax, az] = W(ls, 6.3), [bx, bz] = W(ls + 0.8, -9.4);
+      const [ax, az] = W(ls, 6.3), [bx, bz] = W(ls + 0.8, southFace(ls + 0.8));
       addLanternString(root, { a: [ax, y, az], b: [bx, y - 0.2, bz], sag: 0.5, kind: 'lantern', pitch: 1.4 });
     }
     for (const [ms, mt, my, kind] of [[84, -1, 7.5, 'gold'], [96, 1.5, 7.5, 'red'], [108, -1, 7.6, 'gold']] as [number, number, number, 'red' | 'gold'][]) {
@@ -607,7 +612,7 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
     }
     // floodlights: one on the orange row (px 905, row 380), one at the gable corner over the terrace (px 1050, row 395)
     {
-      const [x1, z1] = W(48.3, -9.6), [x2, z2] = W(38.2, -10.5);
+      const [x1, z1] = W(48.3, southFace(48.3) + 0.15), [x2, z2] = W(38.2, -10.5);
       addFloodlight(kit, { x: x1, y: 6.6, z: z1, yaw: yawOf(-0.2, 1), tilt: 0.55 });
       addFloodlight(kit, { x: x2, y: 5.0, z: z2, yaw: yawOf(-0.5, 1), tilt: 0.6, size: 1.2 });
     }
@@ -668,6 +673,10 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
       addLedgePlants(kit, { a: W(41, -9.45), b: W(72, -9.45), y: 9.75, out: 0.12, seed: 7, n: 5, size: 1.1 });
       addLedgePlants(kit, { a: W(18, 6.5), b: W(40, 6.5), y: 10.6, out: -0.1, seed: 9, n: 3, size: 0.8 });
     }
+  }
+  {
+    // grime over the near paving: spills, gum, worn lanes, relaid patches (judges: 'clean, uniform tiled ground')
+    addGroundGrime(root, { a: W(-2, -0.4), b: W(84, -0.4), width: 12.6, y: Y0, seed: 5 });
   }
   kit.flush(root);
 

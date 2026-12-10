@@ -117,3 +117,34 @@ export function cjkWear(g: CanvasRenderingContext2D, x: number, y: number, w: nu
   }
   g.restore();
 }
+
+/**
+ * The guard behind the rule: any canvas text with a Han character whose font does not start with a bundled CJK face
+ * (a menu line set in Georgia or Avenir, say) is drawn in the bundled sans at the same weight and size instead of
+ * falling through to whatever face the system has. Installed once, when this module loads.
+ */
+const HAN = /[㐀-鿿]/;
+const BUNDLED = /^\s*["']?ZBSign /;
+/** the bundled faces with Latin letters only (fontTable.json) */
+const LATIN_FIRST = /^\s*["']?ZBSign (cond|grot|didot|serif|roman|slab|script2?|deco)["']?\s*(,|$)/;
+function guardText(proto: { fillText: (...a: never[]) => void; strokeText: (...a: never[]) => void } | undefined) {
+  if (!proto || (proto as { __zbCjk?: boolean }).__zbCjk) return;
+  (proto as { __zbCjk?: boolean }).__zbCjk = true;
+  for (const name of ['fillText', 'strokeText'] as const) {
+    const orig = proto[name] as unknown as (this: CanvasRenderingContext2D, t: string, x: number, y: number, w?: number) => void;
+    (proto as unknown as Record<string, unknown>)[name] = function (this: CanvasRenderingContext2D, t: string, x: number, y: number, w?: number) {
+      const f = this.font;
+      const m = typeof t === 'string' && HAN.test(t) ? f.match(/^(.*?\d+(?:\.\d+)?px)\s*(.*)$/) : null;
+      if (!m || (BUNDLED.test(m[2]) && !LATIN_FIRST.test(m[2])) || /ZBSign (hei|song)/.test(m[2])) return w === undefined ? orig.call(this, t, x, y) : orig.call(this, t, x, y, w);
+      // a bundled Latin face first keeps its Latin letters; the Han ones fall through to the CJK sans after it
+      this.font = LATIN_FIRST.test(m[2]) ? `${m[1]} ${m[2].split(',')[0]}, ${CJK_SANS}` : `${m[1]} ${/serif/i.test(m[2]) && !/sans/i.test(m[2]) ? CJK_SERIF : CJK_SANS}`;
+      try {
+        return w === undefined ? orig.call(this, t, x, y) : orig.call(this, t, x, y, w);
+      } finally {
+        this.font = f;
+      }
+    };
+  }
+}
+if (typeof CanvasRenderingContext2D !== 'undefined') guardText(CanvasRenderingContext2D.prototype as never);
+if (typeof OffscreenCanvasRenderingContext2D !== 'undefined') guardText(OffscreenCanvasRenderingContext2D.prototype as never);

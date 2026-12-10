@@ -1016,6 +1016,14 @@ function unitBadge(g: G, unit: string, x: number, y: number, bg = 'rgba(0,0,0,0.
 // ------------------------------------------------------------------
 // Stall definitions
 // ------------------------------------------------------------------
+/** relative luminance of a #rrggbb colour, 0 to 1 */
+function lum(hex: string): number {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return 0.5;
+  const v = parseInt(m[1], 16);
+  return (0.2126 * ((v >> 16) & 255) + 0.7152 * ((v >> 8) & 255) + 0.0722 * (v & 255)) / 255;
+}
+
 export type Cuisine = 'chinese' | 'malay' | 'indian' | 'drinks' | 'dessert' | 'western';
 export type SignStyle =
   | 'cn_classic' | 'cn_red_gold' | 'photo_band' | 'side_photo' | 'white_box' | 'en_modern'
@@ -1244,7 +1252,8 @@ export function drawStallSign(g: G, def: StallDef, unit: string, seed: number) {
         g.fillRect(0, H - 40, W, 40);
         g.textAlign = 'left';
         fitText(g, def.en.toUpperCase(), 36, 96, 340, 56, (s) => `${s}px ${latin}`, def.bg);
-        if (def.cn) fitText(g, def.cn, 38, 144, 300, 40, (s) => `900 ${s}px ${cnF}`, def.accent);
+        // the Chinese name sits on the pale panel: a pale accent (the sugarcane stall's is #f0fdf4) would vanish there
+        if (def.cn) fitText(g, def.cn, 38, 144, 300, 40, (s) => `900 ${s}px ${cnF}`, lum(def.accent) > 0.7 ? def.bg : def.accent);
         const ks: DishKind[] = [d0, d1, d2];
         ks.forEach((k, i) => drawPhotoCircle(g, k, 410 + i * 82, 100 + (i % 2) * 16, 40, def.bg, '#e8f2fa', seed + i));
         g.font = `bold 17px ${latin}`;

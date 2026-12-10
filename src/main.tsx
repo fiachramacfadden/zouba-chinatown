@@ -1,5 +1,7 @@
 // First import: every 2D canvas is followed from here on, for its baked copy (canvasBake.ts).
 import './game/canvasRecorder';
+// the CJK face guard for every canvas (signs/cjk.ts), outside the recorder so the face it sets is part of the hash
+import './game/signs/cjk';
 // Texture URL rewrites must be in place before any module starts a texture load.
 import './game/textureUrls';
 import React from 'react';

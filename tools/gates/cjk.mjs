@@ -24,6 +24,7 @@ await p.evaluateOnNewDocument(() => {
   const HAN = /[㐀-鿿]/;
   const rec = (window.__cjkDraws = []);
   const seen = new Map();
+  const layers = new WeakMap();
   const wrap = (name) => {
     const orig = CanvasRenderingContext2D.prototype[name];
     CanvasRenderingContext2D.prototype[name] = function (text, x, y, maxW) {
@@ -31,10 +32,14 @@ await p.evaluateOnNewDocument(() => {
       try {
         const t = String(text);
         if (!HAN.test(t) || rec.length > 6000) return r;
-        const key = this.font + '|' + t + '|' + name;
+        const spotKey = `${Math.round(x)},${Math.round(y)},${t}`;
+        const again = layers.get(this.canvas)?.has(spotKey);
+        const key = this.font + '|' + t;
         const n = seen.get(key) || 0;
-        seen.set(key, n + 1);
-        if (n >= 2) return r; // two copies of each (font, text) are enough
+        if (!again) {
+          seen.set(key, n + 1);
+          if (n >= 2) return r; // two places of each (font, text) are enough
+        }
         const m = this.measureText(t);
         const T = this.getTransform();
         const sx = Math.hypot(T.a, T.b), sy = Math.hypot(T.c, T.d);
@@ -75,7 +80,17 @@ await p.evaluateOnNewDocument(() => {
             item.clean = c2.toDataURL('image/png');
           }
         }
-        rec.push(item);
+        // lettering is often laid in layers (an outline, a shadow, then the fill): only the last layer drawn at a spot
+        // is the text as it shows, so it replaces the earlier ones
+        const spot = `${Math.round(x)},${Math.round(y)},${t}`;
+        let spots = layers.get(this.canvas);
+        if (!spots) layers.set(this.canvas, (spots = new Map()));
+        const prev = spots.get(spot);
+        if (prev !== undefined) rec[prev] = item;
+        else {
+          spots.set(spot, rec.length);
+          rec.push(item);
+        }
       } catch (e) {
         /* never break the game's own drawing */
       }
@@ -96,14 +111,28 @@ while (Date.now() - t0 < 240000) {
 await new Promise((r) => setTimeout(r, 4000));
 const draws = await p.evaluate(() => window.__cjkDraws);
 await b.close();
-// glyph coverage from the subset table: the first family must be a bundled face that has every Han character
+// glyph coverage from the subset table, per character, the way the browser falls back: walking the font's families in
+// order, each Han character must land in a bundled face that has it before it reaches a system face (a Latin bundled
+// face first, with the CJK sans after it, is fine: its Han characters fall through to the sans)
 const table = JSON.parse(fs.readFileSync(new URL('../../src/game/signs/fontTable.json', import.meta.url), 'utf8'));
 const byFamily = new Map(Object.values(table.faces).map((f) => [f.family, new Set(f.cover)]));
+const familiesOf = (font) => (font.match(/\d(?:\.\d+)?px\s*(.*)$/)?.[1] ?? '').split(',').map((f) => f.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
 const man = draws.map((d, i) => {
   const o = { ...d };
-  const cover = byFamily.get(d.family);
-  o.bundled = !!cover;
-  o.missing = cover ? [...d.text].filter((ch) => /[\u3400-\u9fff]/.test(ch) && !cover.has(ch)).join('') : '';
+  const fams = familiesOf(d.font);
+  const sys = new Set(), lacks = [];
+  for (const ch of [...d.text].filter((c) => /[\u3400-\u9fff]/.test(c))) {
+    let hit = false;
+    for (const f of fams) {
+      const cover = byFamily.get(f);
+      if (cover?.has(ch)) { hit = true; break; }
+      if (!cover) { sys.add(f); hit = true; break; }
+    }
+    if (!hit) lacks.push(ch);
+  }
+  o.bundled = sys.size === 0;
+  if (sys.size) o.family = [...sys].join(', ');
+  o.missing = [...new Set(lacks)].join('');
   for (const k of ['crop', 'clean']) {
     if (!d[k]) continue;
     const f = `${String(i).padStart(4, '0')}_${k}.png`;
