@@ -652,3 +652,6 @@ The owner will not download, log in or install anything, or take photos. Find ro
 
 ### Owner correction, 2026-12-10 (2)
 "Our limiting factor is the level of detail that you are producing." Reference photos are plentiful online. Measure detail density instead: count the distinct elements per region in the photo and in the game, and close the gap to at least 80% as real geometry. Make one large pass per frame rather than one item per judge round.
+
+### Owner correction, 2026-12-10 (3)
+Never mangle Chinese characters. Every CJK character renders as real font text, crisp at its viewing distance, with no jitter or roughening of the glyph. Anything that is not a real word is drawn as a clean icon, never a fake character. gate:cjk checks this with OCR or SSIM against a clean render.
