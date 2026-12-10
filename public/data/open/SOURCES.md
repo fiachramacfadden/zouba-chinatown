@@ -548,3 +548,26 @@ Third pass, 2026-12-09: MPFB2 re-fetched at the same commit (3dd4b202ab5c2f1ac47
 - Licence: ODbL 1.0. Attribution: (c) OpenStreetMap contributors.
 - Solitaire on Cecil: 20 storeys, 127 m, from the developer's brochure (homy.sg, read 2026-12-10); a fact, no content
   copied. OSM has no height for it.
+
+## Hero facades built in Blender (`public/models/herofacades/`, tools/herofacades, 2026-12-10, am-herofacades)
+
+Hand-built fronts for Pagoda St units S120 and S110, S105, S99, S94, S88, S83, which stand in for their procedural hero
+units. Opt-in (?heroGlb=1); the models are made by tools/herofacades/build.sh and are not in git yet. The geometry is modelled in code from each unit's hero record (URA plot) plus the overrides in
+`tools/herofacades/units.json`. The textures are baked in Blender from these scanned bases, box-projected and tinted to
+the photographs' paints. Nothing is copied from the photographs.
+
+- **ambientCG (CC0 1.0, https://ambientcg.com), 1K JPG sets:** PaintedPlaster017, Plaster007, PaintedWood007A,
+  PaintedWood005, Wood049, Metal034, Paint004, RoofingTiles013A, GlazedTerracotta001.
+- **Plant leaves and sign faces:** drawn in code. Sign text is generic (和兴茶室, 茶), with no real shop names. Fonts are
+  the system Heiti/PingFang, used only to render a bitmap at build time; no font file is shipped.
+- **Look-only references (Wikimedia Commons; viewed and measured, nothing traced or used as a texture):**
+  - "Pagoda Street Chinatown Singapore.jpg", taken 2026-01-10, CC BY-SA 4.0. This is the v04 frame. Hard points were
+    back-projected from it onto the S120 plane with the fitted v04 camera: window pitch 2.7 m, window heads 8.35 m,
+    cornice 9.2 m, parapet piers 10.1 m.
+  - "Pagoda Street, Singapore, 2025 (01)", "(02)" and "(03)", by Bahnfrend, taken 2025-02-24, CC BY-SA 4.0. Oblique views
+    along both sides. These show S120's row pink with green shutters; the newer 2026 photo shows it cream and orange.
+  - "Singapore (SG), China Town, Pagoda Street -- 2019 -- 4504", "4505", "4507" and "4515", taken 2019-11-04,
+    CC BY-SA 4.0. Straight-on, oblique, and looking up at the upper floors: louvre pitch, fanlights, pilaster capitals,
+    hoods.
+  - "Pagoda Street and Sri Mariamman Temple, Singapore - 20101102", CC BY-SA 3.0; "Pagoda Street, Chinatown,
+    Singapore - 20090907", CC BY 2.0; "Pagoda Street 2.JPG" (2006), CC BY 2.5. Older states of the east end.

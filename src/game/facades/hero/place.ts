@@ -4,6 +4,7 @@ import type { HeroData } from './build';
 import type { HeroLod, HeroUnit } from './types';
 import { type PlotInfo, pagodaSide, pagodaUnitAt } from './units/pagodaStreet';
 import { heroGlbTakes } from './glbFronts';
+let glbMod: typeof import('./glbFronts') | null = null;
 
 // The switch that stands hero-method units in the street. Off by default.
 //   ?hero=street   every plot on Pagoda Street (units/pagodaStreet.ts): no kit front is left on the street
@@ -365,6 +366,7 @@ export async function installHeroUnits(scene: THREE.Object3D, night = false, _pa
   const glb = live.filter((un) => heroGlbTakes(un.u!.id));
   if (glb.length) {
     const GF = await import('./glbFronts');
+    glbMod = GF;
     for (const un of glb) {
       un.glb = true;
       void GF.placeGlbFront(un.u!, un.m, root, (g) => D.dressHeroUnit({ group: g, lights: [], stats: {} as never }, un.u!, 0, night));
@@ -384,6 +386,7 @@ export async function installHeroUnits(scene: THREE.Object3D, night = false, _pa
 export function updateHeroUnits(cam: THREE.Vector3, night = false) {
   if (!mods) return;
   camNow.copy(cam);
+  if (glbMod) glbMod.updateGlbFronts(cam);
   for (const un of units) {
     if (!un.u || un.glb) continue;
     const d = Math.hypot(cam.x - un.f.x, cam.z - un.f.z);

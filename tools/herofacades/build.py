@@ -1,6 +1,6 @@
 # One hand-built shophouse front, from its hero record and the photo overrides in units.json.
 #
-#   blender -b -t 6 --python tools/herofacades/build.py -- <records.json> <unit id> <out dir> [--fast]
+#   ZB_ACG=<ambientCG folder> blender -b -t 6 --python tools/herofacades/build.py -- <records.json> <unit id> <out dir> [--fast]
 #
 # Everything in the unit's frame (glbFronts.ts): x along the front to the viewer's right, y up, z out to
 # the street, origin on the street at the middle of the upper wall line. Blender is z-up, so a point
@@ -21,12 +21,28 @@ argv = sys.argv[sys.argv.index('--') + 1:]
 REC, UID, OUT = argv[0], argv[1], argv[2]
 FAST = '--fast' in argv
 HERE = os.path.dirname(os.path.abspath(__file__))
-ACG = os.environ.get('ZB_ACG', '/private/tmp/claude-501/s/028740840323/scratchpad/acg')
+ACG = os.environ['ZB_ACG']  # folder of ambientCG sets (<name>/<name>_1K-JPG_*.jpg)
 TEXD = os.environ.get('ZB_HF_TEX', os.path.join(OUT, '_tex'))
 os.makedirs(OUT, exist_ok=True); os.makedirs(TEXD, exist_ok=True)
 
 cfg = json.load(open(os.path.join(HERE, 'units.json')))
-rec = next(r for r in json.load(open(REC)) if r['u']['id'] == UID)
+ALL = json.load(open(REC))
+rec = next(r for r in ALL if r['u']['id'] == UID)
+# which ends of the front have no neighbour (a street corner or a gap): those get a side return
+def _open_ends():
+    import numpy as _np
+    m = _np.array(rec['m']).reshape(4, 4).T; o = m[:3, 3]; ex = m[:3, 0]; ez = m[:3, 2]
+    w = rec['u']['width']; ends = [True, True]
+    for r in ALL:
+        if r is rec: continue
+        m2 = _np.array(r['m']).reshape(4, 4).T
+        if abs(m2[:3, 2] @ ez) < 0.95: continue
+        d = m2[:3, 3] - o; s_ = d @ ex; t_ = d @ ez
+        if abs(t_) > 1.5: continue
+        gap = abs(s_) - (w + r['u']['width']) / 2
+        if abs(gap) < 0.8: ends[0 if s_ < 0 else 1] = False
+    return ends
+OPEN = _open_ends()
 u = rec['u']
 ov = cfg['units'][UID]
 T = cfg['templates'][ov['template']]
@@ -460,7 +476,54 @@ def vsign(x, y0, y1, face_png):
     count('vertical signs')
     return (x, y0, y1, zc, d)
 
+# ---------------------------------------------------------------- side return at an open end
+def side_return(side):
+    x = -HW if side == 0 else HW
+    depth = min(u['depth'], 12.0)
+    top = WALL_TOP if PAR else EAVE + 0.05
+    xo = x - 0.24 if side == 0 else x
+    xi = x if side == 0 else x + 0.24
+    # the wall itself, back from the front line (the five-foot way's end is open under the beam)
+    G.box('plaster', xo, xi, GROUND_TOP - 0.45, top, -depth, 0)
+    G.box('plaster_low', xo, xi, 0, GROUND_TOP - 0.45, -depth, -FF['depth'] - 0.25)
+    # string course and cornice carried round, quoin pilaster at the corner
+    sx = -1 if side == 0 else 1
+    face = xo if side == 0 else xi
+    G.box('trim', face - (0.07 if side == 0 else 0), face + (0.07 if side else 0), GROUND_TOP - 0.04, GROUND_TOP + 0.12, -depth, 0)
+    G.box('trim', face - (0.3 if side == 0 else 0), face + (0.3 if side else 0), COR_Y, COR_Y + cor['h'] * 0.6, -depth, 0.1)
+    pilaster_side = 'pilaster'
+    G.box(pilaster_side, face - (0.12 if side == 0 else 0), face + (0.12 if side else 0), GROUND_TOP, COR_Y, -0.34, 0.13)
+    # closed windows along the side, a downpipe at the back
+    n = max(1, int((depth - 2.5) / 3.0))
+    for i in range(n):
+        zc = -2.2 - i * 3.0
+        for s_ in storeys:
+            y0 = s_['y0'] + s_['sill'] + 0.2; y1 = y0 + min(2.2, s_['h'] * 0.8)
+            fo = face - 0.012 if side == 0 else face + 0.012
+            G.box('trim', min(face, fo) - 0.04, max(face, fo) + 0.04, y0 - 0.12, y1 + 0.12, zc - 0.62, zc + 0.62)
+            G.box('timber', min(face, fo) - 0.05, max(face, fo) + 0.05, y0, y1, zc - 0.5, zc + 0.5)
+            for k in range(int((y1 - y0) / 0.06)):
+                yy = y0 + 0.03 + k * 0.06
+                G.box('timber', min(face, fo) - 0.07, max(face, fo) + 0.07, yy, yy + 0.012, zc - 0.47, zc + 0.47)
+            count('side windows')
+    G.tube('metal_light', [(face + sx * 0.08, 0.15, -depth + 0.3), (face + sx * 0.08, top - 0.3, -depth + 0.3)], 0.045, 8)
+    # the gable: the side wall carried up under the roof's slope to the ridge, with a coping on its rake
+    if not PAR:
+        r = u['roof']; run = min(r['run'], 4.5); rise = math.tan(r['pitch']) * run
+        zf = r['overhang']; zr = -run
+        for xa, xb in ((xo, xi),):
+            vs = [(xa, top, zf), (xa, top, zr), (xa, top + rise + 0.05, zr), (xb, top, zf), (xb, top, zr), (xb, top + rise + 0.05, zr)]
+            G.mesh('plaster', vs, [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)])
+            G.mesh('trim', [(xa - 0.04, top + 0.02, zf + 0.05), (xb + 0.04, top + 0.02, zf + 0.05), (xb + 0.04, top + rise + 0.1, zr), (xa - 0.04, top + rise + 0.1, zr),
+                            (xa - 0.04, top + 0.14, zf + 0.05), (xb + 0.04, top + 0.14, zf + 0.05), (xb + 0.04, top + rise + 0.22, zr), (xa - 0.04, top + rise + 0.22, zr)],
+                   [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (3, 0, 4, 7), (2, 3, 7, 6)])
+        count('gables')
+    count('side returns'); count('downpipes')
+
 # ---------------------------------------------------------------- build
+for side in (0, 1):
+    if OPEN[side]: side_return(side)
+print('HF_OPEN', UID, OPEN)
 wall()
 pilasters()
 for s in storeys:
@@ -858,14 +921,27 @@ def export(lod, ratio):
             bm_ = bmesh.new(); bm_.from_mesh(d.data); bm_.faces.ensure_lookup_table()
             bmesh.ops.delete(bm_, geom=[f for i, f in enumerate(bm_.faces) if i % 3], context='FACES'); bm_.to_mesh(d.data); bm_.free()
     for d, o in zip(dups, objs): d.name = o.name
+    swaps = []
+    if lod >= 2:
+        # the far level carries its atlas at half size
+        for im in (im_col, im_nrm, im_orm):
+            h = im.copy(); h.scale(max(128, im.size[0] // 2), max(128, im.size[1] // 2)); swaps.append((im, h))
+        for n in fm.node_tree.nodes:
+            if n.type == 'TEX_IMAGE':
+                for a, b in swaps:
+                    if n.image == a: n.image = b
     bpy.ops.object.select_all(action='DESELECT')
     for d in dups: d.select_set(True)
     path = os.path.join(OUT, f'{UID}.lod{lod}.glb')
-    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_image_format='JPEG' if lod else 'AUTO',
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_image_format='JPEG',
                               export_jpeg_quality=92, export_apply=True, export_yup=True, export_materials='EXPORT', export_texcoords=True, export_normals=True, export_tangents=False)
     t = sum(sum(len(p.vertices) - 2 for p in d.data.polygons) for d in dups)
     stats['tris'].append(t); stats['bytes'] += os.path.getsize(path)
     for d in dups: bpy.data.objects.remove(d)
+    for n in fm.node_tree.nodes:
+        if n.type == 'TEX_IMAGE':
+            for a, b in swaps:
+                if n.image == b: n.image = a
 export(0, 1.0)
 export(1, 0.45)
 export(2, 0.12)
