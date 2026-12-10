@@ -1,0 +1,88 @@
+{
+ "id": "chengalPasir",
+ "name": "Chengal Pasir",
+ "sci": "Hopea odorata",
+ "genera": [
+  "Hopea",
+  "Shorea",
+  "Anthoshorea",
+  "Rubroshorea",
+  "Dipterocarpus",
+  "Agathis",
+  "Podocarpus",
+  "Polyalthia",
+  "Elaeocarpus"
+ ],
+ "palm": false,
+ "leaf": {
+  "kind": "simple",
+  "lower": [
+   118,
+   136,
+   92
+  ],
+  "gloss": 0.6
+ },
+ "litter": {
+  "leaf": [
+   150,
+   120,
+   64
+  ],
+  "pod": [
+   170,
+   140,
+   100
+  ],
+  "podSize": 0.04,
+  "podShape": "disc",
+  "flower": [
+   240,
+   230,
+   200
+  ]
+ },
+ "shaft": null,
+ "variants": [
+  {
+   "seed": 101,
+   "height": 14.92,
+   "crownR": 5.25,
+   "hero": "v0_hero.glb",
+   "mid": "v0_mid.glb",
+   "tris": {
+    "hero": 98180,
+    "mid": 20266,
+    "far": 2
+   },
+   "imp": {
+    "a": "v0_imp_a.ktx2",
+    "n": "v0_imp_n.ktx2",
+    "radius": 7.677789356752765,
+    "centerY": 7.523846726748161,
+    "frames": 8,
+    "cell": 128
+   }
+  },
+  {
+   "seed": 138,
+   "height": 14.83,
+   "crownR": 4.96,
+   "hero": "v1_hero.glb",
+   "mid": "v1_mid.glb",
+   "tris": {
+    "hero": 93764,
+    "mid": 19758,
+    "far": 2
+   },
+   "imp": {
+    "a": "v1_imp_a.ktx2",
+    "n": "v1_imp_n.ktx2",
+    "radius": 7.325935084596276,
+    "centerY": 7.1678054966032505,
+    "frames": 8,
+    "cell": 128
+   }
+  }
+ ]
+}

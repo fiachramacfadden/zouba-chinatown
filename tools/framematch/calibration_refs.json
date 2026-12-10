@@ -1,0 +1,77 @@
+{
+ "references": {
+  "day": {
+   "ca_px": 0.065,
+   "clipped": 0.0708,
+   "frame_L": 112.95,
+   "frame_sat": 0.2865,
+   "frame_spread": 231.35,
+   "grain_ratio": 1.213,
+   "n": 28,
+   "near_white": 0.1021,
+   "neutral_b_g": 0.998,
+   "neutral_r_g": 0.9975,
+   "noise_sigma_by_luma": {
+    "0.05": 0.76,
+    "0.15": 1.105,
+    "0.25": 1.23,
+    "0.35": 1.525,
+    "0.45": 1.145,
+    "0.55": 1.0,
+    "0.65": 0.83,
+    "0.75": 0.74,
+    "0.85": 0.515,
+    "0.95": 0.18
+   },
+   "p99": 254.0,
+   "sat_hi": 0.0845,
+   "sat_mid": 0.213,
+   "vignette_edge_ratio": 0.8668
+  },
+  "dusk": {
+   "ca_px": 0.17,
+   "clipped": 0.0164,
+   "frame_L": 86.1,
+   "frame_sat": 0.594,
+   "frame_spread": 143.6,
+   "grain_ratio": 0.944,
+   "n": 1,
+   "near_white": 0.003,
+   "neutral_b_g": 1.066,
+   "neutral_r_g": 0.997,
+   "noise_sigma_by_luma": {},
+   "p99": 191.7,
+   "sat_hi": 0.445,
+   "sat_mid": 0.529,
+   "vignette_edge_ratio": 1.2308
+  },
+  "night": {
+   "ca_px": 0.83,
+   "clipped": 0.0397,
+   "frame_L": 66.8,
+   "frame_sat": 0.588,
+   "frame_spread": 170.6,
+   "grain_ratio": 1.032,
+   "n": 17,
+   "near_white": 0.0124,
+   "neutral_b_g": 1.001,
+   "neutral_r_g": 1.036,
+   "noise_sigma_by_luma": {
+    "0.05": 0.67,
+    "0.15": 0.99,
+    "0.25": 1.32,
+    "0.35": 1.37,
+    "0.45": 1.125,
+    "0.55": 1.18,
+    "0.65": 1.11,
+    "0.75": 0.91,
+    "0.85": 0.32,
+    "0.95": 0.35
+   },
+   "p99": 236.8,
+   "sat_hi": 0.262,
+   "sat_mid": 0.621,
+   "vignette_edge_ratio": 0.6769
+  }
+ }
+}

@@ -1,0 +1,100 @@
+{
+ "id": "angsana",
+ "name": "Angsana",
+ "sci": "Pterocarpus indicus",
+ "genera": [
+  "Pterocarpus"
+ ],
+ "palm": false,
+ "leaf": {
+  "kind": "pinnate",
+  "lower": [
+   122,
+   142,
+   84
+  ],
+  "gloss": 0.55
+ },
+ "litter": {
+  "leaf": [
+   132,
+   110,
+   52
+  ],
+  "pod": [
+   188,
+   160,
+   96
+  ],
+  "podSize": 0.05,
+  "podShape": "disc",
+  "flower": [
+   236,
+   190,
+   40
+  ]
+ },
+ "shaft": null,
+ "variants": [
+  {
+   "seed": 101,
+   "height": 20.13,
+   "crownR": 12.42,
+   "hero": "v0_hero.glb",
+   "mid": "v0_mid.glb",
+   "tris": {
+    "hero": 476170,
+    "mid": 103786,
+    "far": 2
+   },
+   "imp": {
+    "a": "v0_imp_a.ktx2",
+    "n": "v0_imp_n.ktx2",
+    "radius": 13.277452224642499,
+    "centerY": 9.951962536200881,
+    "frames": 8,
+    "cell": 128
+   }
+  },
+  {
+   "seed": 138,
+   "height": 20.18,
+   "crownR": 11.95,
+   "hero": "v1_hero.glb",
+   "mid": "v1_mid.glb",
+   "tris": {
+    "hero": 497094,
+    "mid": 105676,
+    "far": 2
+   },
+   "imp": {
+    "a": "v1_imp_a.ktx2",
+    "n": "v1_imp_n.ktx2",
+    "radius": 12.866412334282524,
+    "centerY": 9.975663157179952,
+    "frames": 8,
+    "cell": 128
+   }
+  },
+  {
+   "seed": 175,
+   "height": 20.46,
+   "crownR": 12.07,
+   "hero": "v2_hero.glb",
+   "mid": "v2_mid.glb",
+   "tris": {
+    "hero": 497614,
+    "mid": 110120,
+    "far": 2
+   },
+   "imp": {
+    "a": "v2_imp_a.ktx2",
+    "n": "v2_imp_n.ktx2",
+    "radius": 13.169249941933305,
+    "centerY": 10.303066501859576,
+    "frames": 8,
+    "cell": 128
+   }
+  }
+ ]
+}

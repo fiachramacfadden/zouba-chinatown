@@ -23,9 +23,9 @@ import { TreeGround, type GroundQuery } from './ground';
 
 export type BakedTier = 'low' | 'medium' | 'high';
 export const BAKED_TIERS = {
-  low: { heroes: 0, heroR: 0, dMid: 45, shadowR: 50, impMax: 1024 },
-  medium: { heroes: 2, heroR: 22, dMid: 80, shadowR: 64, impMax: 1024 },
-  high: { heroes: 4, heroR: 32, dMid: 120, shadowR: 76, impMax: 1024 },
+  low: { heroes: 0, heroR: 0, dMid: 45, shadowR: 50, impMax: 1024, variants: 1 },
+  medium: { heroes: 2, heroR: 22, dMid: 80, shadowR: 64, impMax: 1024, variants: 9 },
+  high: { heroes: 4, heroR: 32, dMid: 120, shadowR: 76, impMax: 1024, variants: 9 },
 } as const;
 const FADE_S = 0.6;
 const BASE = '/models/trees/';
@@ -175,6 +175,8 @@ export class BakedTreeSystem {
   private lastTime = 0;
   private ground: TreeGround | null = null;
   stats: Record<string, number | string> = {};
+  /** sheets and checks: draw every tree at this level (0 hero where loaded, 1 mid, 2 far); -1 = by distance */
+  forceLevel = -1;
 
   constructor(private scene: THREE.Object3D, private renderer: THREE.WebGLRenderer, tier: BakedTier, private groundQ: GroundQuery | null) {
     this.tier = BAKED_TIERS[tier];
@@ -269,6 +271,9 @@ export class BakedTreeSystem {
         const r = await fetch(`${BASE}${id}/manifest.json`);
         if (!r.ok) return;
         const m = (await r.json()) as Manifest;
+        // low tier: one variant per species (mid geometry is dequantised to float on load, and every variant's mid
+        // level is resident: all 36 put the low tier at about 228 MB of trees against a 75 MB allowance)
+        if (m.variants.length > this.tier.variants) m.variants = m.variants.slice(0, this.tier.variants);
         const dir = `${BASE}${id}/`;
         const [leafMap, barkA, barkN] = await Promise.all([this.tex(dir + 'leaf.ktx2', true), this.tex(dir + 'bark_a.ktx2', true, true), this.tex(dir + 'bark_n.ktx2', false, true)]);
         const treeH = { value: m.variants[0].height };
@@ -390,6 +395,14 @@ export class BakedTreeSystem {
         }
       }
     }
+    if (this.forceLevel >= 0)
+      for (const t of this.trees) {
+        // (heroes only within 60 m: every variant's hero at once would not fit)
+        const lv = this.forceLevel === 0 && t.dist > 60 ? 1 : this.forceLevel;
+        if (lv === 0) this.requestHero(t.set.variants[t.v], t.set, t.v);
+        const h = t.set.variants[t.v].hero;
+        want.set(t, lv === 0 && !(h && h !== 'pending') ? 1 : lv);
+      }
     for (const t of this.trees) {
       const w = want.get(t)!;
       if (this.first || t.level < 0) {

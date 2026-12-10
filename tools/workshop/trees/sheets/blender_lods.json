@@ -1,0 +1,35 @@
+{
+ "out": "docs/trees/shots/blender/blender_lods.jpg",
+ "title": "Blender-built trees: levels of detail at the same camera, Maxwell Rd angsanas from across the road, high tier, 2026-12-09",
+ "cols": 2,
+ "width": 1900,
+ "score": "Levels 6/10, gap 4: hero and mid hold the same skeleton and light, the impostor keeps each variant's silhouette; the impostor is flatter and slightly darker than the mid level at 25 m (it is meant for 120 m and beyond).",
+ "tiles": [
+  {
+   "img": "out/trees/blender/lod_lodL0.png",
+   "cap": "Every tree within 60 m forced to its hero: 14 heroes; tree system 5.74 M triangles (one hero 0.2-0.5 M)."
+  },
+  {
+   "img": "out/trees/blender/lod_lodL1.png",
+   "cap": "Forced to the mid level: limbs over ~3.5 cm, 38 % of the leaf cards kept, enlarged 1.45x; tree system 3.53 M (117 trees in view)."
+  },
+  {
+   "img": "out/trees/blender/fin_lodL2.png",
+   "cap": "Forced to the far level: hemi-octahedral impostor of each variant (8 x 8 views of 128 px, rendered in Cycles), one quad per tree; tree system 0.19 M (litter and heave included), no shadow casters."
+  },
+  {
+   "img": "out/trees/blender/fin_lodAuto.png",
+   "cap": "By distance (high: hero < 32 m for the nearest 4, mid < 120 m, impostor beyond), dissolving over 0.6 s; tree system 2.82 M + 1.66 M shadow, 65 calls."
+  }
+ ],
+ "numbers": [
+  "Per variant (triangles): angsana hero ~0.48 M (bark 0.17 M, leaves 0.31 M after shedding), mid ~0.1 M; Yellow Flame hero ~0.21 M; rain tree ~0.55 M; palms 0.03-0.05 M; impostor 2.",
+  "Every level of a variant comes from one skeleton; the mid level carries the hero's baked light by nearest vertex, so a dissolve changes detail, not tone.",
+  "Tier distances: low no hero, mid < 45 m; medium hero < 22 m (2 trees), mid < 80 m; high hero < 32 m (4 trees), mid < 120 m."
+ ],
+ "differs": [
+  "The impostor seen at 25 m (forced) is flatter and darker than the mid level; in play it starts at 120 m (high), 80 m (medium) and 45 m (low), where it holds, but on low the change at 45 m is visible.",
+  "Forcing heroes for every near tree loads 14 variants (353 MB); in play the cap is 2-4.",
+  "Hero bark (0.1-0.2 M triangles) is still heavy for what it adds beside the mid level."
+ ]
+}

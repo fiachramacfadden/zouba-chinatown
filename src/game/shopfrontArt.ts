@@ -1,3 +1,4 @@
+import { CJK_SANS, CJK_SERIF } from './signs/cjk';
 import * as THREE from 'three';
 import { ShaderConsts } from './shaderConsts';
 import { chalkMenu, menuLightbox } from './facadeKit';
@@ -14,9 +15,9 @@ export function hash(n: number) {
   return x - Math.floor(x);
 }
 
-const CN_SANS = '"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif';
-const CN_SERIF = '"Songti SC","STSong","Noto Serif SC","SimSun",serif';
-const CN_KAI = '"Kaiti SC","STKaiti","KaiTi","BiauKai",serif';
+const CN_SANS = `${CJK_SANS}`;
+const CN_SERIF = `${CJK_SERIF}`;
+const CN_KAI = `${CJK_SERIF}`;
 const TAMIL = '"Tamil Sangam MN","Noto Sans Tamil","Latha",sans-serif';
 const ARABIC = '"Geeza Pro","Noto Naskh Arabic","Arial",serif';
 const JP = '"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif';
@@ -665,7 +666,7 @@ function shutter(ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
     ctx.fillStyle = '#b3141b';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 14px "PingFang SC","Hiragino Sans GB","Noto Sans SC",sans-serif';
+    ctx.font = `bold 14px ${CJK_SANS}`;
     ctx.fillText(nt[2], x + w * 0.62 + 23, y + h * 0.45 + 14);
     ctx.fillStyle = '#222';
     ctx.font = 'bold 9px "Helvetica Neue",Arial,sans-serif';
@@ -2221,7 +2222,7 @@ function paintGarment(ctx: CanvasRenderingContext2D, X: number, Y: number, k: nu
     ctx.stroke();
   } else if (k === 2) {
     ctx.fillStyle = '#ffd34d';
-    ctx.font = 'bold 40px "PingFang SC","Hiragino Sans GB",sans-serif';
+    ctx.font = `bold 40px ${CJK_SANS}`;
     ctx.fillText('牛车水', cx, Y + 140);
     ctx.font = 'bold 16px "Helvetica Neue",Arial,sans-serif';
     ctx.fillText('CHINATOWN', cx, Y + 180);

@@ -336,6 +336,24 @@ reference photographs (Wikimedia Commons; CC BY / CC BY-SA / CC0, per file) are 
 `docs/realism/LANDMARK_REFS.md` and were viewed only, never shipped or traced.
 
 
+## Scanned material sets for render, paving and props (`public/textures/pbr/`, 2026-12-10, am-golden)
+
+Licences checked 2026-12-10: ambientCG states that all its assets are CC0 1.0 (https://docs.ambientcg.com/license/);
+Poly Haven states the same for all its assets (https://polyhaven.com/license). All downloaded as 2K JPG on 2026-12-10.
+Built by a one-off script (sharp): luminance normalised, maps packed. Encoded to KTX2 at 2K on high and 1K on medium
+and low (tools/textures/rules.mjs).
+
+| File | Source | Licence | Changes |
+|---|---|---|---|
+| `pagoda_pave_c.jpg`, `pagoda_pave_nr.jpg` | Poly Haven herringbone_pavement by Charlotte Baglioni (https://polyhaven.com/a/herringbone_pavement), photoscan | CC0 1.0 | Colour turned into neutral grey luminance, joints lifted by the AO map, mean set to 0.2 linear. Normal XY and roughness packed into one map. |
+| `plaster_scan_nr.jpg` | Poly Haven painted_plaster_wall by Amal Kumar (https://polyhaven.com/a/painted_plaster_wall), photoscan | CC0 1.0 | Normal XY in red and green; the colour's luminance, normalised to mean 0.5, in blue. |
+| `grime_macro.jpg` (red) | Poly Haven plastered_wall_04 by Rob Tuytel (https://polyhaven.com/a/plastered_wall_04), photoscan | CC0 1.0 | Luminance only, normalised to mean 0.5, 1K. |
+| `grime_macro.jpg` (green), `props_atlas_*.jpg` (bottom left) | ambientCG Concrete034 (https://ambientcg.com/view?id=Concrete034), photo-based | CC0 1.0 | Luminance normalised. In the atlas: normal XY and roughness. |
+| `grime_macro.jpg` (blue) | ambientCG PaintedPlaster017 (https://ambientcg.com/view?id=PaintedPlaster017), photogrammetry | CC0 1.0 | Luminance only, normalised to mean 0.5. |
+| `props_atlas_*.jpg` (top left) | ambientCG Plastic006 (https://ambientcg.com/view?id=Plastic006), procedural | CC0 1.0 | Scuffs and scratches as a luminance multiplier; normal XY and roughness. |
+| `props_atlas_*.jpg` (top right) | ambientCG Metal032 (https://ambientcg.com/view?id=Metal032), procedural | CC0 1.0 | Luminance multiplier; normal XY and roughness. |
+| `props_atlas_*.jpg` (bottom right) | Poly Haven blue_metal_plate by Rob Tuytel (https://polyhaven.com/a/blue_metal_plate), photoscan | CC0 1.0 | Luminance multiplier (the blue paint taken out); normal XY and roughness. |
+
 ## Kopitiams and the Keong Saik wedge
 
 Added 2026-12-08. Shop records in `src/game/shopfrontData.ts` (mirrored in `tools/shopfronts/shopfronts.json`, note field `r19`). Nothing here comes from Google Maps, Places, Street View or 3D Tiles.
@@ -426,8 +444,8 @@ Nineteen faces, 954,948 bytes in all as WOFF2, each subset by `tools/signs/subse
 | `fonts/signs/kai.woff2` (105.5 kB) | `LXGWWenKaiTC-Bold.ttf` from https://github.com/google/fonts/tree/main/ofl/lxgwwenkaitc, fetched 2026-12-09; subset to the game's sign glyphs | SIL Open Font Licence 1.1, text in `fonts/signs/lxgwwenkaitc-OFL.txt` | Copyright 2024 The LXGW WenKai Project Authors (https://github.com/lxgw/LxgwWenkaiTC) |
 | `fonts/signs/brush.woff2` (140.2 kB) | `MaShanZheng-Regular.ttf` from https://github.com/google/fonts/tree/main/ofl/mashanzheng, fetched 2026-12-09; subset to the game's sign glyphs | SIL Open Font Licence 1.1, text in `fonts/signs/mashanzheng-OFL.txt` | Copyright 2018 The Ma Shan Zheng Project Authors (https://github.com/googlefonts/mashanzheng) |
 | `fonts/signs/xing.woff2` (106.1 kB) | `ZhiMangXing-Regular.ttf` from https://github.com/google/fonts/tree/main/ofl/zhimangxing, fetched 2026-12-09; subset to the game's sign glyphs | SIL Open Font Licence 1.1, text in `fonts/signs/zhimangxing-OFL.txt` | Copyright 2018 The Zhi Mang Xing Project Authors (https://github.com/googlefonts/zhimangxing) |
-| `fonts/signs/hei.woff2` (59.6 kB) | `NotoSansSC[wght].ttf` from https://github.com/google/fonts/tree/main/ofl/notosanssc, fetched 2026-12-09, instanced at wght 900; subset to the game's sign glyphs | SIL Open Font Licence 1.1, text in `fonts/signs/notosanssc-OFL.txt` | Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source' |
-| `fonts/signs/song.woff2` (77.4 kB) | `NotoSerifSC[wght].ttf` from https://github.com/google/fonts/tree/main/ofl/notoserifsc, fetched 2026-12-09, instanced at wght 900; subset to the game's sign glyphs | SIL Open Font Licence 1.1, text in `fonts/signs/notoserifsc-OFL.txt` | Copyright 2012 Google Inc. All Rights Reserved. |
+| `fonts/signs/hei.woff2` (230.3 kB) | `NotoSansSC[wght].ttf` from https://github.com/google/fonts/tree/main/ofl/notosanssc, fetched 2026-12-09 (again 2026-12-10), instanced at wght 900; subset to every Han character in the source and data (the game's general CJK face, src/game/signs/cjk.ts) | SIL Open Font Licence 1.1, text in `fonts/signs/notosanssc-OFL.txt` | Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source' |
+| `fonts/signs/song.woff2` (293.1 kB) | `NotoSerifSC[wght].ttf` from https://github.com/google/fonts/tree/main/ofl/notoserifsc, fetched 2026-12-09 (again 2026-12-10), instanced at wght 900; subset to every Han character in the source and data (the game's general CJK serif face) | SIL Open Font Licence 1.1, text in `fonts/signs/notoserifsc-OFL.txt` | Copyright 2012 Google Inc. All Rights Reserved. |
 | `fonts/signs/deco.woff2` (61.1 kB) | `ZCOOLQingKeHuangYou-Regular.ttf` from https://github.com/google/fonts/tree/main/ofl/zcoolqingkehuangyou, fetched 2026-12-09; subset to the game's sign glyphs | SIL Open Font Licence 1.1, text in `fonts/signs/zcoolqingkehuangyou-OFL.txt` | Copyright 2018 The ZCOOL QingKe HuangYou Project Authors (https://www.github.com/googlefonts/zcool-qingke-huangyou) |
 | `fonts/signs/wei.woff2` (81.3 kB) | `ZCOOLXiaoWei-Regular.ttf` from https://github.com/google/fonts/tree/main/ofl/zcoolxiaowei, fetched 2026-12-09; subset to the game's sign glyphs | SIL Open Font Licence 1.1, text in `fonts/signs/zcoolxiaowei-OFL.txt` | Copyright 2018 The ZCOOL XiaoWei Project Authors (https://github.com/googlefonts/zcool-xiaowei/) |
 | `fonts/signs/kr.woff2` (9.9 kB) | `NotoSansKR[wght].ttf` from https://github.com/google/fonts/tree/main/ofl/notosanskr, fetched 2026-12-09, instanced at wght 700; subset to the game's sign glyphs | SIL Open Font Licence 1.1, text in `fonts/signs/notosanskr-OFL.txt` | Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source' |
@@ -519,3 +537,14 @@ No scan and no photograph of a person is used. Reference photographs (links only
 No third-party assets. `public/textures/objects/fstreet_*.webp` are painted in code by `tools/workshop/bake/recipes/fstreet.ts`; stall signboards and menu strips are painted at run time (dish pictures from `hawkerArt.ts`). Stall names are invented. Facts used: closure on 2021-10-22 and the 24 hawker stalls of the 2014 revamp (Mothership, October 2021; Time Out Singapore, 2021-10-27; NLB Infopedia; Street Directory), all read 2026-12-09. Layout and colours from the Commons photographs "Smith Street, Singapore, 2018 (01)" to "(05)" (taken 2018-10-05, CC BY-SA 4.0; author as on each Commons file page) and "Smith Street, Singapore, 2014" (2014-07-25, CC BY-SA 4.0), look-only: measured, not copied.
 
 Third pass, 2026-12-09: MPFB2 re-fetched at the same commit (3dd4b202ab5c2f1ac47e391d89302e0258ca3803). Looked at, look-only, for light and tone on skin and hair (nothing copied, traced or turned into a texture): "Pagoda Street, Singapore, 2025 (02)", https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(02).jpg, taken 2025-02-24, CC BY-SA 4.0, author Bah; a crop appears on the review sheet `docs/people/shots/hero/hero_inscene.jpg` with this credit. A close portrait reference was asked for and could NOT be fetched (image hosts are blocked on the build machine); none is used.
+
+## CBD towers on the skyline (`cbd_towers.json`, 2026-12-10, am-golden)
+
+- What: every OpenStreetMap building and building:part at least 40 m tall (height, else building:levels x 3.9 m)
+  in the box S1.268 W103.844 N1.296 E103.864 whose centre lies outside the town's own building extract, plus OSM's
+  height points for buildings inside that extent (the game takes them for far skyline blocks whose extract height is
+  a placeholder). Built by `tools/opendata/build_cbd_towers.py` from an Overpass API snapshot (overpass-api.de),
+  fetched 2026-12-10.
+- Licence: ODbL 1.0. Attribution: (c) OpenStreetMap contributors.
+- Solitaire on Cecil: 20 storeys, 127 m, from the developer's brochure (homy.sg, read 2026-12-10); a fact, no content
+  copied. OSM has no height for it.

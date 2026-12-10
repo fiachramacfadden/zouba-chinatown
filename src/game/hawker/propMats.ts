@@ -1,3 +1,4 @@
+import { CJK_SANS } from '../signs/cjk';
 // Shared PBR materials and the small canvas textures behind them, for the close-up props: brushed
 // stainless (anisotropic, streaked roughness, water spots), two-layer glass (faint tint plus an
 // additive reflection layer, so reflections stay bright on a see-through pane), condensation,
@@ -219,7 +220,7 @@ function drawLabel(g: G, b: Brand, x: number, y: number, w: number, h: number, s
     g.font = `600 ${h * 0.1}px "Avenir Next",Arial,sans-serif`;
     g.fillText(b.sub, cx, y + h * 0.62);
     if (b.cn) {
-      g.font = `700 ${h * 0.14}px "PingFang SC","Heiti SC","Noto Sans CJK SC",sans-serif`;
+      g.font = `700 ${h * 0.14}px ${CJK_SANS}`;
       g.fillText(b.cn, cx, y + h * 0.2);
     }
     g.fillStyle = b.accent;

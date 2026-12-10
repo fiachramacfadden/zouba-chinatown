@@ -260,7 +260,8 @@ export function createStreetGround(scene: THREE.Scene): StreetGround {
   const scan = (f: string, srgb: boolean) => {
     const t = loadTexture('/textures/pbr/' + f);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 8;
+    // 16: at grazing angles down the street 8 smeared the far paving into mush (v04 judges, 2026-12)
+    t.anisotropy = 16;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     return t;
   };
@@ -268,6 +269,10 @@ export function createStreetGround(scene: THREE.Scene): StreetGround {
   // ground stays within the sampler budget next to the shadow, AO and GI textures: colour, and normal XY with
   // roughness in blue
   const paveC = scan('pave_atlas_diff.jpg', true), paveNR = scan('pave_atlas_nr.jpg', false);
+  // Pagoda St's own worn pavers (Poly Haven herringbone_pavement, CC0: neutral grey, joints lifted, linear mean 0.2;
+  // normal XY + roughness) and a macro variation map from scanned stained render and concrete (grime_macro: R Poly
+  // Haven plastered_wall_04, G ambientCG Concrete034, B ambientCG PaintedPlaster017, each linear mean 0.5)
+  const pagC = scan('pagoda_pave_c.jpg', true), pagNR = scan('pagoda_pave_nr.jpg', false), grime = scan('grime_macro.jpg', false);
   const plaza = repTex(graniteSlabCanvas());
   // placeholder mask: everything is footpath until the roads load
   const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
@@ -278,6 +283,9 @@ export function createStreetGround(scene: THREE.Scene): StreetGround {
     uMB: { value: new THREE.Vector3(MASK_MIN, MASK_MIN, MASK_SIZE) },
     uPaveC: { value: paveC },
     uPaveNR: { value: paveNR },
+    uPagC: { value: pagC },
+    uPagNR: { value: pagNR },
+    uGrime: { value: grime },
     uGreySeg: { value: PAGODA_GREY.map(([a, b]) => new THREE.Vector4(a[0], a[1], b[0], b[1])) },
     uInlaySeg: { value: TRENGGANU_INLAY.map(([a, b]) => new THREE.Vector4(a[0], a[1], b[0], b[1])) },
     uPlaza: { value: plaza },
@@ -301,6 +309,7 @@ varying vec3 vPaveW;
 uniform sampler2D uMask; uniform vec3 uMB;
 uniform sampler2D uPlaza;
 uniform sampler2D uPaveC; uniform sampler2D uPaveNR;
+uniform sampler2D uPagC; uniform sampler2D uPagNR; uniform sampler2D uGrime;
 // The scan's grey is a dark, slightly blue concrete (albedo 0.18). Pagoda St's blocks are a light, faintly
 // warm grey: in the dated midday photographs (Commons, 2025-02-24) the sunlit paving is brighter than the
 // sunlit cream walls beside it, which puts its albedo near 0.3.
@@ -312,6 +321,16 @@ vec3 paveGrey(vec3 c) { return max(vec3(0.185) + (c - vec3(0.185)) * 1.7, vec3(0
 vec4 paveAt(sampler2D t, vec2 uv, float set) {
   vec2 g = vec2(0.5, 1.0);
   return textureGrad(t, vec2((fract(uv.x) + set) * 0.5, fract(uv.y)), dFdx(uv) * g, dFdy(uv) * g);
+}
+/** the same, a few mip levels softer (k times the footprint): Pagoda St's units have worn soft in the v04 photo,
+ * whose near paving measured 0.50 in Laplacian energy against our 1.21 with the scan at full sharpness */
+vec4 paveAtSoft(sampler2D t, vec2 uv, float set, float k) {
+  vec2 g = vec2(0.5, 1.0) * k;
+  // kept off the edges of its half of the atlas by the footprint, or the coarser mips bleed the other set's
+  // colour along the seams as thin lines
+  vec2 dx = dFdx(uv) * g, dy = dFdy(uv) * g;
+  float e = clamp(2.0 * max(length(vec2(dx.x, dy.x)), length(vec2(dx.y, dy.y))), 0.0, 0.2);
+  return textureGrad(t, vec2((clamp(fract(uv.x), e, 1.0 - e) + set) * 0.5, fract(uv.y)), dx, dy);
 }
 uniform vec4 uGreySeg[${PAGODA_GREY.length}]; uniform vec4 uInlaySeg[${TRENGGANU_INLAY.length}];
 float paveSegD(vec2 p, vec4 s, out float t) {
@@ -344,20 +363,44 @@ const vec2 GREY_SZ = vec2(3.5, 3.5);
 vec2 uvSide = pw / GREY_SZ;
 vec3 cSide = paveGrey(paveAt(uPaveC, uvSide, 0.0).rgb);
 vec2 pr = vec2(pw.x + pw.y, pw.y - pw.x) * 0.70710678;
-vec2 uvPedG = pr / GREY_SZ + vec2(0.37, 0.21);
+// (Pagoda St's units read coarser than the scan's 100 x 200 mm in the 2026 photo: about 1.3 times)
+vec2 uvPedG = pr / 2.6 + vec2(0.37, 0.21);
 vec2 uvPedT = pr / 1.6;
 vec3 cPed = paveAt(uPaveC, uvPedT, 1.0).rgb;
 // weathered terracotta in the photos is a muted brown-red, not the scan's fresh orange
 cPed = mix(vec3(dot(cPed, vec3(0.3, 0.59, 0.11))), cPed, 0.7) * vec3(1.12, 1.04, 1.04);
 int pedK = 2;
 bool inlay = false;
+float zbPagD = 1e3; // distance to Pagoda St's centre line
+float zbPagX = 0.0; // signed: + towards the north (odd-numbered) shophouses
 {
   // Pagoda St is grey; Trengganu St terracotta with granite medallion inserts on its centre line (Commons,
   // Trengganu Street 2025-02-24): a dark granite border ring, a ring of alternating light and red granite
   // segments, and a grey granite centre, all with sunk joints
   float tq, dmin = 1e3;
-  for (int i = 0; i < ${PAGODA_GREY.length}; i++) dmin = min(dmin, paveSegD(pw, uGreySeg[i], tq));
-  if (dmin < 9.0) { cPed = paveGrey(paveAt(uPaveC, uvPedG, 0.0).rgb); pedK = 1; }
+  for (int i = 0; i < ${PAGODA_GREY.length}; i++) {
+    float d = paveSegD(pw, uGreySeg[i], tq);
+    if (d < dmin) {
+      dmin = d;
+      vec4 sg = uGreySeg[i];
+      vec2 dn = normalize(sg.zw - sg.xy), rel = pw - (sg.xy + (sg.zw - sg.xy) * tq);
+      zbPagX = dn.x * rel.y - dn.y * rel.x;
+    }
+  }
+  zbPagD = dmin;
+  if (dmin < 9.0) {
+    // 2026 photo (v04): light grey worn units in the middle; a band of pink-red clay units from a pale strip 4 m
+    // off the centre line to the north shophouses (sunlit 170/150/149 against the grey's 182/177/175)
+    // (SC1 against the photo's sunlit middle band: 0.72 luma for its 0.63, and the scan's unit-to-unit contrast
+    // 0.11 for its 0.17: darker by an eighth, contrast up by 1.4)
+    vec3 pg = texture2D(uPagC, uvPedG).rgb;
+    // (golden frame, 2026-12-10: per 2 m square the photo's near paving reads luma SD 0.087 at mean 0.69 where ours read
+    // 0.124 at 0.64: the joints and unit-to-unit tone were lifted too far; 1.4 -> 1.05 and a touch lighter)
+    cPed = max(vec3(0.2) + (pg - vec3(0.2)) * 1.05, vec3(0.01)) * 1.34;
+    if (zbPagX > 4.1) cPed *= vec3(1.0, 0.79, 0.76);
+    else if (zbPagX > 3.98) cPed = mix(cPed, vec3(0.36), 0.35) * 1.12;
+    pedK = 1;
+  }
   float acc = 0.0;
   for (int i = 0; i < ${TRENGGANU_INLAY.length}; i++) {
     vec4 sg = uInlaySeg[i];
@@ -462,7 +505,7 @@ float zbPaveR = slab ? slabR : 0.86;
 vec3 zbPaveN = vec3(0.0, 1.0, 0.0);
 if (pk < 3) {
   vec2 puv = pk == 0 ? uvSide : pk == 1 ? uvPedG : uvPedT;
-  vec4 nr = paveAt(uPaveNR, puv, pk == 2 ? 1.0 : 0.0);
+  vec4 nr = pk == 1 ? texture2D(uPagNR, puv) : paveAt(uPaveNR, puv, pk == 2 ? 1.0 : 0.0);
   vec2 nxy = nr.xy * 2.0 - 1.0;
   vec3 nm = vec3(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.0)));
   float rr = nr.b;
@@ -483,6 +526,42 @@ float paveH = slab ? slabH * 0.06 : dot(pc, vec3(0.3, 0.55, 0.15));
   pc *= 1.0 - 0.3 * spot;
   float grit = onRamp * (1.0 - smoothstep(0.0, 0.55, dd)) * (0.6 + 0.4 * zbN(pw * 3.0));
   pc = mix(pc, pc * vec3(0.66, 0.63, 0.58), grit);
+  // Pagoda St (frame-matched to the 2026-01 midday photo, v04): its sunlit middle band read 0.63 luma and warm
+  // (sRGB r-b +0.10) where ours read 0.80 and neutral, with half the photo's tone variation over 1-2 m: years of
+  // food oil, drink and footfall have warmed and darkened the grey units, cleaned unevenly in broad clouds
+  if (pk == 1) {
+    // (a crop judge found 0.77/0.68/0.63 too dark and pink: a light warm grey, darker in discrete stains)
+    // (0.86/0.81/0.78 left the sunlit paving at 178 against the photo's 162 and still cool: midway)
+    pc *= vec3(0.8, 0.735, 0.69);
+    // broad cleaning clouds and stains from the scanned macro map (two scales, rotated against each other and the
+    // paver grid so neither repeat lines up), with a little of the old noise to break the scan's own 14 m repeat
+    vec3 g1 = texture2D(uGrime, pw / 14.0 + vec2(0.13, 0.71)).rgb, g2 = texture2D(uGrime, vec2(pw.y, -pw.x) / 5.3).rgb;
+    float cl = zbN(pw * 0.21 + 9.1) - 0.5;
+    pc *= 1.0 + 2.6 * (g1.r - 0.5) + 1.6 * (g2.g - 0.5) + 0.18 * cl;
+    float blot = smoothstep(0.6, 0.74, zbN(pw * 1.1 + 21.7)) * (0.55 + 0.45 * zbN(pw * 7.0));
+    pc = mix(pc, pc * vec3(0.66, 0.63, 0.6), blot * 0.65);
+    float drip = smoothstep(0.8, 0.9, zbN(pw * 3.3 + 5.5));
+    pc *= 1.0 - 0.3 * drip;
+    // features big enough to read from 5-15 m (v04 judges, 2026-12: 'no stains, patches or drain covers'): units
+    // relaid after repairs in a slightly different batch, dark oil spills with crisp edges by the stalls, and a
+    // square inspection cover in a steel frame on the centre line every 13 m
+    vec2 sa = vec2(dot(pw, vec2(0.866, 0.5)), dot(pw, vec2(-0.5, 0.866)));
+    vec2 pc2 = floor(sa / vec2(3.1, 2.3));
+    float ph = fract(sin(dot(pc2, vec2(41.3, 289.1))) * 43758.5453);
+    if (ph > 0.8) {
+      vec2 pl = sa - (pc2 + 0.5) * vec2(3.1, 2.3);
+      vec2 ext = vec2(0.5 + 0.8 * fract(ph * 7.3), 0.35 + 0.5 * fract(ph * 13.1));
+      if (abs(pl.x) < ext.x && abs(pl.y) < ext.y) pc *= mix(vec3(0.86, 0.87, 0.9), vec3(1.1, 1.06, 1.0), fract(ph * 3.7));
+    }
+    float oil = smoothstep(0.74, 0.76, zbN(pw * 1.7 + 31.0) * 0.75 + zbN(pw * 6.5) * 0.25);
+    pc = mix(pc, pc * vec3(0.55, 0.52, 0.5), oil * 0.75);
+    float cu = mod(sa.x, 13.0) - 6.5;
+    if (zbPagD < 0.5 && abs(cu) < 0.36) {
+      vec2 cq = abs(vec2(cu, zbPagD));
+      float ring = step(0.3, max(cq.x, cq.y));
+      pc = ring > 0.5 ? vec3(0.09, 0.09, 0.095) : pc * 0.78;
+    }
+  }
 }
 diffuseColor.rgb *= pc;`
       )

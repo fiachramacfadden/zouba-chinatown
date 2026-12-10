@@ -1,0 +1,88 @@
+{
+ "id": "tamalan",
+ "name": "Tamalan",
+ "sci": "Dalbergia oliveri",
+ "genera": [
+  "Dalbergia",
+  "Millettia",
+  "Adinobotrys",
+  "Lonchocarpus",
+  "Chukrasia",
+  "Khaya",
+  "Swietenia",
+  "Erythrophleum",
+  "Aphanamixis"
+ ],
+ "palm": false,
+ "leaf": {
+  "kind": "pinnate",
+  "lower": [
+   136,
+   152,
+   100
+  ],
+  "gloss": 0.3
+ },
+ "litter": {
+  "leaf": [
+   156,
+   132,
+   70
+  ],
+  "pod": [
+   150,
+   120,
+   70
+  ],
+  "podSize": 0.09,
+  "podShape": "flat",
+  "flower": [
+   240,
+   236,
+   220
+  ]
+ },
+ "shaft": null,
+ "variants": [
+  {
+   "seed": 101,
+   "height": 14.22,
+   "crownR": 6.78,
+   "hero": "v0_hero.glb",
+   "mid": "v0_mid.glb",
+   "tris": {
+    "hero": 104684,
+    "mid": 22386,
+    "far": 2
+   },
+   "imp": {
+    "a": "v0_imp_a.ktx2",
+    "n": "v0_imp_n.ktx2",
+    "radius": 7.801035128806369,
+    "centerY": 6.957814790075645,
+    "frames": 8,
+    "cell": 128
+   }
+  },
+  {
+   "seed": 138,
+   "height": 14.61,
+   "crownR": 7.11,
+   "hero": "v1_hero.glb",
+   "mid": "v1_mid.glb",
+   "tris": {
+    "hero": 113400,
+    "mid": 23720,
+    "far": 2
+   },
+   "imp": {
+    "a": "v1_imp_a.ktx2",
+    "n": "v1_imp_n.ktx2",
+    "radius": 7.9590967754074216,
+    "centerY": 7.240142185240984,
+    "frames": 8,
+    "cell": 128
+   }
+  }
+ ]
+}

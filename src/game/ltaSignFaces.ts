@@ -1,3 +1,4 @@
+import { CJK_SANS } from './signs/cjk';
 import * as THREE from 'three';
 import { SSIGN } from './objects/streetSign';
 
@@ -585,7 +586,7 @@ export const NAME_FONT = {
   cap: 0.728,
   adv: [230, 329, 367, 640, 536, 922, 661, 226, 306, 306, 510, 642, 235, 313, 228, 326, 577, 387, 467, 404, 465, 372, 532, 429, 491, 530, 331, 334, 630, 630, 630, 438, 1027, 631, 614, 624, 699, 549, 510, 707, 714, 268, 268, 583, 514, 838, 714, 737, 575, 737, 591, 516, 578, 707, 603, 894, 585, 584, 571, 351, 326, 350, 618, 499, 281, 494, 558, 450, 558, 494, 288, 477, 547, 251, 251, 464, 251, 829, 547, 537, 556, 556, 349, 430, 327, 553, 455, 658, 446, 456, 445, 349, 235, 349, 663],
 };
-const CN_FONT = '"PingFang SC", "Noto Sans SC", "Heiti SC", "Microsoft YaHei", "WenQuanYi Zen Hei", sans-serif';
+const CN_FONT = `${CJK_SANS}`;
 const nameAdv = (ch: string) => (NAME_FONT.adv[ch.charCodeAt(0) - 32] ?? 560) / 1000;
 
 let nameFontOk = false;

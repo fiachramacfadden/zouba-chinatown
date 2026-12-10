@@ -1,0 +1,85 @@
+{
+ "out": "docs/trees/shots/blender/blender_species.jpg",
+ "title": "Blender-built street trees: the 14 species, Cycles studio renders of variant 0 (hero), 2026-12-09",
+ "cols": 4,
+ "width": 1900,
+ "score": "Species forms 5/10, gap 5. Each reads as its kind of tree (dome, umbrella, column, palm) with clumped, layered crowns; still a model beside the photo (leaf texture drawn by code, flat card sprays at close range, no epiphytes or flowers on the tree).",
+ "tiles": [
+  {
+   "img": "refs:set5/angsana/Angsana_tree.jpg",
+   "cap": "Reference, look-only: angsanas on a Singapore road, 2013-12-21 (Wikimedia Commons, CC BY-SA 3.0)."
+  },
+  {
+   "img": "out/trees/blender/studio/angsana_side.png",
+   "cap": "Angsana, Pterocarpus indicus: 3 variants; hero ~0.48 M tris after shedding the darkest quarter of the leaf cards"
+  },
+  {
+   "img": "out/trees/blender/studio/yellowFlame_side.png",
+   "cap": "Yellow Flame, Peltophorum pterocarpum: flat umbrella, bipinnate sprays"
+  },
+  {
+   "img": "out/trees/blender/studio/rainTree_side.png",
+   "cap": "Rain Tree, Samanea saman: very wide low umbrella"
+  },
+  {
+   "img": "out/trees/blender/studio/trumpet_side.png",
+   "cap": "Trumpet Tree, Tabebuia rosea: upright oval, palmate"
+  },
+  {
+   "img": "out/trees/blender/studio/seaGutta_side.png",
+   "cap": "Sea Gutta, Planchonella obovata: narrow, dense, glossy"
+  },
+  {
+   "img": "out/trees/blender/studio/tamalan_side.png",
+   "cap": "Tamalan, Dalbergia oliveri: oval, drooping pinnate"
+  },
+  {
+   "img": "out/trees/blender/studio/royalPalm_side.png",
+   "cap": "Royal palm, Roystonea: grey column, green crownshaft"
+  },
+  {
+   "img": "out/trees/blender/studio/manilaPalm_side.png",
+   "cap": "Manila palm, Adonidia merrillii"
+  },
+  {
+   "img": "out/trees/blender/studio/madrasThorn_side.png",
+   "cap": "Madras Thorn, Pithecellobium dulce"
+  },
+  {
+   "img": "out/trees/blender/studio/sterculia_side.png",
+   "cap": "Common Sterculia: excurrent leader"
+  },
+  {
+   "img": "out/trees/blender/studio/goldenPenda_side.png",
+   "cap": "Golden Penda, Xanthostemon chrysanthus"
+  },
+  {
+   "img": "out/trees/blender/studio/chengalPasir_side.png",
+   "cap": "Chengal Pasir, Hopea odorata"
+  },
+  {
+   "img": "out/trees/blender/studio/tembusu_side.png",
+   "cap": "Tembusu, Cyrtophyllum fragrans"
+  },
+  {
+   "img": "out/trees/blender/studio/banyan_side.png",
+   "cap": "Malayan Banyan, Ficus microcarpa"
+  },
+  {
+   "img": "out/trees/blender/studio/angsana_under.png",
+   "cap": "Angsana hero from below, 1.7 m: sky holes between clumps, lit and translucent outer sprays, darker inner crown."
+  }
+ ],
+ "numbers": [
+  "Built by tools/blender/trees/run_all.sh: Blender 4.2 (bpy), Cycles CPU, 12 bake samples, impostors 8 x 8 x 128 px. 14 species, 36 variants, 175 MB on disk (meshopt + KTX2).",
+  "Basal-area coverage of the survey window (coverage.py): 82.7 % by a species block of the tree's own genus, 98.0 % drawn including related genera by a built form (15.3 % stand-in form).",
+  "Studio light: Nishita sky, sun 58 degrees, AgX, exposure -1.3; ground pale concrete. These are not game frames."
+ ],
+ "differs": [
+  "Leaf atlases are drawn by code, not scanned: Poly Haven, ambientCG and Commons were unreachable from the build machine this run. At arm's length the sprays read as illustrations.",
+  "Banyan reads too pale and too open (gloss and the spray texture); Madras Thorn too sparse; palms' crowns small and stiff against the photographs' heavy fronds.",
+  "No bird's-nest ferns, aerial roots (banyan), flowers or pods on the trees (the procedural heroes had them); only on the ground.",
+  "Branching is plausible but generic per form; species-specific habits (rain tree's raking near-horizontal limbs, tembusu's tiers) are only approximated.",
+  "No dated photo of most species in the reference sets; only the angsana set is on this sheet."
+ ]
+}

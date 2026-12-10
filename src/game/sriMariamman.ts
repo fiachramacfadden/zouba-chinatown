@@ -1,3 +1,4 @@
+import { CJK_SANS } from './signs/cjk';
 import * as THREE from 'three';
 import { textureLoader } from './ktx';
 import { Kit, templeMaterials, registerNightGlow, type AddOpts } from './templeKit';
@@ -516,8 +517,8 @@ function noticeTexture(): THREE.CanvasTexture {
   let y = wrap('Whoever may be the visitor, of whatever creed or religion, this temple has been worshipped for many years.', 82);
   y = wrap('Please feel free to enter by removing your foot wear, before walking freely into the temple surroundings and, if you wish, worshipping at the sanctum with reverence.', y + 4);
   c.font = 'bold 13px Arial, sans-serif'; c.textAlign = 'right'; c.fillText('Sri Mariamman Temple', 612, y + 6); c.fillText('Management Committee', 612, y + 22);
-  c.textAlign = 'center'; c.font = 'bold 26px "PingFang SC", "Noto Sans SC", sans-serif'; c.fillText('布告', 320, y + 62);
-  c.textAlign = 'left'; c.font = '15px "PingFang SC", "Noto Sans SC", sans-serif';
+  c.textAlign = 'center'; c.font = `bold 26px ${CJK_SANS}`; c.fillText('布告', 320, y + 62);
+  c.textAlign = 'left'; c.font = `15px ${CJK_SANS}`;
   c.fillText('长久以来，这座庙宇一直受到各族人士的敬仰。', 28, y + 92); c.fillText('欢迎各位入内参观，进入前请先脱鞋，并请保持肃静。', 28, y + 114);
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
@@ -534,7 +535,7 @@ function heritageTexture(): THREE.CanvasTexture {
   c.strokeStyle = '#b89a5a'; c.lineWidth = 4; c.strokeRect(8, 8, 304, 904);
   c.fillStyle = '#e9dcb8'; c.textAlign = 'center';
   c.font = 'bold 24px Georgia, serif'; c.fillText('Sri Mariamman Temple', 160, 52);
-  c.font = '19px "PingFang SC", "Noto Sans SC", sans-serif'; c.fillText('马里安曼兴都庙', 160, 82);
+  c.font = `19px ${CJK_SANS}`; c.fillText('马里安曼兴都庙', 160, 82);
   c.font = '17px "Tamil Sangam MN", "Noto Sans Tamil", sans-serif'; c.fillText('ஸ்ரீ மாரியம்மன் கோயில்', 160, 108);
   c.font = '16px Georgia, serif'; c.fillText('Kuil Sri Mariamman', 160, 132);
   c.fillStyle = '#b89a5a'; c.fillRect(40, 146, 240, 2);

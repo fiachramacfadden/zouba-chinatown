@@ -1,0 +1,86 @@
+{
+ "id": "sterculia",
+ "name": "Common Sterculia",
+ "sci": "Sterculia parviflora",
+ "genera": [
+  "Sterculia",
+  "Cola",
+  "Brachychiton",
+  "Scaphium",
+  "Couroupita",
+  "Magnolia",
+  "Michelia"
+ ],
+ "palm": false,
+ "leaf": {
+  "kind": "simple",
+  "lower": [
+   130,
+   144,
+   96
+  ],
+  "gloss": 0.5
+ },
+ "litter": {
+  "leaf": [
+   160,
+   120,
+   60
+  ],
+  "pod": [
+   200,
+   80,
+   40
+  ],
+  "podSize": 0.07,
+  "podShape": "berry",
+  "flower": [
+   230,
+   200,
+   150
+  ]
+ },
+ "shaft": null,
+ "variants": [
+  {
+   "seed": 101,
+   "height": 15.59,
+   "crownR": 5.25,
+   "hero": "v0_hero.glb",
+   "mid": "v0_mid.glb",
+   "tris": {
+    "hero": 56000,
+    "mid": 12230,
+    "far": 2
+   },
+   "imp": {
+    "a": "v0_imp_a.ktx2",
+    "n": "v0_imp_n.ktx2",
+    "radius": 8.131450426708907,
+    "centerY": 7.953070077113807,
+    "frames": 8,
+    "cell": 128
+   }
+  },
+  {
+   "seed": 138,
+   "height": 15.1,
+   "crownR": 4.57,
+   "hero": "v1_hero.glb",
+   "mid": "v1_mid.glb",
+   "tris": {
+    "hero": 59096,
+    "mid": 12170,
+    "far": 2
+   },
+   "imp": {
+    "a": "v1_imp_a.ktx2",
+    "n": "v1_imp_n.ktx2",
+    "radius": 7.6529861951619385,
+    "centerY": 7.501209396868944,
+    "frames": 8,
+    "cell": 128
+   }
+  }
+ ]
+}

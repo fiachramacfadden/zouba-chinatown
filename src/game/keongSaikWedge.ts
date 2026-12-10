@@ -1,3 +1,4 @@
+import { CJK_SERIF } from './signs/cjk';
 import * as THREE from 'three';
 import { FACADE_NIGHT, plasterize } from './facadeKit';
 import { fbm, heightToNormal, makeCanvas, rng, streaks, tex } from './procTex';
@@ -217,7 +218,7 @@ function worldUV(q: Soup, scale: number) {
 
 // ------------------------------------------------------------------ textures
 
-const CN_SERIF = '"Songti SC","STSong","Noto Serif SC","SimSun",serif';
+const CN_SERIF = `${CJK_SERIF}`;
 const EN_SERIF = 'Georgia,"Times New Roman",serif';
 const EN_HAND = '"Chalkboard SE","Marker Felt","Comic Sans MS",sans-serif';
 

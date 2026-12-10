@@ -1,3 +1,4 @@
+import { CJK_SERIF } from '../game/signs/cjk';
 // Shop merchandise: one shared packaging atlas painted in code (invented, brand-free products: printed
 // labels in Chinese and English, fine print, barcodes, price stickers, wrap shading and worn edges) and
 // real shapes (PET bottles, cans, jars, cups, tins, boxes, pillowed pouches, hanging cards, bak kwa
@@ -263,7 +264,7 @@ function paintCell(c: CanvasRenderingContext2D, cell: Cell) {
           c.lineWidth = 2;
           c.strokeRect(5, h * 0.17, fw - 10, h * 0.76);
         }
-        txt(c, cn, fw / 2, h * 0.38, fw * 0.8, 26, `800 $px ${tonic ? '"Songti SC","STSong",serif' : CN_FONT}`, tonic ? (ink === '#fff' ? '#f0d38a' : '#7a1d1d') : ink);
+        txt(c, cn, fw / 2, h * 0.38, fw * 0.8, 26, `800 $px ${CJK_SERIF}`, tonic ? (ink === '#fff' ? '#f0d38a' : '#7a1d1d') : ink);
         txt(c, en, fw / 2, h * 0.58, fw * 0.85, 10, `700 $px ${EN_FONT}`, ink);
         txt(c, tonic ? `${bCn}堂` : bEn, fw / 2, h * 0.22, fw * 0.8, 10, `700 $px ${EN_FONT}`, ink);
         fineprint(c, 8, h * 0.7, fw * 0.4, 5, ink === '#fff' ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.5)');
@@ -306,7 +307,7 @@ function paintCell(c: CanvasRenderingContext2D, cell: Cell) {
       c.fillStyle = '#c8102e';
       c.fillRect(0, 0, w, 7);
       c.fillRect(0, h - 7, w, 7);
-      txt(c, cn, W / 2, h * 0.38, W * 0.9, 44, `600 $px "Kaiti SC","STKaiti",${CN_FONT}`, '#1a1a1a');
+      txt(c, cn, W / 2, h * 0.38, W * 0.9, 44, `600 $px ${CJK_SERIF}`, '#1a1a1a');
       txt(c, `$${4 + (cell.k % 5) * 2} / 100g`, W / 2, h * 0.7, W * 0.85, 20, `500 italic $px "Bradley Hand","Segoe Print",cursive`, '#2a2a7a');
       txt(c, en, W / 2, h * 0.86, W * 0.85, 12, `500 italic $px "Bradley Hand","Segoe Print",cursive`, '#555');
       break;
@@ -344,7 +345,7 @@ function paintCell(c: CanvasRenderingContext2D, cell: Cell) {
       c.fillStyle = '#efe3c4';
       c.fillRect(w * 0.22, h * 0.07, w * 0.56, h * 0.36);
       const name = DRAWER[cell.k % DRAWER.length];
-      txt(c, name, W / 2, h * 0.25, W * 0.5, 26, `600 $px "Kaiti SC","STKaiti",${CN_FONT}`, '#1a1a1a');
+      txt(c, name, W / 2, h * 0.25, W * 0.5, 26, `600 $px ${CJK_SERIF}`, '#1a1a1a');
       wear(c, w, h, r, 50);
       break;
     }

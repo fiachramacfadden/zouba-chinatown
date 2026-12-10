@@ -1,3 +1,4 @@
+import { CJK_SERIF } from './signs/cjk';
 // Hidden hanzi collectibles: small in-world signs (a red-paper 斗方 pasted on a wall, or a lacquered
 // wooden plaque on a shop pillar) at eye height, found by walking up to them. A faint sheen shows
 // when the player is within ~15 m so they stay discoverable without glowing like pickups.
@@ -30,7 +31,7 @@ export const HANZI_COLLECTIBLES: HanziCollectible[] = [
 const PAPER = new Set(['福', '月', '水', '火']);
 const EYE = 1.62;
 const NEAR = 15;
-const FONT = '"Kaiti SC","STKaiti","KaiTi","Noto Serif SC","Noto Sans SC","PingFang SC",serif';
+const FONT = `${CJK_SERIF}`;
 
 function speckle(ctx: CanvasRenderingContext2D, w: number, h: number, alpha: number, seed: number) {
   let s = seed * 9301 + 49297;

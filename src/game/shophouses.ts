@@ -973,6 +973,24 @@ export async function buildShophouseLayer(
       const he = heroEaveAt((mainFront.ax + mainFront.bx) / 2, (mainFront.az + mainFront.bz) / 2, mainFront.nx, mainFront.nz);
       if (he) top = he - FRIEZE_H;
     }
+    // A building with only some hero fronts keeps the kit roof, but no kit plaster may stand above a hero front's own
+    // eave: the kit top comes down to the lowest hero eave along those fronts (sampled every 2.5 m), or the kit's eave
+    // fascia and gutter hang in the air over the lower hero fronts (golden frame v04: a 20 m strip at 11.8 m over the
+    // Pagoda St south row, whose hero fronts end near 10 m)
+    // (hero buildings too: their side walls and cornices end at the lowest of their units' eaves, not the middle one's)
+    if (heroMode() === 'street') {
+      let low = Infinity;
+      for (const e of edges) {
+        if (e.kind !== 'front') continue;
+        for (let d = 1.2; d < e.len - 1.2; d += 2.5) {
+          const x = e.ax + ((e.bx - e.ax) * d) / e.len, z = e.az + ((e.bz - e.az) * d) / e.len;
+          if (!heroClaims(x, z, e.nx, e.nz)) continue;
+          const he = heroEaveAt(x, z, e.nx, e.nz);
+          if (he) low = Math.min(low, he);
+        }
+      }
+      if (low < top + FRIEZE_H) top = Math.max(GROUND_H + FLOOR_H * 0.5, low - FRIEZE_H);
+    }
     const eaves = heroBld || (!!rowSpec && rowSpec.top === 'eave');
     // side and end walls take the row's wall paint (colours come from the facade specs, never from the old street survey)
     const wallCol = rowSpec ? new THREE.Color().setRGB(...paint(rowSpec.wall)) : facade(bci);

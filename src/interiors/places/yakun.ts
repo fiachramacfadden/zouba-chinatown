@@ -1,3 +1,4 @@
+import { CJK_SERIF } from '../../game/signs/cjk';
 // Ya Kuan Kaya Toast (Maxwell), 297 South Bridge Rd, the corner shophouse at Erskine Rd.
 // The name is invented (docs/licensing/NAMES.md). Built from photos of a kaya-toast outlet on this corner
 // (REFERENCE.md, Ya Kuan section): an arcaded five-foot way on South Bridge Rd with arches at both ends,
@@ -155,7 +156,7 @@ function sealBox(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillStyle = '#fff';
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  c.font = `700 ${Math.round(s * 0.4)}px "Kaiti SC","STKaiti","BiauKai",${CN_FONT}`;
+  c.font = `700 ${Math.round(s * 0.4)}px ${CJK_SERIF}`;
   c.fillText('亞', w / 2, h * 0.1 + s * 0.3);
   c.fillText('寬', w / 2, h * 0.1 + s * 0.72);
   c.fillStyle = MAROON;

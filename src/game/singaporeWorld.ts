@@ -1,3 +1,8 @@
+import { CJK_SANS } from './signs/cjk';
+import { cjkFontsReady } from './signs/cjk';
+import { buildPagoda2026, pagoda2026Covers, pagoda2026SkipBuilding, relayPagoda2026Fronts, pagoda2026Trees } from './pagoda2026';
+import { dressStreetDetail } from './chinatownKitDetail';
+import { lowTierNow } from './objects/switch';
 import { resetObjectLods } from './objects/lod';
 import * as THREE from 'three';
 import { textureLoader } from './ktx';
@@ -258,7 +263,7 @@ function createHawkerSignboardTexture(opts: {
   // Main Chinese & English stall name
   ctx.fillStyle = opts.textHex;
   ctx.textAlign = 'left';
-  ctx.font = '900 68px "PingFang SC", "Noto Sans SC", sans-serif';
+  ctx.font = `900 68px ${CJK_SANS}`;
   ctx.fillText(opts.cnTitle, 162, 96);
 
   ctx.fillStyle = '#f8fafc';
@@ -286,7 +291,7 @@ function createHawkerSignboardTexture(opts: {
     ctx.fillStyle = 'rgba(255,255,255,0.92)';
     ctx.fillRect(x, 184, 232, 52);
     ctx.fillStyle = '#0f172a';
-    ctx.font = '700 21px "PingFang SC", sans-serif';
+    ctx.font = `700 21px ${CJK_SANS}`;
     ctx.fillText(dish, x + 12, 218);
   });
 
@@ -1101,6 +1106,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   // surveyed LTA street furniture (ltaFurniture.ts): fetched now, built in the last step
   const ltaFurnitureData = loadLtaFurnitureData();
   const streetNamesZh = loadStreetNamesZh();
+  // the CJK faces every Chinese character on a canvas is set in (signs/cjk.ts): in before anything is painted
+  const cjkFaces = cjkFontsReady();
   // The build runs in steps with a short break between them, so the loading screen keeps painting
   // (one 6+ s block froze it at 0% on slower machines). A hidden tab gets no animation frames, so
   // the break also ends on a timer.
@@ -1125,6 +1132,11 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   const ltaKerbs = loadLtaKerbs(); // LTA kerb lines, then the paint layers and URA lots, fetched alongside
   const ltaRoad = loadLtaRoadData();
   const skyBlocks = loadSkylineBlocks(); // HDB / OSM heights for the big blocks (skylineFixes.ts)
+  // the CBD, Marina Bay and Tanjong Pagar towers past the edge of the building list (OSM footprints and heights,
+  // tools/opendata/build_cbd_towers.py): the cluster behind Pagoda St in the v04 photo
+  const cbdTowers: Promise<{ towers: { p: [number, number][]; h: number; base: number; kind: 'office' | 'block' }[]; heights?: [number, number, number][] } | null> = fetch('/data/open/cbd_towers.json')
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
   // NEA food-shop licences (eating_establishments.json): which shophouse units are eateries
   const foodLicences = fetch('/data/open/eating_establishments.json')
     .then((r) => (r.ok ? r.json() : null))
@@ -1135,6 +1147,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     .then(async (data: ChinatownOsmData) => {
       // street fronts moved onto the real building lines (buildingLines.ts) before any layer uses them
       correctBuildingLines(data.buildings);
+      // Pagoda St's south row on the straight line the 2026-01-10 photo shows (pagoda2026.ts)
+      relayPagoda2026Fronts(data.buildings as never);
+      await cjkFaces;
       // Amoy Street Food Centre is a two-storey hawker centre (the 红乐 storyline's meeting place); the
       // OSM extract carries a neighbouring tower's 207 m height on its footprint.
       for (const b of data.buildings as { n?: string; h: number; s: string }[]) if (b.n === 'Amoy Street Food Centre' && b.h > 40) Object.assign(b, { h: 11, s: 'midrise' });
@@ -1418,6 +1433,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           if (buddhaRing && pointInPoly(buddhaRing, cx, cz)) return true;
           if (isLandmarkSite(cx, cz)) return true;
           if (isKeongSaikWedge(cx, cz)) return true; // its own module (keongSaikWedge.ts)
+          if (pagoda2026SkipBuilding(cx, cz)) return true; // the single-storey shop under the 2026 mural gable (pagoda2026.ts)
           return heroCentres.some(([hx, hz]) => Math.hypot(cx - hx, cz - hz) < 25);
         },
         data.roads,
@@ -1461,6 +1477,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           if (isOpenSite(b.c)) return false;
           if (isLandmarkSite(b.c[0], b.c[1])) return false;
           if (isKeongSaikWedge(b.c[0], b.c[1])) return false;
+          if (pagoda2026SkipBuilding(b.c[0], b.c[1])) return false; // pagoda2026.ts builds a single-storey shop there
           if (buddhaRing && pointInPoly(buddhaRing, b.c[0], b.c[1])) return false;
           if (keepRings.some((r) => pointInPoly(r, b.c[0], b.c[1]))) return false;
           if (b.n && /mariamman temple|jamae|chulia/i.test(b.n)) return false;
@@ -1588,6 +1605,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         const shopSrc = new Set(shopLayer.replacedSrc);
         const heroRings = Object.values(data.heroes).map((hh) => hh.p);
         const sky: SkylineInput[] = [];
+        const ct = await cbdTowers;
+        const osmH: [number, number, number][] = ct?.heights ?? [];
         for (const b of data.buildings) {
           if (b.p.length < 3 || plainSrc.has(b.p) || shopSrc.has(b.p)) continue;
           // Blk 333 Kreta Ayer Rd (19 storeys, 1981; HDB Property Information, data to 2025-12-31) still
@@ -1603,10 +1622,18 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           if (Math.abs(m.lx) < 23 && Math.abs(m.lz) < 43) continue;
           if (isLandmarkSite(b.c[0], b.c[1])) continue;
           if (heroRings.some((r) => pointInPoly(r, b.c[0], b.c[1]))) continue;
+          // OSM's height where it has one for a far block (cbd_towers.json heights: the town extract carries
+          // placeholder heights on some CBD blocks, e.g. Robinson Square 155 m against OSM's 23 m)
+          if (far && osmH.length) {
+            let hh = 0;
+            for (const [px, pz, ph] of osmH) if (ph > hh && pointInPoly(b.p, px, pz)) hh = ph;
+            if (hh > 0) b.h = hh;
+          }
           const info = SKY_INFO.get(b);
           const kind: SkyKind = info?.kind === 'pinnacle' ? 'pinnacle' : info?.kind === 'hdb' ? 'hdb' : b.s === 'cbd' ? 'office' : b.h > 30 ? 'block' : 'low';
           sky.push({ p: b.p, h: b.h, base: podiumH.get(b) ?? 0, kind, label: info?.label });
         }
+        if (ct) for (const t of ct.towers) sky.push({ p: t.p, h: t.h, base: t.base, kind: t.kind });
         buildSkyline(scene, sky);
       }
       // Mondrian Duxton: the rain tree at its foot on Duxton Hill (Street View heading 190) and the
@@ -1997,6 +2024,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
               }
           }
           const inShophouse = (x: number, z: number) => (shopGrid.get((Math.floor(x / 16) + 4096) * 8192 + Math.floor(z / 16) + 4096) ?? []).some((r) => inRing(r, x, z));
+          // trees in the street's own planters that the NParks inventory does not list (pagoda2026.ts)
+          if (!survey.items.some((it) => it[10] === 'pagoda2026-0')) survey.items.push(...pagoda2026Trees());
           const st = buildSurveyTrees(scene, survey, {
             parks: data.parks,
             planters: green.rings,
@@ -2028,6 +2057,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         }
         for (const ring of green.rings) registerBuildingPoly(ring, 'greeneryBed');
         for (const ring of buildPagodaStalls(scene, data.roads, insideBuilding)) registerBuildingPoly(ring, 'pagodaStalls');
+        buildPagoda2026(scene, { low: lowTierNow() }); // Pagoda St's 2026 dressing: terrace, cup, netting, medallions
+        // cables, cameras, aircon, aerials and drain grates along every heritage mall (chinatownKitDetail.ts)
+        dressStreetDetail(scene, data.roads as never, insideBuilding, pagoda2026Covers, { low: lowTierNow() });
         for (const [tx, tz] of green.trunks) colliders.push({ minX: tx - 0.35, maxX: tx + 0.35, minZ: tz - 0.35, maxZ: tz + 0.35, src: 'greeneryTrunk' });
       }
 

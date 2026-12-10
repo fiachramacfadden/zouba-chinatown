@@ -1,3 +1,4 @@
+import { CJK_SANS, CJK_SERIF } from '../../game/signs/cjk';
 // The typefaces of room print (menu boards, posters, notices). Chinese: Noto Sans SC at two weights
 // and Noto Serif SC, subset to the characters the rooms use (tools/interiors/subsetFonts.py, files in
 // public/fonts/rooms). Latin: three of the shop-sign faces (public/fonts/signs: Libre Franklin, Archivo
@@ -12,8 +13,8 @@ export type RoomFace = keyof typeof table.faces;
 interface Face { family: string; file: string; weight: number; cover: string; probe: Record<string, number> }
 const FACES = table.faces as Record<RoomFace, Face>;
 const DIR = '/fonts/rooms/';
-const CN_FALLBACK = '"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Noto Sans SC","Microsoft YaHei",sans-serif';
-const FALLBACK: Record<RoomFace, string> = { hei: CN_FALLBACK, heiBold: CN_FALLBACK, song: '"Songti SC","Noto Serif CJK SC","SimSun",serif', grot: '"Helvetica Neue",Arial,sans-serif', cond: '"Arial Narrow",Arial,sans-serif', serif: 'Georgia,serif' };
+const CN_FALLBACK = `${CJK_SANS}`;
+const FALLBACK: Record<RoomFace, string> = { hei: CN_FALLBACK, heiBold: CN_FALLBACK, song: `${CJK_SERIF}`, grot: '"Helvetica Neue",Arial,sans-serif', cond: '"Arial Narrow",Arial,sans-serif', serif: 'Georgia,serif' };
 
 /** A canvas font string for a face at a size, e.g. c.font = face('hei', 24). */
 export const face = (id: RoomFace, px: number) => `${FACES[id].weight} ${px}px "${FACES[id].family}",${FALLBACK[id]}`;

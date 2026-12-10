@@ -1,3 +1,4 @@
+import { CJK_SANS, CJK_SERIF } from './signs/cjk';
 import * as THREE from 'three';
 import { DRINK_BOARDS, drinkBoardOf, type DrinkBoard } from '../food/boards';
 import { drawDishPhoto, dishPhotosReady, onDishPhotos } from './hawker/dishPhotos';
@@ -8,9 +9,10 @@ import { atlasCanvas, atlasTexture, hasBakedAtlas, isBaking } from './ktx';
 // needs no image assets, and the same dish painters feed the signs, the menus and
 // the food on the diners' tables.
 
-export const CN_FONT = '"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif';
-export const KAI_FONT = '"Kaiti SC","STKaiti","KaiTi","BiauKai",' + CN_FONT;
-export const SONG_FONT = '"Songti SC","STSong","SimSun","Noto Serif SC",serif';
+// (CJK text is set in the bundled faces, signs/cjk.ts: never a system fallback)
+export const CN_FONT = CJK_SANS;
+export const KAI_FONT = CJK_SERIF;
+export const SONG_FONT = CJK_SERIF;
 export const TAMIL_FONT = '"Tamil Sangam MN","Tamil MN","Noto Sans Tamil","Latha",sans-serif';
 
 const TAU = Math.PI * 2;
@@ -1042,6 +1044,14 @@ function unitBadge(g: G, unit: string, x: number, y: number, bg = 'rgba(0,0,0,0.
 // ------------------------------------------------------------------
 // Stall definitions
 // ------------------------------------------------------------------
+/** relative luminance of a #rrggbb colour, 0 to 1 */
+function lum(hex: string): number {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return 0.5;
+  const v = parseInt(m[1], 16);
+  return (0.2126 * ((v >> 16) & 255) + 0.7152 * ((v >> 8) & 255) + 0.0722 * (v & 255)) / 255;
+}
+
 export type Cuisine = 'chinese' | 'malay' | 'indian' | 'drinks' | 'dessert' | 'western';
 export type SignStyle =
   | 'cn_classic' | 'cn_red_gold' | 'photo_band' | 'side_photo' | 'white_box' | 'en_modern'
@@ -1270,7 +1280,8 @@ export function drawStallSign(g: G, def: StallDef, unit: string, seed: number) {
         g.fillRect(0, H - 40, W, 40);
         g.textAlign = 'left';
         fitText(g, def.en.toUpperCase(), 36, 96, 340, 56, (s) => `${s}px ${latin}`, def.bg);
-        if (def.cn) fitText(g, def.cn, 38, 144, 300, 40, (s) => `900 ${s}px ${cnF}`, def.accent);
+        // the Chinese name sits on the pale panel: a pale accent (the sugarcane stall's is #f0fdf4) would vanish there
+        if (def.cn) fitText(g, def.cn, 38, 144, 300, 40, (s) => `900 ${s}px ${cnF}`, lum(def.accent) > 0.7 ? def.bg : def.accent);
         const ks: DishKind[] = [d0, d1, d2];
         ks.forEach((k, i) => drawPhotoCircle(g, k, 410 + i * 82, 100 + (i % 2) * 16, 40, def.bg, '#e8f2fa', seed + i));
         g.font = `bold 17px ${latin}`;

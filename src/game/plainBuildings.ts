@@ -1,3 +1,4 @@
+import { CJK_SANS, CJK_SERIF } from './signs/cjk';
 import * as THREE from 'three';
 import { weatherMaterial } from './shopfrontArt';
 import { FACADE_NIGHT, louvreLeafGeometry, plasterize } from './facadeKit';
@@ -93,6 +94,10 @@ const LOOKS: [number, number, Look][] = [
   [318, -279, { style: 'colonial', tint: '#f1efe9', shutter: 'green' }],
   [135, 294, { style: 'modern', tint: '#f0ece6' }], // Lucky Chinatown
   [-138, 276, { style: 'colonial', tint: '#efe6d2', shutter: 'brown' }], // The Southbridge Hotel
+  // the cream block that closes Pagoda St's sightline past South Bridge Rd (v04 photo 2026-01-10, px 560-710, rows 310-470:
+  // cream walls, window grids in dark green frames, cornice bands; the 40 m OSM outline is the only footprint on that
+  // ray whose height puts its eave on row 335 at that range, 284 m)
+  [-243, 87.4, { style: 'colonial', tint: '#ece6d6', shutter: 'green', floors: 9 }], // eave solved at 38 m: past the 6-storey cap
   [319, 31, { style: 'temple', tint: '#f1e2d6' }], // Sri Layan Sithi Vinayagar
   [-305, -74, { style: 'temple', tint: '#f3f1ea', roof: '#8f9a92' }], // Masjid Al-Abrar
   [-34, 205, { style: 'inst', tint: '#efe6d2' }], // Sri Mariamman multi-purpose centre
@@ -298,7 +303,7 @@ const signText = (g: CanvasRenderingContext2D, x: number, y: number, w: number, 
   g.textBaseline = 'middle';
   const [cn, en] = label;
   let s = 13;
-  g.font = `bold ${s}px "PingFang SC","Hiragino Sans GB","Noto Sans SC",sans-serif`;
+  g.font = `bold ${s}px ${CJK_SANS}`;
   g.fillText(cn, x + w / 2, y + h * 0.36);
   s = 7;
   g.font = `600 ${s}px "Helvetica Neue",Arial,sans-serif`;
@@ -1044,7 +1049,7 @@ function awningTex(bg: string, title: string, sub: string, brush: boolean, valan
     g.font = '600 40px Arial, Helvetica, sans-serif';
     if (brush) g.fillText(sub, 512, 50);
   } else if (brush) {
-    g.font = 'bold 230px "STKaiti", "KaiTi", "Kaiti SC", serif';
+    g.font = `bold 230px ${CJK_SERIF}`;
     g.fillText(title[0], 330, 200);
     g.fillText(title[1], 700, 200);
     g.font = '600 34px Georgia, serif';
@@ -1098,7 +1103,7 @@ function panelAwnings(): THREE.Group {
     g.lineWidth = 5;
     g.strokeRect(8, 8, 112, 432);
     g.fillStyle = '#f6efe0';
-    g.font = 'bold 86px "STKaiti", "Kaiti SC", serif';
+    g.font = `bold 86px ${CJK_SERIF}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     ['國', '成', '餐', '室'].forEach((ch, i) => g.fillText(ch, 64, 64 + i * 104));

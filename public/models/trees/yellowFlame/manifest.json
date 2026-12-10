@@ -1,0 +1,104 @@
+{
+ "id": "yellowFlame",
+ "name": "Yellow Flame",
+ "sci": "Peltophorum pterocarpum",
+ "genera": [
+  "Peltophorum",
+  "Delonix",
+  "Terminalia",
+  "Cassia",
+  "Senna"
+ ],
+ "palm": false,
+ "leaf": {
+  "kind": "bipinnate",
+  "lower": [
+   110,
+   128,
+   78
+  ],
+  "gloss": 0.35
+ },
+ "litter": {
+  "leaf": [
+   150,
+   128,
+   60
+  ],
+  "pod": [
+   96,
+   44,
+   30
+  ],
+  "podSize": 0.08,
+  "podShape": "flat",
+  "flower": [
+   240,
+   196,
+   40
+  ]
+ },
+ "shaft": null,
+ "variants": [
+  {
+   "seed": 101,
+   "height": 14.46,
+   "crownR": 9.69,
+   "hero": "v0_hero.glb",
+   "mid": "v0_mid.glb",
+   "tris": {
+    "hero": 206534,
+    "mid": 39696,
+    "far": 2
+   },
+   "imp": {
+    "a": "v0_imp_a.ktx2",
+    "n": "v0_imp_n.ktx2",
+    "radius": 10.675578799957998,
+    "centerY": 7.203561570495367,
+    "frames": 8,
+    "cell": 128
+   }
+  },
+  {
+   "seed": 138,
+   "height": 13.87,
+   "crownR": 9.38,
+   "hero": "v1_hero.glb",
+   "mid": "v1_mid.glb",
+   "tris": {
+    "hero": 213620,
+    "mid": 41490,
+    "far": 2
+   },
+   "imp": {
+    "a": "v1_imp_a.ktx2",
+    "n": "v1_imp_n.ktx2",
+    "radius": 10.57410783922717,
+    "centerY": 7.063149090856314,
+    "frames": 8,
+    "cell": 128
+   }
+  },
+  {
+   "seed": 175,
+   "height": 14.3,
+   "crownR": 8.97,
+   "hero": "v2_hero.glb",
+   "mid": "v2_mid.glb",
+   "tris": {
+    "hero": 205834,
+    "mid": 39144,
+    "far": 2
+   },
+   "imp": {
+    "a": "v2_imp_a.ktx2",
+    "n": "v2_imp_n.ktx2",
+    "radius": 10.442705360586778,
+    "centerY": 7.202166520059109,
+    "frames": 8,
+    "cell": 128
+   }
+  }
+ ]
+}

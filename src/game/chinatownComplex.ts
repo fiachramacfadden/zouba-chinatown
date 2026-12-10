@@ -1,3 +1,4 @@
+import { CJK_SANS, CJK_SERIF } from './signs/cjk';
 import * as THREE from 'three';
 import { textureLoader } from './ktx';
 import { FACADE_NIGHT, plasterize } from './facadeKit';
@@ -211,7 +212,7 @@ function nameBoard() {
     ctx.fillStyle = fill;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '700 150px "Xingkai SC","Kaiti SC","STKaiti","KaiTi","Songti SC",serif';
+    ctx.font = `700 150px ${CJK_SERIF}`;
     ctx.fillText('牛车水大厦', W / 2, 118);
     ctx.font = '700 58px "Times New Roman",Georgia,serif';
     (ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = '6px';
@@ -246,7 +247,7 @@ function roundels(chars: string[]) {
       ctx.fillStyle = col;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = `500 ${Math.round(S * 0.56)}px "Songti SC","STSong","SimSun",serif`;
+      ctx.font = `500 ${Math.round(S * 0.56)}px ${CJK_SERIF}`;
       ctx.fillText(ch, S / 2, y0 + S / 2 + 6);
     }
   });
@@ -391,7 +392,7 @@ function hallAtlas() {
       g.fillStyle = fg;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.font = `700 ${Math.round(0.36 * py)}px "PingFang SC","Heiti SC","Songti SC",sans-serif`;
+      g.font = `700 ${Math.round(0.36 * py)}px ${CJK_SANS}`;
       g.fillText(dishes[Math.floor(r() * dishes.length)], X(1, x0 + 1.33), Y(1, 2.76));
       g.fillStyle = '#5a5d60';
       g.fillRect(X(1, x0 + 2.6), Y(1, 3.2), 0.07 * px, 3.2 * py);

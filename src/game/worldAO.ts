@@ -211,7 +211,11 @@ const ROOM = /* glsl */ `
 if ( zbRoomS.x > 0.0 ) {
   mat3 zbRi = transpose( mat3( viewMatrix ) );
   vec3 zbRp = cameraPosition + zbRi * ( - vViewPosition );
-  vec2 zbRq = zbRp.xz - zbRoomF.xy;
+  // the room's box ends on its own walls: a point on a wall face is tested a few cm off the face along its normal,
+  // so the outer face (normal out of the room) is cleanly outside and the inner face inside. Tested on the face
+  // itself, the reconstructed position's float error put random pixels of an outer wall in the room, and the sun
+  // was cut there: Ya Kuan's Erskine Rd wall showed a dark speckle wherever the player stood beside the room.
+  vec2 zbRq = zbRp.xz + normalize( zbRi * nonPerturbedNormal ).xz * 0.08 - zbRoomF.xy;
   float zbRx = dot( zbRq, zbRoomF.zw );
   float zbRz = - ( zbRq.x * zbRoomF.w - zbRq.y * zbRoomF.z );
   float zbRy = zbRp.y - zbRoomS.z;
