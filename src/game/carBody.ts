@@ -486,6 +486,31 @@ export interface BakedArrays {
   W: number;
   H: number;
   ms: number;
+  /** bake keys of col, orm, emi (bakeKeys), when the baker worked them out */
+  keys?: [string, string, string];
+}
+
+/**
+ * Content keys of a bake's three maps, for the compressed copies `npm run textures:bake` keeps of
+ * them (public/baked/<key>.ktx2, the same store as the painted canvases: canvasBake.ts). The key is a
+ * hash of the texels themselves, so a change to the bake code that changes the picture misses the
+ * old file and the texels are used as they are. Shaped like a canvas key, with a `d` in front:
+ * d<hash>-<w>x<h>-n<c|d> (never flipped; colour or data).
+ */
+export function bakeKeys(a: BakedArrays): [string, string, string] {
+  const one = (data: Uint8ClampedArray, w: number, h: number, colour: boolean) => {
+    const u = new Uint32Array(data.buffer, data.byteOffset, data.byteLength >> 2);
+    let x = 0x811c9dc5, y = 0x9747b28c;
+    for (let i = 0; i < u.length; i++) {
+      const v = u[i];
+      x = Math.imul(x ^ v, 0x01000193);
+      y = Math.imul(y ^ (v + i), 0x5bd1e995);
+      y ^= y >>> 13;
+    }
+    const hex = (n: number) => (n >>> 0).toString(16).padStart(8, '0');
+    return `d${hex(x)}${hex(y)}-${w}x${h}-n${colour ? 'c' : 'd'}`;
+  };
+  return [one(a.col, a.W, a.H, true), one(a.orm, a.W, a.H, false), one(a.emi, a.W / 2, a.H / 2, true)];
 }
 
 export function bake(inp: BakeInput): BakedTextures {

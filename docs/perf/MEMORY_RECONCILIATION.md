@@ -297,3 +297,56 @@ same (10-16 ms of work a frame). What is left over 16 ms while driving is render
 base. Not yet done: people (shared skeletons, texture sheets, impostors), car body bakes (~100 MB at
 low), the first-use KTX hook (56 MB), and the high tier's shadow map (RGBA8 packed depth plus a depth
 buffer, 128 MB at 4096 px).
+
+## Round 6: shadow depth, car paint bakes, builder arrays, people page copies
+
+- **Sun shadow map** (`GameEngine.ensureSunShadowMap`): a two-channel RG8 target with a 16-bit depth
+  texture instead of three's RGBA8 plus 24-bit depth buffer. Packed depth keeps its top 16 bits in R and
+  G, and over 5-280 m 16 bits give 4 mm steps (a twentieth of the 9.6 cm bias). Saves 64 MB at 4096 px
+  (high) and 16 MB at 2048 px.
+- **Car body paint** (`carBakePool.ts`, `carBody.bakeKeys`): the colour, ORM and emissive arrays each
+  car style and livery bakes are keyed by their content, captured in bake mode (`tools/textures/bake.mjs`,
+  'd' keys: UASTC level 3, no RDO, box mips) and shipped as KTX2. At run time the baked file replaces the
+  raw RGBA DataTexture; if it is missing or fails, the raw bake is used as before. Was ~126 MB of RGBA
+  plus mips on every tier.
+- **Builder arrays released** after their meshes are built (shophouse buckets and shutter leaves, LTA
+  furniture box batches, streetscape flat buckets and kerbs). Closures kept them alive: about 50 MB of
+  JS heap at high (sampling heap profile).
+- **People colour maps**: the KTX2 page copy of each crowd body's colour map is no longer kept for good.
+  It goes once the map is on the GPU, and if a close-up (2048 px) map has to give way again, it is
+  fetched from the file first. The close-up map stays on until the file data is back, so nothing lower
+  or blank shows in between. Checked by cycling the close-ups up and down twice (`probe_hd.js`): the
+  maps return at 512 px with their GL textures, and there were no errors. About 60 MB of page memory at
+  high.
+
+### Totals after round 6 (page + GPU process, MB, after forced collection)
+
+Base 532492a, given the same complete canvas bake so that only code differs, against this build.
+Interleaved runs; the order alternates per pair.
+
+| Engine | Tier | Base | This build | Change | Pairs | Budget |
+|---|---|---|---|---|---|---|
+| Chrome | low | 3179 | 2982 | -197 | 2 | 1229 |
+| Chrome | medium | 4239 | 4000 | -239 | 2 | 2560 |
+| Chrome | high | 4689 | 4393 | -296 | 1 | 4096 |
+| WebKit | low | 3340 | 3338 | -2 | 1 (shadow and car bakes only) | 1229 |
+| WebKit | medium | not measured | | | | 2560 |
+| WebKit | high | not measured | | | | 4096 |
+
+The GPU process accounts for most of the drop (Chrome: -114 to -170 at low, -170 to -176 at medium,
+-162 at high). One earlier pair with only the shadow and car bake changes had Chrome high at 4040
+against 4246. The high tier sits around the 4096 budget, but the full set has not been shown under it
+consistently.
+
+Gates: boot, first10, bus_ride and jack_all pass (jack_all failed once on a police exit and passed on
+rerun). openC fails "跑 learned by running" (and so the 13 words and ACT 1). The base 532492a fails the
+same three lines on this machine under the same load: the gate holds Shift for 1.5 s, and with the
+step capped at 0.05 s, slow frames keep the player under run speed. This is a gate timing issue, not
+from this round.
+
+Not done in this round: WebKit medium and high A/B; still pairs of the car paint close-ups (the bake
+is lossy UASTC: check clearcoat and bump before relying on it); WebKit's extra page memory (Malloc
+1308 MB and a 354 MB JSC gigacage against Chrome's 802 + 370, not yet explained); people skeletons,
+texture sheets and impostors (the people cost is mainly JS heap: `cloneSkinned` ~32 MB, Bones 24 MB;
+blocking all crowd models saved 120-200 MB); KTX page copies of textures never drawn (~74 MB at high);
+SMAA targets in 8 bit.

@@ -2,9 +2,11 @@
 // of them during loading). getTextures() gets textures straight away, blank (bare paint) until the
 // worker's texels arrive; the loader waits for carBakesSettled() before calling the cars ready, so
 // nothing is ever seen half-baked. Without workers (or if one fails) the bake runs here as before.
-import { bakeArrays, bakedTextures, type BakeInput, type BakedArrays, type BakedTextures } from './carBody';
+import * as THREE from 'three';
+import { bakeArrays, bakedTextures, bakeKeys, type BakeInput, type BakedArrays, type BakedTextures } from './carBody';
 import { setAsyncBaker, type ModelStyle } from './carModels';
 import { releaseDataAfterUpload } from './gpuMemory';
+import { hasBaked, isBaking, swapToBaked } from './ktx';
 
 type Pending = { inp: BakeInput; tex: BakedTextures; resolve: () => void };
 
@@ -33,7 +35,60 @@ function endWorkersWhenIdle() {
   }, IDLE_MS);
 }
 
-function fill(tex: BakedTextures, a: BakedArrays) {
+/**
+ * The bake's compressed copies (`npm run textures:bake`, keyed by the texels: carBody.bakeKeys), if
+ * this build has all three: the textures become compressed textures of them in place, a quarter of
+ * the GPU memory of the raw texels (which are never uploaded), and `done` runs once they are in. A
+ * missing or failed file falls back to the texels (`fallback`). In a bake run the texels are kept for
+ * the bake script instead. Returns false if the texels are to be used now.
+ */
+function useBakedCopies(tex: BakedTextures, a: BakedArrays, done: () => void, fallback: () => void): boolean {
+  const keys = a.keys ?? bakeKeys(a);
+  if (isBaking()) {
+    const w = globalThis as { __zbBakeData?: Record<string, { w: number; h: number; data: Uint8ClampedArray }> };
+    const bag = (w.__zbBakeData ??= {});
+    bag[keys[0]] = { w: a.W, h: a.H, data: a.col };
+    bag[keys[1]] = { w: a.W, h: a.H, data: a.orm };
+    bag[keys[2]] = { w: a.W / 2, h: a.H / 2, data: a.emi };
+    return false;
+  }
+  const urls = keys.map((k) => `/baked/${k}.png`);
+  if (!urls.every(hasBaked)) return false;
+  let left = 3, bad = false;
+  const one = () => {
+    if (--left === 0) bad ? fallback() : done();
+  };
+  const list = [tex.map, tex.orm, tex.emissive];
+  list.forEach((t, i) => {
+    // (the placeholder's zeros are never needed again)
+    swapToBaked([t], urls[i], one, () => {
+      bad = true;
+      one();
+    });
+  });
+  return true;
+}
+
+function fill(tex: BakedTextures, a: BakedArrays, resolve: () => void) {
+  if (useBakedCopies(tex, a, resolve, () => {
+    // a compressed copy failed to load: those of the three that did convert keep their copy, the rest take the texels
+    console.warn('[cars] a baked car texture failed to load: using the bake itself');
+    fillTexels(tex, a, true);
+    resolve();
+  })) return;
+  fillTexels(tex, a, false);
+  resolve();
+}
+
+function fillTexels(tex: BakedTextures, a: BakedArrays, onlyRaw: boolean) {
+  const raw = (t: THREE.Texture) => !onlyRaw || !(t as { isCompressedTexture?: boolean }).isCompressedTexture;
+  if (!raw(tex.map) || !raw(tex.orm) || !raw(tex.emissive)) {
+    if (raw(tex.map)) setTexels(tex.map, a.col);
+    if (raw(tex.orm)) setTexels(tex.orm, a.orm);
+    if (raw(tex.emissive)) setTexels(tex.emissive, a.emi);
+    (globalThis as { __zbBakeMs?: number[] }).__zbBakeMs?.push(a.ms);
+    return;
+  }
   (tex.map.image.data as Uint8ClampedArray).set(a.col);
   (tex.orm.image.data as Uint8ClampedArray).set(a.orm);
   (tex.emissive.image.data as Uint8ClampedArray).set(a.emi);
@@ -45,9 +100,14 @@ function fill(tex: BakedTextures, a: BakedArrays) {
   (globalThis as { __zbBakeMs?: number[] }).__zbBakeMs?.push(a.ms);
 }
 
+function setTexels(t: THREE.Texture, data: Uint8ClampedArray) {
+  (t.image.data as Uint8ClampedArray).set(data);
+  t.needsUpdate = true;
+  releaseDataAfterUpload(t);
+}
+
 function bakeHere(p: Pending) {
-  fill(p.tex, bakeArrays(p.inp));
-  p.resolve();
+  fill(p.tex, bakeArrays(p.inp), p.resolve);
 }
 
 function failAll(err: unknown) {
@@ -71,8 +131,7 @@ function worker(): number {
         load[j.worker]--;
         if (!jobs.size) endWorkersWhenIdle();
         if (e.data.out) {
-          fill(j.tex, e.data.out);
-          j.resolve();
+          fill(j.tex, e.data.out, j.resolve);
         } else {
           console.warn('car bake failed in worker, baking here', e.data.error);
           bakeHere(j);

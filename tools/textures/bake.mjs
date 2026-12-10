@@ -97,23 +97,30 @@ try {
   await page.evaluate('window.__zb.releaseStaticTextureCopies && window.__zb.releaseStaticTextureCopies()').catch(() => {});
   await W(1000);
   const names = (await page.evaluate('Object.keys(window.__zbBake || {})')).filter((n) => !(n in entriesByName) && ((tier === TIERS[0] && engine === ENGINES[0]) || n.startsWith('h')));
-  console.log(`bake: key ${key}, ${engine} ${tier}: ${names.length} canvases`);
-  for (const name of names) {
-    const size = await page.evaluate(`(() => { const c = window.__zbBake[${JSON.stringify(name)}]; return [c.width, c.height]; })()`);
+  // raw texels keyed by their content (car body bakes: carBody.bakeKeys), d<hash>-<w>x<h>-n<c|d>
+  const dataNames = (await page.evaluate('Object.keys(window.__zbBakeData || {})')).filter((n) => !(n in entriesByName) && !names.includes(n));
+  console.log(`bake: key ${key}, ${engine} ${tier}: ${names.length} canvases, ${dataNames.length} data textures`);
+  for (const name of [...names, ...dataNames]) {
+    const isData = dataNames.includes(name);
+    const size = await page.evaluate(isData ? `(() => { const d = window.__zbBakeData[${JSON.stringify(name)}]; return [d.w, d.h]; })()` : `(() => { const c = window.__zbBake[${JSON.stringify(name)}]; return [c.width, c.height]; })()`);
     if (!size[0] || !size[1]) { console.warn(`bake: ${name} was released before it could be read, skipped`); continue; }
-    // PNG out of the page in 4 MB base64 pieces
-    const len = await page.evaluate(`(async () => { const c = window.__zbBake[${JSON.stringify(name)}]; const b = await new Promise((r) => c.toBlob(r, 'image/png')); const u = new Uint8Array(await b.arrayBuffer()); window.__zbBakeBuf = u; return u.length; })()`);
+    // PNG (canvases) or raw RGBA texels (data) out of the page in 4 MB base64 pieces
+    const len = await page.evaluate(isData
+      ? `(() => { const d = window.__zbBakeData[${JSON.stringify(name)}]; window.__zbBakeBuf = new Uint8Array(d.data.buffer, d.data.byteOffset, d.data.byteLength); return d.data.byteLength; })()`
+      : `(async () => { const c = window.__zbBake[${JSON.stringify(name)}]; const b = await new Promise((r) => c.toBlob(r, 'image/png')); const u = new Uint8Array(await b.arrayBuffer()); window.__zbBakeBuf = u; return u.length; })()`);
     const parts = [];
     for (let o = 0; o < len; o += 3 << 20) parts.push(Buffer.from(await page.evaluate(`(() => { const u = window.__zbBakeBuf.subarray(${o}, ${o} + (3 << 20)); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); })()`), 'base64'));
-    const png = Buffer.concat(parts);
+    const png = isData ? await sharp(Buffer.concat(parts), { raw: { width: size[0], height: size[1], channels: 4 } }).png({ compressionLevel: 1 }).toBuffer() : Buffer.concat(parts);
     const file = path.join(TMP, name + '.png');
     fs.writeFileSync(file, png);
     const raw = await sharp(png, { limitInputPixels: false }).ensureAlpha().raw().toBuffer();
     const pix = crypto.createHash('sha1').update(raw).digest('hex');
     // content-keyed canvases: <hash>-<w>x<h>-<f|n><c|d> (flipped or not, colour or data)
-    const hm = /^h[0-9a-f]{16}-\d+x\d+-([fn])([cd])$/.exec(name);
-    const rule = hm ? { ...DEFAULT, kind: hm[2] === 'c' ? 'color' : 'data', flipY: hm[1] === 'f', floor: 256 } : { ...DEFAULT, ...(RULES[name] || {}) };
-    const opts = { mode: rule.mode, kind: rule.kind, wrap: false, flipY: rule.flipY, uastcLevel: 2, rdo: rule.rdo, quality: rule.quality ?? 255, effort: 2 };
+    const hm = /^([hd])[0-9a-f]{16}-\d+x\d+-([fn])([cd])$/.exec(name);
+    // data textures (car paint, its clearcoat / roughness / metal map that is also the bump map, lamps):
+    // full size on every tier, no rate-distortion trade, box-filtered mips like the GPU's own
+    const rule = hm ? { ...DEFAULT, kind: hm[3] === 'c' ? 'color' : 'data', flipY: hm[2] === 'f', floor: 256, ...(hm[1] === 'd' ? { rdo: 0, low: 1, mipFilter: 'box', uastcLevel: 3 } : {}) } : { ...DEFAULT, ...(RULES[name] || {}) };
+    const opts = { mode: rule.mode, kind: rule.kind, wrap: false, flipY: rule.flipY, uastcLevel: rule.uastcLevel ?? 2, rdo: rule.rdo, quality: rule.quality ?? 255, effort: 2, ...(rule.mipFilter ? { mipFilter: rule.mipFilter } : {}) };
     const [Wd, Ht] = size;
     const variants = [];
     const tierIndex = [];
@@ -158,7 +165,7 @@ try {
       const st = await sharp(tmp, { limitInputPixels: false }).stats();
       const alpha = st.channels.length > 3 && st.channels[3].min < 255;
       const o = j.opts;
-      const args = ['-ktx2', '-mipmap', '-no_status_output', ...(o.flipY ? ['-y_flip'] : []), o.kind === 'color' ? '-srgb' : '-linear',
+      const args = ['-ktx2', '-mipmap', ...(o.mipFilter ? ['-mip_filter', o.mipFilter] : []), '-no_status_output', ...(o.flipY ? ['-y_flip'] : []), o.kind === 'color' ? '-srgb' : '-linear',
         ...(o.mode === 'uastc' ? ['-uastc', '-uastc_level', String(o.uastcLevel), ...(o.rdo > 0 ? ['-uastc_rdo_l', String(o.rdo)] : [])] : ['-q', String(o.quality), '-comp_level', String(o.effort)]),
         '-output_file', j.out, tmp];
       execFileSync(BASISU, args, { stdio: ['ignore', 'ignore', 'inherit'] });
@@ -175,7 +182,7 @@ try {
     const alpha = alphaOf.has(e.name) ? alphaOf.get(e.name) : !!e.prevAlpha;
     const bpp = 8;
     // content-keyed entries are valid for any source tree (the hash is of the drawing itself)
-    out.entries[url] = { k: e.opts.kind === 'color' ? 'c' : 'd', m: e.opts.mode === 'uastc' ? 'u' : 'e', a: alpha ? 1 : 0, v: e.variants.map((v) => { wanted.add(v.rel); return [v.w, v.h, '/baked/' + v.rel, fs.statSync(path.join(OUT, v.rel)).size, Math.round((v.w * v.h * 4) / 3 * bpp / 8)]; }), t: e.tierIndex, p: e.thumb, b: e.name.startsWith('h') ? 'content' : key };
+    out.entries[url] = { k: e.opts.kind === 'color' ? 'c' : 'd', m: e.opts.mode === 'uastc' ? 'u' : 'e', a: alpha ? 1 : 0, v: e.variants.map((v) => { wanted.add(v.rel); return [v.w, v.h, '/baked/' + v.rel, fs.statSync(path.join(OUT, v.rel)).size, Math.round((v.w * v.h * 4) / 3 * bpp / 8)]; }), t: e.tierIndex, p: e.thumb, b: /^[hd]/.test(e.name) ? 'content' : key };
   }
   for (const f of fs.readdirSync(OUT)) if (f.endsWith('.ktx2') && !wanted.has(f)) fs.unlinkSync(path.join(OUT, f));
   fs.writeFileSync(INDEX, JSON.stringify(out, null, 1) + '\n');

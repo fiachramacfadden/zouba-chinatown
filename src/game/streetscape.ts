@@ -556,6 +556,10 @@ class FlatBucket {
     const n = new Float32Array(this.pos.length);
     for (let i = 1; i < n.length; i += 3) n[i] = 1;
     g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
+    // copied into the attributes: the build's number arrays go (closures left on the meshes keep the
+    // builder's scope, and so this bucket, alive)
+    this.pos = [];
+    this.uv = [];
     return g;
   }
 }
@@ -1212,6 +1216,8 @@ export function buildStreetscape(
     m.name = 'kerbBlackWhite';
     scene.add(m);
   }
+  // copied into the geometries above (this scope outlives the build: see FlatBucket.build)
+  kerbB.pos = kerbB.nor = kerbB.uv = kerbBW.pos = kerbBW.nor = kerbBW.uv = [];
 
   // ---- 4. Steel drain gratings in the drain-cover strip along every major road ----
   const grateB = new FlatBucket();
