@@ -1,6 +1,7 @@
 // Open-world playthrough: several orders, each from a fresh page. Exit code 1 on any failure.
 import { CHROME, ANGLE, url, outDir } from '../lib/env.mjs';
 import puppeteer from 'puppeteer-core';
+import { zouGate } from '../lib/zougate.mjs';
 const URL = url('skipTitle');
 const OUT = outDir('gates/open');
 const ONLY = process.argv[2];
@@ -68,22 +69,21 @@ async function session(name, fn) {
   };
 
   // Every run starts with 黄老师's opening: she calls once the street is playable and teaches 走 on
-  // one card; walking off it is how you learn it. There is no head card and no boot speech test.
+  // one card. A new player is frozen until 走 is said (Gemini scores it); with no voice check on this
+  // server the card offers "Press Enter to walk anyway". No head card over the player.
   const opening = await p.waitForFunction(`!!document.getElementById('opening-card')`, { timeout: 60000, polling: 250 }).then(() => true, () => false);
   ok(opening, `teacher's opening card appears (on screen: ${JSON.stringify(await ev(`window.__lessons.onScreen()`))})`);
   ok(await ev(`!document.getElementById('head-card') && /走/.test(document.getElementById('opening-card')?.innerText ?? '') && /zǒu/.test(document.getElementById('opening-card')?.innerText ?? '')`), 'opening card teaches 走 zǒu (no head card over the player)');
   ok(!(await has('zou')), '走 not awarded before the teacher has taught it');
   await shot('0-opening');
   await W(800);
+  await zouGate({ p, ev, ok });
   const p0 = await pos();
   await key('KeyW', 1200);
   const p1 = await pos();
-  ok(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 1.5, `can walk while her card is up (${Math.hypot(p1[0] - p0[0], p1[1] - p0[1]).toFixed(1)} m in 1.2 s)`);
-  // her card closes 3 m from where it was shown: keep walking (a slow frame rate in a headless browser walks
-  // fewer metres in 1.2 s, the game clamping each frame's step to 50 ms)
-  for (let k = 0; k < 6 && (await ev(`!!document.getElementById('opening-card')`)); k++) await key('KeyW', 400);
+  ok(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 1.5, `walks once 走 is open (${Math.hypot(p1[0] - p0[0], p1[1] - p0[1]).toFixed(1)} m in 1.2 s)`);
   await W(600);
-  ok(!(await ev(`!!document.getElementById('opening-card')`)) && (await has('zou')), '走 learned by walking off her card (card closed)');
+  ok(!(await ev(`!!document.getElementById('opening-card')`)) && (await has('zou')), '走 learned and her card closed');
   const s = await st();
   ok(s.obj?.includes('黄老师') && !!(await ev(`window.__lessons.target()`)), `her task shows with a map marker: "${s.obj}"`);
   ok(!(await ev(`window.__lessons.onScreen()`)).includes('lesson-sheet'), 'no persistent 走 word sheet for the opening walk');

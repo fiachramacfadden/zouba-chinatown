@@ -1,7 +1,7 @@
 // Player settings for the learning UI (phone → Settings). Stored in localStorage.
 
 export interface LearnSettings {
-  /** pronunciation audio: never, or only when the player asks (a click or key press) */
+  /** voiced lines (Gemini TTS): off, or on ('click', the stored name: lines the game says by itself plus every "hear it") */
   audio: 'off' | 'click';
   /** pinyin in subtitles: only over the underlined target word (default), over the whole line, or never */
   pinyin: 'target' | 'always' | 'never';

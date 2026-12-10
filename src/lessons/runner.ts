@@ -22,6 +22,8 @@ export interface LessonHost {
   /** the quiz gate: present() runs once every tested word is taught */
   gate(q: QuizDef, present: () => void): void;
   play(hz: string, py?: string): void;
+  /** say a line out loud by itself (Gemini TTS): her opening, a word as it is taught, a reply, a model line */
+  speak?(hz: string, py?: string, queue?: boolean): void;
   chime(): void;
   /** how many times a side mission has been completed / is one running */
   missionCompleted(id: string): number;
@@ -228,12 +230,16 @@ export class LessonRunner {
       const known = ids.filter((id, i) => LEX[id] && ids.indexOf(id) === i);
       if (known.length) {
         this.teachIds(known);
+        this.say(known.map((id) => LEX[id].hz).join('，'), known.length === 1 ? LEX[known[0]].py : undefined);
         await this.show({ step: 'teach', ids: known, i: 0, n: 1, why: 'You will need these first' }, modal, phase, phases);
       }
       missing.forEach((m) => phrasebook.markTaughtText(m));
     }
     await new Promise<void>((res) => this.host!.gate(q, () => res()));
-    if (q.line) this.heardLine(q.line);
+    if (q.line) {
+      this.heardLine(q.line);
+      this.say(q.line.hz, q.line.py);
+    }
     if (q.audio) this.host?.play(q.audio);
     let tries = 0;
     let firstTry = true;
@@ -260,6 +266,7 @@ export class LessonRunner {
         lessonStore.answered(firstTry);
         lessonStore.encounter(idsInText(picked.hanzi));
         this.host?.chime();
+        if (reply) this.say(reply.hz, reply.py, true);
         this.view = { act: this.act!, s: { step: 'ask', ask: q, picked: i, tries, reply, result: 'right' }, modal, phase, phases };
         this.emit();
         await this.wait();
@@ -338,7 +345,7 @@ export class LessonRunner {
       if ('line' in b) {
         this.transcript?.push(b.line);
         this.heardLine(b.line);
-        this.host!.play(b.line.hz, b.line.py);
+        this.say(b.line.hz, b.line.py);
         await this.show({ step: 'line', line: b.line }, true, k, asks);
       } else {
         await this.ask(b.ask, true, k++, asks);
@@ -376,6 +383,12 @@ export class LessonRunner {
     return true;
   }
 
+  /** Said out loud by itself (falls back to the on-request voice when the host has no speak). */
+  private say(hz: string, py?: string, queue?: boolean) {
+    if (this.host?.speak) this.host.speak(hz, py, queue);
+    else this.host?.play(hz, py);
+  }
+
   private async runLesson(def: LessonDef) {
     const via = this.act!.via;
     const modal = via === 'person';
@@ -391,7 +404,8 @@ export class LessonRunner {
       this.teachIds(lessonTeachIds(def));
       this.view = { act: this.act!, s: { step: 'opening' }, modal: false, phase: 0, phases: 0 };
       this.emit();
-      this.host!.play('走', 'zǒu');
+      // her line, out loud as the card shows: hello, I am your teacher, and the word
+      this.say('你好！我是黄老师。走！', 'nǐ hǎo! wǒ shì huáng lǎo shī. zǒu!');
       await this.wait();
       // Walking off (or OK) is the proof: 走 is learned by doing it.
       this.host!.ensureBadges(['zou']);
@@ -399,12 +413,15 @@ export class LessonRunner {
       await this.show({ step: 'intro', text: def.intro }, modal, ph++, N);
       if (def.model.length) {
         def.model.forEach((l) => this.heardLine(l));
+        this.say(def.model.map((l) => l.hz.replace(/……|…/g, '')).join('，'));
         await this.show({ step: 'model', lines: def.model }, modal, ph++, N);
       }
       for (let i = 0; i < teachN; i++) {
         const t = def.teach[i];
         const ids = Array.isArray(t) ? t : [t];
         this.teachIds(ids);
+        const said = ids.map((id) => LEX[id]).filter(Boolean);
+        if (said.length) this.say(said.map((e) => e.hz).join('，'), said.length === 1 ? said[0].py : undefined);
         await this.show({ step: 'teach', ids, i, n: teachN }, modal, ph++, N);
       }
       this.teachIds(def.focus.words ?? []);
@@ -525,7 +542,7 @@ export class LessonRunner {
       await this.until(() => this.near(st.place));
       this.teachIds(st.teach);
       st.story.forEach((l) => this.heardLine(l));
-      this.host!.play(st.story.map((l) => l.hz).join(''));
+      this.say(st.story.map((l) => l.hz).join(''));
       await this.show({ step: 'stop', stop: st, i, n: stops.length }, false, i, stops.length);
       await this.ask(st.ask, false, i, stops.length);
       lessonStore.setTour(i + 1 < stops.length ? i + 1 : 0, i + 1 === stops.length);

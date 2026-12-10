@@ -23,8 +23,56 @@ export interface SpeechEvalResult {
   pitch?: { f0: number[]; rms: number[]; speakerF0?: number };
 }
 
+/** One audio context for every voiced line, created and resumed by the player's first click or key
+ * (the title screen's Start), so later lines can play without a gesture of their own. */
+let voiceCtx: AudioContext | null = null;
+function audioCtx(): AudioContext | null {
+  if (voiceCtx) return voiceCtx;
+  try {
+    voiceCtx = new AudioContext({ sampleRate: 24000 });
+  } catch {
+    voiceCtx = null;
+  }
+  return voiceCtx;
+}
+if (typeof window !== 'undefined') {
+  // Safari unlocks audio only inside a gesture: resume the context and play one silent sample in the
+  // first click or key (the title screen's Start), so later lines can play on their own.
+  let primed = false;
+  const unlock = () => {
+    const c = audioCtx();
+    if (!c) return;
+    if (c.state !== 'running') void c.resume().catch(() => undefined);
+    if (primed) return;
+    primed = true;
+    try {
+      const b = c.createBuffer(1, 1, 24000);
+      const s = c.createBufferSource();
+      s.buffer = b;
+      s.connect(c.destination);
+      s.start(0);
+    } catch {
+      /* ignore */
+    }
+  };
+  window.addEventListener('pointerdown', unlock, true);
+  window.addEventListener('keydown', unlock, true);
+}
+
+/** The line playing now: one at a time, a new line stops it. */
+let current: { stop(): void } | null = null;
+function stopCurrent() {
+  const c = current;
+  current = null;
+  try {
+    c?.stop();
+  } catch {
+    /* already stopped */
+  }
+}
+
 /** Play raw 16-bit signed little-endian PCM (24kHz) returned by Gemini Audio / TTS */
-function playPcm24k(base64: string, audioCtx?: AudioContext): Promise<void> {
+function playPcm24k(base64: string): Promise<void> {
   return new Promise((resolve) => {
     try {
       const binary = atob(base64);
@@ -34,14 +82,32 @@ function playPcm24k(base64: string, audioCtx?: AudioContext): Promise<void> {
       const float32 = new Float32Array(samples.length);
       for (let i = 0; i < samples.length; i++) float32[i] = samples[i] / 32768;
 
-      const ctx = audioCtx || new AudioContext({ sampleRate: 24000 });
+      const ctx = audioCtx();
+      if (!ctx) return resolve();
+      if (ctx.state !== 'running') void ctx.resume().catch(() => undefined);
       const buffer = ctx.createBuffer(1, float32.length, 24000);
       buffer.getChannelData(0).set(float32);
       const src = ctx.createBufferSource();
       src.buffer = buffer;
       src.connect(ctx.destination);
-      src.onended = () => resolve();
+      const handle = {
+        stop: () => {
+          src.onended = null;
+          src.stop();
+          resolve();
+        },
+      };
+      src.onended = () => {
+        if (current === handle) current = null;
+        resolve();
+      };
+      current = handle;
       src.start();
+      // a context that never got going (no gesture yet) must not hold the queue forever
+      setTimeout(() => {
+        if (current === handle) current = null;
+        resolve();
+      }, buffer.duration * 1000 + 600);
     } catch {
       resolve();
     }
@@ -76,8 +142,19 @@ function storeClip(hz: string, clip: Clip) {
     .catch(() => undefined);
 }
 async function playClip(c: Clip) {
-  if (c.mimeType && !c.mimeType.includes('L16') && !c.mimeType.includes('pcm')) await new Audio(`data:${c.mimeType};base64,${c.audioBase64}`).play();
-  else await playPcm24k(c.audioBase64);
+  stopCurrent();
+  if (c.mimeType && !c.mimeType.includes('L16') && !c.mimeType.includes('pcm')) {
+    const a = new Audio(`data:${c.mimeType};base64,${c.audioBase64}`);
+    await new Promise<void>((resolve) => {
+      const handle = { stop: () => { a.pause(); resolve(); } };
+      current = handle;
+      a.onended = () => {
+        if (current === handle) current = null;
+        resolve();
+      };
+      a.play().catch(() => resolve());
+    });
+  } else await playPcm24k(c.audioBase64);
 }
 /** Said once per session when a "hear it" finds no voice to play: the subtitle carries the line. */
 let voiceNoteShown = false;
@@ -97,9 +174,9 @@ function voiceRequested(): boolean {
 let explicitUntil = 0;
 
 /**
- * The only way to play a word: call it from a "hear it" click or key (Space on a word card, L, a
- * speaker button). Anything else (a card opening, a line advancing, an answer) stays silent. Respects
- * the audio setting (src/ui/settings.ts).
+ * Play a word on request: call it from a "hear it" click or key (Space on a word card, L, a speaker
+ * button). Lines the game says by itself (her opening, a word as it is taught, replies) use speak().
+ * Respects the audio setting (src/ui/settings.ts).
  */
 export function listen(hanzi: string, pinyin?: string): Promise<void> {
   if (learnSettings.get().audio === 'off' || !hanzi) return Promise.resolve();
@@ -113,21 +190,15 @@ function zhVoice(): SpeechSynthesisVoice | undefined {
   return vs.find((v) => /zh[-_]SG/i.test(v.lang)) ?? vs.find((v) => /zh[-_]CN/i.test(v.lang)) ?? vs.find((v) => /^zh/i.test(v.lang) && !/HK|yue/i.test(v.lang));
 }
 
-/** Speak a Mandarin word using Gemini TTS (cached on backend), falling back cleanly to zh-CN Web Speech */
-export async function playMandarinPronunciation(hanzi: string, pinyin?: string): Promise<void> {
-  // Voice is opt-in: it plays only as the direct result of a click or key press (hear it, say it,
-  // advance a line), never on its own: no auto-read cards, shouts or announcements.
-  if (!voiceRequested() || performance.now() > explicitUntil) return;
-  explicitUntil = 0;
+/**
+ * The clip for a line: from memory, this device's store, or Gemini TTS (/api/tts, cached on the
+ * server too). Null when there is nothing to play (the subtitle carries the line).
+ */
+async function clipFor(hanzi: string, pinyin?: string, note = true): Promise<Clip | null> {
   const cached = clipCache.get(hanzi) ?? (await storedClip(hanzi));
   if (cached) {
-    try {
-      clipCache.set(hanzi, cached);
-      await playClip(cached);
-      return;
-    } catch {
-      /* fall through */
-    }
+    clipCache.set(hanzi, cached);
+    return cached;
   }
   let aiOff = !aiStatus.available;
   if (!ttsUnavailable && !aiOff) {
@@ -137,8 +208,8 @@ export async function playMandarinPronunciation(hanzi: string, pinyin?: string):
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: hanzi, pinyin }),
       });
-      const data = res.ok ? await res.json() : null;
-      if (data?.unavailable) {
+      const data = res.ok || res.status === 429 ? await res.json().catch(() => null) : null;
+      if (data?.unavailable && !data.limited) {
         ttsUnavailable = true;
         // a test server with TTS switched off is not "the AI is down"
         if (!data.ttsOnly) {
@@ -150,15 +221,68 @@ export async function playMandarinPronunciation(hanzi: string, pinyin?: string):
         if (clipCache.size > 200) clipCache.clear();
         clipCache.set(hanzi, clip);
         storeClip(hanzi, clip);
-        await playClip(clip);
-        return;
+        return clip;
       }
     } catch {
       // silent below
     }
   }
   // Nothing to play: stay silent (the subtitle shows the line). Never the browser's robotic voice.
-  if (aiOff) voiceOfflineNote();
+  if (aiOff && note) voiceOfflineNote();
+  return null;
+}
+
+/** Bumped by every line that cuts in: a clip that arrives after a newer line cut in is dropped. */
+let lineGen = 0;
+/** Lines waiting for the one playing now to finish (speak with queue). */
+let queue: Promise<void> = Promise.resolve();
+
+/** Speak a Mandarin word using Gemini TTS when the player asks (a click or key press). */
+export async function playMandarinPronunciation(hanzi: string, pinyin?: string): Promise<void> {
+  // Called from anywhere: plays only as the direct result of a click or key press (listen()).
+  // Lines the game says by itself go through speak().
+  if (!voiceRequested() || performance.now() > explicitUntil) return;
+  explicitUntil = 0;
+  const gen = ++lineGen;
+  stopCurrent();
+  const clip = await clipFor(hanzi, pinyin);
+  if (!clip || gen !== lineGen) return;
+  try {
+    await playClip(clip);
+  } catch {
+    /* nothing to play */
+  }
+}
+
+/**
+ * A line the game says by itself, voiced by Gemini TTS: 黄老师's opening, a word as it is taught, a
+ * character's reply, the model line before you repeat it. Not ambient shouts, toasts or quiz options.
+ * One clip at a time: by default a new line stops the one playing; with queue it waits its turn.
+ * The audio setting (Settings, audio off) silences it.
+ */
+export function speak(hanzi: string, pinyin?: string, opts: { queue?: boolean } = {}): Promise<void> {
+  const text = (hanzi || '').replace(/……|…/g, '').trim();
+  if (!text || learnSettings.get().audio === 'off') return Promise.resolve();
+  const gen = opts.queue ? lineGen : ++lineGen;
+  const run = async () => {
+    const clip = await clipFor(text, pinyin, false);
+    if (!clip || gen !== lineGen || learnSettings.get().audio === 'off') return;
+    try {
+      await playClip(clip);
+    } catch {
+      /* nothing to play */
+    }
+  };
+  if (opts.queue) {
+    // keep the line playing now; this one follows it (a newer line still cancels both)
+    queue = queue.then(async () => {
+      if (gen === lineGen) await run();
+    });
+    return queue;
+  }
+  stopCurrent();
+  queue = run();
+  return queue;
 }
 
 /**

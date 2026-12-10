@@ -25,7 +25,7 @@ import { LEX } from './learn/lexicon';
 import { learnBus } from './learn/bus';
 import { isTaught, quizMissing } from './learn/taught';
 import { lessonWords } from './learn/lessonFor';
-import { GeminiLiveSession, playMandarinPronunciation } from './services/geminiClient';
+import { GeminiLiveSession, playMandarinPronunciation, speak } from './services/geminiClient';
 import { ChoiceCard } from './components/ChoiceCard';
 import { gameEvents } from './game/gameEvents';
 import { BADGES, CORE_WORDS, progression, QUIZZES, QuizDef } from './game/progression';
@@ -605,6 +605,7 @@ export default function App() {
           progression.correct(20);
           markWord('nihao', 'practiced');
           gameEvents.emit({ type: 'taunt', speaker: who, text: '你好你好！不错嘛！', english: 'Hello hello! Not bad!' });
+          void speak('你好你好！不错嘛！', undefined, { queue: true }).catch(() => undefined);
         } else {
           greetTestedRef.current.delete(spot.id);
           punishRef.current({ speaker: who, line: SNUB_LINES[0], cost: 5, banner: '没面子', sub: `${who} is offended · back in 60s`, cool: [`spot:${spot.id}`], snub: spot.id });
@@ -793,6 +794,14 @@ export default function App() {
 
   handleBlockedRef.current = (action: 'walk' | 'run' | 'drive', autoRecord?: boolean) => {
     if (busy()) return;
+    if (action === 'walk') {
+      // 黄老师's opening card asks for 走 (or is about to): it is the gate, not a second card over the player
+      const goneAt = (window as unknown as { __zbTitleGoneAt?: number }).__zbTitleGoneAt;
+      const waitForTeacher = lessons.openingDue && (goneAt === undefined || performance.now() - goneAt < 40000);
+      if (lessons.view?.s.step === 'opening' || waitForTeacher) {
+        return;
+      }
+    }
     const mapId = action === 'walk' ? 'zou' : action === 'run' ? 'pao' : 'che';
     const item = VOCAB_MAP[mapId];
     setActiveInteraction({
@@ -803,7 +812,15 @@ export default function App() {
       vocabIds: [mapId],
       forcedVocabId: mapId,
       autoRecord,
+      gate: action === 'drive' ? undefined : { verb: action },
     });
+  };
+
+  /** 走 said on 黄老师's opening card (Gemini passed it), or its "walk anyway" fallback: walking opens with the usual success. */
+  const zouFromOpening = (_how: 'said' | 'anyway') => {
+    if (unlocked.zou) return;
+    markWord('zou', 'taught');
+    handleCompleteAction({ entityId: 'unlock-zou', kind: 'prop', name: 'Unlock walk', cnName: '', vocabIds: ['zou'], forcedVocabId: 'zou' }, 'zou');
   };
 
   useEffect(() => {
@@ -846,10 +863,12 @@ export default function App() {
     };
   }, []);
 
-  // Nothing is locked behind speaking: you can walk, run and drive from the start. 走 and 跑 are
-  // taught by doing them (a passive toast), and the boot 走 card is an invitation, not a gate.
+  // A new player starts frozen: say 走 (黄老师's opening card, scored by Gemini) to walk, and 跑 (when
+  // Shift first asks for it) to run. Each has a "Press Enter to … anyway" fallback for when the check
+  // cannot happen. Returning players (走 already learned) start free; free-roam mode locks nothing.
   useEffect(() => {
-    engineRef.current?.setLocks({ canWalk: true, canRun: true, canDrive: true });
+    const free = progressionMode === 'free-roam';
+    engineRef.current?.setLocks({ canWalk: free || Boolean(unlocked.zou), canRun: free || Boolean(unlocked.pao), canDrive: true });
   }, [progressionMode, unlocked]);
 
   // Passive lessons for movement: walking away from the boot card teaches 走; running teaches 跑.
@@ -944,6 +963,7 @@ export default function App() {
       spotXZ: (id) => engineRef.current?.spotXZ(id) ?? null,
       gate: (q, present) => missionGateRef.current(q, present),
       play: (hz, py) => void playMandarinPronunciation(hz, py)?.catch?.(() => undefined),
+      speak: (hz, py, queue) => void speak(hz, py, { queue }).catch(() => undefined),
       chime: () => engineRef.current?.playSuccessChime(),
       missionCompleted: (id) => missions.completed(id),
       missionRunning: () => Boolean(missions.active),
@@ -1139,7 +1159,8 @@ export default function App() {
       gate: (q, present) => missionGateRef.current(q, present),
       isTaught,
       teach: (id) => phrasebook.markSeen(id),
-      play: (hz, py) => void playMandarinPronunciation(hz, py)?.catch?.(() => undefined),
+      // hawkers' lines (greeting, the order back, the total, served) are said out loud by themselves
+      play: (hz, py) => void speak(hz, py).catch(() => undefined),
       chime: () => engineRef.current?.playSuccessChime(),
       money: () => cashRef.current,
       pay: (cents) => {
@@ -1187,7 +1208,7 @@ export default function App() {
 
   // 走 learned through the teacher's opening (or any other path): the world opens up the same way.
   useEffect(() => {
-    if (!unlocked.zou && has('zou')) setUnlocked((u) => ({ ...u, zou: true }));
+    if ((!unlocked.zou && has('zou')) || (!unlocked.pao && has('pao'))) setUnlocked((u) => ({ ...u, zou: u.zou || has('zou'), pao: u.pao || has('pao') }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progression.badges.length]);
   // A mission unlocks as the story goes: announce it once, with its marker on the map.
@@ -1641,7 +1662,7 @@ export default function App() {
           dirCallsRef.current++;
           dirRef.current = { d, start: now, h0: h, practice };
           setDirCall({ d, practice, key: now });
-          playMandarinPronunciation(d.hanzi, d.pinyin);
+          void speak(d.hanzi, d.pinyin).catch(() => undefined);
         } else if (h !== null && dr) {
           let dh = h - dr.h0;
           while (dh > Math.PI) dh -= 2 * Math.PI;
@@ -1813,7 +1834,7 @@ export default function App() {
       if (t.isDriving) {
         heldHanziRef.current.push(i);
       } else {
-        playMandarinPronunciation(c.hanzi, c.pinyin);
+        void speak(c.hanzi, c.pinyin).catch(() => undefined);
         gameEvents.emit({ type: 'banner', text: c.hanzi, sub: `${c.pinyin} · ${c.english}  ·  Hidden hanzi ${n}/${HANZI_COLLECTIBLES.length}`, tone: 'info' });
         gameEvents.emit({ type: 'notify', title: `Hidden hanzi · ${c.hanzi} ${c.pinyin}`, body: `${c.english}. ${c.note}`, hanzi: c.hanzi });
       }
@@ -2057,7 +2078,7 @@ export default function App() {
       learnedSignsRef.current.add(w.focus);
       phrasebook.markTaughtText(w.focus);
       cool(`sign:${idx}`, 25000);
-      playMandarinPronunciation(w.focus, w.pinyin);
+      void speak(w.focus, w.pinyin).catch(() => undefined);
       progression.addXp(5);
       gameEvents.emit({ type: 'banner', text: w.focus, sub: `${w.pinyin} · ${w.english}  ·  new sign word`, tone: 'info' });
       gameEvents.emit({ type: 'notify', title: `Sign · ${f.shop.cn}`, body: `${w.focus} ${w.pinyin} = ${w.english}. ${w.note} Find another ${w.focus} sign to test yourself.`, hanzi: w.focus });
@@ -2158,7 +2179,7 @@ export default function App() {
       phrasebook.markTaughtText(line.cn);
       lastOverhearTeachRef.current = true;
       engineRef.current?.learnReact(i, 'laugh', 3000);
-      playMandarinPronunciation(line.cn);
+      void speak(line.cn).catch(() => undefined);
       showSubtitle(`${name}: "${line.cn}"  ${line.pinyin}`, line.english);
       progression.ear = Math.min(1, progression.ear + 0.03);
       progression.emitStats();
@@ -2652,6 +2673,8 @@ export default function App() {
         blocked={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal || orders.modal)}
         ready={Boolean(telemetry.tilesLoaded && (window as unknown as { __zbTitleGone?: boolean }).__zbTitleGone)}
         zouKnown={Boolean(progression.hasBadge('zou') && !lessons.act)}
+        zouLocked={progressionMode === 'speak-unlock' && !unlocked.zou}
+        onZou={zouFromOpening}
         missionIds={() => missions.available((id) => progression.hasBadge(id)).map((m) => m.id)}
       />
       <OrderLayer engine={engineRef.current} />

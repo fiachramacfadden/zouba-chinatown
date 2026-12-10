@@ -8,6 +8,7 @@
 //        DRIVE_MS / CHASE_MS (default 40000 / 25000; 60000 each = the 2-minute medium-tier drive + chase)
 import { url, outDir } from '../lib/env.mjs';
 import { launch, W, frameStats } from '../lib/play.mjs';
+import { zouGate } from '../lib/zougate.mjs';
 import fs from 'fs';
 const OUT = process.argv[2] || outDir('gates/first10');
 const FPS_FLOOR = Number(process.env.FPS_FLOOR || 24);
@@ -61,7 +62,7 @@ await step('title', async () => {
   await W(1500);
   await shot('00-title');
   await p.keyboard.press('Enter');
-  // 黄老师 calls once the street is playable: one card teaches 走 (no head card, no speech test).
+  // 黄老师 calls once the street is playable: one card teaches 走 and asks you to say it (no head card).
   const card = await p.waitForFunction(`!!document.getElementById('opening-card')`, { timeout: 30000, polling: 250 }).then(() => true, () => false);
   ok(card, "after Enter, 黄老师's opening card teaches 走");
   ok(await p.waitForFunction(`!document.querySelector('.zbt-root')`, { timeout: 5000 }).then(() => true, () => false), 'the title is gone');
@@ -71,13 +72,26 @@ await step('title', async () => {
 });
 
 await step('first steps', async () => {
+  // frozen until 走 is said; no voice check on a test server, so "Press Enter to walk anyway"
+  await zouGate({ p, ev, ok });
   const a = await pos();
   await hold(['KeyW'], 2200);
   const c = await pos();
-  ok(dist(a, c) > 1.5, `walks with her card up (${dist(a, c).toFixed(1)} m)`);
-  ok(await ev(`!document.getElementById('opening-card') && window.__prog.getBadges().some((b) => b.id === 'zou')`), '走 learned by walking off her card');
+  ok(dist(a, c) > 1.5, `walks once 走 is open (${dist(a, c).toFixed(1)} m)`);
+  ok(await ev(`!document.getElementById('opening-card') && window.__prog.getBadges().some((b) => b.id === 'zou')`), '走 learned, her card closed');
+  // Shift asks for 跑 the same way: a card over the player, and here its fallback
   await hold(['ShiftLeft', 'KeyW'], 1500);
-  ok(dist(c, await pos()) > 2.5, 'runs with Shift');
+  const pao = await p.waitForFunction(`document.querySelector('#head-card [data-target-hanzi]')?.dataset.targetHanzi === '跑'`, { timeout: 6000, polling: 250 }).then(() => true, () => false);
+  ok(pao, 'Shift before 跑 is said: the 跑 card asks for it');
+  const runAnyway = await p.waitForFunction(`/Press Enter to run anyway/.test(document.getElementById('gate-anyway')?.innerText ?? '')`, { timeout: 8000, polling: 250 }).then(() => true, () => false);
+  ok(runAnyway, 'no voice check here: "Press Enter to run anyway"');
+  await p.keyboard.press('Enter');
+  await p.waitForFunction(`!document.getElementById('head-card') && window.__prog.getBadges().some((b) => b.id === 'pao')`, { timeout: 6000, polling: 250 }).catch(() => {});
+  ok(await ev(`window.__prog.getBadges().some((b) => b.id === 'pao')`), '跑 learned');
+  await W(3500); // the unlock notes clear
+  const c2 = await pos();
+  await hold(['ShiftLeft', 'KeyW'], 1500);
+  ok(dist(c2, await pos()) > 2.5, 'runs with Shift');
   await p.keyboard.press('Slash'); await W(400);
   ok(await ev(`!!document.getElementById('controls-help')`), '? opens the controls overlay');
   const under = await ev(`['#vehicle-prompt', '#context-bubble', '#learn-tag', '#hud-head-prompt', '#hud-banner', '#hud-notify', '#hud-objective'].filter((s) => { const el = document.querySelector(s); return el && getComputedStyle(el).visibility !== 'hidden'; })`);

@@ -346,7 +346,7 @@ const HeadPrompt: React.FC = () => {
       const el = boxRef.current;
       if (el) {
         // The word card above the head already says this; never show both.
-        el.style.visibility = document.getElementById('head-card') ? 'hidden' : 'visible';
+        el.style.visibility = document.getElementById('head-card') || document.getElementById('opening-card') ? 'hidden' : 'visible';
         const ok = h && h.visible;
         const x = ok ? h!.x : window.innerWidth / 2;
         const y = ok ? h!.y : window.innerHeight * 0.4;

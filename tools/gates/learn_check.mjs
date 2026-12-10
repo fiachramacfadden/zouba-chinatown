@@ -1,6 +1,7 @@
 // Learning layer check: approach labels, inspect card, review, and the quiz gate, in a real page.
 import { CHROME, ANGLE, url, outDir } from '../lib/env.mjs';
 import puppeteer from 'puppeteer-core';
+import { zouGate } from '../lib/zougate.mjs';
 const URL = url('skipTitle');
 const OUT = outDir('gates/learn');
 const W = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -15,12 +16,13 @@ const ev = (js) => p.evaluate(js);
 await p.goto(URL, { waitUntil: 'domcontentloaded' });
 await p.waitForFunction(`!!window.__prog && !!window.__learn`, { timeout: 60000, polling: 250 });
 await ev(`window.__skipTitle && window.__skipTitle()`);
-// 黄老师's opening card teaches 走 once (no head card); Enter (OK) is enough, no speaking needed.
+// 黄老师's opening card teaches 走 (no head card). A new player is frozen until 走 is said; this test
+// server has no voice check, so the card's "Press Enter to walk anyway" fallback opens walking.
 const opened = await p.waitForFunction(`!!document.getElementById('opening-card')`, { timeout: 60000, polling: 250 }).then(() => true, () => false);
 ok(opened && !(await ev(`!!document.getElementById('head-card')`)), "teacher's opening card is up (no head card)");
-for (let i = 0; i < 8 && !(await ev(`window.__prog.getBadges().some(b => b.id === 'zou')`)); i++) { await p.keyboard.press('Enter'); await W(1500); }
-ok(!(await ev(`!!document.getElementById('opening-card')`)), 'Enter continues past her 走 card');
-ok(await ev(`window.__prog.getBadges().some(b => b.id === 'zou')`), '走 learned with Continue (no speaking needed)');
+await zouGate({ p, ev, ok });
+ok(!(await ev(`!!document.getElementById('opening-card')`)), 'Enter (walk anyway) continues past her 走 card');
+ok(await ev(`window.__prog.getBadges().some(b => b.id === 'zou')`), '走 learned');
 await p.waitForFunction(`window.__learn.size() > 500`, { timeout: 60000, polling: 500 }).catch(() => {});
 console.log('    static index', await ev(`window.__learn.size()`), 'words', await ev(`window.__learn.count()`));
 ok((await ev(`window.__learn.size()`)) > 500, 'static index built');

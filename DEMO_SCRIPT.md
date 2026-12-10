@@ -9,22 +9,22 @@ Record at 1280×800 or larger. Open the live URL and wait about 10 seconds for t
 > "If you live in Singapore and want to speak Mandarin with your hawker auntie, ZǒuBa drops you into the real Chinatown, built from Google's 3D map, and you learn by talking out loud."
 
 **0:12–0:30 · Your Mandarin is your controller**
-*On screen:* the game opens frozen. Press W and nothing happens. Hold **Space** and say **走**. The meter fills past 70%, **SUCCESS** appears, and you can walk.
-> "You can't even move until you speak. Gemini scores my 走, and I need 70% or better. Below that, I say it again."
+*On screen:* click Start. 黄老师's card comes up and she says 走 out loud (Gemini TTS). Press W and nothing happens. Hold **Space** and say **走**. The meter passes 70%, **对!** appears, and you can walk.
+> "You can't even move until you speak. My teacher says the word, Gemini scores mine, and I need 70% or better. Below that, I say it again."
 
-**0:12–0:35 · It's the real place**
+**0:30–0:45 · It's the real place**
 *On screen:* walk past the shophouses and turn toward the Buddha Tooth Relic Temple. Press **Tab** → Fast travel → **Maxwell Food Centre Front Steps**, then walk up the steps into the hall.
 > "These are the real streets, from Google Photorealistic 3D Tiles. Maxwell Food Centre is hand-built so you can walk inside: the queue at Tian Xian, uncles at the tables, the fans."
 
-**0:35–1:35 · The core loop (where Gemini does the work)**
-*On screen:* walk up to **Tian Xian Hainanese Chicken Rice** and press **E**. The top-left card teaches 鸡饭 *jī fàn*. Click the speaker to hear it (Gemini TTS).
-> "First it teaches me the word, with tones. Gemini text-to-speech says it."
+**0:45–1:35 · The core loop (where Gemini does the work)**
+*On screen:* walk up to **Tian Xian Hainanese Chicken Rice** and press **E**. The hawker greets you out loud, and the teach card says the phrase you need (Gemini TTS).
+> "First it teaches me the words, with tones, and Gemini text-to-speech says them."
 
-*Hold **Space** and say "鸡饭". The LED meter fills.*
-> "I hold Space and say it. Gemini 4 listens to my actual audio and scores my pronunciation. Over 70% passes."
+*Hold **T** and say the phrase. The score comes back on the card.*
+> "I hold T and say it. Gemini listens to my actual audio and scores my pronunciation, syllable by syllable. 70% passes."
 
-*Say "我要鸡饭" (wǒ yào jī fàn). The auntie answers.*
-> "Then I order. The hawker is Gemini 4 in character: she answers in Singapore-style Mandarin, 'Hǎo la! 鸡饭马上来!', and it's spoken back to me."
+*Pick the order, eat here or takeaway, and pay what she says. Each answer gets her reply out loud.*
+> "Then I order, and the hawker answers me out loud: the order back, the total, and the food."
 
 **1:35–2:10 · Teach before test**
 *On screen:* open the phone (**Tab**) and show the words moving from *taught* to *practiced* to *mastered*.
@@ -41,9 +41,9 @@ Record at 1280×800 or larger. Open the live URL and wait about 10 seconds for t
 ---
 
 **What to say if a judge asks where Gemini helps:**
-- Gemini 4 scores pronunciation from your raw audio (`/api/evaluate-speech`).
-- Gemini 4 plays every hawker and local, in character (`/api/npc-chat`).
-- Gemini TTS speaks every word and reply (`/api/tts`).
+- Gemini (`gemini-3.8-flash`) scores pronunciation from your raw audio (`/api/evaluate-speech`).
+- Gemini (`gemini-3.8-flash`) writes what people you talk to say, in character (`/api/npc-chat`).
+- Gemini TTS is the game's voice: the teacher, each new word as it is taught, and every character's reply (`/api/tts`).
 - Gemini Live handles real-time voice sessions, using ephemeral tokens so the API key never reaches the browser (`/api/live-token`).
 
 **A hard part that works:** Google's 3D Tiles are a single photogrammetry mesh, so the roads come out melted, the parked cars are blobs, and Maxwell's roof is sealed shut. A world-space mask built from OpenStreetMap is sampled in the tile shader to cut those parts out, so clean game roads and a walk-in Maxwell show through while the real buildings stay.

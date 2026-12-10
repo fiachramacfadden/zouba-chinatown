@@ -76,7 +76,9 @@ function ttsCachePut(key: string, v: { audioBase64: string; mimeType: string; mo
 const LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ROUTE_LIMITS: Record<string, { perIp: number; perDay: number }> = {
-  tts: { perIp: 60, perDay: 3000 },
+  // lines are now said by themselves (teacher, taught words, replies): ~5 new clips a minute at most in
+  // play, and lines already voiced come from the cache without counting
+  tts: { perIp: 240, perDay: 8000 },
   chat: { perIp: 40, perDay: 2000 },
   score: { perIp: 40, perDay: 2000 },
   live: { perIp: 6, perDay: 300 },

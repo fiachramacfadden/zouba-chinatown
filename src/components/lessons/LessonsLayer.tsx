@@ -18,6 +18,7 @@ import type { Line } from '../../lessons/types';
 import { IconButton, K, More, Pill, Row, Speech, isFresh, pager, usePages } from '../../ui/kit';
 import { BUDGET, brief, countWords } from '../../ui/words';
 import { ToneHanzi, TonePinyin, ToneMark, ToneScope } from '../learn/ToneText';
+import { SayGate, sayGateState } from './SayGate';
 
 /*
  * The lesson layer (src/lessons): 黄老师's lessons, the walking tour, phone errands, and the
@@ -378,28 +379,52 @@ function playLines(lines: Line[]) {
 
 // ---------------------------------------------------------------- the opening (first steps)
 
-/** The teacher's first text: one word to get you moving. A small dock at the bottom centre; walking off closes it. */
-const OpeningCard: React.FC = () => (
-  <div id="opening-card" className="zb-dock ls-dock">
+/**
+ * The teacher's first text: one word to get you moving. A small dock at the bottom centre. A new player
+ * starts frozen: hold Space and say 走 (Gemini scores it) to walk. Once walking is open, walking off
+ * closes it.
+ */
+const OpeningCard: React.FC<{ locked: boolean; onZou?: (how: 'said' | 'anyway') => void }> = ({ locked, onZou }) => (
+  <div id="opening-card" className="zb-dock ls-dock" data-locked={locked ? '' : undefined}>
     <div className="zb-note" style={{ display: 'flex', alignItems: 'center', gap: 8, animation: 'none' }}>
       <TeacherAvatar size={22} live />
-      <span>Find me at Maxwell.</span>
+      <span>{locked ? <>Say <span className="zb-hz" lang="zh-Hans">走</span> to walk. Then find me at Maxwell.</> : 'Find me at Maxwell.'}</span>
     </div>
     <button type="button" className="zb-card ls-word zb-in" data-big="" onClick={() => say('走', 'zǒu')} title="Hear it">
       <span className="ls-word-hz zb-hz" lang="zh-Hans">走</span>
       <span className="ls-word-py" style={QUIET}>zǒu</span>
       <span className="ls-word-en">walk; go</span>
     </button>
-    <Row>
-      <Pill k="↵" hz="好" py="hǎo" tone="acc" aria-label="OK" onClick={() => lessons.cont()} />
-      <span className="ls-keys" aria-label="Walk with W A S D">
-        <K>W</K>
-        <K>A</K>
-        <K>S</K>
-        <K>D</K>
-      </span>
-      <Leave label="Skip lessons" />
-    </Row>
+    {locked && onZou ? (
+      <Row>
+        <SayGate
+          hz="走"
+          py="zǒu"
+          en="walk; go"
+          verb="walk"
+          onPass={() => {
+            onZou('said');
+            setTimeout(() => lessons.view?.s.step === 'opening' && lessons.cont(), 1400);
+          }}
+          onAnyway={() => {
+            onZou('anyway');
+            lessons.cont();
+          }}
+        />
+        <Leave label="Skip lessons" />
+      </Row>
+    ) : (
+      <Row>
+        <Pill k="↵" hz="好" py="hǎo" tone="acc" aria-label="OK" onClick={() => lessons.cont()} />
+        <span className="ls-keys" aria-label="Walk with W A S D">
+          <K>W</K>
+          <K>A</K>
+          <K>S</K>
+          <K>D</K>
+        </span>
+        <Leave label="Skip lessons" />
+      </Row>
+    )}
   </div>
 );
 
@@ -416,9 +441,13 @@ interface Props {
   zouKnown: boolean;
   /** side missions available now (for the teacher's "before you try it" text) */
   missionIds: () => string[];
+  /** a new player cannot walk yet: her opening asks them to say 走 */
+  zouLocked?: boolean;
+  /** 走 said (Gemini passed it) or the "walk anyway" fallback taken: open walking */
+  onZou?: (how: 'said' | 'anyway') => void;
 }
 
-export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked: blockedIn, ready, zouKnown, missionIds }) => {
+export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked: blockedIn, ready, zouKnown, missionIds, zouLocked = false, onZou }) => {
   // the teacher's class on Z owns the screen: her other cards and ambient moments wait
   const classUp = useSyncExternalStore(learnUiStore.subscribe, () => learnUi.claimed('class'));
   const blocked = blockedIn || classUp;
@@ -512,6 +541,13 @@ export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked: blockedIn,
       const s = view.s;
       if (e.code === 'Enter' || e.code === 'NumpadEnter') {
         if (s.step === 'ask' && !s.result) return;
+        if (s.step === 'opening' && sayGateState.up) {
+          // frozen until 走 is said: Enter is only "walk anyway", once the card offers it
+          if (sayGateState.fallback) sayGateState.anyway();
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         if (pager.step?.()) {
           e.preventDefault();
           e.stopPropagation();
@@ -672,7 +708,7 @@ export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked: blockedIn,
   const showSheet = !v && hud.objective && !blocked && !t.isDriving && hud.sheet.length > 0;
   return (
     <>
-      {opening && !blocked && <OpeningCard />}
+      {opening && !blocked && <OpeningCard locked={zouLocked} onZou={onZou} />}
       {showCard && <LessonCard v={v} subs={subs} />}
 
       {/* top right, under the clock: what the task needs, and a text from the teacher */}
