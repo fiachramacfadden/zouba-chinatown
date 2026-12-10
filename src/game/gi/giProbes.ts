@@ -108,6 +108,14 @@ vec4 zbPgZone( int z, vec3 p, vec3 n, vec3 v ) {
   float eh = min( min( g.x, nm.x - g.x ), min( g.z, nm.z - g.z ) );
   if ( eh < 0.0 || g.y > nm.y ) return vec4( 0.0 );
   float fade = clamp( eh / 2.0, 0.0, 1.0 ) * clamp( ( nm.y - g.y ) / 1.5, 0.0, 1.0 );
+  // an indoor zone's room (giZones.ts room: x0 N.w, x1 U.w, from z0 S.w): past the shopfront line only what lies
+  // between the side walls takes the room's light (q sits off the surface along its normal, so an outer wall face
+  // falls outside and the same wall's inner face inside)
+  if ( U.w > 0.0 && g.z * O.w > S.w ) {
+    float xm = g.x * O.w;
+    fade *= smoothstep( N.w, N.w + 0.15, xm ) * smoothstep( U.w, U.w - 0.15, xm );
+    if ( fade <= 0.0 ) return vec4( 0.0 );
+  }
   vec3 gc = clamp( g, vec3( 0.0 ), nm );
   ivec3 b = ivec3( min( floor( gc ), max( nm - 1.0, vec3( 0.0 ) ) ) );
   vec3 f = gc - vec3( b );
@@ -287,7 +295,7 @@ export class GiProbeSystem {
       const d = r.hasDay ? this.dayAmt : 0, n = r.hasNight ? this.nightAmt : 0;
       // no bake for this state: the zone steps aside rather than show the other one
       const cover = (r.hasDay || this.dayAmt === 0 ? 1 : 0) * (r.hasNight || this.nightAmt === 0 ? 1 : 0);
-      uS[r.slot].set(r.w * cover, d, n, 0);
+      uS[r.slot].set(r.w * cover, d, n, r.zone.room ? r.zone.room.z0 : 0);
     }
     pgParams.x = any > 0 ? 1 : 0;
     pgLoop.x = this.res.reduce((m, r) => Math.max(m, r.slot + 1), 0);
@@ -356,8 +364,8 @@ export class GiProbeSystem {
         grid: { nx: g.nx, ny: g.ny, nz: g.nz, ox: g.ox, y0: g.y0, oz: g.oz, step: g.step, ux: g.ux, uz: g.uz },
       };
       uO[slot].set(g.ox, g.y0, g.oz, g.step);
-      uU[slot].set(g.ux, g.uz, s0 * SLICE, 0);
-      uN[slot].set(g.nx, g.ny, g.nz, 0);
+      uU[slot].set(g.ux, g.uz, s0 * SLICE, zone.room ? zone.room.x1 : 0);
+      uN[slot].set(g.nx, g.ny, g.nz, zone.room ? zone.room.x0 : 0);
       this.res.push(r);
       this.stats.loads++;
       this.stats.uploadMs = +(performance.now() - t0).toFixed(1);

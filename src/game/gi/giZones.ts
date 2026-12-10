@@ -26,6 +26,14 @@ export interface GiZone {
   y0: number;
   step: number;
   indoor?: boolean;
+  /**
+   * The room inside an indoor zone, in the zone's own metres: x0..x1 along u, from z0 along v. The probe box is
+   * wider than the room (it takes in the five-foot way and the road edge in front), so past z0 the box reaches
+   * through the room's side walls: an outer wall face there would take the room's light (the dark interior
+   * probes and the probes in the wall itself showed on Ya Kuan's Erskine Rd wall as scalloped blotches and a
+   * grid of dots). Past z0 the zone lights only what lies between x0 and x1.
+   */
+  room?: { x0: number; x1: number; z0: number };
 }
 
 const LABEL: Record<string, string> = {
@@ -66,7 +74,9 @@ export const GI_ZONES: GiZone[] = [
   { id: 'buddha', label: 'Buddha Tooth forecourt', ox: -31.46, oz: 44.15, ux: 0.4817, uz: -0.8763, len: 39, wid: 24, hgt: 16, y0: 0.5, step: 1 },
   // Ya Kuan kaya-toast room (interiors/places/yakun.ts frame: corner C of YAKUN_RING, x along South Bridge Rd,
   // z inward), its arcaded five-foot way and the edge of the road; 0.5 m probes to the skylight well
-  { id: 'kaya', label: 'kaya-toast room', ox: -38.82 + 0.58302 * 1.0 + 0.81248 * 4.0, oz: 41.5 - 0.81248 * 1.0 + 0.58302 * 4.0, ux: -0.58302, uz: 0.81248, len: 7.0, wid: 26.0, hgt: 7.5, y0: 0.25, step: 0.5, indoor: true },
+  { id: 'kaya', label: 'kaya-toast room', ox: -38.82 + 0.58302 * 1.0 + 0.81248 * 4.0, oz: 41.5 - 0.81248 * 1.0 + 0.58302 * 4.0, ux: -0.58302, uz: 0.81248, len: 7.0, wid: 26.0, hgt: 7.5, y0: 0.25, step: 0.5, indoor: true,
+    // the room: corner C is 1 m along u from the origin, D 5.81 m; the shopfront line C-D is 4 m along v
+    room: { x0: 1.0, x1: 5.81, z0: 4.0 } },
 ];
 
 /** Probe counts of a zone's grid. */
