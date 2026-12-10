@@ -23,7 +23,6 @@ const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY || '';
 // Places is used only by the local map-build scripts; the key is not set on the public deploy.
 const GOOGLE_PLACES_API_KEY = process.env.GOOGLE_PLACES_API_KEY || '';
 
-// Confirmed active on hackathon key!
 // Text, NPC chat and pronunciation scoring: one-line replies need no large model. Fixed here (no env
 // override) so a deploy can never drift back to a costlier default. Thinking is off on every call.
 const GEMINI_TEXT_MODELS = ['gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-2.5-flash'];
@@ -47,8 +46,62 @@ const GEMINI_IMAGE_MODELS = [
   'gemini-2.5-flash-image',
 ];
 
-// Simple in-memory TTS cache so repeated pronunciations are instant & save quota!
+// In-memory TTS cache: a line voiced once is served again without a Gemini call. Least recently used
+// entries are dropped past TTS_CACHE_MAX, so memory stays bounded.
+const TTS_CACHE_MAX = 500;
 const ttsCache = new Map<string, { audioBase64: string; mimeType: string; model: string }>();
+function ttsCacheGet(key: string) {
+  const v = ttsCache.get(key);
+  if (v) {
+    ttsCache.delete(key);
+    ttsCache.set(key, v);
+  }
+  return v;
+}
+function ttsCachePut(key: string, v: { audioBase64: string; mimeType: string; model: string }) {
+  ttsCache.delete(key);
+  ttsCache.set(key, v);
+  while (ttsCache.size > TTS_CACHE_MAX) ttsCache.delete(ttsCache.keys().next().value as string);
+}
+
+// Limits on the paid Gemini routes: per client address in a 10-minute window, and per route per day for
+// the whole server. Normal play stays well under them. Over a limit the route answers 429 with
+// { unavailable: true }, and the client degrades as it does when Gemini is down.
+const LIMIT_WINDOW_MS = 10 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const ROUTE_LIMITS: Record<string, { perIp: number; perDay: number }> = {
+  tts: { perIp: 60, perDay: 3000 },
+  chat: { perIp: 40, perDay: 2000 },
+  score: { perIp: 40, perDay: 2000 },
+  live: { perIp: 6, perDay: 300 },
+  image: { perIp: 5, perDay: 150 },
+};
+const ipHits = new Map<string, { n: number; t: number }>();
+const dayHits = new Map<string, { n: number; t: number }>();
+function clientIp(req: express.Request) {
+  return String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+}
+/** Counts one call to `route`; true (and the 429 sent) when the caller or the server is over its limit. */
+function overLimit(req: express.Request, res: express.Response, route: keyof typeof ROUTE_LIMITS) {
+  const lim = ROUTE_LIMITS[route];
+  const now = Date.now();
+  const key = `${route}:${clientIp(req)}`;
+  const h = ipHits.get(key);
+  const ip = h && now - h.t < LIMIT_WINDOW_MS ? h : { n: 0, t: now };
+  const d0 = dayHits.get(route);
+  const day = d0 && now - d0.t < DAY_MS ? d0 : { n: 0, t: now };
+  if (ip.n >= lim.perIp || day.n >= lim.perDay) {
+    const retryInSec = Math.ceil(((ip.n >= lim.perIp ? ip.t + LIMIT_WINDOW_MS : day.t + DAY_MS) - now) / 1000);
+    res.status(429).json({ unavailable: true, limited: true, retryInSec });
+    return true;
+  }
+  ip.n++;
+  day.n++;
+  ipHits.set(key, ip);
+  dayHits.set(route, day);
+  if (ipHits.size > 20000) ipHits.clear();
+  return false;
+}
 
 function getAI(apiVersion?: string) {
   if (!GEMINI_API_KEY) return null;
@@ -110,7 +163,7 @@ async function probeAi() {
   }
 }
 
-/** Health + active model info (never exposes GEMINI_API_KEY!) */
+/** Health and active model info (never exposes GEMINI_API_KEY). */
 app.get('/api/status', async (_req, res) => {
   await probeAi();
   res.json({
@@ -127,17 +180,17 @@ app.get('/api/status', async (_req, res) => {
 });
 
 /**
- * Restricted client-side Maps 3D Tiles key (locked to Maps/Tiles APIs only, stored in env var — never in GitHub!)
+ * Client-side Maps key for the 3D Tiles (API-restricted to the Maps and Tiles APIs; set as an environment variable, never committed).
  */
 app.get('/api/maps-config', (_req, res) => {
   res.json({
     mapsApiKey: GOOGLE_MAPS_API_KEY,
-    origin: { lat: 1.28098, lng: 103.84452 }, // South Bridge Rd / Kadayanallur St flat pavement right between Maxwell & Temple!
+    origin: { lat: 1.28098, lng: 103.84452 }, // South Bridge Rd / Kadayanallur St: flat pavement between Maxwell and the temple
   });
 });
 
 /**
- * Real dark GTA V-styled Google Static Map of Chinatown, Singapore for the bottom-left radar minimap!
+ * Dark-styled Google Static Map of Chinatown, Singapore, used for the minimap.
  */
 app.get('/api/minimap', async (req, res) => {
   if (!GOOGLE_MAPS_API_KEY) {
@@ -173,7 +226,7 @@ app.get('/api/minimap', async (req, res) => {
 });
 
 /**
- * Real Google Street View panorama snapshot at any Chinatown GPS location!
+ * Google Street View panorama snapshot for a Chinatown GPS location.
  */
 /** Street View panorama metadata (pano id, location, date, copyright) for the map-build scripts; no key echoed. */
 app.get('/api/streetview/meta', async (req, res) => {
@@ -270,10 +323,6 @@ app.get('/api/places', async (req, res) => {
   }
 });
 
-/**
- * Mint a short-lived ephemeral token for Gemini 4 Live API WebSocket!
- * Includes live function declarations so Gemini can directly trigger 3D world actions!
- */
 // Browser error reports (loading screen stalls / script errors), written to the server log.
 // Small, rate-limited per address, and only the error text and boot timeline are kept.
 const clientLogHits = new Map<string, { n: number; t: number }>();
@@ -290,7 +339,12 @@ app.post('/api/clientlog', (req, res) => {
   res.status(204).end();
 });
 
+/**
+ * Mints a short-lived ephemeral token for a Gemini Live session (the API key never reaches the browser).
+ * The session config carries function declarations the model can call to trigger actions in the world.
+ */
 app.post('/api/live-token', async (req, res) => {
+  if (overLimit(req, res, 'live')) return;
   const ai = getAI('v1alpha');
   if (!ai || aiDown()) {
     unavailable(res);
@@ -354,7 +408,7 @@ Rules:
 });
 
 /**
- * Gemini Native TTS — authentic Mandarin tone pronunciation!
+ * Gemini text to speech for Mandarin words and lines.
  * Returns raw PCM (24kHz) or wav base64, cached in memory.
  */
 app.post('/api/tts', async (req, res) => {
@@ -365,11 +419,12 @@ app.post('/api/tts', async (req, res) => {
   }
   // a line already voiced plays even while the AI is down
   const cacheKey = `${text}::${pinyin || ''}`;
-  const cached = ttsCache.get(cacheKey);
+  const cached = ttsCacheGet(cacheKey);
   if (cached) {
     res.json({ ...cached, cached: true });
     return;
   }
+  if (overLimit(req, res, 'tts')) return;
   // local test servers set ZB_NO_TTS=1 so automated runs don't spend the TTS quota
   if (process.env.ZB_NO_TTS === '1') {
     unavailable(res, { ttsOnly: true });
@@ -404,7 +459,7 @@ app.post('/api/tts', async (req, res) => {
           mimeType: part.inlineData.mimeType || 'audio/L16;rate=24000',
           model,
         };
-        ttsCache.set(cacheKey, result);
+        ttsCachePut(cacheKey, result);
         res.json(result);
         return;
       }
@@ -434,6 +489,7 @@ const SPEECH_MODELS: { model: string; thinking?: { thinkingBudget: number } }[] 
 const SPEECH_ATTEMPT_TIMEOUT_MS = 6000;
 
 app.post('/api/evaluate-speech', async (req, res) => {
+  if (overLimit(req, res, 'score')) return;
   const ai = getAI();
   if (!ai || aiDown()) {
     unavailable(res);
@@ -564,10 +620,11 @@ JSON only: {"pinyin":"space-separated syllables with tone numbers 1-5, e.g. ni3 
 });
 
 /**
- * Gemini 4 Contextual NPC Banter — strictly grounded in taught words!
+ * NPC replies, limited to the words the player has been taught.
  */
 const NPC_OFFLINE_LINE = { cn: '你好！欢迎来到牛车水！', pinyin: 'Nǐ hǎo! Huānyíng lái dào Niúchēshuǐ!', en: 'Hello! Welcome to Chinatown!' };
 app.post('/api/npc-chat', async (req, res) => {
+  if (overLimit(req, res, 'chat')) return;
   const ai = getAI();
   if (!ai || aiDown()) {
     // one friendly line, never an error
@@ -614,9 +671,10 @@ Return strict JSON:
 });
 
 /**
- * Gemini 3.1 Flash Image — Instant GTA V Loading-Screen Art / Chinatown Snapmatic Postcard!
+ * Gemini image generation: a Chinatown postcard illustration.
  */
 app.post('/api/generate-postcard', async (req, res) => {
+  if (overLimit(req, res, 'image')) return;
   const ai = getAI();
   if (!ai || aiDown()) {
     unavailable(res);
@@ -670,10 +728,11 @@ Composition: heroic wide cinematic game loading screen art, vibrant rich colors,
 });
 
 /**
- * Imagine Any Mandarin Word (Gemini 3.8 Flash + Gemini 3.1 Flash Image!)
- * User types anything they're curious about -> instant custom Mandarin lesson + GTA art!
+ * Imagine any Mandarin word (text model above, then an image model).
+ * The player types a word or phrase; returns a short Mandarin lesson and an illustration.
  */
 app.post('/api/imagine-word', async (req, res) => {
+  if (overLimit(req, res, 'image')) return;
   const ai = getAI();
   const { query, zoneName } = req.body || {};
   if (!query) {
@@ -716,7 +775,7 @@ Return strict JSON:
     return;
   }
 
-  // Generate matching GTA-style illustration in parallel / immediately!
+  // Generate a matching illustration
   let imageBase64: string | null = null;
   let imageMime = 'image/png';
   for (const model of GEMINI_IMAGE_MODELS) {
@@ -743,7 +802,7 @@ Return strict JSON:
   res.json({ ...lesson, imageBase64, imageMime });
 });
 
-// Serve built Vite frontend in production (Cloud Run!)
+// Serve the built Vite frontend in production (Cloud Run)
 const distDir = path.resolve(__dirname, '../dist');
 
 // The build writes .br/.gz siblings for compressible files (see vite.config.ts): serve those
@@ -792,6 +851,6 @@ app.get('*', (_req, res) => {
 });
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`🏮 ZǒuBa (走吧) server running on http://0.0.0.0:${PORT}`);
+  console.log(`ZouBa server listening on http://0.0.0.0:${PORT}`);
   console.log(`   Gemini API Key configured: ${Boolean(GEMINI_API_KEY)}`);
 });
