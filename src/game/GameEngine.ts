@@ -3264,6 +3264,7 @@ export class GameEngine {
     // now. One long frame, but the stand-in kit is never seen close up ("better nothing than balls").
     if (this.mxStage && !this.mxDressing.root.parent && d < MX_CLOSE_RANGE) {
       const t0 = performance.now();
+      this.mxDressing.rush = true;
       try {
         while (!this.mxStage.next().done);
       } catch (e) {
@@ -3331,7 +3332,9 @@ export class GameEngine {
     }
     // wait for the driver to finish the programs (KHR_parallel_shader_compile), without blocking a frame
     const progs = (this.renderer.info.programs ?? []) as any[];
-    for (let i = 0; i < 240 && !progs.every((p) => !p.isReady || p.isReady()); i++) yield 'programs';
+    // (by time, not frames: while loading, a few hundred programs can take the driver well over 240 frames)
+    const tp = performance.now();
+    while (!dr.rush && performance.now() - tp < 20000 && !progs.every((p) => !p.isReady || p.isReady())) yield 'programs';
     this.mxProbeTod = this.timeOfDay;
     yield* this.mxProbeSteps(dr);
     // in: the stand-in's zones swap for the dressing as the camera reaches them

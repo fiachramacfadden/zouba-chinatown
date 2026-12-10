@@ -46,3 +46,42 @@ Before is the parent commit (7c49d1a), built and measured the same way.
 Startup and memory move between identical runs (shader compiles racing the first frames; garbage not yet
 collected): read a few seconds and a few hundred MB as noise. Fresh-judge A/B on the v04 and Maxwell
 frames: no difference seen (both judges answered SAME).
+
+## Step 2: memory round 6, canvas bakes for this tree, startup as a player sees it
+
+- Merged the memory branch's round 6 (16-bit sun shadow depth, car paint baked to KTX2, builder arrays and
+  people page copies released).
+- `npm run textures:bake` re-run for this source tree: 375 atlases (the five named ones and every
+  painted-once canvas the bake can hash). The baked files are git-ignored and travel in the texture pack:
+  re-run the bake and refresh the pack before a deploy.
+- Maxwell's reflection probe compiles what it draws and waits for the driver between frames, by time
+  rather than a fixed 240 frames, instead of stalling the main thread for seconds while loading.
+- `systems.mjs --title`: startup measured as a player starts, through the title screen, from its Start
+  press. The old method pressed Enter on the opening card while the game was still loading behind it.
+
+In-page texture estimate at high, v04: 1444 MB at the parent build, 1129 after the merge, 779 after the
+bake. Bake on and off, interleaved in one slot (high, Maxwell): 44.3 and 44.1 fps off, 46.9 and 44.8 on,
+GPU process 4973-4989 MB off, 4262-4350 MB on.
+
+| | memory MB after step 1 | after step 2 | startup s, as a player (step 2) |
+|---|---|---|---|
+| high, v04 | 8966 | 7695 | 3 |
+| high, Maxwell | 7597 | 7067 | 2 |
+| medium, v04 | 7517 | 6996 | 0 |
+| medium, Maxwell | 7160 | 6728 | 0 |
+| low, v04 | 6066 | 5680 | 0 |
+
+Frame rates in this step's runs were taken with other agents' builds running on the machine (load 6 to
+10); the interleaved run above is the like-for-like check. Fresh-judge A/B on the v04 and Maxwell frames
+against the parent build: both judges answered SAME.
+
+## What is left, by size (high, v04)
+
+- GPU process 4.4-4.6 GB: IOAccelerator 2.4 GB (textures about 0.78 GB, geometry about 0.9 GB, targets
+  0.17 GB), ANGLE's own allocations 0.94 GB (1200-1400 programs; 1022 of them MeshPhysical variants,
+  222 distinct shader hooks), the per-frame working set 1.3 GB.
+- Page 2.5-3.9 GB: 1.1 GB live JS heap, 683 MB of it ArrayBuffers (geometry arrays still held 250 MB,
+  KTX page copies 110 MB), the rest collector slack.
+- Uncompressed textures the bake cannot hash: Sri Mariamman's 4096 px sheet (43 MB; the WebAssembly
+  encoder fails on it), the hero shopfront far sheets (43 MB), Maxwell hall and Buddha Tooth hero
+  1024 px maps (104 MB), the street furniture L0 kits (107 MB).

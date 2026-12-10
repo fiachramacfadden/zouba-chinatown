@@ -870,6 +870,9 @@ export class MaxwellDressing {
    * frame. `isolate(true)` hides what the probe need not see (the city, people); `isolate(false)`
    * restores it. Sun shadows are not redrawn for the probe's faces (they would be, six times).
    */
+  /** Set while the remaining steps are run back to back (the camera arrived first): no waiting for the driver then. */
+  rush = false;
+
   *probeSteps(renderer: THREE.WebGLRenderer, scene: THREE.Scene, tag = '', isolate: (on: boolean) => void = () => {}): Generator<string, void, unknown> {
     if (this.probe?.pm && this.probe.tag === tag) return;
     // a new capture (time of day changed): the old probe goes once the new one is in place
@@ -899,6 +902,28 @@ export class MaxwellDressing {
     if (cam.coordinateSystem !== renderer.coordinateSystem) {
       cam.coordinateSystem = renderer.coordinateSystem;
       cam.updateCoordinateSystem();
+    }
+    // Compile what the capture draws first and let the driver finish it between frames: drawing a
+    // program the driver is still compiling waits for it on the main thread (seconds while loading).
+    {
+      const prevTarget = renderer.getRenderTarget();
+      isolate(true);
+      boost(true);
+      try {
+        renderer.setRenderTarget(cube, 0);
+        renderer.compile(scene, cam.children[0] as THREE.Camera);
+      } finally {
+        boost(false);
+        isolate(false);
+        renderer.setRenderTarget(prevTarget);
+      }
+      const progs = (renderer.info.programs ?? []) as { isReady?: () => boolean }[];
+      const t0 = performance.now();
+      while (!this.rush && performance.now() - t0 < 20000 && !progs.every((q) => !q.isReady || q.isReady())) yield 'programs';
+      if (this.disposed) {
+        cube.dispose();
+        return;
+      }
     }
     for (let face = 0; face < 6; face++) {
       const steamVis = this.steam?.mesh.visible;
@@ -1168,3 +1193,4 @@ function clockTexture(): THREE.CanvasTexture {
     hand((41 / 60) * Math.PI * 2, 92, 2, '#c8161d');
   });
 }
+

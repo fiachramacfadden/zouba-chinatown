@@ -21,6 +21,8 @@ const OUT = args.includes('--out') ? args[args.indexOf('--out') + 1] : null;
 const HIDE = args.includes('--hide');
 const CPU = args.includes('--cpu');
 const STARTCPU = args.includes('--startcpu');
+// --title: start as a player does, through the title screen (startup from its Start press)
+const TITLE = args.includes('--title');
 const W = (ms) => new Promise((r) => setTimeout(r, ms));
 // self and total ms per second of a CDP CPU profile, by function (name file:line:col)
 const aggregate = (profile, ms, n = 40) => {
@@ -66,16 +68,31 @@ try {
     requestAnimationFrame(f);
   });
   const t0 = Date.now();
-  await p.goto(url(`skipTitle&tier=${TIER}&gfx=${TIER}`), { waitUntil: 'domcontentloaded' });
   const ev = (js, ...a) => p.evaluate(js, ...a);
-  await p.waitForFunction('!!window.__zb && !!window.__prog', { timeout: 150000, polling: 250 });
-  await ev(() => window.__skipTitle && window.__skipTitle());
-  await p.waitForFunction(`!!document.getElementById('opening-card')`, { timeout: 120000, polling: 250 }).catch(() => {});
-  res.cardAfterS = +((Date.now() - t0) / 1000).toFixed(1);
-  await p.keyboard.press('Enter');
+  if (TITLE) {
+    // as a player: the title screen, Start as soon as it is offered (ready, or "good enough" after 25 s),
+    // then Enter on the opening card; startup is counted from the Start press
+    await p.goto(url(`title&tier=${TIER}&gfx=${TIER}`), { waitUntil: 'domcontentloaded' });
+    await p.waitForSelector('[data-testid=title-start]', { visible: true, timeout: 200000 });
+    res.titleReadyS = +((Date.now() - t0) / 1000).toFixed(1);
+    res.loadedAtStart = await ev(() => window.__zb.getLoadState().ready);
+    await p.click('[data-testid=title-start]');
+    const tp = await ev(() => performance.now());
+    await p.waitForFunction(`!!document.getElementById('opening-card')`, { timeout: 120000, polling: 250 }).catch(() => {});
+    res.cardAfterS = +((Date.now() - t0) / 1000).toFixed(1);
+    await p.keyboard.press('Enter');
+    res.tStart = tp;
+  } else {
+    await p.goto(url(`skipTitle&tier=${TIER}&gfx=${TIER}`), { waitUntil: 'domcontentloaded' });
+    await p.waitForFunction('!!window.__zb && !!window.__prog', { timeout: 150000, polling: 250 });
+    await ev(() => window.__skipTitle && window.__skipTitle());
+    await p.waitForFunction(`!!document.getElementById('opening-card')`, { timeout: 120000, polling: 250 }).catch(() => {});
+    res.cardAfterS = +((Date.now() - t0) / 1000).toFixed(1);
+    await p.keyboard.press('Enter');
+  }
   // startup is measured from here: the opening card is the end of loading, Enter is the start of play
-  const tPlay = await ev(() => performance.now());
-  const tEnter = Date.now();
+  const tPlay = res.tStart ?? (await ev(() => performance.now()));
+  const tEnter = Date.now() - (res.tStart ? Math.round((await ev(() => performance.now())) - res.tStart) : 0);
   let scdp = null;
   if (STARTCPU) { scdp = await p.createCDPSession(); await scdp.send('Profiler.enable'); await scdp.send('Profiler.setSamplingInterval', { interval: 1000 }); await scdp.send('Profiler.start'); }
   const tStartCpu = Date.now();
@@ -212,7 +229,7 @@ function print(res) {
 console.log(`clean (no instruments): ${res.clean.fps} fps, p95 ${res.clean.p95} ms`);
 const by = Object.entries(res.base.by).sort((a, b) => b[1].calls + b[1].sCalls - (a[1].calls + a[1].sCalls));
 console.log(`${res.tier} ${res.pose}: ${res.base.fps} fps, p95 ${res.base.p95} ms, loop ${res.base.workMs} ms (render ${res.base.renderMs}), GPU ${res.base.gpuMs ?? 'n/a'} ms; ${res.scene.programs} programs, ${res.scene.shadowCasters} casters / ${res.scene.meshesVisible} meshes; mem gpu ${res.scene.gpuMB} + page ${res.scene.pageMB} = ${res.scene.totalMB} MB; px ${res.scene.pixelRatio}`);
-console.log(`startup: ${res.startup.under20} s under 20 fps; fps ${res.startup.fps.join(' ')}`);
+console.log(`startup${res.titleReadyS != null ? ` (title Start offered at ${res.titleReadyS} s, loaded then: ${res.loadedAtStart})` : ""}: ${res.startup.under20} s under 20 fps; fps ${res.startup.fps.join(' ')}`);
 const tot = by.reduce((a, [, e]) => [a[0] + e.calls, a[1] + e.tris, a[2] + e.sCalls, a[3] + e.sTris], [0, 0, 0, 0]);
 console.log(`total calls ${tot[0].toFixed(0)} tris ${(tot[1] / 1e6).toFixed(2)}M | shadow calls ${tot[2].toFixed(0)} tris ${(tot[3] / 1e6).toFixed(2)}M`);
 for (const [k, e] of by.slice(0, 40)) console.log(`  ${k.padEnd(44).slice(0, 44)} calls ${String(e.calls).padStart(6)} tris ${String(Math.round(e.tris / 1000)).padStart(6)}k | shadow ${String(e.sCalls).padStart(6)} ${String(Math.round(e.sTris / 1000)).padStart(6)}k | mats ${e.mats} progs ${e.progs}`);
