@@ -37,6 +37,7 @@ Times are for one run on an Apple-silicon laptop with a free machine; waiting fo
 | `lessons` | `tests/lessons_check.mjs` | The lesson flow | 60 s |
 | `radio` | `tests/radio_check.mjs` | The car radio | 60 s |
 | `story` | `tests/story_check.mjs` | The six story chapters through to their badges (`ONLY=3` for one) | up to 9 min |
+| `tpose` | `tpose.mjs` (probe `tpose_probe.js`) | Nobody within 30 m of the camera, the player included, drawn without their animation for over a second: upper arms within 40° of horizontal and out to the side (a T- or A-pose), or all four arm bones still at the bind pose. At the spawn, on Pagoda St, after looking away and back, in and out of a car, the player hidden and shown again, and in Maxwell. A control person is put into the bind pose on purpose and must be seen | 4 min |
 | `missions` | `missions.mjs` | The older side-mission flow. Out of step with the current missions: not in `all`. See below | 15 min |
 
 `all` = everything except `boot` and `missions`.

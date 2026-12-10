@@ -767,14 +767,20 @@ export function measureWalkSpeed(model: THREE.Object3D, mixer: THREE.AnimationMi
     if (o.isBone && (o.name === 'LeftFoot' || o.name === 'RightFoot')) bones.push(o);
   });
   if (bones.length < 2) return 1.4;
-  const act = mixer.clipAction(clip);
-  act.reset().play();
+  // Sampled on a mixer of its own: the person's mixer is left exactly as it was. (Measured on it, the clip's
+  // action, often the walk the person had just started as their base, ended stopped, and a body with no action
+  // running stands in its bind pose: the Rocketbox A-pose. Stopping the sampling action here also puts the bones
+  // back as they were.)
+  void mixer;
+  const tmp = new THREE.AnimationMixer(model);
+  const act = tmp.clipAction(clip);
+  act.play();
   act.setEffectiveWeight(1);
   const N = 48, dur = clip.duration;
   const pos: { y: number; z: number }[][] = [[], []];
   const p = new THREE.Vector3();
   for (let i = 0; i <= N; i++) {
-    mixer.setTime((i / N) * dur);
+    tmp.setTime((i / N) * dur);
     model.updateMatrixWorld(true);
     bones.forEach((b, k) => {
       b.getWorldPosition(p);
@@ -782,7 +788,9 @@ export function measureWalkSpeed(model: THREE.Object3D, mixer: THREE.AnimationMi
       pos[k].push({ y: p.y, z: p.z });
     });
   }
-  act.stop();
+  tmp.stopAllAction();
+  tmp.uncacheRoot(model);
+  model.updateMatrixWorld(true);
   // Planted foot = the lower one; its backward speed is the walking speed.
   let sum = 0, n = 0;
   for (let i = 0; i < N; i++) {

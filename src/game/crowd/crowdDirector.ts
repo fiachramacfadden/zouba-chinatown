@@ -948,6 +948,15 @@ export class CrowdDirector {
     if (b.person.react) return; // reacting to the player: the engine hands back to base when done
     const clip = pose === 'walk' ? b.clips.walk : pose === 'talk' ? b.clips.talk : b.clips.idle;
     const act = b.mixer.clipAction(clip);
+    // Binding a body (force): its clip must be running whatever happened to it while parked. A body with no
+    // action running stands in its bind pose (an A-pose).
+    if (force && b.person.base === act && !act.isRunning()) {
+      act.enabled = true;
+      act.setEffectiveTimeScale(1);
+      act.setEffectiveWeight(1);
+      act.play();
+      act.time = (a.phase * clip.duration) % clip.duration;
+    }
     if (b.person.base !== act) {
       act.enabled = true;
       act.setEffectiveTimeScale(1);
