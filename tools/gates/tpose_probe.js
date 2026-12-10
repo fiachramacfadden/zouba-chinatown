@@ -43,8 +43,9 @@
     z.scene.traverse((m) => {
       if (!m.isSkinnedMesh || !m.visible || !shown(m)) return;
       const sk = m.skeleton;
-      if (!sk || seen.has(sk)) return;
-      seen.add(sk);
+      // one entry a body: a person's meshes have skeletons of their own over the same bones
+      if (!sk || !sk.bones.length || seen.has(sk.bones[0])) return;
+      seen.add(sk.bones[0]);
       let root = m;
       while (root.parent && root.parent !== z.scene) root = root.parent;
       root.getWorldPosition(t.p);
@@ -87,7 +88,7 @@
       t.c.copy(t.p); t.c.y += 1.1;
       t.c.project(z.camera);
       const scr = t.c.z < 1 && Math.abs(t.c.x) < 1 && Math.abs(t.c.y) < 1 ? [Math.round(((t.c.x + 1) / 2) * innerWidth), Math.round(((1 - t.c.y) / 2) * innerHeight)] : null;
-      out.push({ scr, id: root.uuid.slice(0, 8), name: root.name || m.name || root.type, d: Math.round(d * 10) / 10, ang, side: side.map((v) => Math.round(v * 100) / 100), rest: rest.length, flag, player: !!isPlayer, at: [Math.round(t.p.x), Math.round(t.p.z)] });
+      out.push({ scr, id: sk.bones[0].uuid.slice(0, 8), name: root.name || m.name || root.type, d: Math.round(d * 10) / 10, ang, side: side.map((v) => Math.round(v * 100) / 100), rest: rest.length, flag, player: !!isPlayer, at: [Math.round(t.p.x), Math.round(t.p.z)] });
     });
     return { people: out };
   };

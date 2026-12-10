@@ -20,7 +20,7 @@ import { fileURLToPath } from 'url';
 const OUT = outDir('gates/tpose');
 const PROBE = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'tpose_probe.js'), 'utf8');
 const tier = process.env.ZB_TIER || 'high';
-const SITES = (process.env.ZB_SITES || 'start,pagoda,lookaway,car,hideshow,maxwell').split(',');
+const SITES = (process.env.ZB_SITES || 'start,pagoda,lookaway,car,hideshow,maxwell,control').split(',');
 const DIST = 30, STEP = 250, HOLD = 1000;
 const W = (ms) => new Promise((r) => setTimeout(r, ms));
 const V04 = [[52.967, 1.6, 290.645], [27.13, 5.378, 275.398], 42.389];
@@ -121,15 +121,27 @@ try {
       await W(5000);
       const r = await watch(site, 20000);
       ok(!r.list.length, `${site}: nobody unanimated for over ${HOLD / 1000} s`);
-      // the control: one person here put into their bind pose on purpose must be found
+    } else if (site === 'control') {
+      // the control, on Pagoda St (plenty of walkers): one person put into their bind pose on purpose must be found
+      await cam(V04);
+      await W(4000);
       const ctl = await p.evaluate((d) => {
         const z = window.__zb, cp = z.camera.position;
-        const near = z.people.filter((q) => q.obj.visible && q.obj.position.distanceTo(cp) < d * 0.6).sort((a, b) => a.obj.position.distanceTo(cp) - b.obj.position.distanceTo(cp))[0];
-        if (!near) return null;
-        near.mixer.stopAllAction();
-        near.obj.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.pose(); });
-        window.__tposeControl = near;
-        return near.obj.uuid.slice(0, 8);
+        const shown = (o) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
+        const under = (o, r) => { for (let q = o; q; q = q.parent) if (q === r) return true; return false; };
+        let best = null, bd = d * 0.8;
+        const wp = cp.clone();
+        z.scene.traverse((m) => {
+          if (!m.isSkinnedMesh || !m.skeleton?.bones.length || !shown(m) || under(m, z.playerRoot)) return;
+          const dd = m.skeleton.bones[0].getWorldPosition(wp).distanceTo(cp);
+          if (dd < bd) { bd = dd; best = m; }
+        });
+        if (!best) return null;
+        // held in the bind pose just before it is drawn, every frame: after the animation and any arm layer on top
+        const sk = best.skeleton;
+        best.onBeforeRender = () => sk.pose();
+        sk.pose();
+        return sk.bones[0].uuid.slice(0, 8);
       }, DIST);
       if (!ctl) ok(false, 'control: nobody near enough to pose');
       else {
