@@ -223,9 +223,10 @@ function wallCaster(scene: THREE.Scene, x0: number, z0: number, x1: number, z1: 
   const triMesh: number[] = [];
   const key = (i: number, k: number) => (i + 32768) * 65536 + (k + 32768);
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-  // (the skyline massing only stands in for the map tiles when they are off; the sky is not a wall; the
+  // (the Google map tiles are clipped away wherever the district's own walls stand, and the skyline massing only
+  // stands in for them when they are off; the sky is not a wall; the
   // kiosks down the middle of Pagoda St are not the street's walls)
-  const skip = /^streetSigns$|^streetLanterns$|lantern|wire|people|crowd|npc|(?<!s)tree|leaves|foliage|vehicle|taxi|^bus|skyline|sky|kiosk/i;
+  const skip = /^streetSigns$|^streetLanterns$|lantern|wire|people|crowd|npc|(?<!s)tree|leaves|foliage|vehicle|taxi|^bus|skyline|sky|kiosk|^googleTiles$/i;
   scene.updateMatrixWorld(true);
   // pieces of drawn geometry: a whole mesh, one instance of an instanced mesh, one instance of a batched mesh
   // (the hero fronts are batched) with its own index or vertex range
@@ -293,7 +294,9 @@ function wallCaster(scene: THREE.Scene, x0: number, z0: number, x1: number, z1: 
       const id = tris.length;
       tris.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
       triMesh.push(mi);
-      for (let i = Math.floor(lx); i <= Math.floor(hx); i++) for (let k = Math.floor(lz); k <= Math.floor(hz); k++) {
+      // only the columns inside the queried box: a large triangle (a coarse map tile can span kilometres) would
+      // otherwise fill millions of cells
+      for (let i = Math.floor(Math.max(lx, x0)); i <= Math.floor(Math.min(hx, x1)); i++) for (let k = Math.floor(Math.max(lz, z0)); k <= Math.floor(Math.min(hz, z1)); k++) {
         const kk = key(i, k);
         let l = cells.get(kk);
         if (!l) cells.set(kk, (l = []));

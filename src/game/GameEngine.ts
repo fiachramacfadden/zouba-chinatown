@@ -1051,6 +1051,7 @@ export class GameEngine {
       tiles.addEventListener('tiles-load-end', () => {
         if (((tiles as any).stats?.loaded ?? 0) >= 150) this.markLoaded('tiles');
       });
+      tiles.group.name = 'googleTiles';
       this.scene.add(tiles.group);
       this.tiles = tiles;
       this.applyTileCacheBudget();
