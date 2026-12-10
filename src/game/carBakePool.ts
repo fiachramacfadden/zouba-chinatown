@@ -174,21 +174,6 @@ function bakeAsync(style: ModelStyle, inp: BakeInput): BakedTextures | null {
   return tex;
 }
 
-let placed!: () => void;
-const carsPlacedP = new Promise<void>((r) => (placed = r));
-/** The loader calls this once every car of the opening fleet is made (and has asked for its paint). */
-export function markCarsPlaced() {
-  placed();
-}
-/**
- * Resolves once the opening fleet is placed and its paint is baked: for work that can wait behind the paint
- * (the hero taxi's finer levels), so it does not hold the paint, and the title's Start behind it, up.
- */
-export async function carsPainted(): Promise<void> {
-  await carsPlacedP;
-  await carBakesSettled();
-}
-
 /** Resolves once every car texture requested so far (and any requested meanwhile) is baked. */
 export async function carBakesSettled(): Promise<void> {
   while (inFlight.size) await Promise.all([...inFlight]);

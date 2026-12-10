@@ -63,7 +63,7 @@ import { ChaosSystem, type ChaosPerson } from './chaos';
 import { releaseFollower, startFollower, updateFollower, type FollowState } from '../missions/follow';
 import { Crowd, ShovePose } from './body/crowd';
 import type { CarBox, RagdollWorld } from './body/ragdoll';
-import { buildSedan, fleetEntry, heroTaxiReady, setCarLamps, sgPlate } from './sedan';
+import { buildSedan, fleetEntry, heroTaxiCompile, heroTaxiNear, heroTaxiReady, setCarLamps, sgPlate } from './sedan';
 import { driverDoorSpan as modelDoorSpan, driverSeatOrigin, getBodyMaterial, glassMaterial } from './carModels';
 import { LORRY_CAB_Z } from './lorry';
 import { buildSgBus, stopsAlongLane, CHINATOWN_ROUTES, type BusType } from './transit';
@@ -77,7 +77,7 @@ import { getFittedRoads } from './kerbFit';
 import { startHeroCrowd, heroCrowdOn, type HeroCrowd } from './crowd/heroCrowd';
 import { HeroTraffic, heroTrafficOn } from './traffic/heroTraffic';
 import type { Obstacle } from './traffic/trafficSim';
-import { carBakesSettled, markCarsPlaced } from './carBakePool';
+import { carBakesSettled } from './carBakePool';
 import { DriveController } from './drive/driveController';
 import { OTHER_MASS, type CarPhysics, type Impact, type SolidKind } from './drive/carPhysics';
 import { VehicleKnock, type KnockBox, type KnockHost } from './drive/vehicleKnock';
@@ -2238,7 +2238,6 @@ export class GameEngine {
     bootMark('cars placed');
     // A bake run (tools/textures/bake.mjs) also bakes the police livery, which only appears in play.
     if (isBaking()) getBodyMaterial('sedan', 'police', '#ffffff');
-    markCarsPlaced();
     this.carPaint = carBakesSettled().then(() => bootMark('car paint baked'));
     if (isBaking()) await this.carPaint;
     this.markLoaded('cars');
@@ -2706,6 +2705,9 @@ export class GameEngine {
       (await this.warmPass()).uploads.catch(() => {});
       // the car paint (baking alongside, see the cars above): in before the title lets go, or 10 s at most
       await Promise.race([this.carPaint, new Promise((r) => setTimeout(r, 10000))]);
+      // and the hero taxi's near and mid levels (the taxi at the spawn is one of them), so they are not built in
+      // the first seconds of play; never past 23 s from the page's start (the title's Start comes by 25 s)
+      await Promise.race([heroTaxiNear().then(() => heroTaxiCompile(this.renderer, this.scene, this.camera)).then(() => bootMark('hero taxi near levels')), new Promise((r) => setTimeout(r, Math.max(0, 23000 - performance.now())))]);
       // The city's canvas atlases and photos are on the GPU now: hand back the page's copies (and again
       // later, for whatever is built behind the title or streams in after it).
       this.releaseStaticTextureCopies();

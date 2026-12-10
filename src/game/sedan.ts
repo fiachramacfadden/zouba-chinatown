@@ -183,11 +183,21 @@ export function plateTexture(text: string, style: 'black' | 'wy') {
 // vehicles/hero/game.ts instead (same group layout: road wheels, driving position, door description).
 let heroSedan: ((o: { plate: string; sign?: TaxiSign }) => SedanParts) | null = null;
 let heroPending: Promise<void> | null = null;
+let heroNear: Promise<void> = Promise.resolve();
+let heroMod: typeof import('./vehicles/hero/game') | null = null;
+/** Compiles the hero taxi's built levels (the loading's warm-up calls it once the near levels are built). */
+export function heroTaxiCompile(renderer: THREE.WebGLRenderer, scene: THREE.Object3D, camera: THREE.Camera): Promise<void> {
+  return heroMod ? heroMod.compileHeroLevels(renderer, scene, camera) : Promise.resolve();
+}
+/** Resolves once the hero taxi's near and mid levels are built (at once when the hero taxi is off): the warm-up waits for it. */
+export function heroTaxiNear(): Promise<void> {
+  return heroNear;
+}
 export function heroTaxiReady(): Promise<void> {
   // on by default; ?heroTaxi=0 or localStorage zb.heroTaxi = '0' keeps the standard taxi
   if (typeof location === 'undefined' || /[?&]heroTaxi=0\b/.test(location.search) || (!/[?&]heroTaxi=1\b/.test(location.search) && localStorage.getItem('zb.heroTaxi') === '0')) return Promise.resolve();
   return (heroPending ??= import('./vehicles/hero/game')
-    .then((m) => m.prepareHeroTaxi())
+    .then((m) => { heroMod = m; heroNear = m.heroNearLevels(); return m.prepareHeroTaxi(); })
     .then((build) => { heroSedan = build; })
     .catch((err) => console.warn('hero taxi unavailable, keeping the standard taxi', err)));
 }

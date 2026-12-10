@@ -487,10 +487,10 @@ The numbers move a little whenever a builder changes; run the script.
   environment take about 10 of the 16 units. Level 0 has 89 materials, 31 of them textured; the paint, glass
   and tyre shaders use none. `lodstats.ts` lists every texture of every material.
 
-**Costs.** Only level 3 is built before the fleet (about 2 s); levels 2, 1 and 0 follow in steps once the
-fleet's paint is baked (about 11 s of main-thread work in headless Chromium, the longest single step about
-3 s): built alongside the paint, they held it, and the title's Start behind it, up by over 10 s. Until a
-level is there the taxi shows the nearest coarser one that is, so the car never waits on it. The hero taxi casts its shadow from the lofted Prius's coarse
+**Costs.** Level 3 is built before the fleet (about 2 s); levels 2 and 1 follow in steps behind it, and the
+loading's GPU warm-up waits for them (never past 23 s), so none of them is built in play. Level 0, for the one
+taxi within HERO_DIST, is built the first time a taxi comes within 25 m of the camera, a step on each quick
+frame (about 4.5 s of work in node, no step over about 0.6 s); until then that taxi shows level 1. The hero taxi casts its shadow from the lofted Prius's coarse
 body, so none of its own triangles enter the shadow pass.
 
 **Checked in the running game** (`tools/vehicles/hero/gamecheck.mjs`, headless Chrome with software
