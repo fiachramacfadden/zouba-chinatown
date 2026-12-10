@@ -6,6 +6,8 @@
 #                                            maxwell_standins maxwell_standins_sw (Metal / SwiftShader) kiosk_names
 #                                            standins (stand-in props and floating parts, high and low tier)
 #                                            tpose (anyone near drawn without their animation: T- or A-pose)
+#                                            audit (scene hygiene: no new occluder or z-fight on the six views,
+#                                            other mesh and scene categories under their counts: tools/audit)
 #   tools/gates/run.sh all            the standard set (everything except missions and boot)
 #
 # Each gate runs through withbrowser.sh (3 slots per machine), with a 295 s limit and up to three
@@ -77,8 +79,8 @@ run() { # run <name> <node args...>
 }
 tests_env() { URL="$1" PORT="$port" OUT="$ZB_OUT/gates/$2" CHROME="$(node -e "import('$REPO/tools/lib/env.mjs').then(m=>console.log(m.CHROME))")" run "$2" "${@:3}"; }
 
-[ $# -eq 0 ] && { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
-set -- $(for g in "$@"; do [ "$g" = all ] && echo openA openB openC openD jack_all learn order first10 bus_ride lessons radio story standins tpose || echo "$g"; done)
+[ $# -eq 0 ] && { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+set -- $(for g in "$@"; do [ "$g" = all ] && echo openA openB openC openD jack_all learn order first10 bus_ride lessons radio story standins tpose audit || echo "$g"; done)
 echo "== $(date '+%Y-%m-%d %H:%M:%S') $ZB_URL $served: $*" >> "$SUM"
 CLIENT_SEEN=$(grep -c '^\[client\]' "$ZB_OUT/server.log" 2>/dev/null || echo 0)
 cd "$REPO"
@@ -95,6 +97,7 @@ for g in "$@"; do case $g in
   kiosk_names) run kiosk_names tools/gates/kiosk_names.mjs ;;
   standins)  LIM=2700 run standins tools/gates/standins.mjs ;;
   tpose)     LIM=600 run tpose tools/gates/tpose.mjs ;;
+  audit)     LIM=2400 run audit tools/audit/audit_gate.mjs ;;
   maxwell_standins) run maxwell_standins tools/gates/maxwell_standins.mjs ;;
   maxwell_standins_sw) LIM=1800 ZB_SOFTWARE_GL=1 run maxwell_standins_sw tools/gates/maxwell_standins.mjs ;;
   texunits)  LIM=900 run texunits tools/gates/texunits.mjs ;;
