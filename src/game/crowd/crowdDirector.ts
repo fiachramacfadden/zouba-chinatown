@@ -250,10 +250,44 @@ export interface CrowdStats {
   day: DayKind;
 }
 
+/** Chains the ways of one street (same name and kind) whose ends meet within 1.5 m into single polylines. */
+function joinWays(roads: CrowdRoad[]): CrowdRoad[] {
+  const out: CrowdRoad[] = [];
+  const pool = roads.map((r) => ({ ...r, p: r.p.slice() as [number, number][] }));
+  const used = new Set<number>();
+  const near = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.5;
+  for (let i = 0; i < pool.length; i++) {
+    if (used.has(i)) continue;
+    used.add(i);
+    const r = pool[i];
+    if (!r.n || r.p.length < 2 || r.k === 'hall') { out.push(r); continue; }
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (let j = 0; j < pool.length; j++) {
+        if (used.has(j)) continue;
+        const q = pool[j];
+        if (q.n !== r.n || q.k !== r.k || q.p.length < 2) continue;
+        const a0 = r.p[0], a1 = r.p[r.p.length - 1], b0 = q.p[0], b1 = q.p[q.p.length - 1];
+        if (near(a1, b0)) r.p = [...r.p, ...q.p.slice(1)];
+        else if (near(a1, b1)) r.p = [...r.p, ...q.p.slice(0, -1).reverse()];
+        else if (near(a0, b1)) r.p = [...q.p.slice(0, -1), ...r.p];
+        else if (near(a0, b0)) r.p = [...q.p.slice(1).reverse(), ...r.p];
+        else continue;
+        r.w = Math.max(r.w, q.w);
+        used.add(j);
+        grew = true;
+      }
+    }
+    out.push(r);
+  }
+  return out;
+}
+
 export class CrowdDirector {
   readonly budget: CrowdBudget;
   private lanes: Lane[] = [];
-  private agents: Agent[] = [];
+  agents: Agent[] = [];
   private free: CrowdBody[] = [];
   private time = 0;
   private lastPick = -1;
@@ -291,6 +325,10 @@ export class CrowdDirector {
     const host = this.host;
     const free = (x: number, z: number) => !host.blocked(x, z, 0.4) && Math.abs(host.floorY(x, z) - 0.12) < 0.35;
     let id = 0;
+    // a street that OSM splits into several ways (Pagoda St breaks at every junction and kerb change) is walked as one
+    // line: lanes built way by way each ended at the joint, and the short ways lost every line an obstacle cut below
+    // the minimum run, which left the middle of Pagoda St empty for 30 m in front of the v04 camera (2026-12-10)
+    roads = joinWays(roads);
     for (const r of roads) {
       if (!r.n || r.p.length < 2) continue;
       const mid = r.p[Math.floor(r.p.length / 2)];
@@ -343,7 +381,9 @@ export class CrowdDirector {
           if (run.length > 2) {
             const cum = cumOf(run);
             const len = cum[cum.length - 1];
-            if (len >= 14) this.lanes.push({ id: id++, street: st, pts: run, cum, len, width, spread, spots: [], ends: [[], []] });
+            // (6 m on pedestrian streets: between a kiosk and the next the walkable run is often 8-12 m, and the people
+            // walking it are the ones nearest a camera in the street)
+            if (len >= (ped ? 6 : 14)) this.lanes.push({ id: id++, street: st, pts: run, cum, len, width, spread, spots: [], ends: [[], []] });
           }
           run = [];
         };
