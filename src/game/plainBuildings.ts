@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { weatherMaterial } from './shopfrontArt';
-import { FACADE_NIGHT, plasterize } from './facadeKit';
+import { FACADE_NIGHT, louvreLeafGeometry, plasterize } from './facadeKit';
+import { buildPunchedWall, punchedLayout } from './facades/punched';
 import { makeRoofTiles } from './shophouses';
 import { nightRooms } from './facades/nightGlass';
 import { reportShopOpening } from './shopRooms/openings';
@@ -963,6 +964,13 @@ class Bucket {
     this.tri(a, b, c, ua, ub, uc, col);
     this.tri(a, c, d, ua, uc, ud, col);
   }
+  /** quad with a colour per corner (a recess darkening toward its back: the contact shadow) */
+  quadC(a: number[], b: number[], c: number[], d: number[], ca: THREE.Color, cb: THREE.Color, cc: THREE.Color, cd: THREE.Color) {
+    const n0 = this.col.length;
+    this.quad(a, b, c, d, [0, 0], [0, 1], [1, 1], [1, 0], ca);
+    const cs = [ca, cb, cc, ca, cc, cd];
+    for (let k = 0; k < 6; k++) { this.col[n0 + k * 3] = cs[k].r; this.col[n0 + k * 3 + 1] = cs[k].g; this.col[n0 + k * 3 + 2] = cs[k].b; }
+  }
   /** axis-free box from a base quad (4 corners at y0) extruded to y1; skips the bottom */
   prism(base: number[][], y0: number, y1: number, col: THREE.Color) {
     const n = base.length;
@@ -1141,6 +1149,26 @@ function pickStyle(b: PlainBuildingInput, area: number, seed: number): Style {
   return r < 0.45 ? 'modern' : r < 0.8 ? 'inst' : 'clan';
 }
 
+function lowTierNow() {
+  try {
+    const q = new URLSearchParams(location.search);
+    const t = q.get('tier') ?? q.get('gfx') ?? (localStorage.getItem('zb.gfx') !== 'auto' ? localStorage.getItem('zb.gfx') : null);
+    if (t && t !== 'auto') return t === 'low';
+    return (localStorage.getItem('zb.gfx.auto') ?? '').startsWith('low');
+  } catch { return false; }
+}
+/** Shutter leaves of the punched windows: instanced per ground cell, drawn within LEAF_FAR of the camera. */
+const LEAF_FAR = 70;
+const leafChunks: { m: THREE.InstancedMesh; minX: number; maxX: number; minZ: number; maxZ: number }[] = [];
+/** Called by the engine every few frames with the camera position (and the tier's detail scale). */
+export function updatePlainBuildingsLod(x: number, z: number, scale = 1) {
+  const far = LEAF_FAR * scale;
+  for (const c of leafChunks) {
+    const dx = Math.max(c.minX - x, 0, x - c.maxX), dz = Math.max(c.minZ - z, 0, z - c.maxZ);
+    c.m.visible = dx * dx + dz * dz < far * far;
+  }
+}
+
 /** Builds the procedural blocks; returns the cleaned rings (for the tile clip mask). */
 export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput[]): Ring[] {
   const buckets = new Map<string, Bucket>();
@@ -1150,6 +1178,9 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
   };
   const rings: Ring[] = [];
   const WHITE = new THREE.Color(1, 1, 1);
+  const lowTier = lowTierNow();
+  const leaves: { m: THREE.Matrix4; c: THREE.Color; x: number; z: number }[] = [];
+  const punchSinks = { wall: B('plaster'), glass: B('punchGlass'), glassLit: B('punchGlassLit'), leaf: (m: THREE.Matrix4, c: THREE.Color, x: number, z: number) => leaves.push({ m, c, x, z }) };
   const SHOPS = ['shopA', 'shopB', 'shopC', 'shopD'];
 
   for (const b of list) {
@@ -1280,8 +1311,11 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
         if (room < 0) B(key).quad(P(t0, 0, rec), P(t0, GH, rec), P(t1, GH, rec), P(t1, 0, rec), [0, 0], [0, 1], [1, 1], [1, 0], col);
         if (rec) plain.quad(P(t0, GH, rec), P(t0, GH, 0), P(t1, GH, 0), P(t1, GH, rec), [0, 0], [0, 1], [1, 1], [1, 0], tint.clone().multiplyScalar(0.8));
       }
-      // upper storeys
-      if (floors > 0) B(upperKey).quad(P(0, GH), P(0, top), P(len, top), P(len, GH), [0, 0], [0, floors], [bays, floors], [bays, 0], office || style === 'screen' || deck || style === 'panel' ? WHITE : tint);
+      // upper storeys: real openings for the punched-wall types (facades/punched.ts), the painted tile for the rest
+      const shutCol = new THREE.Color({ colGreen: '#3f6b55', colDark: '#6f7672', colBrown: '#6e4632' }[colKey] ?? '#3f6b55');
+      if (floors > 0 && punchedLayout(style) && !b.podium)
+        buildPunchedWall(punchSinks, { P, len, nx, nz, dx, dz, bays, y0: GH, storey: FH, floors, style, wall: tint, shutter: style === 'clan' ? new THREE.Color('#2f5e4c') : shutCol, frame: style === 'inst' ? new THREE.Color('#d8d4ca') : new THREE.Color('#e9e6df'), seed: seed + i * 7.3, detail: lowTier ? 0 : 1 });
+      else if (floors > 0) B(upperKey).quad(P(0, GH), P(0, top), P(len, top), P(len, GH), [0, 0], [0, floors], [bays, floors], [bays, 0], office || style === 'screen' || deck || style === 'panel' ? WHITE : tint);
       if (wallTop > top) (office ? B('granite') : plain).quad(P(0, top), P(0, wallTop), P(len, wallTop), P(len, top), [0, 0], [0, 1], [1, 1], [1, 0], office ? alu : trim);
 
       // ---- relief
@@ -1536,6 +1570,19 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
     let m: THREE.Material;
     const FH_OF: Record<string, [number, number]> = { modernUpper: [4.2, 3.2], hdbUpper: [4.2, 3.2], ledgeUpper: [4.2, 3.2], instUpper: [4.2, 3.6], screenUpper: [4.2, 3.6], panelUpper: [4.2, 3.6] };
     if (k === 'plaster') m = plasterize(std({ vertexColors: true }), { floor0: 4.2, storey: 3.4 });
+    else if (k === 'punchGlass' || k === 'punchGlassLit') {
+      // window glass at the back of the recess: dark, smooth, reflecting the sky; a lit room's glass glows after dark
+      const gm = std({ vertexColors: true, roughness: 0.06, metalness: 0.15, envMapIntensity: 1.2, side: THREE.FrontSide });
+      if (k === 'punchGlassLit') {
+        gm.emissive = new THREE.Color('#ffd9a0');
+        gm.onBeforeCompile = (sh) => {
+          sh.uniforms.fkNight = FACADE_NIGHT;
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float fkNight;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= fkNight * 0.9;');
+        };
+        gm.customProgramCacheKey = () => 'punch-glass-lit';
+      }
+      m = gm;
+    }
     else if (k === 'roofTile') m = weatherMaterial(std({ map: makeRoofTiles(), vertexColors: true, roughness: 0.75 }), { grime: 0, streaks: 0, blotch: 1.6 });
     else if (k === 'roofFlat') m = std({ vertexColors: true });
     else if (k === 'officeUpper') {
@@ -1552,6 +1599,9 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
       m = plasterize(std({ map: T[k], vertexColors: true }), { detail: 0.7, floor0: 4.2, storey: 3.4 });
       if (FH_OF[k]) m = nightRooms(m as THREE.MeshStandardMaterial, { ground: FH_OF[k][0], storey: FH_OF[k][1] });
     }
+    // Closed blocks drawn two-sided: the sun's depth is taken from the faces turned away from it, so a lit wall
+    // never shadows itself at zero depth (the speckled acne on every generated block)
+    m.shadowSide = THREE.BackSide;
     mats.set(k, m);
     return m;
   };
@@ -1565,6 +1615,27 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
       m.matrixAutoUpdate = false;
       m.updateMatrix();
       group.add(m);
+    }
+  }
+  if (leaves.length) {
+    // the punched windows' louvred leaves (facades/punched.ts): one instanced mesh per 96 m ground cell
+    const geo = louvreLeafGeometry(16);
+    const mat = new THREE.MeshStandardMaterial({ roughness: 0.72, metalness: 0, side: THREE.DoubleSide });
+    const cells = new Map<number, typeof leaves>();
+    for (const l of leaves) { const ck = Math.floor(l.x / 96) * 4096 + Math.floor(l.z / 96); let a = cells.get(ck); if (!a) cells.set(ck, (a = [])); a.push(l); }
+    for (const lst of cells.values()) {
+      const im = new THREE.InstancedMesh(geo, mat, lst.length);
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      lst.forEach((l, i) => { im.setMatrixAt(i, l.m); im.setColorAt(i, l.c); minX = Math.min(minX, l.x); maxX = Math.max(maxX, l.x); minZ = Math.min(minZ, l.z); maxZ = Math.max(maxZ, l.z); });
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      im.computeBoundingSphere();
+      im.name = 'plain-shutter-leaves';
+      im.castShadow = false;
+      im.receiveShadow = true;
+      im.matrixAutoUpdate = false;
+      group.add(im);
+      leafChunks.push({ m: im, minX, maxX, minZ, maxZ });
     }
   }
   if (list.some((b) => lookFor(b.c)?.style === 'panel')) group.add(panelAwnings());

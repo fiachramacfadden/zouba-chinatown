@@ -109,6 +109,14 @@ export const DAY_FOG_DENSITY = 0.0011;
  * direct sun four to five times the open sky on the ground.
  */
 export const DAY_EXPOSURE = 1.2;
+/**
+ * Day grade: saturation and S-curve strength after tone mapping. The photographs the daylight was set from
+ * are a camera's JPEGs, already curved: grading the frame to their punch on top of a neutral tone curve
+ * doubles it (deep shadows, sunburnt reds). main's grade (0.88 / 0.16, before am-atmosphere d1a0ceb raised it
+ * to 1.12 / 0.36) keeps the paint near its measured colour and the shade readable.
+ */
+export const DAY_SAT = 0.9;
+export const DAY_CONTRAST = 0.16;
 /** Sky radiance scale and tint applied to the HDRI where it lights the scene (IBL and the GI bake). */
 /**
  * How the HDRI lights the scene (IBL and the GI bake): radiance scale, how far its blue is pulled toward
@@ -135,11 +143,11 @@ const GradeShader = {
     uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 800) },
     uTime: { value: 0 },
     uSharpen: { value: 0.32 },
-    uCA: { value: 0.0022 },
+    uCA: { value: 0 },
     uVignette: { value: 0.08 },
     uGrain: { value: 0.015 },
-    uSat: { value: 1.12 },
-    uContrast: { value: 0.36 },
+    uSat: { value: DAY_SAT },
+    uContrast: { value: DAY_CONTRAST },
     uWarm: { value: 1.0 },
     uSpeedBlur: { value: 0 },
   },
@@ -201,8 +209,8 @@ function makeFusedOutputMaterial() {
       uSharpen: { value: 0.55 },
       uVignette: { value: 0.08 },
       uGrain: { value: 0.015 },
-      uSat: { value: 1.12 },
-      uContrast: { value: 0.36 },
+      uSat: { value: DAY_SAT },
+      uContrast: { value: DAY_CONTRAST },
       uWarm: { value: 1.0 },
       uSpeedBlur: { value: 0 },
     },
@@ -715,8 +723,8 @@ export class RenderPipeline {
     // Day: a little more contrast and colour than the neutral curve gives, as a camera's own picture
     // profile does (painted fronts in sun are strongly coloured in every dated photograph).
     // night photographs are strongly coloured (signs, lanterns, shopfronts) with deep shadows
-    u.uSat.value = night ? (dusk ? 0.95 : 1.12) : 1.12;
-    u.uContrast.value = night ? (dusk ? 0.24 : 0.3) : 0.36;
+    u.uSat.value = night ? (dusk ? 0.95 : 1.12) : DAY_SAT;
+    u.uContrast.value = night ? (dusk ? 0.24 : 0.3) : DAY_CONTRAST;
     const f = this.fusedPass.uniforms;
     f.uWarm.value = u.uWarm.value;
     f.uVignette.value = u.uVignette.value;

@@ -206,6 +206,16 @@ export function streetAwning(road: string, seed: number): FacadeSpec['awning'] {
   return { kind: h(seed * 9.9) < 0.35 ? 'retract' : 'fixed', color: cols[Math.floor(c * cols.length)] };
 }
 
+/**
+ * A corner return the street sees: the row's own openings carried round the corner as its secondary elevation,
+ * the way the conserved corner shophouses have them (Trengganu St / Sago St corner as built on main): arched
+ * heads, timber louvres, mouldings in the wall's own paint (the front's accent colour stays on the front), no
+ * plaques. Relief (pilasters, courses, cornice) is kept as geometry.
+ */
+export function streetReturnSpec(row: FacadeSpec): FacadeSpec {
+  return { ...row, trim: row.wall, panel: row.wall, pilasterCol: row.wall, capCol: row.wall, courseCol: row.wall, shutter: '#5e4129', head: row.head === 'flat' ? 'arch' : row.head, panelAbove: false, panelBelow: 'none', french: 'none', awning: null };
+}
+
 /** Side and rear elevations of a row: plain render in the row's wall paint, two shuttered openings a bay, no dressings. */
 export function rearSpec(row: FacadeSpec, seed: number): FacadeSpec {
   return { style: 'early', wall: row.wall, trim: row.wall, shutter: row.shutter, frame: row.frame, bays: 2, head: 'flat', french: 'none', panelBelow: 'none', pilaster: 'none', cornice: 'plain', top: row.top, open: 0.12 + h(seed) * 0.1, glazing: row.glazing, awning: null };

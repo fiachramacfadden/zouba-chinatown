@@ -1,3 +1,4 @@
+import { updatePlainBuildingsLod } from './plainBuildings';
 import * as THREE from 'three';
 import { setStreetSignsNight } from './streetSigns';
 import { setLampHazeNight } from './lampHaze';
@@ -142,6 +143,8 @@ const PERSON_HIT = PERSON_R + PLAYER_BODY_R;
 // The sun shadow camera's right and up axes (it looks from SUN_OFFSET down to its target, up = +y).
 const _lightX = new THREE.Vector3(0, 1, 0).cross(SUN_OFFSET.clone().normalize()).normalize();
 const _lightY = SUN_OFFSET.clone().normalize().cross(_lightX).normalize();
+/** The sun shadow's normal offset in texels of its map (see applyQuality). */
+const SHADOW_NORMAL_TEXELS = 0.85;
 const _shadowFwd = new THREE.Vector3();
 const BUMP_COOLDOWN_MS = 2500;
 const SHAKE_MS = 1800;
@@ -154,8 +157,10 @@ const SHAKE_RANGE = 2.2;
 // paving and painted walls (the GI volumes; the estimate in worldAO.ts elsewhere).
 const DAY_SUN = 3.6;
 const DAY_SUN_COLOR = '#fffaf2';
-const DAY_ENV = 1.0;
-const DAY_HEMI = 0.1;
+// d1a0ceb cut the open-sky fill to 1.0 / 0.1 (from main's 1.0 / 0.3 under an overcast HDRI); with the clear
+// Kloofendal sky that crushed the shade to near black (scene audit, main vs combined): sky fill raised again
+const DAY_ENV = 1.5;
+const DAY_HEMI = 0.25;
 const DAY_HEMI_SKY = '#dfe6f0';
 const DAY_HEMI_GROUND = '#b49a7a';
 /** The sun just after it has set (8 Dec, 19:12 SGT, 3 deg below the horizon): where the dusk sky glows. */
@@ -727,6 +732,11 @@ export class GameEngine {
       cam.right = cam.top = t.shadowHalf;
       cam.updateProjectionMatrix();
     }
+    // Normal offset in step with the shadow map's texel (one texel is 3.2 cm on high, 5.7 cm on medium, 9 cm on
+    // low): at a fixed 2 cm, a wall the sun grazes shadowed itself in a speckle of acne on every tier below
+    // high and on high wherever the sun ran along a wall. 0.85 of a texel clears it without lifting shadows
+    // off their casters (the depth bias stays at 9.6 cm).
+    sh.normalBias = Math.max(0.02, ((2 * t.shadowHalf) / t.shadowMapSize) * SHADOW_NORMAL_TEXELS);
     this.perf.shadowEvery = t.shadowEvery;
     this.perf.tilesEvery = t.tilesEvery;
     this.smallCastersTier = t.smallCastersOff;
@@ -1510,12 +1520,16 @@ export class GameEngine {
       // Pagoda St five-foot way (0.033) at 2.8, exposed for the shade as in the set7 photographs. Until the first
       // reading (or without async read-back) the roof estimate stands in.
       const lum = this.pipeline.meterPass.lum;
+      // Out in the open street the eye stays near the street's exposure (a frame half in building shade is still
+      // a sunlit street: opening up to 1.5x burnt the plaster out); under a roof it may open up to 3x.
+      const roof = roofOverhead(c.x, c.y, c.z);
+      const adaptCap = 1.15 + 1.85 * Math.min(1, roof);
       const target =
         this.timeOfDay !== 'day'
           ? 1
           : lum > 0
-            ? Math.min(3, Math.max(0.8, Math.pow(0.11 / lum, 0.855)))
-            : 1 + 1.8 * roofOverhead(c.x, c.y, c.z);
+            ? Math.min(adaptCap, Math.max(0.8, Math.pow(0.11 / lum, 0.855)))
+            : 1 + 1.8 * roof;
       this.adaptNow += (target - this.adaptNow) * (1 - Math.exp(-dt / 0.7));
       this.pipeline.setAdapt(this.adaptNow);
     }
@@ -8091,6 +8105,7 @@ export class GameEngine {
       // Shophouse street detail (props, goods, signs) is hidden chunk by chunk with distance.
       this.shopLod ??= this.scene.getObjectByName('shophouses')?.userData.updateLod ?? null;
       this.shopLod?.(this.camera.position.x, this.camera.position.z);
+      updatePlainBuildingsLod(this.camera.position.x, this.camera.position.z, this.scene.getObjectByName('shophouses')?.userData.lodScale ?? 1);
     }
     tickWorldCells(this.camera, this.frameNo);
     if (this.tiles) {

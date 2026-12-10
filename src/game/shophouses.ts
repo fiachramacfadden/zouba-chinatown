@@ -25,7 +25,7 @@ import { pier } from './facades/ffw';
 import { buildAwnings, queueAwning } from './facades/awnings';
 import { PART_FAR, partGeometry, type PartName } from './facades/parts';
 import { buildUnitUpper, LIT_WINDOWS, type UnitSinks } from './facades/unit';
-import { heroSpecsForFront, rearSpec, specForUnit, streetAwning, styleFor } from './facades/specs';
+import { heroSpecsForFront, rearSpec, streetReturnSpec, specForUnit, streetAwning, styleFor } from './facades/specs';
 import { heroClaims, heroEaveAt, heroMode, registerHeroFront, resetHeroUnits } from './facades/hero/place';
 import { BLADE_COLS, BLADE_TILE, bladeRows, buildInteriorAtlas, buildInteriorMidAtlas, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getShopForUnit, interiorSlot, UNIT_LOG, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
 
@@ -553,6 +553,20 @@ const VSIGN_FOR: Record<string, number[]> = {
 /** Every shop unit placed on the street (front-line midpoint, outward normal, SHOPS index): read by the HUD sign-reading prompt. */
 export const SHOP_SIGNS: { x: number; z: number; nx: number; nz: number; shop: number }[] = [];
 
+/**
+ * Which builder owns each outline edge of every kit building, recorded as it is built:
+ *  - row-front: the kit's shopfront units (specForUnit), hero-front: a hand-built hero unit (facades/hero)
+ *  - street-return: an exposed edge the street sees, built as the row's front carried round the corner
+ *  - rear: the plain rear type (rearSpec), party: a party wall, hero-rear: left to the hero unit's own rear block
+ * The scene audit reads it (window.__zbEdgeOwners) and tools/audit/owners.json pins the owner of the edges that
+ * matter, so a change that hands a street face to another builder fails gate:audit instead of passing silently.
+ */
+export type EdgeOwner = 'row-front' | 'hero-front' | 'street-return' | 'rear' | 'party' | 'hero-rear';
+export const EDGE_OWNERS: { x: number; z: number; nx: number; nz: number; len: number; owner: EdgeOwner }[] = [];
+(globalThis as any).__zbEdgeOwners = EDGE_OWNERS;
+const own = (e: { ax: number; az: number; bx: number; bz: number; nx: number; nz: number; len: number }, owner: EdgeOwner) =>
+  EDGE_OWNERS.push({ x: +((e.ax + e.bx) / 2).toFixed(1), z: +((e.az + e.bz) / 2).toFixed(1), nx: +e.nx.toFixed(2), nz: +e.nz.toFixed(2), len: +e.len.toFixed(1), owner });
+
 export interface ShophouseLayerResult {
   /** cleaned footprints that were replaced (for the tile clip mask) */
   replaced: Ring[];
@@ -570,6 +584,9 @@ interface Edge {
   kind: 'front' | 'exposed' | 'party';
   road: string;
   pedestrian: boolean;
+  /** an exposed edge the street sees (a corner return onto a pedestrian street, a minor road or an open
+   * junction): built as a return of the row's front, not as a plain back wall */
+  street?: boolean;
 }
 
 export async function buildShophouseLayer(
@@ -594,6 +611,7 @@ export async function buildShophouseLayer(
   const lanternCands: { d: number; ms: THREE.Matrix4[]; ts: THREE.Matrix4[] }[] = [];
   resetShopOpenings();
   resetHeroShopfronts();
+  EDGE_OWNERS.length = 0;
   SHOP_SIGNS.length = 0;
   resetShopAssignment();
   const replaced: Ring[] = [];
@@ -675,6 +693,20 @@ export async function buildShophouseLayer(
       if (d < bestD) { bestD = d; best = s; }
     }
     return best;
+  };
+
+  /** a road (of any kind) passes within its half width + 4 m of (x, z) */
+  const roadNear = (x: number, z: number) => {
+    const l = segGrid.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
+    if (!l) return false;
+    for (const si of l) {
+      const s = segs[si];
+      const sx = s.bx - s.ax, sz = s.bz - s.az, sl2 = sx * sx + sz * sz;
+      if (sl2 < 0.25) continue;
+      const t = Math.max(0, Math.min(1, ((x - s.ax) * sx + (z - s.az) * sz) / sl2));
+      if (Math.hypot(s.ax + sx * t - x, s.az + sz * t - z) < s.w / 2 + 4) return true;
+    }
+    return false;
   };
 
   // ---- buckets (one per material)
@@ -857,7 +889,16 @@ export async function buildShophouseLayer(
           ped = s.ped;
         }
       }
-      edges.push({ ax, az, bx, bz, len, nx, nz, rx: nz, rz: -nx, kind, road, pedestrian: ped });
+      // A corner return: an exposed edge the street looks at. It faces a pedestrian street or a minor road with
+      // nothing built within 11 m in front of it (a back lane has the next row 4-8 m away), or open ground.
+      let street = false;
+      if (kind === 'exposed' && len >= 3) {
+        const s = facingRoad(mx, mz, nx, nz, dx / len, dz / len);
+        let open = true;
+        for (const t of [0.3, 0.5, 0.7]) for (const d of [2.5, 5, 8, 11]) if (inOther(ax + dx * t + nx * d, az + dz * t + nz * d, bi)) open = false;
+        street = open && (!!s || roadNear(mx + nx * 6, mz + nz * 6));
+      }
+      edges.push({ ax, az, bx, bz, len, nx, nz, rx: nz, rz: -nx, kind, road, pedestrian: ped, street });
     }
     // fronts need a minimum length to carry a walkway (short jogs between two fronts keep it)
     for (let i = 0; i < N; i++) {
@@ -944,6 +985,11 @@ export async function buildShophouseLayer(
     for (let i = 0; i < N; i++) {
       const e = edges[i];
       const ia = inset[i], ib = inset[(i + 1) % N];
+      // Ownership: where every street front of the building is a hero unit, the units build their own rear
+      // block up to the back of the plot (facades/hero/far.ts). The kit's rear wall stood 0.5-0.9 m in front
+      // of it and hid it (scene audit, occluders): the hand-built unit owns the rear, the kit builds none.
+      if (heroBld && e.kind === 'exposed' && mainFront && e.nx * mainFront.nx + e.nz * mainFront.nz < -0.5) { own(e, 'hero-rear'); continue; }
+      own(e, e.kind === 'party' ? 'party' : e.kind === 'front' ? (heroEdge(e) ? 'hero-front' : 'row-front') : e.street ? 'street-return' : 'rear');
       if (e.kind !== 'front') {
         // ground storey on the inset line, upper storeys on the outline
         const col = e.kind === 'party' ? mixc(wallCol, CREAM, 0.35).multiplyScalar(0.92) : mixc(wallCol, CREAM, 0.2);
@@ -961,8 +1007,11 @@ export async function buildShophouseLayer(
             const sx = la ? e.ax : e.bx, sz = la ? e.az : e.bz;
             const penS = new Pen(sx, sz, e.rx, e.rz, e.nx, e.nz);
             const PS = (s: number, t = 0): [number, number] => [sx + e.rx * s - e.nx * t, sz + e.rz * s - e.nz * t];
-            const rear = rearSpec(rowSpec ?? specForUnit('', floors, bseed, null, rowStyle), bseed + i * 3.1);
-            for (let k = 0; k < nb; k++) buildUnitUpper(unitSinks, { pen: penS, P: PS, s0: (e.len * k) / nb, s1: (e.len * (k + 1)) / nb, y0: GROUND_H, storey: FLOOR_H, floors, frieze: FRIEZE_H, spec: rear, seed: bseed * 1.7 + i * 9.1 + k * 3.3, detail: lowTier ? 0 : 1, endL: false, endR: false, plain: true });
+            // a corner return the street sees is the row's front carried round the corner (its windows, pilasters,
+            // courses and cornice, as the conserved corner shophouses have); a back wall is the plain rear type
+            const row = rowSpec ?? specForUnit('', floors, bseed, null, rowStyle);
+            const rear = e.street ? streetReturnSpec(row) : rearSpec(row, bseed + i * 3.1);
+            for (let k = 0; k < nb; k++) buildUnitUpper(unitSinks, { pen: penS, P: PS, s0: (e.len * k) / nb, s1: (e.len * (k + 1)) / nb, y0: GROUND_H, storey: FLOOR_H, floors, frieze: FRIEZE_H, spec: rear, seed: bseed * 1.7 + i * 9.1 + k * 3.3, detail: lowTier ? 0 : 1, endL: !!e.street && k === 0, endR: !!e.street && k === nb - 1, plain: !e.street });
           }
           for (let k = 0; k < nb; k++) {
             const t0 = k / nb, t1 = (k + 1) / nb;
@@ -1035,7 +1084,7 @@ export async function buildShophouseLayer(
         plasterB.setColor(mixc(wallCol, CREAM, 0.35).multiplyScalar(0.92));
         plasterB.wall(e.ax, e.az, e.bx, e.bz, top, top + FRIEZE_H, e.nx, e.nz);
       }
-      if (e.kind === 'exposed') cornice(e.ax, e.az, e.bx, e.bz, e.nx, e.nz, top + FRIEZE_H); // fronts carry their own, unit by unit
+      if (e.kind === 'exposed' && !e.street) cornice(e.ax, e.az, e.bx, e.bz, e.nx, e.nz, top + FRIEZE_H); // fronts and street returns carry their own, unit by unit
       if (eaveEdge(e)) continue; // eaves front: the roof sits on the cornice
       plasterB.setColor(e.kind === 'party' ? mixc(wallCol, CREAM, 0.35).multiplyScalar(0.92) : mixc(wallCol, CREAM, 0.25));
       plasterB.wall(e.ax, e.az, e.bx, e.bz, top + FRIEZE_H, top + PARAPET_TOP, e.nx, e.nz);
