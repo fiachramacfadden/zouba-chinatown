@@ -530,6 +530,8 @@ export class GeminiLiveSession {
             generationConfig: {
               responseModalities: ['AUDIO'],
             },
+            // subtitles of what Gemini says
+            outputAudioTranscription: {},
             systemInstruction: {
               parts: [{ text: systemInstruction }],
             },
@@ -601,6 +603,8 @@ export class GeminiLiveSession {
               this.callbacks.onTranscript?.(part.text);
             }
           }
+          const said = msg.serverContent?.outputTranscription?.text;
+          if (said) this.callbacks.onTranscript?.(said);
         } catch {
           // ignore malformed frame
         }
@@ -662,13 +666,12 @@ export class GeminiLiveSession {
 
       this.ws.send(
         JSON.stringify({
+          // the Live API's audio input field (it ignores the older mediaChunks)
           realtimeInput: {
-            mediaChunks: [
-              {
-                mimeType: 'audio/pcm;rate=16000',
-                data: base64,
-              },
-            ],
+            audio: {
+              mimeType: 'audio/pcm;rate=16000',
+              data: base64,
+            },
           },
         })
       );

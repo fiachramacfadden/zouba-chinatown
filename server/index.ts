@@ -351,6 +351,26 @@ app.post('/api/clientlog', (req, res) => {
  * Mints a short-lived ephemeral token for a Gemini Live session (the API key never reaches the browser).
  * The session config carries function declarations the model can call to trigger actions in the world.
  */
+/** The Live session's one tool: the learner said a word, the world acts on it. */
+const LIVE_TOOLS = [
+  {
+    functionDeclarations: [
+      {
+        name: 'perform_world_action',
+        description: "Moves the learner's 3D character or unlocks the word in Chinatown. Call it every time the learner says a supported Mandarin word.",
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            vocabId: { type: 'STRING', description: 'One of: zou, pao, zuo, zhan, nihao, woshou, che, kaiche, jifan, mian, cha, kafei, shui, liulian, miao, denglong, shu, hong, lan, huang' },
+            heard: { type: 'STRING', description: 'The Mandarin word or pinyin the learner spoke' },
+          },
+          required: ['vocabId'],
+        },
+      },
+    ],
+  },
+];
+
 app.post('/api/live-token', async (req, res) => {
   if (overLimit(req, res, 'live')) return;
   const ai = getAI('v1alpha');
@@ -369,7 +389,7 @@ Words the player has been taught so far: ${knownWords.length ? knownWords.join('
 Rules:
 1. Keep every spoken reply super concise (1-2 short lively sentences).
 2. Listen carefully to Mandarin pronunciation and tones. Praise good attempts warmly, or give a 1-sentence friendly tone tip.
-3. Whenever the learner clearly says a Mandarin action/object word, IMMEDIATELY call the perform_world_action tool with the matching vocabId so their 3D character acts in Chinatown right away!
+3. When the learner says one of the supported words below (even with imperfect tones), you MUST call the perform_world_action tool with that vocabId FIRST, before you say anything; that is what moves their 3D character. Then reply in one short sentence. Never just praise a supported word without calling the tool.
    Supported vocabIds: zou (walk), pao (run), zuo (sit), zhan (stand), nihao (hello), woshou (shake hands), che (car/taxi), kaiche (drive), jifan (chicken rice), mian (noodles), cha (tea), kafei (coffee), shui (water), liulian (durian), miao (temple), denglong (lantern), shu (tree), hong (red), lan (blue), huang (yellow).
 4. NEVER quiz the player on a word they haven't been taught yet unless they explicitly ask what something is!`;
 
@@ -389,9 +409,12 @@ Rules:
             model,
             config: {
               responseModalities: ['AUDIO'],
+              outputAudioTranscription: {},
               systemInstruction: {
                 parts: [{ text: systemInstruction }],
               },
+              // the token's constraints carry the tool too, so a constrained session always has it
+              tools: LIVE_TOOLS,
             },
           },
         },
