@@ -15,8 +15,8 @@ after as ASTC 4x4 / BC7 (UASTC) or ETC2 (ETC1S; 8 bits per pixel instead of 4 wh
 | Paving and roads | 9 | 2.9 MB | 5.9 MB | 5.9 MB | 1.6 MB | 64.0 MB | 13.3 MB | 13.3 MB | 3.3 MB | 33 dB |
 | People: close-up maps (rbhd) | 246 | 34.8 MB | 246.0 MB | 246.0 MB | 77.6 MB | 2852.0 MB | 641.0 MB | 641.0 MB | 172.0 MB | 31 dB |
 | People: crowd bodies (GLB images) | 192 | 9.4 MB | 18.7 MB | 18.7 MB | 6.6 MB | 287.0 MB | 55.4 MB | 55.4 MB | 16.2 MB | 28.7 dB |
-| Sky and other | 173 | 36.7 MB | 103.5 MB | 103.5 MB | 35.0 MB | 1076.0 MB | 246.2 MB | 246.2 MB | 74.2 MB | 20.6 dB |
-| **All** | 697 | 93.9 MB | 398.1 MB | 398.1 MB | 127.5 MB | 4610.0 MB | 1016.6 MB | 1016.6 MB | 280.8 MB | |
+| Sky and other | 177 | 39.0 MB | 104.5 MB | 104.5 MB | 36.1 MB | 1140.0 MB | 256.8 MB | 256.8 MB | 81.1 MB | 20.6 dB |
+| **All** | 701 | 96.2 MB | 399.1 MB | 399.1 MB | 128.6 MB | 4674.0 MB | 1027.3 MB | 1027.3 MB | 287.8 MB | |
 
 Not every texture is loaded in one session (the 2048 px people maps stream onto the three nearest
 bodies, interiors load at the door), so the totals are an upper bound for both columns.

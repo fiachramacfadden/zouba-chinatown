@@ -4089,82 +4089,82 @@
   "psnr": 24.6,
   "levels": 10
  },
- "textures/hero/auntie_blouse_normal.2048.8e4ab76116.ktx2": {},
- "textures/hero/auntie_blouse_normal.1024.7212430500.ktx2": {},
- "textures/hero/auntie_blouse_normal_1k.1024.1ce760181b.ktx2": {},
- "textures/hero/auntie_blouse_normal_1k.512.a88a3e6b95.ktx2": {},
- "textures/hero/auntie_blouse_normal_lod1.1024.2b2274ade8.ktx2": {},
- "textures/hero/auntie_blouse_normal_lod1.512.32efb9a73e.ktx2": {},
- "textures/hero/auntie_blouse_normal_lod2.512.0f92350f5e.ktx2": {},
- "textures/hero/auntie_blouse_normal_lod2.256.bf429b210a.ktx2": {},
- "textures/hero/auntie_blouse_packed.2048.51e779fbc3.ktx2": {},
- "textures/hero/auntie_blouse_packed.1024.7b14a7ba59.ktx2": {},
- "textures/hero/auntie_blouse_packed_1k.1024.801b9b0734.ktx2": {},
- "textures/hero/auntie_blouse_packed_1k.512.bb0c64ad1f.ktx2": {},
- "textures/hero/auntie_blouse_packed_lod1.1024.801b9b0734.ktx2": {},
- "textures/hero/auntie_blouse_packed_lod1.512.bb0c64ad1f.ktx2": {},
- "textures/hero/auntie_blouse_packed_lod2.512.0e60a54ca7.ktx2": {},
- "textures/hero/auntie_blouse_packed_lod2.256.25cab7baff.ktx2": {},
- "textures/hero/auntie_blouse_print.2048.7021a2ada6.ktx2": {},
- "textures/hero/auntie_blouse_print.1024.18934dac3e.ktx2": {},
- "textures/hero/auntie_blouse_print_1k.1024.b031d10d36.ktx2": {},
- "textures/hero/auntie_blouse_print_1k.512.72020feeaa.ktx2": {},
- "textures/hero/auntie_body_albedo.2048.f23f94871e.ktx2": {},
- "textures/hero/auntie_body_albedo.1024.6a8c2ded28.ktx2": {},
- "textures/hero/auntie_body_albedo_lod1.1024.b834be6de1.ktx2": {},
- "textures/hero/auntie_body_albedo_lod1.512.c5bd8ab714.ktx2": {},
- "textures/hero/auntie_body_albedo_lod2.512.cfa7755639.ktx2": {},
- "textures/hero/auntie_body_albedo_lod2.256.a162a82145.ktx2": {},
- "textures/hero/auntie_body_normal.2048.f7674e6a84.ktx2": {},
- "textures/hero/auntie_body_normal.1024.dd8c35aeae.ktx2": {},
- "textures/hero/auntie_body_normal_lod1.1024.ad1d49605f.ktx2": {},
- "textures/hero/auntie_body_normal_lod1.512.df89c11665.ktx2": {},
- "textures/hero/auntie_body_normal_lod2.512.702381126d.ktx2": {},
- "textures/hero/auntie_body_normal_lod2.256.07e1c439e0.ktx2": {},
- "textures/hero/auntie_body_packed.2048.05c0a3c7b2.ktx2": {},
- "textures/hero/auntie_body_packed.1024.87abc34c4f.ktx2": {},
- "textures/hero/auntie_body_packed_lod1.1024.a6f89a9678.ktx2": {},
- "textures/hero/auntie_body_packed_lod1.512.e6ab9c9654.ktx2": {},
- "textures/hero/auntie_body_packed_lod2.512.19ef08f222.ktx2": {},
- "textures/hero/auntie_body_packed_lod2.256.8b26e02ab5.ktx2": {},
+ "textures/hero/auntie_blouse_normal.2048.70fef6ec00.ktx2": {},
+ "textures/hero/auntie_blouse_normal.1024.a44d3b3378.ktx2": {},
+ "textures/hero/auntie_blouse_normal_1k.1024.b490cdeb75.ktx2": {},
+ "textures/hero/auntie_blouse_normal_1k.512.0555dfde1d.ktx2": {},
+ "textures/hero/auntie_blouse_normal_lod1.1024.54010205bd.ktx2": {},
+ "textures/hero/auntie_blouse_normal_lod1.512.26cbfe5eb4.ktx2": {},
+ "textures/hero/auntie_blouse_normal_lod2.512.414443e3aa.ktx2": {},
+ "textures/hero/auntie_blouse_normal_lod2.256.42740b45b5.ktx2": {},
+ "textures/hero/auntie_blouse_packed.2048.49c46fe239.ktx2": {},
+ "textures/hero/auntie_blouse_packed.1024.b2fb663c70.ktx2": {},
+ "textures/hero/auntie_blouse_packed_1k.1024.a85c2e7043.ktx2": {},
+ "textures/hero/auntie_blouse_packed_1k.512.49facc629c.ktx2": {},
+ "textures/hero/auntie_blouse_packed_lod1.1024.a85c2e7043.ktx2": {},
+ "textures/hero/auntie_blouse_packed_lod1.512.49facc629c.ktx2": {},
+ "textures/hero/auntie_blouse_packed_lod2.512.2ce2c2a0e1.ktx2": {},
+ "textures/hero/auntie_blouse_packed_lod2.256.b444a80b7f.ktx2": {},
+ "textures/hero/auntie_blouse_print.2048.68fe4c2263.ktx2": {},
+ "textures/hero/auntie_blouse_print.1024.c074c0247d.ktx2": {},
+ "textures/hero/auntie_blouse_print_1k.1024.72be79e096.ktx2": {},
+ "textures/hero/auntie_blouse_print_1k.512.a71ee2b96f.ktx2": {},
+ "textures/hero/auntie_body_albedo.2048.efc74ce907.ktx2": {},
+ "textures/hero/auntie_body_albedo.1024.ae7da2b128.ktx2": {},
+ "textures/hero/auntie_body_albedo_lod1.1024.a9139ff201.ktx2": {},
+ "textures/hero/auntie_body_albedo_lod1.512.b524f2b52b.ktx2": {},
+ "textures/hero/auntie_body_albedo_lod2.512.849da99bfe.ktx2": {},
+ "textures/hero/auntie_body_albedo_lod2.256.c6063469ff.ktx2": {},
+ "textures/hero/auntie_body_normal.2048.2c758051a6.ktx2": {},
+ "textures/hero/auntie_body_normal.1024.5f83f45f65.ktx2": {},
+ "textures/hero/auntie_body_normal_lod1.1024.9d7ccdff4a.ktx2": {},
+ "textures/hero/auntie_body_normal_lod1.512.267df1b808.ktx2": {},
+ "textures/hero/auntie_body_normal_lod2.512.174ab30cc0.ktx2": {},
+ "textures/hero/auntie_body_normal_lod2.256.8e74084ac2.ktx2": {},
+ "textures/hero/auntie_body_packed.2048.b93fdbfdeb.ktx2": {},
+ "textures/hero/auntie_body_packed.1024.c9328ab08d.ktx2": {},
+ "textures/hero/auntie_body_packed_lod1.1024.6fe58bc15c.ktx2": {},
+ "textures/hero/auntie_body_packed_lod1.512.507320bb78.ktx2": {},
+ "textures/hero/auntie_body_packed_lod2.512.36a1a14fba.ktx2": {},
+ "textures/hero/auntie_body_packed_lod2.256.acee20bc05.ktx2": {},
  "textures/hero/auntie_eye.2048.e2113e1af9.ktx2": {},
  "textures/hero/auntie_eye.1024.21ed9dce54.ktx2": {},
- "textures/hero/auntie_hair.1024.6ca8c22b52.ktx2": {},
- "textures/hero/auntie_hair.512.08072e78f6.ktx2": {},
- "textures/hero/auntie_head_albedo.1024.78f28bf8ad.ktx2": {},
- "textures/hero/auntie_head_albedo_lod1.1024.593e1a71b9.ktx2": {},
- "textures/hero/auntie_head_albedo_lod1.512.257386ea43.ktx2": {},
- "textures/hero/auntie_head_albedo_lod2.512.a3c23418eb.ktx2": {},
- "textures/hero/auntie_head_albedo_lod2.256.2b354dfa54.ktx2": {},
- "textures/hero/auntie_head_normal.1024.e5adc756b7.ktx2": {},
- "textures/hero/auntie_head_normal_lod1.1024.8cbc4b695e.ktx2": {},
- "textures/hero/auntie_head_normal_lod1.512.bc188f8fba.ktx2": {},
- "textures/hero/auntie_head_normal_lod2.512.8305d77270.ktx2": {},
- "textures/hero/auntie_head_normal_lod2.256.c5525a8b06.ktx2": {},
- "textures/hero/auntie_head_packed.1024.8a385bfb00.ktx2": {},
- "textures/hero/auntie_head_packed.512.047ada7b2e.ktx2": {},
- "textures/hero/auntie_head_packed_lod1.512.93aafa6461.ktx2": {},
- "textures/hero/auntie_head_packed_lod1.256.cba0259dc8.ktx2": {},
- "textures/hero/auntie_head_packed_lod2.256.18784f1b9c.ktx2": {},
- "textures/hero/auntie_head_packed_lod2.128.8eafed99da.ktx2": {},
- "textures/hero/auntie_impostor.2048.f206517e02.ktx2": {},
- "textures/hero/auntie_impostor.1024.13de7f9feb.ktx2": {},
- "textures/hero/auntie_slacks_normal.2048.12a25c5936.ktx2": {},
- "textures/hero/auntie_slacks_normal.1024.feedd8f2cc.ktx2": {},
- "textures/hero/auntie_slacks_normal_1k.1024.f10a2addc4.ktx2": {},
- "textures/hero/auntie_slacks_normal_1k.512.bc3d254063.ktx2": {},
- "textures/hero/auntie_slacks_normal_lod1.1024.89ef2f6161.ktx2": {},
- "textures/hero/auntie_slacks_normal_lod1.512.7bb9391d43.ktx2": {},
- "textures/hero/auntie_slacks_normal_lod2.512.486614b458.ktx2": {},
- "textures/hero/auntie_slacks_normal_lod2.256.26091f7cf1.ktx2": {},
- "textures/hero/auntie_slacks_packed.2048.655da5792b.ktx2": {},
- "textures/hero/auntie_slacks_packed.1024.a4100bb1cb.ktx2": {},
- "textures/hero/auntie_slacks_packed_1k.1024.ccc438b77b.ktx2": {},
- "textures/hero/auntie_slacks_packed_1k.512.14831aac18.ktx2": {},
- "textures/hero/auntie_slacks_packed_lod1.1024.ccc438b77b.ktx2": {},
- "textures/hero/auntie_slacks_packed_lod1.512.14831aac18.ktx2": {},
- "textures/hero/auntie_slacks_packed_lod2.512.89fd3d4ae7.ktx2": {},
- "textures/hero/auntie_slacks_packed_lod2.256.7c5c1c4f00.ktx2": {},
+ "textures/hero/auntie_hair.2048.771e92b0e1.ktx2": {},
+ "textures/hero/auntie_hair.1024.93b4d341fb.ktx2": {},
+ "textures/hero/auntie_head_albedo.1024.6beb8d3abd.ktx2": {},
+ "textures/hero/auntie_head_albedo_lod1.1024.5e274e68b7.ktx2": {},
+ "textures/hero/auntie_head_albedo_lod1.512.c36ccc207c.ktx2": {},
+ "textures/hero/auntie_head_albedo_lod2.512.69680bd968.ktx2": {},
+ "textures/hero/auntie_head_albedo_lod2.256.e6e1f7c421.ktx2": {},
+ "textures/hero/auntie_head_normal.1024.a2e7b0e577.ktx2": {},
+ "textures/hero/auntie_head_normal_lod1.1024.9d7d4f049f.ktx2": {},
+ "textures/hero/auntie_head_normal_lod1.512.c41e7fba77.ktx2": {},
+ "textures/hero/auntie_head_normal_lod2.512.802b104533.ktx2": {},
+ "textures/hero/auntie_head_normal_lod2.256.799aa5a1ba.ktx2": {},
+ "textures/hero/auntie_head_packed.1024.044d1f89de.ktx2": {},
+ "textures/hero/auntie_head_packed.512.b0bf936db5.ktx2": {},
+ "textures/hero/auntie_head_packed_lod1.512.540c9d8f21.ktx2": {},
+ "textures/hero/auntie_head_packed_lod1.256.75676bac03.ktx2": {},
+ "textures/hero/auntie_head_packed_lod2.256.3cf7a93d53.ktx2": {},
+ "textures/hero/auntie_head_packed_lod2.128.b31fcc3fc3.ktx2": {},
+ "textures/hero/auntie_impostor.2048.00f9fda9fd.ktx2": {},
+ "textures/hero/auntie_impostor.1024.d4d1638c5b.ktx2": {},
+ "textures/hero/auntie_slacks_normal.2048.b65d10d83b.ktx2": {},
+ "textures/hero/auntie_slacks_normal.1024.40bc28d22e.ktx2": {},
+ "textures/hero/auntie_slacks_normal_1k.1024.a1ee0e4ef4.ktx2": {},
+ "textures/hero/auntie_slacks_normal_1k.512.34ed6f8bc3.ktx2": {},
+ "textures/hero/auntie_slacks_normal_lod1.1024.5b81cf0d99.ktx2": {},
+ "textures/hero/auntie_slacks_normal_lod1.512.30090e69e4.ktx2": {},
+ "textures/hero/auntie_slacks_normal_lod2.512.a52d3091da.ktx2": {},
+ "textures/hero/auntie_slacks_normal_lod2.256.3f4fb79acb.ktx2": {},
+ "textures/hero/auntie_slacks_packed.2048.0b1a2db96b.ktx2": {},
+ "textures/hero/auntie_slacks_packed.1024.7a97f7f0c1.ktx2": {},
+ "textures/hero/auntie_slacks_packed_1k.1024.5ec0897b0f.ktx2": {},
+ "textures/hero/auntie_slacks_packed_1k.512.21526da90c.ktx2": {},
+ "textures/hero/auntie_slacks_packed_lod1.1024.5ec0897b0f.ktx2": {},
+ "textures/hero/auntie_slacks_packed_lod1.512.21526da90c.ktx2": {},
+ "textures/hero/auntie_slacks_packed_lod2.512.28a216c5cc.ktx2": {},
+ "textures/hero/auntie_slacks_packed_lod2.256.0098a4c940.ktx2": {},
  "textures/hero/cloth_plain.512.8e2a2e267b.ktx2": {},
  "textures/hero/cloth_plain.256.d43f980fe6.ktx2": {},
  "textures/hero/cloth_trim_normal.1024.ab285bb7a2.ktx2": {},
@@ -4341,6 +4341,7 @@
   "psnr": 43,
   "levels": 9
  },
+ "textures/landmarks/mariamman_color.4096.aeac1504f2.ktx2": {},
  "textures/landmarks/mariamman_color_lo.2048.ba5aef8ae1.ktx2": {
   "alpha": false,
   "psnr": 26.7,
@@ -4386,26 +4387,10 @@
   "psnr": 47.3,
   "levels": 10
  },
- "textures/objects/busroof_n.1024.b266a4e307.ktx2": {
-  "alpha": false,
-  "psnr": 79.7,
-  "levels": 11
- },
- "textures/objects/busroof_n.512.566675deba.ktx2": {
-  "alpha": false,
-  "psnr": 73.7,
-  "levels": 10
- },
- "textures/objects/busroof_o.1024.0f8d2e64c8.ktx2": {
-  "alpha": false,
-  "psnr": 44.7,
-  "levels": 11
- },
- "textures/objects/busroof_o.512.aca5160307.ktx2": {
-  "alpha": false,
-  "psnr": 42.6,
-  "levels": 10
- },
+ "textures/objects/busroof_n.1024.ec3d620f7b.ktx2": {},
+ "textures/objects/busroof_n.512.2ab1697e97.ktx2": {},
+ "textures/objects/busroof_o.1024.cbe2669315.ktx2": {},
+ "textures/objects/busroof_o.512.02814a6266.ktx2": {},
  "textures/objects/busstop_a.1024.cffe7f7de0.ktx2": {
   "alpha": false,
   "psnr": 48.7,
@@ -4416,61 +4401,23 @@
   "psnr": 45.7,
   "levels": 10
  },
- "textures/objects/busstop_n.1024.207af6f1fa.ktx2": {
-  "alpha": false,
-  "psnr": 62,
-  "levels": 11
- },
- "textures/objects/busstop_n.512.084beae8ee.ktx2": {
-  "alpha": false,
-  "psnr": 57.5,
-  "levels": 10
- },
- "textures/objects/busstop_o.1024.067226b923.ktx2": {
-  "alpha": false,
-  "psnr": 41.7,
-  "levels": 11
- },
- "textures/objects/busstop_o.512.6195f0ff19.ktx2": {
-  "alpha": false,
-  "psnr": 39.3,
-  "levels": 10
- },
- "textures/objects/detail_castpaint.256.97ad838502.ktx2": {
-  "alpha": false,
-  "psnr": 44.6,
-  "levels": 9
- },
- "textures/objects/detail_cloth.256.36b6eed32b.ktx2": {
-  "alpha": false,
-  "psnr": 38.4,
-  "levels": 9
- },
- "textures/objects/detail_concrete.256.d30272628c.ktx2": {
-  "alpha": false,
-  "psnr": 42.8,
-  "levels": 9
- },
- "textures/objects/detail_fur.256.db355703ed.ktx2": {
-  "alpha": false,
-  "psnr": 35.7,
-  "levels": 9
- },
- "textures/objects/detail_galv.256.3720b0ab1b.ktx2": {
-  "alpha": false,
-  "psnr": 42.7,
-  "levels": 9
- },
- "textures/objects/detail_plastic.256.ec90a26474.ktx2": {
-  "alpha": false,
-  "psnr": 40.6,
-  "levels": 9
- },
- "textures/objects/detail_powder.256.8195f146b9.ktx2": {
-  "alpha": false,
-  "psnr": 48.6,
-  "levels": 9
- },
+ "textures/objects/busstop_n.1024.f5051d3915.ktx2": {},
+ "textures/objects/busstop_n.512.8d3f2c8005.ktx2": {},
+ "textures/objects/busstop_o.1024.cdac14e73e.ktx2": {},
+ "textures/objects/busstop_o.512.55f932a26c.ktx2": {},
+ "textures/objects/detail_castpaint.256.d39cc5502e.ktx2": {},
+ "textures/objects/detail_cloth.256.940684440c.ktx2": {},
+ "textures/objects/detail_concrete.256.877cbd08ad.ktx2": {},
+ "textures/objects/detail_fur.256.fc49b6071a.ktx2": {},
+ "textures/objects/detail_galv.256.cf336caa6c.ktx2": {},
+ "textures/objects/detail_plastic.256.4a63091179.ktx2": {},
+ "textures/objects/detail_powder.256.c09466029a.ktx2": {},
+ "textures/objects/fstreet_a.1024.e99b02007e.ktx2": {},
+ "textures/objects/fstreet_a.512.29d2c5cfb6.ktx2": {},
+ "textures/objects/fstreet_n.1024.747e90c143.ktx2": {},
+ "textures/objects/fstreet_n.512.d910065c87.ktx2": {},
+ "textures/objects/fstreet_o.1024.440891aebc.ktx2": {},
+ "textures/objects/fstreet_o.512.6cd452a1b4.ktx2": {},
  "textures/objects/ground_a.1024.6981630fbd.ktx2": {
   "alpha": false,
   "psnr": 43.3,
@@ -4481,73 +4428,56 @@
   "psnr": 42.2,
   "levels": 10
  },
- "textures/objects/ground_n.1024.e427693c45.ktx2": {
-  "alpha": false,
-  "psnr": 44,
-  "levels": 11
- },
- "textures/objects/ground_n.512.500ad5b671.ktx2": {
-  "alpha": false,
-  "psnr": 42.7,
-  "levels": 10
- },
- "textures/objects/ground_o.1024.749ac63689.ktx2": {
-  "alpha": false,
-  "psnr": 41.6,
-  "levels": 11
- },
- "textures/objects/ground_o.512.c8de663964.ktx2": {
-  "alpha": false,
-  "psnr": 40.2,
-  "levels": 10
- },
+ "textures/objects/ground_n.1024.00e2c287cb.ktx2": {},
+ "textures/objects/ground_n.512.9c8336be91.ktx2": {},
+ "textures/objects/ground_o.1024.5d0d3e07b3.ktx2": {},
+ "textures/objects/ground_o.512.587cbef7b1.ktx2": {},
  "textures/objects/hero_glaze_a.lo.512.36f6b8e524.ktx2": {},
  "textures/objects/hero_glaze_a.lo.256.9cb654db9f.ktx2": {},
  "textures/objects/hero_glaze_a.1024.4c8cfcda96.ktx2": {},
  "textures/objects/hero_glaze_a.512.338bf59c26.ktx2": {},
- "textures/objects/hero_glaze_n.lo.512.97c489955d.ktx2": {},
- "textures/objects/hero_glaze_n.lo.256.28a3e361ed.ktx2": {},
- "textures/objects/hero_glaze_n.1024.defe42914e.ktx2": {},
- "textures/objects/hero_glaze_n.512.51a896ce8e.ktx2": {},
- "textures/objects/hero_glaze_o.lo.512.f731f569f8.ktx2": {},
- "textures/objects/hero_glaze_o.lo.256.3cb3015b4d.ktx2": {},
- "textures/objects/hero_glaze_o.1024.23bd27616a.ktx2": {},
- "textures/objects/hero_glaze_o.512.db9cd2a4ae.ktx2": {},
- "textures/objects/hero_gold_a.lo.256.30fc25b282.ktx2": {},
- "textures/objects/hero_gold_a.512.dab3d7ceed.ktx2": {},
- "textures/objects/hero_gold_a.256.a20e642966.ktx2": {},
- "textures/objects/hero_gold_n.lo.256.68f4d5cbae.ktx2": {},
- "textures/objects/hero_gold_n.512.b5487ee72f.ktx2": {},
- "textures/objects/hero_gold_n.256.f04f9cfd05.ktx2": {},
- "textures/objects/hero_gold_o.lo.256.c490d09b1f.ktx2": {},
- "textures/objects/hero_gold_o.512.728428966b.ktx2": {},
- "textures/objects/hero_gold_o.256.65c8b79307.ktx2": {},
- "textures/objects/hero_paint_a.lo.512.da252f4223.ktx2": {},
- "textures/objects/hero_paint_a.lo.256.930b16305b.ktx2": {},
- "textures/objects/hero_paint_a.1024.a584b3beb1.ktx2": {},
- "textures/objects/hero_paint_a.512.1a5faa498c.ktx2": {},
- "textures/objects/hero_paint_n.lo.512.6c56c51d64.ktx2": {},
- "textures/objects/hero_paint_n.lo.256.b63ba6ed4c.ktx2": {},
- "textures/objects/hero_paint_n.1024.dba24e0f3e.ktx2": {},
- "textures/objects/hero_paint_n.512.8e48269547.ktx2": {},
- "textures/objects/hero_paint_o.lo.512.bad3f7ae45.ktx2": {},
- "textures/objects/hero_paint_o.lo.256.548c9f3102.ktx2": {},
- "textures/objects/hero_paint_o.1024.f2cb955171.ktx2": {},
- "textures/objects/hero_paint_o.512.568e9e56b4.ktx2": {},
- "textures/objects/hero_stone_a.lo.512.41b473e538.ktx2": {},
- "textures/objects/hero_stone_a.lo.256.e9346e3e73.ktx2": {},
- "textures/objects/hero_stone_a.1024.1ee62eecc8.ktx2": {},
- "textures/objects/hero_stone_a.512.86db5869f1.ktx2": {},
- "textures/objects/hero_stone_n.lo.512.4dc7b4e8ff.ktx2": {},
- "textures/objects/hero_stone_n.lo.256.e030df4053.ktx2": {},
- "textures/objects/hero_stone_n.1024.8f10f04d8d.ktx2": {},
- "textures/objects/hero_stone_n.512.e3eae13546.ktx2": {},
- "textures/objects/hero_stone_o.lo.512.17a3dee1ae.ktx2": {},
- "textures/objects/hero_stone_o.lo.256.99466a76ff.ktx2": {},
- "textures/objects/hero_stone_o.1024.0dcbcc930c.ktx2": {},
- "textures/objects/hero_stone_o.512.94f27bb485.ktx2": {},
- "textures/objects/hero_weather.512.ad61e2efd9.ktx2": {},
- "textures/objects/hero_weather.256.ce2fbba6ef.ktx2": {},
+ "textures/objects/hero_glaze_n.lo.512.93887678a4.ktx2": {},
+ "textures/objects/hero_glaze_n.lo.256.51a13856b2.ktx2": {},
+ "textures/objects/hero_glaze_n.1024.1dec467e11.ktx2": {},
+ "textures/objects/hero_glaze_n.512.b51b4be75b.ktx2": {},
+ "textures/objects/hero_glaze_o.lo.512.677bd0b974.ktx2": {},
+ "textures/objects/hero_glaze_o.lo.256.4ff0e9036f.ktx2": {},
+ "textures/objects/hero_glaze_o.1024.30f0d19320.ktx2": {},
+ "textures/objects/hero_glaze_o.512.4a2855906a.ktx2": {},
+ "textures/objects/hero_gold_a.lo.256.37e48389f8.ktx2": {},
+ "textures/objects/hero_gold_a.512.f393ef93d4.ktx2": {},
+ "textures/objects/hero_gold_a.256.05622b2b82.ktx2": {},
+ "textures/objects/hero_gold_n.lo.256.094387f707.ktx2": {},
+ "textures/objects/hero_gold_n.512.a3a001e83d.ktx2": {},
+ "textures/objects/hero_gold_n.256.ce716cb48b.ktx2": {},
+ "textures/objects/hero_gold_o.lo.256.66d7bd6cae.ktx2": {},
+ "textures/objects/hero_gold_o.512.a37769ba12.ktx2": {},
+ "textures/objects/hero_gold_o.256.cdcc01e5fd.ktx2": {},
+ "textures/objects/hero_paint_a.lo.512.c0aa9c0435.ktx2": {},
+ "textures/objects/hero_paint_a.lo.256.ecefbdb765.ktx2": {},
+ "textures/objects/hero_paint_a.1024.ce4e7ce4dc.ktx2": {},
+ "textures/objects/hero_paint_a.512.2dd015cf4f.ktx2": {},
+ "textures/objects/hero_paint_n.lo.512.ecd2f53c61.ktx2": {},
+ "textures/objects/hero_paint_n.lo.256.898819f1ee.ktx2": {},
+ "textures/objects/hero_paint_n.1024.acf454e441.ktx2": {},
+ "textures/objects/hero_paint_n.512.92590ca680.ktx2": {},
+ "textures/objects/hero_paint_o.lo.512.9d2b0f687d.ktx2": {},
+ "textures/objects/hero_paint_o.lo.256.7b9b52a1cc.ktx2": {},
+ "textures/objects/hero_paint_o.1024.506e6b8e27.ktx2": {},
+ "textures/objects/hero_paint_o.512.9d02e4e613.ktx2": {},
+ "textures/objects/hero_stone_a.lo.512.99bb0d984e.ktx2": {},
+ "textures/objects/hero_stone_a.lo.256.3a3863c18b.ktx2": {},
+ "textures/objects/hero_stone_a.1024.fb11a8b4e2.ktx2": {},
+ "textures/objects/hero_stone_a.512.b0890f9802.ktx2": {},
+ "textures/objects/hero_stone_n.lo.512.981a9fc842.ktx2": {},
+ "textures/objects/hero_stone_n.lo.256.b97cdf35ef.ktx2": {},
+ "textures/objects/hero_stone_n.1024.77e3c57520.ktx2": {},
+ "textures/objects/hero_stone_n.512.f14748c55a.ktx2": {},
+ "textures/objects/hero_stone_o.lo.512.c3d218ecd4.ktx2": {},
+ "textures/objects/hero_stone_o.lo.256.d9f215c42e.ktx2": {},
+ "textures/objects/hero_stone_o.1024.82d3a6bacb.ktx2": {},
+ "textures/objects/hero_stone_o.512.c163799905.ktx2": {},
+ "textures/objects/hero_weather.512.b4fb82e7c9.ktx2": {},
  "textures/objects/hlamp_base_a.1024.23aac8e57e.ktx2": {
   "alpha": false,
   "psnr": 53.7,
@@ -4558,26 +4488,10 @@
   "psnr": 50.4,
   "levels": 10
  },
- "textures/objects/hlamp_base_n.1024.b17aa528dc.ktx2": {
-  "alpha": false,
-  "psnr": 49.8,
-  "levels": 11
- },
- "textures/objects/hlamp_base_n.512.5c2299a3ec.ktx2": {
-  "alpha": false,
-  "psnr": 48.1,
-  "levels": 10
- },
- "textures/objects/hlamp_base_o.1024.0cf189a91a.ktx2": {
-  "alpha": false,
-  "psnr": 48.1,
-  "levels": 11
- },
- "textures/objects/hlamp_base_o.512.a2a5a9ab57.ktx2": {
-  "alpha": false,
-  "psnr": 45.4,
-  "levels": 10
- },
+ "textures/objects/hlamp_base_n.1024.eea9bd4925.ktx2": {},
+ "textures/objects/hlamp_base_n.512.2a6c77a4b2.ktx2": {},
+ "textures/objects/hlamp_base_o.1024.9351de597c.ktx2": {},
+ "textures/objects/hlamp_base_o.512.ccff10a866.ktx2": {},
  "textures/objects/hlamp_digits_a.512.c7100a7ca8.ktx2": {
   "alpha": true,
   "psnr": 42.8,
@@ -4603,26 +4517,10 @@
   "psnr": 48,
   "levels": 10
  },
- "textures/objects/hlamp_top_n.1024.58a67b7cfc.ktx2": {
-  "alpha": false,
-  "psnr": 58.4,
-  "levels": 11
- },
- "textures/objects/hlamp_top_n.512.93c82b09ca.ktx2": {
-  "alpha": false,
-  "psnr": 55.1,
-  "levels": 10
- },
- "textures/objects/hlamp_top_o.1024.8a7dbf33b1.ktx2": {
-  "alpha": false,
-  "psnr": 44.3,
-  "levels": 11
- },
- "textures/objects/hlamp_top_o.512.42980f1cca.ktx2": {
-  "alpha": false,
-  "psnr": 42.2,
-  "levels": 10
- },
+ "textures/objects/hlamp_top_n.1024.f3b523ef35.ktx2": {},
+ "textures/objects/hlamp_top_n.512.3439f73baf.ktx2": {},
+ "textures/objects/hlamp_top_o.1024.afcb7ba166.ktx2": {},
+ "textures/objects/hlamp_top_o.512.bdf12d2d72.ktx2": {},
  "textures/objects/kfit_a.1024.6c4414f495.ktx2": {
   "alpha": false,
   "psnr": 46.4,
@@ -4633,26 +4531,10 @@
   "psnr": 44.4,
   "levels": 10
  },
- "textures/objects/kfit_n.1024.4f428bda04.ktx2": {
-  "alpha": false,
-  "psnr": 48.4,
-  "levels": 11
- },
- "textures/objects/kfit_n.512.ac6f8536a5.ktx2": {
-  "alpha": false,
-  "psnr": 47.2,
-  "levels": 10
- },
- "textures/objects/kfit_o.1024.89f8b9b424.ktx2": {
-  "alpha": false,
-  "psnr": 43.8,
-  "levels": 11
- },
- "textures/objects/kfit_o.512.eb2422cf6f.ktx2": {
-  "alpha": false,
-  "psnr": 41.3,
-  "levels": 10
- },
+ "textures/objects/kfit_n.1024.2a839262d4.ktx2": {},
+ "textures/objects/kfit_n.512.67423d4490.ktx2": {},
+ "textures/objects/kfit_o.1024.af9be6a34e.ktx2": {},
+ "textures/objects/kfit_o.512.9074f59d5f.ktx2": {},
  "textures/objects/kgoods_a.1024.8b22a9f383.ktx2": {
   "alpha": false,
   "psnr": 37.9,
@@ -4663,26 +4545,10 @@
   "psnr": 36.1,
   "levels": 10
  },
- "textures/objects/kgoods_n.512.ed49bb1746.ktx2": {
-  "alpha": false,
-  "psnr": 32.7,
-  "levels": 10
- },
- "textures/objects/kgoods_n.256.38ab01b7f8.ktx2": {
-  "alpha": false,
-  "psnr": 29.6,
-  "levels": 9
- },
- "textures/objects/kgoods_o.512.7dc069fda4.ktx2": {
-  "alpha": false,
-  "psnr": 44.1,
-  "levels": 10
- },
- "textures/objects/kgoods_o.256.6cfd1ec85f.ktx2": {
-  "alpha": false,
-  "psnr": 42.5,
-  "levels": 9
- },
+ "textures/objects/kgoods_n.512.503f586697.ktx2": {},
+ "textures/objects/kgoods_n.256.18029cda13.ktx2": {},
+ "textures/objects/kgoods_o.512.6f8855c2be.ktx2": {},
+ "textures/objects/kgoods_o.256.41a97d00c5.ktx2": {},
  "textures/objects/kiosk_a.1024.d565a9369a.ktx2": {
   "alpha": false,
   "psnr": 46.2,
@@ -4693,26 +4559,10 @@
   "psnr": 44.4,
   "levels": 10
  },
- "textures/objects/kiosk_n.1024.8ca4f02e96.ktx2": {
-  "alpha": false,
-  "psnr": 54.5,
-  "levels": 11
- },
- "textures/objects/kiosk_n.512.546edcdf62.ktx2": {
-  "alpha": false,
-  "psnr": 53.6,
-  "levels": 10
- },
- "textures/objects/kiosk_o.1024.dbceffd243.ktx2": {
-  "alpha": false,
-  "psnr": 45.8,
-  "levels": 11
- },
- "textures/objects/kiosk_o.512.980a5014aa.ktx2": {
-  "alpha": false,
-  "psnr": 43.3,
-  "levels": 10
- },
+ "textures/objects/kiosk_n.1024.0c3da2f9fa.ktx2": {},
+ "textures/objects/kiosk_n.512.6af668c2f1.ktx2": {},
+ "textures/objects/kiosk_o.1024.31b0d7420c.ktx2": {},
+ "textures/objects/kiosk_o.512.d50c9085e5.ktx2": {},
  "textures/objects/klod_a.1024.0d3bd56521.ktx2": {
   "alpha": true,
   "psnr": 39.9,
@@ -4733,26 +4583,10 @@
   "psnr": 39,
   "levels": 10
  },
- "textures/objects/ksoft_n.512.b439dfc689.ktx2": {
-  "alpha": false,
-  "psnr": 40.2,
-  "levels": 10
- },
- "textures/objects/ksoft_n.256.46ad2d7fcb.ktx2": {
-  "alpha": false,
-  "psnr": 39.3,
-  "levels": 9
- },
- "textures/objects/ksoft_o.512.733af4543c.ktx2": {
-  "alpha": false,
-  "psnr": 44.5,
-  "levels": 10
- },
- "textures/objects/ksoft_o.256.541fcaf8af.ktx2": {
-  "alpha": false,
-  "psnr": 42.6,
-  "levels": 9
- },
+ "textures/objects/ksoft_n.512.9f9a1badf1.ktx2": {},
+ "textures/objects/ksoft_n.256.9680c43d3b.ktx2": {},
+ "textures/objects/ksoft_o.512.c6c88f4ff0.ktx2": {},
+ "textures/objects/ksoft_o.256.6cf6c92b2e.ktx2": {},
  "textures/objects/kumquat_a.1024.6238c66808.ktx2": {
   "alpha": false,
   "psnr": 44.6,
@@ -4763,26 +4597,10 @@
   "psnr": 42.6,
   "levels": 10
  },
- "textures/objects/kumquat_n.1024.484f772b99.ktx2": {
-  "alpha": false,
-  "psnr": 44.4,
-  "levels": 11
- },
- "textures/objects/kumquat_n.512.1c6e670631.ktx2": {
-  "alpha": false,
-  "psnr": 42.4,
-  "levels": 10
- },
- "textures/objects/kumquat_o.1024.7bd056a89a.ktx2": {
-  "alpha": false,
-  "psnr": 42.3,
-  "levels": 11
- },
- "textures/objects/kumquat_o.512.ff8b663eb8.ktx2": {
-  "alpha": false,
-  "psnr": 40.6,
-  "levels": 10
- },
+ "textures/objects/kumquat_n.1024.9c244442a9.ktx2": {},
+ "textures/objects/kumquat_n.512.2301be8a98.ktx2": {},
+ "textures/objects/kumquat_o.1024.d475fc121e.ktx2": {},
+ "textures/objects/kumquat_o.512.de5ea161f0.ktx2": {},
  "textures/objects/lbin_a.1024.c9647b0ba9.ktx2": {
   "alpha": false,
   "psnr": 49,
@@ -4793,26 +4611,10 @@
   "psnr": 46.2,
   "levels": 10
  },
- "textures/objects/lbin_n.1024.f3f21f3b6f.ktx2": {
-  "alpha": false,
-  "psnr": 51.4,
-  "levels": 11
- },
- "textures/objects/lbin_n.512.bc3a37765e.ktx2": {
-  "alpha": false,
-  "psnr": 49.7,
-  "levels": 10
- },
- "textures/objects/lbin_o.1024.7060965c41.ktx2": {
-  "alpha": false,
-  "psnr": 45,
-  "levels": 11
- },
- "textures/objects/lbin_o.512.f0a4495c12.ktx2": {
-  "alpha": false,
-  "psnr": 43.2,
-  "levels": 10
- },
+ "textures/objects/lbin_n.1024.76e1e926fa.ktx2": {},
+ "textures/objects/lbin_n.512.37ec7a029a.ktx2": {},
+ "textures/objects/lbin_o.1024.16b7eb8f82.ktx2": {},
+ "textures/objects/lbin_o.512.594c219f55.ktx2": {},
  "textures/objects/rlantern_a.1024.3726a8ac5b.ktx2": {
   "alpha": false,
   "psnr": 47.5,
@@ -4823,50 +4625,34 @@
   "psnr": 45.1,
   "levels": 10
  },
- "textures/objects/rlantern_n.1024.20a3b8e4c9.ktx2": {
-  "alpha": false,
-  "psnr": 43.9,
-  "levels": 11
- },
- "textures/objects/rlantern_n.512.556c6bc9d3.ktx2": {
-  "alpha": false,
-  "psnr": 41.7,
-  "levels": 10
- },
- "textures/objects/rlantern_o.1024.b6a5dede8d.ktx2": {
-  "alpha": false,
-  "psnr": 46.7,
-  "levels": 11
- },
- "textures/objects/rlantern_o.512.80a39b1f84.ktx2": {
-  "alpha": false,
-  "psnr": 44.4,
-  "levels": 10
- },
+ "textures/objects/rlantern_n.1024.7cc01cd93f.ktx2": {},
+ "textures/objects/rlantern_n.512.4da946d831.ktx2": {},
+ "textures/objects/rlantern_o.1024.086a9affc4.ktx2": {},
+ "textures/objects/rlantern_o.512.1a694c6432.ktx2": {},
  "textures/objects/sfront.lo_a.1024.da75cdacc4.ktx2": {},
  "textures/objects/sfront.lo_a.512.0304bed219.ktx2": {},
- "textures/objects/sfront.lo_n.512.1e60f700e0.ktx2": {},
- "textures/objects/sfront.lo_n.256.b99e3009b3.ktx2": {},
- "textures/objects/sfront.lo_o.512.16d84ce3a0.ktx2": {},
- "textures/objects/sfront.lo_o.256.b2504d9002.ktx2": {},
+ "textures/objects/sfront.lo_n.512.111de182da.ktx2": {},
+ "textures/objects/sfront.lo_n.256.97771bc2ec.ktx2": {},
+ "textures/objects/sfront.lo_o.512.2705b3fd00.ktx2": {},
+ "textures/objects/sfront.lo_o.256.9f771983e2.ktx2": {},
  "textures/objects/sfront_a.2048.e71018d078.ktx2": {},
  "textures/objects/sfront_a.1024.e7af8ed722.ktx2": {},
- "textures/objects/sfront_n.1024.783f71dd04.ktx2": {},
- "textures/objects/sfront_n.512.93dcc6c45d.ktx2": {},
- "textures/objects/sfront_o.1024.307f5b1314.ktx2": {},
- "textures/objects/sfront_o.512.24d3fc50d3.ktx2": {},
- "textures/objects/sgoods.lo_a.1024.a72c02e4b1.ktx2": {},
- "textures/objects/sgoods.lo_a.512.bfcab89768.ktx2": {},
- "textures/objects/sgoods.lo_n.512.2c9820cc6a.ktx2": {},
- "textures/objects/sgoods.lo_n.256.e12794d326.ktx2": {},
- "textures/objects/sgoods.lo_o.512.a167e9fb71.ktx2": {},
- "textures/objects/sgoods.lo_o.256.01ec24abd1.ktx2": {},
- "textures/objects/sgoods_a.2048.736484a2da.ktx2": {},
- "textures/objects/sgoods_a.1024.54aaa1b0ed.ktx2": {},
- "textures/objects/sgoods_n.1024.e6e879e299.ktx2": {},
- "textures/objects/sgoods_n.512.fb1147e561.ktx2": {},
- "textures/objects/sgoods_o.1024.663e5786c3.ktx2": {},
- "textures/objects/sgoods_o.512.b3f968f8a4.ktx2": {},
+ "textures/objects/sfront_n.1024.5c6ad610f3.ktx2": {},
+ "textures/objects/sfront_n.512.08ad790571.ktx2": {},
+ "textures/objects/sfront_o.1024.82f06aa554.ktx2": {},
+ "textures/objects/sfront_o.512.a88bd54d63.ktx2": {},
+ "textures/objects/sgoods.lo_a.1024.748ebfe18c.ktx2": {},
+ "textures/objects/sgoods.lo_a.512.bb05a0b0fc.ktx2": {},
+ "textures/objects/sgoods.lo_n.512.40481c24e0.ktx2": {},
+ "textures/objects/sgoods.lo_n.256.c5f76067bd.ktx2": {},
+ "textures/objects/sgoods.lo_o.512.1253d8cc3d.ktx2": {},
+ "textures/objects/sgoods.lo_o.256.88a3df79fa.ktx2": {},
+ "textures/objects/sgoods_a.2048.091c990569.ktx2": {},
+ "textures/objects/sgoods_a.1024.78380d3eef.ktx2": {},
+ "textures/objects/sgoods_n.1024.1ee5092566.ktx2": {},
+ "textures/objects/sgoods_n.512.8666bc69f4.ktx2": {},
+ "textures/objects/sgoods_o.1024.9123b04dae.ktx2": {},
+ "textures/objects/sgoods_o.512.670f1b1be6.ktx2": {},
  "textures/objects/signal_a.1024.99f9c5ab32.ktx2": {
   "alpha": false,
   "psnr": 48.6,
@@ -4877,26 +4663,10 @@
   "psnr": 47.1,
   "levels": 10
  },
- "textures/objects/signal_n.1024.042883605c.ktx2": {
-  "alpha": false,
-  "psnr": 58.3,
-  "levels": 11
- },
- "textures/objects/signal_n.512.7f85e8bda5.ktx2": {
-  "alpha": false,
-  "psnr": 59.6,
-  "levels": 10
- },
- "textures/objects/signal_o.1024.ec11b80b32.ktx2": {
-  "alpha": false,
-  "psnr": 44,
-  "levels": 11
- },
- "textures/objects/signal_o.512.555ef64a32.ktx2": {
-  "alpha": false,
-  "psnr": 42,
-  "levels": 10
- },
+ "textures/objects/signal_n.1024.d493196c86.ktx2": {},
+ "textures/objects/signal_n.512.804d10ecd7.ktx2": {},
+ "textures/objects/signal_o.1024.83ead60ba7.ktx2": {},
+ "textures/objects/signal_o.512.9821f9687c.ktx2": {},
  "textures/objects/signkit_a.1024.6cd5b16f36.ktx2": {
   "alpha": false,
   "psnr": 49.2,
@@ -4907,26 +4677,10 @@
   "psnr": 45.6,
   "levels": 10
  },
- "textures/objects/signkit_n.1024.dabf5723d1.ktx2": {
-  "alpha": false,
-  "psnr": 54,
-  "levels": 11
- },
- "textures/objects/signkit_n.512.453931e4ad.ktx2": {
-  "alpha": false,
-  "psnr": 52.3,
-  "levels": 10
- },
- "textures/objects/signkit_o.1024.8b6ff8deb5.ktx2": {
-  "alpha": false,
-  "psnr": 47.2,
-  "levels": 11
- },
- "textures/objects/signkit_o.512.091649546f.ktx2": {
-  "alpha": false,
-  "psnr": 44.4,
-  "levels": 10
- },
+ "textures/objects/signkit_n.1024.78f8fc2f0f.ktx2": {},
+ "textures/objects/signkit_n.512.d8aea85bf0.ktx2": {},
+ "textures/objects/signkit_o.1024.e07553b7e1.ktx2": {},
+ "textures/objects/signkit_o.512.09edbea454.ktx2": {},
  "textures/objects/slamp_a.1024.19f580e0da.ktx2": {
   "alpha": false,
   "psnr": 49.1,
@@ -4942,26 +4696,10 @@
   "psnr": 43.9,
   "levels": 9
  },
- "textures/objects/slamp_n.1024.4cb82e6faf.ktx2": {
-  "alpha": false,
-  "psnr": 57.2,
-  "levels": 11
- },
- "textures/objects/slamp_n.512.6a24f5558d.ktx2": {
-  "alpha": false,
-  "psnr": 56.2,
-  "levels": 10
- },
- "textures/objects/slamp_o.1024.8bc10eaa59.ktx2": {
-  "alpha": false,
-  "psnr": 43.9,
-  "levels": 11
- },
- "textures/objects/slamp_o.512.3273d83cff.ktx2": {
-  "alpha": false,
-  "psnr": 42.2,
-  "levels": 10
- },
+ "textures/objects/slamp_n.1024.d0a96d7859.ktx2": {},
+ "textures/objects/slamp_n.512.80344b1660.ktx2": {},
+ "textures/objects/slamp_o.1024.18d32e143e.ktx2": {},
+ "textures/objects/slamp_o.512.1a2d67c9ca.ktx2": {},
  "textures/objects/ssign_a.512.97780a6178.ktx2": {
   "alpha": false,
   "psnr": 49.2,
@@ -4972,26 +4710,10 @@
   "psnr": 46.8,
   "levels": 9
  },
- "textures/objects/ssign_n.512.8a9f521a99.ktx2": {
-  "alpha": false,
-  "psnr": 49.3,
-  "levels": 10
- },
- "textures/objects/ssign_n.256.ca6f049f5f.ktx2": {
-  "alpha": false,
-  "psnr": 49,
-  "levels": 9
- },
- "textures/objects/ssign_o.512.eb976a6799.ktx2": {
-  "alpha": false,
-  "psnr": 49,
-  "levels": 10
- },
- "textures/objects/ssign_o.256.aa655efa6a.ktx2": {
-  "alpha": false,
-  "psnr": 47.7,
-  "levels": 9
- },
+ "textures/objects/ssign_n.512.5ce73a1312.ktx2": {},
+ "textures/objects/ssign_n.256.74a705895d.ktx2": {},
+ "textures/objects/ssign_o.512.0a9fd2f5cf.ktx2": {},
+ "textures/objects/ssign_o.256.d4e3d6d986.ktx2": {},
  "textures/objects/ssigns_a.1024.9d49e3fd7d.ktx2": {
   "alpha": false,
   "psnr": 46.6,
@@ -5002,26 +4724,10 @@
   "psnr": 46.1,
   "levels": 10
  },
- "textures/objects/ssigns_n.1024.6b7c124054.ktx2": {
-  "alpha": false,
-  "psnr": 79.4,
-  "levels": 11
- },
- "textures/objects/ssigns_n.512.ae026687e2.ktx2": {
-  "alpha": false,
-  "psnr": 77.2,
-  "levels": 10
- },
- "textures/objects/ssigns_o.1024.f0a5c9c788.ktx2": {
-  "alpha": false,
-  "psnr": 46,
-  "levels": 11
- },
- "textures/objects/ssigns_o.512.7d1658c6d3.ktx2": {
-  "alpha": false,
-  "psnr": 43.7,
-  "levels": 10
- },
+ "textures/objects/ssigns_n.1024.445949012a.ktx2": {},
+ "textures/objects/ssigns_n.512.d3c3fced26.ktx2": {},
+ "textures/objects/ssigns_o.1024.6a35c3e32b.ktx2": {},
+ "textures/objects/ssigns_o.512.c085e0f09f.ktx2": {},
  "textures/pbr/asphalt_fine.1024.55c150441d.ktx2": {
   "alpha": false,
   "psnr": 33,

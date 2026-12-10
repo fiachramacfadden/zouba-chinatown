@@ -83,6 +83,10 @@ function isAiAccessError(err: unknown) {
 /** Trip the breaker if `err` is an access error; returns true when it did. */
 function tripOn(err: unknown) {
   if (!isAiAccessError(err)) return false;
+  // A per-model rate limit is not an outage: the caller moves on to its next model.
+  const e = err as { status?: number; code?: number; message?: string } | null;
+  const msg = String(e?.message ?? err ?? '');
+  if (Number(e?.status ?? e?.code ?? 0) === 429 && !/billing|prepay|credit|API key/i.test(msg)) return false;
   aiBreaker.downUntil = Date.now() + AI_COOLDOWN_MS;
   aiBreaker.reason = String((err as { message?: string })?.message ?? err).slice(0, 160);
   console.warn(`[ai] unavailable for ${AI_COOLDOWN_MS / 60000} min: ${aiBreaker.reason}`);
